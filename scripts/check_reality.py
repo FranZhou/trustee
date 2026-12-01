@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""SURVEY 阶段门禁：检查代码现状勘察是否扎实、无幻觉复用/静默重复/越界破坏。
+
+用法:
+  python3 check_reality.py reality-audit.md [gwt.md]
+
+检查:
+  - 基线快照：commit / 全量测试命令 / 基线结果 / 构建状态
+  - 每个 C-xx：parent、需求侧、现状侧（文件:行号）、勘察证据、变更分类
+  - REUSE：必须有具体复用位置；ADD：必须有搜索记录；MODIFY：必须有影响半径六层 + 回归契约
+  - 传 gwt.md 时交叉校验：每个 REG 在 GWT 中存在，且强度要求非 self
+"""
+
+from __future__ import annotations
+import re
+import sys
+from pathlib import Path
+
+BLANK = {"", "-", "—", "无", "N/A", "n/a", "tbd", "不适用"}
+# 『不适用』只有在给出理由时才成立：显式豁免 ≠ 留空
+NOT_APPLICABLE_RE = re.compile(r"^不适用\s*[—\-:：（(]\s*(.{6,})")
+CLASSIFICATIONS = {"复用": "REUSE", "新增": "ADD", "调整": "MODIFY"}
+RADIUS_LAYERS = ["R1", "R2", "R3", "R4", "R5", "R6"]
+CMD_HINTS = ["rg ", "grep ", "find ", "LSP", "find-references", "xcodebuild",
+             "swift test", "sed ", "python3 ", "python ", "ls ", "pytest"]
+# 可定位的"源文件"：代码与文档同等对待——方法论/配置仓库的变更对象就是 md 与 py
+LOC_RE = re.compile(r"[\w/.-]+\.(?:swift|m|mm|h|py|ts|tsx|js|jsx|java|kt|rb|go|rs|"
+                    r"md|mdx|json|ya?ml|toml|sh|sql|cs|cpp|c|hpp):\d+")
+
+
+def section(text: str, title: str) -> str:
+    m = re.search(rf"^#{{2,3}}\s+{re.escape(title)}[^\n]*\n(.*?)(?=^#{{2,3}}\s|\Z)", text, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def parse_cases(text: str) -> list[tuple[str, str]]:
+    parts = re.split(r"^##\s+(C-\d+).*$", text, flags=re.M)
+    return [(parts[i], parts[i + 1]) for i in range(1, len(parts), 2)]
+
+
+def field(body: str, name: str) -> str:
+    m = re.search(rf"^-\s*{re.escape(name)}[：:]\s*(.*)$", body, re.M)
+    return m.group(1).strip() if m else ""
+
+
+def is_blank(value: str) -> bool:
+    return not value or value.lower() in {v.lower() for v in BLANK} or value.startswith("{")
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        print("用法: python3 check_reality.py reality-audit.md [gwt.md]")
+        return 2
+    path = Path(sys.argv[1])
+    if not path.exists():
+        print(f"[ERROR] 文件不存在: {path}")
+        return 2
+
+    text = path.read_text(encoding="utf-8")
+    problems: list[str] = []
+
+    # ---- 基线快照 ----
+    base = section(text, "基线快照")
+    if not base:
+        problems.append("缺少『基线快照』— 没有基线就无法证明无回归")
+    else:
+        commit = field(base, "分支 / commit") or field(base, "分支/commit")
+        if is_blank(commit):
+            problems.append("基线快照缺 commit — 基线必须可复现")
+        command = field(base, "全量测试命令")
+        if is_blank(command) or len(command) < 12 or "{" in command:
+            problems.append("基线快照缺真实的全量测试命令 — 不能只写『跑测试』")
+        result = field(base, "基线结果")
+        if not re.search(r"\d+\s*(passed|tests?\s*passed|成功)", result, re.I):
+            problems.append("基线快照缺基线结果数字（如 128 passed, 0 failed）")
+        build = field(base, "基线构建")
+        if not re.search(r"\b(PASS|FAIL)\b", build, re.I):
+            problems.append("基线快照缺构建状态（PASS/FAIL）")
+
+    # ---- 变更项 ----
+    cases = parse_cases(text)
+    if not cases:
+        problems.append("未发现『## C-xx』变更项 — SURVEY 未做任何差距分析")
+
+    reg_refs: set[str] = set()
+    for cid, body in cases:
+        if not re.search(r"parent[：:]\s*(?:RS|N|R)-\d+", body):
+            problems.append(f"{cid} 缺 parent（RS-xx）— 无法回溯到需求")
+        if not re.search(r"对应设计单元[：:]\s*(?:DS|W)-\d+", body):
+            problems.append(f"{cid} 缺对应设计单元（DS-xx）— 设计阶段无法引用")
+        if is_blank(field(body, "需求侧")):
+            problems.append(f"{cid} 缺需求侧 — 不知道由哪条需求触发")
+        location = field(body, "现状侧")
+        evidence = field(body, "勘察证据")
+        if is_blank(evidence) or len(evidence) < 15 or not any(h in evidence for h in CMD_HINTS):
+            problems.append(f"{cid} 勘察证据不可复现 — 须写搜索/LSP 命令与命中摘要")
+
+        classification = field(body, "变更分类")
+        kind = next((v for k, v in CLASSIFICATIONS.items() if k in classification), None)
+        if kind is None:
+            problems.append(f"{cid} 变更分类必须是 复用/新增/调整 之一（当前：{classification or '空'}）")
+            continue
+        if is_blank(field(body, "判定依据")):
+            problems.append(f"{cid} 缺判定依据 — 分类不能只凭直觉")
+
+        # 定位要求按分类区分：新增项的现状就是"不存在"，硬要行号只会逼出编造。
+        # 但"不存在"必须写成可核对的断言，并靠『搜索记录』自证。
+        if kind == "ADD":
+            if not re.search(r"不存在|无此文件|未找到|no such", location):
+                problems.append(f"{cid} 新增项的现状侧须写明『不存在』的对象 — "
+                                "未声明缺失就无法证明是新增")
+        elif not LOC_RE.search(location):
+            problems.append(f"{cid} 现状侧缺『文件:行号』定位 — 疑似凭记忆描述代码")
+
+        if kind == "REUSE":
+            reuse = field(body, "复用位置")
+            if not LOC_RE.search(reuse):
+                problems.append(f"{cid} 标为复用但没有具体复用位置 — 疑似幻觉复用")
+        elif kind == "ADD":
+            search = field(body, "搜索记录")
+            if is_blank(search) or len(search) < 12 or not any(h in search for h in CMD_HINTS):
+                problems.append(f"{cid} 标为新增但没有搜索记录 — 疑似静默重复实现")
+        else:  # MODIFY
+            radius = section(body, "影响半径") or body
+            for layer in RADIUS_LAYERS:
+                line = next((ln for ln in radius.splitlines() if re.match(rf"^-\s*{layer}\b", ln.strip())), None)
+                if not line:
+                    problems.append(f"{cid} 影响半径缺 {layer} 层 — 调整项必须逐层排查")
+                    continue
+                if "依据" not in line or is_blank(line.split("依据")[-1].strip("：: ")):
+                    problems.append(f"{cid} 影响半径 {layer} 缺依据 — 写『无』也要给证据")
+                if "回归点" not in line:
+                    problems.append(f"{cid} 影响半径 {layer} 缺回归点 — 影响必须导出验证")
+            reg_field = field(body, "回归契约")
+            found = re.findall(r"REG-\d+", reg_field)
+            if not found:
+                # 显式豁免：纯命名/文档类调整没有运行期行为可回归。
+                # 但豁免必须写明理由——留空等于没声明，仍拒。
+                if not NOT_APPLICABLE_RE.match(reg_field.strip()):
+                    problems.append(
+                        f"{cid} 调整项缺回归契约（REG-xx）— 无法证明没破坏老行为；"
+                        "确无行为面时须写『不适用 — <理由>』")
+            reg_refs.update(found)
+            reg_verify = field(body, "回归验证")
+            if is_blank(reg_verify) and not NOT_APPLICABLE_RE.match(reg_verify.strip()):
+                problems.append(f"{cid} 缺回归验证说明 — 需写基线测试或新增回归测试")
+
+    # ---- 与验收契约交叉校验 REG ----
+    if len(sys.argv) >= 3:
+        gp = Path(sys.argv[2])
+        if gp.exists():
+            gwt = gp.read_text(encoding="utf-8")
+            gwt_regs = parse_gwt_regs(gwt)
+            for rid in sorted(reg_refs):
+                if rid not in gwt_regs:
+                    problems.append(f"{rid} 在 reality-audit 中引用，但 gwt.md 无此回归不变式")
+                else:
+                    cid_for_reg = gwt_regs[rid]
+                    citing = [cid for cid, body in cases if rid in field(body, "回归契约")]
+                    for cid in citing:
+                        if cid != cid_for_reg:
+                            problems.append(f"{rid} 在 gwt.md 挂 {cid_for_reg}，但 reality-audit 的 {cid} 也引用了它 — 交叉引用不一致")
+            for rid in sorted(gwt_regs):
+                reg_body = gwt_regs_body(gwt, rid)
+                if rid.startswith("REG-") and not re.search(r"类型[：:]\s*回归不变式", reg_body):
+                    problems.append(f"{rid} 未标为『回归不变式』类型")
+                strength = field(reg_body, "证据强度要求")
+                if "auto" not in strength and "review" not in strength:
+                    problems.append(f"{rid} 证据强度要求必须是 auto/review — self 不能证明无回归")
+                if "self" in strength and "不计" not in strength:
+                    problems.append(f"{rid} 把 self 当作可接受证据 — 自报不能证明无回归")
+
+    if not problems:
+        return 0
+    print(f"[REALITY CHECK FAILED] {path} — {len(problems)} 项需要修复:")
+    for i, p in enumerate(problems, 1):
+        print(f"  {i}. {p}")
+    return 1
+
+
+def parse_gwt_regs(text: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    parts = re.split(r"^##\s+(REG-\d+).*$", text, flags=re.M)
+    for i in range(1, len(parts), 2):
+        m = re.search(r"变更项[：:]\s*(C-\d+)", parts[i + 1])
+        out[parts[i]] = m.group(1) if m else "?"
+    return out
+
+
+def gwt_regs_body(text: str, rid: str) -> str:
+    m = re.search(rf"^##\s+{re.escape(rid)}[^\n]*\n(.*?)(?=^##\s|\Z)", text, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+if __name__ == "__main__":
+    sys.exit(main())

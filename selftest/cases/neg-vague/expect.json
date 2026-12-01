@@ -1,0 +1,15 @@
+{
+  "why": "规格里留了\"尽快\"，不可量化",
+  "checks": [
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "模糊词"
+      ]
+    }
+  ]
+}

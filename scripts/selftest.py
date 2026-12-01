@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""门禁自检矩阵：证明"门禁会拦"与"合规不误报"。
+
+用法:
+  python3 scripts/selftest.py [--verbose] [--case NAME] [--list]
+
+为什么需要它（这是本 skill 的第一性要求）:
+  一个永远返回 0 的门禁，和没有门禁没有区别，但它让人更放心——这比没有更危险。
+  harness 纪律要求"评结果不评路径"：门禁本身也必须是可被评测的对象。
+  因此每个 case 都用 expect.json 声明期望，脚本只做对齐，不做解释。
+
+case 目录约定:
+  selftest/cases/<case>/expect.json
+  {
+    "why": "这条用例防的是什么失效",
+    "checks": [
+      {"script": "check_spec.py", "args": ["spec.md"], "exit": 0, "contains": []}
+    ]
+  }
+  - exit: 期望退出码（0 = 应放行，1 = 应拦截）
+  - contains: 期望出现在 stdout+stderr 的关键词（用于确认"拦对了地方"，而非只是崩了）
+
+退出码: 0 = 全部符合期望；1 = 有偏差；2 = 用法/环境错误
+"""
+
+from __future__ import annotations
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CASES = ROOT / "selftest" / "cases"
+TIMEOUT = 30
+
+
+def discover(only: str | None) -> list[Path]:
+    if not CASES.exists():
+        return []
+    dirs = sorted(p for p in CASES.iterdir() if p.is_dir() and (p / "expect.json").exists())
+    return [d for d in dirs if only is None or d.name == only]
+
+
+def build_cmd(check: dict) -> tuple[list[str], Path]:
+    """按 runner 组装命令。
+
+    默认 python（scripts/ 下的门禁）；sh 用于发布物本身——install.sh 坏了，
+    新用户在第一步就失败，而且它带有 rm -rf，比任何门禁都需要回归测试。
+    """
+    args = [str(a) for a in check.get("args", [])]
+    runner = check.get("runner", "python")
+    if runner == "python":
+        path = ROOT / "scripts" / check["script"]
+        return [sys.executable, str(path), *args], path
+    if runner == "sh":
+        path = ROOT / check["script"]
+        return ["sh", str(path), *args], path
+    raise SystemExit(f"[ERROR] 未知 runner: {runner}")
+
+
+def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
+    cmd, script = build_cmd(check)
+    if not script.exists():
+        return False, f"脚本不存在: {check['script']}", cmd
+    try:
+        proc = subprocess.run(cmd, cwd=case_dir, capture_output=True, text=True, timeout=TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return False, f"超时 {TIMEOUT}s", cmd
+    output = (proc.stdout or "") + (proc.stderr or "")
+    want_exit = check.get("exit", 0)
+    missing = [k for k in check.get("contains", []) if k not in output]
+    if proc.returncode != want_exit:
+        return False, f"期望 exit {want_exit} 实得 {proc.returncode}", cmd
+    if missing:
+        return False, "缺少关键词: " + ", ".join(missing), cmd
+    return True, "", cmd
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="门禁自检矩阵")
+    ap.add_argument("--verbose", action="store_true", help="失败时打印脚本原始输出")
+    ap.add_argument("--case", help="只跑某个 case")
+    ap.add_argument("--list", action="store_true", help="列出全部 case")
+    args = ap.parse_args()
+
+    cases = discover(args.case)
+    if not cases:
+        print(f"[ERROR] 未找到用例目录 {CASES}" + (f"（--case {args.case}）" if args.case else ""))
+        return 2
+    if args.list:
+        for c in cases:
+            meta = json.loads((c / "expect.json").read_text(encoding="utf-8"))
+            print(f"{c.name:<24} {meta.get('why', '')}")
+        return 0
+
+    rows: list[tuple[str, str, str, bool, str, list[str]]] = []
+    for case in cases:
+        meta = json.loads((case / "expect.json").read_text(encoding="utf-8"))
+        for check in meta.get("checks", []):
+            label = " ".join([check["script"], *map(str, check.get("args", []))])
+            ok, reason, cmd = run_check(case, check)
+            rows.append((case.name, label, f"{check.get('exit', 0)}", ok, reason, cmd))
+
+    width = max(len(r[1]) for r in rows)
+    print(f"{'CASE':<24}{'CHECK':<{width + 2}}{'WANT':<6}{'RESULT'}")
+    print("-" * (24 + width + 2 + 12))
+    unexpected = 0
+    for case, label, want, ok, reason, cmd in rows:
+        if ok:
+            result = "PASS(放行)" if want == "0" else "PASS(拦截)"
+        else:
+            unexpected += 1
+            result = "FAIL " + reason
+        print(f"{case:<24}{label:<{width + 2}}{want:<6}{result}")
+        if not ok and args.verbose:
+            # 用真实命令重放，而不是从 label 反解析——参数含空格时反解析会跑成别的命令
+            proc = subprocess.run(cmd, cwd=CASES / case, capture_output=True, text=True, timeout=TIMEOUT)
+            print((proc.stdout + proc.stderr).rstrip())
+            print()
+
+    total = len(rows)
+    print("-" * (24 + width + 2 + 12))
+    print(f"{total} checks, {unexpected} unexpected")
+    if unexpected:
+        print("门禁行为与期望不符：要么该拦没拦（危险），要么合规被误报（会训练用户绕过门禁）")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

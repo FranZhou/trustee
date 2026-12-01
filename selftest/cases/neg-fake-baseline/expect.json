@@ -1,0 +1,18 @@
+{
+  "why": "文档声称 128 passed，真实日志只有 12 个用例",
+  "checks": [
+    {
+      "script": "verify_evidence.py",
+      "args": [
+        "reality-audit.md",
+        "..",
+        "--test-log",
+        "test.log"
+      ],
+      "exit": 1,
+      "contains": [
+        "基线数字失实"
+      ]
+    }
+  ]
+}

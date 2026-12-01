@@ -1,0 +1,13 @@
+{
+  "why": "旧四层格式仍须被接受：升级工具不能让存量项目一次性失联",
+  "checks": [
+    {
+      "script": "rollup_coverage.py",
+      "args": [
+        "traceability.md"
+      ],
+      "exit": 0,
+      "contains": []
+    }
+  ]
+}

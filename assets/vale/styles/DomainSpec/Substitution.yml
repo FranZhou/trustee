@@ -1,0 +1,16 @@
+extends: substitution
+nonword: true
+message: "用『%s』替代『%s』：统一术语，减少同义混用（INCOSE R4 术语一致性）。"
+level: warning
+ignorecase: true
+swap:
+  用户端: App
+  弹窗提示: 弹窗
+  下拉刷新控件: 下拉刷新
+  点击按钮: 点击
+  进行校验: 校验
+  进行读取: 读取
+  进行写入: 写入
+  做出判断: 判断
+  给出提示: 提示
+  完成了.*的初始化: 初始化

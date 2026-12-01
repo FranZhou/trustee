@@ -1,0 +1,26 @@
+{
+  "why": "install.sh 是新用户的第一步，且内部有 rm -rf —— 它坏掉的代价比任何门禁都大",
+  "checks": [
+    {
+      "runner": "sh",
+      "script": "install.sh",
+      "args": ["--dry-run", "--target", "__dryrun_target__"],
+      "exit": 0,
+      "contains": ["trustee", "自检"]
+    },
+    {
+      "runner": "sh",
+      "script": "install.sh",
+      "args": ["--help"],
+      "exit": 0,
+      "contains": ["--target", "--uninstall", "--with-tools"]
+    },
+    {
+      "runner": "sh",
+      "script": "install.sh",
+      "args": ["--target", "occupied", "--force"],
+      "exit": 1,
+      "contains": ["拒绝覆盖"]
+    }
+  ]
+}

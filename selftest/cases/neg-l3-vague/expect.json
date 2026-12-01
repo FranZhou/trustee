@@ -1,0 +1,15 @@
+{
+  "why": "验收写\"功能正常\"，门禁退化为自我评价",
+  "checks": [
+    {
+      "script": "check_granularity.py",
+      "args": [
+        "gwt.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "判据不可判定"
+      ]
+    }
+  ]
+}

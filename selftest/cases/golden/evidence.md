@@ -1,0 +1,43 @@
+# EVIDENCE — 会员续费延长（golden 样例）
+
+- 关联规格：spec.md（G1 签字）
+- 验证者：独立 Verifier（新上下文，不看实现过程）
+- 验证环境：macOS / Swift 6.4 / iPhone 16 模拟器
+- 生成时间：2026-12-02T02:10+08:00
+
+## 逐条验收证据
+
+| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+|---|---|---|---|---|
+| RS-01 | 宽限期内续费顺延 30 天且幂等 | test_extend_within_grace / test_duplicate_callback 均通过 | PASS | `swift test --filter RenewalTests` |
+| RS-01 | 超期续费从当前时间起算 | test_extend_after_grace 通过 | PASS | `swift test --filter RenewalTests` |
+| RS-02 | 存量秒级时间戳读出原值 | test_legacy_expiry_read 通过 | PASS | `swift test --filter MigrationTests` |
+| RS-02 | 迁移重复执行结果一致 | test_migration_idempotent 通过 | PASS | `swift test --filter MigrationTests` |
+
+## 失败样例验证
+
+- 样例 1：到期后第 8 天续费 → 实际结果：未走顺延分支，按当前时间起算（按预期失败）
+- 样例 2：签名不匹配的回调 → 实际结果：返回 false 且 expiresAt 未变（按预期失败）
+- 样例 3：迁移重复执行 → 实际结果：第二次输出与第一次一致（按预期失败）
+
+## 必要检查
+
+- [x] build：PASS（`swift build --disable-sandbox`）
+- [x] test：14 passed, 0 failed
+- [x] lint/format：不适用（样例仓库未接 lint）
+
+## 边界与红线
+
+- [x] 未触碰受保护边界（密钥/生产配置/CI）
+- [x] diff 与 workorders.md 声明的改动边界一致（仅 Subscription.swift / CheckoutFlow.swift / LegacyAdapter.swift）
+
+## 残余风险
+
+- 时区边界（到期日恰在 UTC 零点）未做端到端验证，仅有单元级覆盖
+
+## 门禁
+
+- [x] `check_evidence.py` 通过
+- [x] 每条验收有对应证据
+- [x] 无 P0/P1 未解决
+- [x] G3 人签字：示例负责人 / 2026-12-02
