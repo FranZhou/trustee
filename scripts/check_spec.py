@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""静态检查规格的可验证性。成功静默，失败才输出问题列表。
+
+用法: python3 check_spec.py <spec.md>
+
+设计目标: 在 G1 门禁前拦截"不可验证的规格"。不做语义理解，只做确定性检查。
+
+散文类规则（模糊词/逃生条款/开放结尾/未决标记/术语替换）优先交给 Vale：
+  - 它带 Markdown 解析器，会跳过围栏代码块与行内代码，我们的正则会误伤代码里的词；
+  - 规则可维护在 assets/vale/styles/DomainSpec/*.yml，改词不用改代码；
+  - Vale 不可用时自动退回内置词表，不阻塞（装了才跑，没装也能用）。
+"""
+
+from __future__ import annotations
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SKILL_ROOT = Path(__file__).resolve().parent.parent
+VALE_INI = SKILL_ROOT / "assets" / "vale" / ".vale.ini"
+VALE_CANDIDATES = [
+    os.environ.get("VALE_BIN", ""),
+    shutil.which("vale") or "",
+    str(SKILL_ROOT / ".tools" / "vale"),
+]
+
+
+# 中文 + 英文模糊词：这些词出现即要求人工确认是否可量化
+VAGUE_TERMS = [
+    "尽快", "友好", "大概", "尽量", "适当", "合理", "若干", "常见",
+    "较好", "良好", "高效", "流畅", "少量", "大量", "尽快", "及时",
+    "as soon as possible", "reasonable", "appropriate", "several",
+    "user-friendly", "fast", "good enough", "etc.", "and so on",
+]
+
+ACCEPTANCE_MARKERS = ["Given ", "When ", "While ", "The ", "- [RS-", "- [R-"]
+EVIDENCE_MARKER = "证据"
+# 正式名 + 旧名兼容（旧名见 references/naming-system.md 迁移表）
+DIMENSIONS = {"D-VISUAL", "D-DATA", "D-DOMAIN", "D-INTERACTION",
+              "D-DESIGN", "D-LOGIC", "D-UI"}
+# 按最高风险排序：D-DATA > D-DOMAIN > D-INTERACTION > D-VISUAL
+DIMENSION_ORDER = ["D-DATA", "D-DOMAIN", "D-INTERACTION", "D-VISUAL"]
+# 各维度的强制关键词：AC 正文必须出现其一
+DIMENSION_REQUIRED = {
+    "D-DATA": ["迁移", "存量", "兼容", "回滚", "回填"],
+    "D-VISUAL": ["标注", "色值", "间距", "字号", "设计稿", "走查"],
+    "D-DESIGN": ["标注", "色值", "间距", "字号", "设计稿", "走查"],
+    "D-INTERACTION": ["加载", "空", "失败", "成功", "四态", "导航", "键盘"],
+    "D-UI": ["加载", "空", "失败", "成功", "四态", "导航", "键盘"],
+    "D-DOMAIN": [],   # 领域规则无强制关键词，失败路径由边界检查覆盖
+    "D-LOGIC": [],
+}
+# 横切标签：X-NFR 必须量化，X-INTERFACE 必须有兼容性交代
+NFR_WORDS = ["性能", "耗时", "延迟", "响应时间", "冷启动", "内存", "包体积",
+             "功耗", "吞吐", "加密", "无障碍", "VoiceOver"]
+QUANTIFIED = re.compile(r"\d+(?:\.\d+)?\s*(?:ms|毫秒|s\b|秒|MB|KB|GB|%|次|个|fps)")
+INTERFACE_WORDS = ["协议变更", "接口变更", "破坏性变更", "breaking", "字段兼容",
+                   "序列化格式", "跨端契约"]
+
+
+def find_vale() -> str | None:
+    """按 VALE_BIN → PATH → 仓库内 .tools 顺序查找可执行文件。"""
+    for cand in VALE_CANDIDATES:
+        if cand and Path(cand).is_file() and os.access(cand, os.X_OK):
+            return cand
+    return None
+
+
+def run_vale(spec: Path) -> tuple[list[str], str | None]:
+    """跑 Vale 散文规则。返回 (["第 N 行：消息", ...], 跳过原因)。
+
+    任意 cwd 都可用：StylesPath 相对 .vale.ini 所在目录解析，因此配置必须走绝对路径。
+    """
+    binary = find_vale()
+    if not binary or not VALE_INI.exists():
+        return [], None          # 未安装视为"未启用"，静默，不算失败
+    try:
+        proc = subprocess.run(
+            [binary, f"--config={VALE_INI}", "--output=line", str(spec)],
+            capture_output=True, text=True, timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return [], f"Vale 调用失败（{exc}）— 已退回内置词表"
+
+    hits: list[str] = []
+    for line in proc.stdout.splitlines():
+        m = re.match(r"^(.+?):(\d+):(\d+):(.+)$", line)
+        if not m:
+            continue
+        msg = re.sub(r"^DomainSpec\.\w+:", "", m.group(4)).strip()
+        hits.append(f"第 {m.group(2)} 行{m.group(3)} 列：{msg}")
+    return hits, None
+
+
+def unit_segment(text: str, rid: str) -> str:
+    """取一条需求的正文：到下一个 ## 或 ### 为止。
+
+    只按 '### ' 切会让最后一条需求吞掉其后的所有 ## 章节（门禁清单里的
+    X-NFR/CON 说明会污染它），造成"最后一条永远报错"的假阳性。
+    """
+    m = re.search(rf"^###\s*{re.escape(rid)}(?!\d)[^\n]*\n(.*?)(?=^##\s|^###\s|\Z)",
+                  text, flags=re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def strip_code(text: str) -> str:
+    """剥掉围栏代码块、行内代码、引用块与元信息章节。
+
+    前三者是示例、命令或说明；『门禁』是自检清单（会提到标记名本身），
+    『歧义狩猎记录』会列出已被消解的模糊词本身。这几处都在"谈论"缺陷，
+    不是在"犯"缺陷；不剥离就会造成自指悖论——合规文档永远无法通过。
+    """
+    text = re.sub(r"^```[^\n]*\n.*?^```", "", text, flags=re.M | re.S)
+    text = re.sub(r"`[^`\n]*`", "", text)
+    text = re.sub(r"^>.*$", "", text, flags=re.M)
+    for title in ("门禁", "歧义狩猎"):
+        text = re.sub(rf"^##\s+{title}[^\n]*\n.*?(?=^##\s|\Z)", "", text,
+                      flags=re.M | re.S)
+    return text
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print("用法: python3 check_spec.py <spec.md>")
+        return 2
+
+    path = Path(sys.argv[1])
+    if not path.exists():
+        print(f"[ERROR] 文件不存在: {path}")
+        return 2
+
+    text = path.read_text(encoding="utf-8")
+    prose = strip_code(text)          # 词汇类检查只看散文，跳过代码块与行内代码
+    lines = text.splitlines()
+    problems: list[str] = []
+
+    # 1. 散文规则：Vale 优先（跳过代码块、带行列号），未安装时退回内置词表
+    vale_hits, vale_note = run_vale(path)
+    if vale_note:
+        print(f"[WARN] {vale_note}", file=sys.stderr)
+    if vale_hits:
+        problems.append(
+            f"散文规则命中 {len(vale_hits)} 处（Vale，已跳过代码块）: "
+            + "；".join(vale_hits))
+    else:
+        lower = prose.lower()
+        found = [t for t in VAGUE_TERMS if t.lower() in lower]
+        if found:
+            problems.append(f"发现模糊词: {', '.join(sorted(set(found)))} — "
+                            "请量化或加入歧义狩猎记录")
+
+    # 2. 需求 ID 检查（正式前缀 RS-，兼容旧 R-）
+    ids = re.findall(r"(?:RS|R)-\d{2,}", text)
+    req_ids = set(ids)
+    if not req_ids:
+        problems.append("未发现任何 RS-<数字> 需求 ID")
+    else:
+        # 验收映射表中引用的 ID 必须在正文定义
+        defined = set(re.findall(r"^### ((?:RS|R)-\d+)", text, re.M))
+        if not defined:
+            problems.append("未发现 '### RS-<数字>' 格式的需求条目标题")
+        else:
+            # 正文每个需求应有 AC（GWT 或 EARS）、维度标签、证据
+            for rid in sorted(defined):
+                segment = unit_segment(text, rid)
+                has_acceptance = any(m in segment for m in ACCEPTANCE_MARKERS)
+                if not has_acceptance:
+                    problems.append(f"{rid} 缺少验收标准（Given/When/Then 或 EARS）")
+                if EVIDENCE_MARKER not in segment:
+                    problems.append(f"{rid} 未写明验收证据")
+
+                # 维度标签检查（正式名 + 旧名兼容）
+                dims = re.findall(r"D-(?:VISUAL|DATA|DOMAIN|INTERACTION|DESIGN|LOGIC|UI)", segment)
+                if not dims:
+                    problems.append(f"{rid} 缺少变更维度标签"
+                                    "（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION）")
+                else:
+                    for d in set(dims):
+                        req = DIMENSION_REQUIRED[d]
+                        if req and not any(k in segment for k in req):
+                            problems.append(
+                                f"{rid} 标了 {d} 但缺少该维度的强制 AC 内容"
+                                f"（需出现 {'/'.join(req)} 之一）")
+
+                # 横切标签 X-NFR：质量属性必须量化
+                if "X-NFR" in segment and not QUANTIFIED.search(segment):
+                    problems.append(f"{rid} 标了 X-NFR 但无可量化阈值（数字+单位）— "
+                                    "「快/稳定/省电」不可验收")
+                # 横切标签 X-INTERFACE：契约变更必须交代兼容与回归
+                if "X-INTERFACE" in segment and not (
+                        "兼容" in segment or "REG-" in segment or "版本" in segment):
+                    problems.append(f"{rid} 标了 X-INTERFACE 但无兼容性 AC / REG 回归契约 — "
+                                    "跨端契约变更必须证明旧调用方不破")
+                # 未打标签但正文出现接口/性能信号：提示补标签（不算失败，避免误伤）
+                if "X-INTERFACE" not in segment and any(w in segment for w in INTERFACE_WORDS):
+                    if "兼容" not in segment and "REG-" not in segment:
+                        problems.append(f"{rid} 提到接口/协议变更但未标 X-INTERFACE 且无兼容性 AC")
+                if "X-NFR" not in segment and any(w in segment for w in NFR_WORDS):
+                    if not QUANTIFIED.search(segment):
+                        problems.append(f"{rid} 提到质量属性（性能/安全/无障碍等）但无量化阈值 — "
+                                        "请补数字+单位并标 X-NFR")
+
+    # 3. 非目标检查
+    if "非目标" not in text:
+        problems.append("缺少『非目标』章节 — 明确不做什么是最有效的降歧义手段")
+
+    # 4. 验收映射表检查
+    if "验收映射表" not in text:
+        problems.append("缺少『验收映射表』")
+
+    # 5. 边界场景检查
+    boundary_words = ["边界", "异常", "并发", "超时", "重复", "权限"]
+    if not any(w in text for w in boundary_words):
+        problems.append("未发现边界/异常场景描述")
+
+    # 6. 空白门禁检查
+    if "- [ ]" in text:
+        problems.append("存在未勾选的门禁项 — G1 签字前必须全部完成")
+
+    # 7. 未消解的澄清标记
+    open_marks = re.findall(r"\[NEEDS CLARIFICATION[^\]]*\]", prose)
+    if open_marks:
+        problems.append(f"存在 {len(open_marks)} 个未消解的 [NEEDS CLARIFICATION] — "
+                        "澄清回合未完成，G1 不放行")
+
+    # 8. 维度合法性（正文出现非法维度写法）
+    bad_dims = re.findall(
+        r"D-(?!VISUAL\b|DATA\b|DOMAIN\b|INTERACTION\b|DESIGN\b|LOGIC\b|UI\b)[A-Z]{3,}", prose)
+    if bad_dims:
+        problems.append(f"存在非法维度标签: {', '.join(sorted(set(bad_dims)))} — "
+                        "必须是 D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION 之一")
+
+    # 9. 设计约束登记（CON-xx）：定义与引用双向一致
+    #    旧文档无 CON 时不检查，保证兼容。
+    con_defined = set(re.findall(r"\bCON-\d{2,}\b", text))
+    if con_defined:
+        con_rows = re.findall(r"^\|\s*(CON-\d{2,})\s*\|(.+)$", text, re.M)
+        if not con_rows:
+            problems.append(
+                "正文引用了 CON-xx 但未找到约束登记表 — "
+                "约束必须登记为『| CON-01 | 约束内容 | 来源 | 可判定方式 | 被哪些 RS 引用 |』")
+        else:
+            defined_ids = {cid for cid, _ in con_rows}
+            # 引用了但没定义
+            for missing in sorted(con_defined - defined_ids):
+                problems.append(f"引用了未登记的约束 {missing} — 先补进约束登记表")
+            # 定义了但没人引用（或引用列写了不存在的 RS）
+            rs_defined = set(re.findall(r"^###\s*((?:RS|R)-\d{2,})", text, re.M))
+            for cid, row in con_rows:
+                cells = [c.strip() for c in row.strip().strip("|").split("|")]
+                refs = cells[-1] if cells else ""
+                ref_ids = set(re.findall(r"\b(?:RS|R)-\d{2,}\b", refs))
+                if not ref_ids:
+                    problems.append(
+                        f"{cid} 未被任何 RS 引用 — 约束是需求的一部分，"
+                        "没人引用说明它多余或漏了对应需求")
+                else:
+                    for rid in sorted(ref_ids - rs_defined):
+                        problems.append(
+                            f"{cid} 引用了不存在的需求 {rid} — 约束指向了未定义条目")
+
+    if not problems:
+        return 0
+
+    print(f"[SPEC CHECK FAILED] {path} — {len(problems)} 项需要修复:")
+    for i, p in enumerate(problems, 1):
+        print(f"  {i}. {p}")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

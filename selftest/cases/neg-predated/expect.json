@@ -1,0 +1,15 @@
+{
+  "why": "需求升到 @2，覆盖链接仍指 @1，旧绿不得为新版背书",
+  "checks": [
+    {
+      "script": "rollup_coverage.py",
+      "args": [
+        "traceability.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "predated"
+      ]
+    }
+  ]
+}

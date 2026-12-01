@@ -1,0 +1,16 @@
+extends: existence
+# 中文没有空格词边界，必须关闭 nonword 断词，否则『尽量快速』这类连写词永不命中
+nonword: true
+message: "冗余不定式『%s』（INCOSE R10）：直接写行为，不要叠一层『能够/可以』。"
+level: warning
+ignorecase: true
+tokens:
+  - 能够实现
+  - 能够支持
+  - 能够进行
+  - 可以支持
+  - 可以进行
+  - 有能力支持
+  - 具备.*的能力
+  - 用于实现
+  - 以便能够

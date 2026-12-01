@@ -1,0 +1,74 @@
+{
+  "why": "填好的模板必须全绿：门禁的误报会直接落到每个新用户的第一天",
+  "checks": [
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec.md"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_granularity.py",
+      "args": [
+        "spec.md",
+        "workorders.md",
+        "gwt.md"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_reality.py",
+      "args": [
+        "reality-audit.md",
+        "gwt.md"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_units.py",
+      "args": [
+        "workorders.md"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_units.py",
+      "args": [
+        "gwt.md"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_evidence.py",
+      "args": [
+        "evidence.md",
+        "spec.md"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_convergence.py",
+      "args": [
+        "convergence.md"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "rollup_coverage.py",
+      "args": [
+        "traceability.md",
+        "reality-audit.md"
+      ],
+      "exit": 0,
+      "contains": []
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+Acceptance Criteria
+CON
+DS
+EV
+GWT
+REG
+RQ
+RS
+SQLite
+SwiftPM
+XCTest
+XCUITest
+iOS
+macOS
+p95

@@ -1,0 +1,15 @@
+{
+  "why": "L1 直接写源码路径，需求被方案绑架",
+  "checks": [
+    {
+      "script": "check_granularity.py",
+      "args": [
+        "spec.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "文件路径"
+      ]
+    }
+  ]
+}

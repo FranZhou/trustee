@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.ai-workflow/
+.tools/
+.DS_Store
+.build/
+DerivedData/

@@ -1,0 +1,84 @@
+# WORK ORDERS — 会员续费延长（golden 样例）
+
+> L2 实施设计。回答"怎么拆、怎么做、互相什么依赖"，不写验收细节（属 L3）。
+
+## DS-01 — 续费延长单元
+
+- parent：RS-01
+- 关系：[解释]
+- 目标：复用既有支付校验，新增"顺延 30 天"写入方法，并对重复回调做幂等
+- 规模：90
+- 依赖：无
+- 可并行：是
+
+### 改动边界
+
+- 会改的模块：Sources/BillingCore/Subscription.swift（新增延长方法）、Sources/BillingCore/CheckoutFlow.swift（调用点）
+- 明确不能动的模块：Sources/BillingCore/LegacyAdapter.swift — 存量解码口径属 RS-02，另由 DS-02 处理
+
+### 接口契约
+
+- 数据结构：沿用 Subscription 的 expiresAt（Date）与 lastAppliedPaymentId（String?）
+- 方法签名 / API：待定
+- 模块依赖变化：无新增依赖
+
+### 状态流转
+
+未延长 → 校验支付 → 命中宽限期则写 expiresAt 与 lastAppliedPaymentId → 已延长（幂等：同 paymentId 直接返回 false）。
+
+### 异常与恢复
+
+- 失败路径：支付校验失败则不改任何字段
+- 超时 / 重试：回调重试依赖 paymentId 幂等，不阻塞
+- 回滚 / 补偿：写入为单字段更新，失败即整体不生效
+
+### 验收契约指针
+
+- 对应 GWT：AC-01a、AC-01b
+- 对应回归不变式：无（本单元不含调整项）
+
+### 现状勘察（来自 SURVEY，强制前置）
+
+- 基线快照：见 reality-audit.md（abc1234 / 12 passed）
+- 关联变更项：C-01、C-02
+- 变更分类：复用 / 新增
+
+## DS-02 — 存量到期时间兼容单元
+
+- parent：RS-02
+- 关系：[解释]
+- 目标：把秒级时间戳解码收敛到单一入口，保证旧数据读出与原值一致
+- 规模：60
+- 依赖：DS-01
+- 可并行：否
+
+### 改动边界
+
+- 会改的模块：Sources/BillingCore/LegacyAdapter.swift（解码分支）
+- 明确不能动的模块：Sources/BillingCore/CheckoutFlow.swift — 支付路径与本需求无关
+
+### 接口契约
+
+- 数据结构：LegacyExpiry 的 decode 统一走秒级解释
+- 方法签名 / API：`decodeExpiry(_:) -> Date`（internal）
+- 模块依赖变化：无
+
+### 状态流转
+
+读取旧记录 → 判断字段形态 → 秒级解释 → 返回 Date；不修改存储。
+
+### 异常与恢复
+
+- 失败路径：字段缺失返回 nil，由调用方按"无到期时间"处理
+- 超时 / 重试：纯解码，无重试
+- 回滚 / 补偿：不写数据，无补偿需求
+
+### 验收契约指针
+
+- 对应 GWT：AC-02a、REG-01
+
+### 现状勘察（来自 SURVEY，强制前置）
+
+- 基线快照：见 reality-audit.md
+- 关联变更项：C-03
+- 变更分类：调整

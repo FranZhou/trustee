@@ -1,0 +1,24 @@
+extends: existence
+# 中文没有空格词边界，必须关闭 nonword 断词，否则『尽量快速』这类连写词永不命中
+nonword: true
+message: "未决标记『%s』：这一项还没人拍板。下沉不足会让 AI 用『看起来合理』填空。"
+level: error
+ignorecase: true
+tokens:
+  - 待定
+  - 待确认
+  - 待补充
+  - 待讨论
+  - 后续补充
+  - 后续确定
+  - 再议
+  - 看情况
+  - 视情况
+  - 根据实际情况
+  - 参考现有实现
+  - 参照已有
+  - 自行决定
+  - 暂定
+  - TBD
+  - TBC
+  - FIXME

@@ -1,0 +1,15 @@
+{
+  "why": "L3 有条目但无任何设计单元指向，属范围蔓延",
+  "checks": [
+    {
+      "script": "rollup_coverage.py",
+      "args": [
+        "traceability.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "孤儿节点"
+      ]
+    }
+  ]
+}

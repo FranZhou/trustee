@@ -1,0 +1,50 @@
+extends: existence
+# 中文没有空格词边界，必须关闭 nonword 断词，否则『尽量快速』这类连写词永不命中
+nonword: true
+message: "模糊量化词『%s』：需求里不允许出现不可判定的量。改成具体数字、阈值或可观测条件。"
+level: error
+ignorecase: true
+tokens:
+  - 尽量
+  - 尽可能
+  - 适当
+  - 适度
+  - 合理
+  - 大致
+  - 大约
+  - 左右
+  - 若干个
+  - 一些
+  - 少量
+  - 大量
+  - 多个
+  - 较快
+  - 较快地
+  - 尽可能快
+  - 及时
+  - 尽快
+  - 良好
+  - 优秀
+  - 友好
+  - 流畅
+  - 顺畅
+  - 明显
+  - 显著
+  - 充分
+  - 足够
+  - 必要的
+  - 相关的
+  - 相应的
+  - 大概
+  - 若干
+  - 常见
+  - 较好
+  - 高效
+  # 英文同义词：check_spec.py 内置词表保留它们作兜底，此处同步以免 Vale 可用时漏检
+  - as soon as possible
+  - user-friendly
+  - good enough
+  - reasonable
+  - appropriate
+  - several
+  - and so on

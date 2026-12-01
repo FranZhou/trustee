@@ -1,0 +1,14 @@
+{
+  "why": "改名后忘了改某处，是长期维护最常见的事故",
+  "checks": [
+    {
+      "script": "check_release.py",
+      "args": [
+        "--root",
+        "../../.."
+      ],
+      "exit": 0,
+      "contains": []
+    }
+  ]
+}

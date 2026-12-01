@@ -1,0 +1,15 @@
+{
+  "why": "L2 留\"待定\"，L3 将写不出可测判据",
+  "checks": [
+    {
+      "script": "check_granularity.py",
+      "args": [
+        "workorders.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "未决词"
+      ]
+    }
+  ]
+}

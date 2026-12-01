@@ -1,0 +1,44 @@
+name: gates
+
+# 这个仓库最大的卖点是"门禁可信"，所以 CI 的第一个 job 验证的就是门禁自己。
+# 一个永远返回 0 的门禁比没有门禁更危险 —— 它让人更放心，实际什么都没查。
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  selftest:
+    name: 门禁回归矩阵 (py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # 只卡两端：下界证明"老机器能跑"，上界证明"新解释器没坏"。
+        # 中间版本没有额外信息量——语法兼容由下界保证。
+        # 3.9 必须钉 ubuntu-22.04：ubuntu-latest 已升到 26.04，
+        # setup-python 在该镜像上不再提供 3.9 的预编译包（实测报错：
+        # "The version '3.9' with architecture 'x64' was not found for Ubuntu 26.04"）。
+        include:
+          - os: ubuntu-22.04
+            python: "3.9"
+          - os: ubuntu-latest
+            python: "3.13"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      # 正向用例必须放行、负向用例必须拦截。误报与漏报都算失败。
+      - name: selftest (golden 放行 / neg-* 拦截)
+        run: python3 scripts/selftest.py
+
+      # 发布物齐备、name 与目录一致、description 长度、历史旧名零残留。
+      - name: release check
+        run: python3 scripts/check_release.py
+
+      # 安装脚本坏了，新用户第一步就失败，而且它内部带 rm -rf。
+      - name: install dry-run
+        run: sh install.sh --dry-run --target /tmp/trustee-dryrun

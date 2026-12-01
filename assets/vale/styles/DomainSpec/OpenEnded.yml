@@ -1,0 +1,16 @@
+extends: existence
+# 中文没有空格词边界，必须关闭 nonword 断词，否则『尽量快速』这类连写词永不命中
+nonword: true
+message: "开放结尾『%s』（INCOSE R9）：范围必须封闭。逐条列出，或写清排除项。"
+level: error
+ignorecase: true
+tokens:
+  - 等等
+  - 诸如此类
+  - 之类的
+  - 及其他
+  - 以及其他
+  - 包括但不限于
+  - 不限于
+  - 类似功能
+  - 其他相关
