@@ -125,10 +125,23 @@ def actual_visibility(near: str) -> str:
 
 
 def parse_test_log(log_path: Path) -> int | None:
+    """返回日志里的 case 数。优先逐 case 解析（平台无关），再退汇总行。
+
+    逐 case 优先的理由：汇总行（"128 passed"）只能证明总数，且格式各平台不同；
+    逐 case 日志与 replay_gate 用同一套解析器，口径才一致——两处各写一套，
+    会出现"基线核对说 128、闸门说 0"的自相矛盾。
+    """
     try:
         text = log_path.read_text(encoding="utf-8", errors="ignore")
     except OSError:
         return None
+    try:
+        from replay_gate import detect_cases
+        cases, _ = detect_cases(text, "auto", None)
+        if cases:
+            return len(cases)
+    except Exception:
+        pass
     m = re.search(r"Executed\s+(\d+)\s+tests?", text)
     if m:
         return int(m.group(1))

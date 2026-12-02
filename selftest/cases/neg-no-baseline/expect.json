@@ -1,0 +1,11 @@
+{
+  "why": "基线只写汇总数字、不产出逐 case 日志 —— VERIFY 阶段 replay_gate 无米下锅，回归裁决静默失效",
+  "checks": [
+    {
+      "script": "check_reality.py",
+      "args": ["reality-audit.md"],
+      "exit": 1,
+      "contains": ["基线日志"]
+    }
+  ]
+}

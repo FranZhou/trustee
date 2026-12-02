@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 1.1.0
+version: 1.2.0
 description: 把整件事托付给 AI 的前提，是它能交账。本 skill 规定 AI 交付一个非平凡功能的完整契约：五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层交出前须答完该层 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、版本失效与层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置到 .ai-workflow/state.json，门禁 pass 才准推进，同层三次失败强制升级。对比 SDD（Spec Kit/Kiro）补上从"人能做决策"到"AI 能独立执行并交账"的最后一公里。一句话启动：给一份需求文档 + 范围/验收/禁区，AI 自动填条件表、逐层跑门禁、只在意图冲突/业务取舍/连败三次/越红线时回来问。适用于 AI 生成非平凡功能代码、需求漂移、自证式验证、幻觉复用、返工反复的场景。
 agent_created: true
 ---
@@ -31,7 +31,7 @@ agent_created: true
 
 **但"让 AI 自己 loop 到自己满意"有致命陷阱：共谋式收敛。** 写理解、写规格、写代码、验代码若共享同一上下文，整个链条会自洽地错下去，所有绿灯都不可信。因此 loop 必须引入三个外部锚点——只读的 L0 原文、互不可见的三视角独立理解、可执行的失败测试；并用对抗式三视角审查、金丝雀缺陷注入、信息增量门槛防止假收敛。AI 发现问题后自动回写 L1/L2（**L0 永远只读**）再继续 loop，直到代码与理解双重收敛。这是全套设计的难点，详见 `references/understanding-fidelity.md`。
 
-**最后一环是 Harness 纪律：凭什么相信门禁的结论。** 本 skill 在真实 Swift 项目上做过端到端实证，暴露出方法论推演看不见的洞：原来的门禁只验文档格式，一份"复用不存在的文件、调用方 1 处（实际 3）、基线 128 passed（实际 3）、声称 internal（实际 public）"的造假文档竟然全部放行。于是增加三道硬约束——`verify_evidence.py` 把文档声称的事实回译到真实代码库逐条核对；`replay_gate.py` 把提案权与批准权分离（AI 可改，闸门裁决，实证中抓住"修好一个弄坏一个"）；`toolchain-probe.py` 实测本机能力而非臆测（实证中连 AI 自己都把"模拟器不可用"判错了，实际有 11 台）。核心信条：**Agent = Model + Harness，可靠性靠 harness 不靠等模型变强**。详见 `references/harness-discipline.md`。
+**最后一环是 Harness 纪律：凭什么相信门禁的结论。** 本 skill 在真实工程上做过端到端实证（实证载体是一个 iOS/Swift 项目——载体平台不影响方法论，平台相关部分已全部收敛进适配包），暴露出方法论推演看不见的洞：原来的门禁只验文档格式，一份"复用不存在的文件、调用方 1 处（实际 3）、基线 128 passed（实际 3）、声称 internal（实际 public）"的造假文档竟然全部放行。于是增加三道硬约束——`verify_evidence.py` 把文档声称的事实回译到真实代码库逐条核对；`replay_gate.py` 把提案权与批准权分离（AI 可改，闸门裁决，实证中抓住"修好一个弄坏一个"）；`toolchain-probe.py` 实测本机能力而非臆测（实证中连 AI 自己都把"模拟器不可用"判错了，实际有 11 台）。核心信条：**Agent = Model + Harness，可靠性靠 harness 不靠等模型变强**。详见 `references/harness-discipline.md`。
 
 ## 何时使用
 
@@ -108,12 +108,12 @@ IMPLEMENT 产代码
 
 | 状态 | 工件层级 | 产出物 | 自检（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
-| CHARTER | 横切 | AGENTS.md / CLAUDE.md + 工具能力矩阵 | `toolchain-probe.py` 实测能力（build/test/模拟器/搜索工具）；契约只含无法从代码推断的事实 | 无 |
+| CHARTER | 横切 | AGENTS.md / CLAUDE.md + **命令契约（五槽位）** | `detect_platform.py` 定平台 → `toolchain-probe.py` 输出 build / test / **test-log** / lint / coverage 的可执行命令；契约只含无法从代码推断的事实 | 无 |
 | SPEC | L1 需求规格 + L0 链接 | spec.md（**用户故事 + EARS 验收标准，≤2000 字**）+ traceability（L0 清单、L0→L1 链接）+ convergence（三视角比对）+ **H1 意图确认卡** | `check_spec.py`（模糊词/维度标签/无残留 [NEEDS CLARIFICATION]）+ 三视角交叉比对 + 澄清回合已消解 + L0 覆盖缺口=0 | 分叉无法消解、意图冲突、业务取舍（Open Questions 选择题） |
-| **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引）**并与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式）+ **`verify_evidence.py reality-audit.md <项目根> --test-log <基线日志>`**（回译核对事实：文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
+| **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + **逐 case 基线日志** + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引）**并与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式 + **基线日志存在且 case 数属实**）+ **`verify_evidence.py reality-audit.md <项目根> --test-log <基线日志>`**（回译核对事实：文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 实施设计 + L3 验收契约 | workorders.md（结构/组织，**引用 C-xx**）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接、关系标记）+ **H2 方案决策卡** | `check_units.py` 各查一遍 + L1/L2 覆盖缺口=0 + 依赖无环（含横向引用校验）+ 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
 | IMPLEMENT | L4 代码 | 代码 + 测试 + 证据片段 + `diff-audit.md`（① 自主 diff） | 失败测试先行、build/test 全绿、diff 在范围内 | 连败 3 次 |
-| VERIFY | L4 证据 | evidence.md + review.md（② 三路审查）+ 完成度报告 + convergence + **H3 收敛报告卡** | ③ `check_evidence.py` + `rollup_coverage.py traceability.md reality-audit.md`（需求+现状闭合）+ `check_convergence.py` + 金丝雀 + **`replay_gate.py <基线测试日志> <当前测试日志>`**（批准权：受保护行为零回归） | 连败 3 次、金丝雀召回持续低、连续空转、越红线 |
+| VERIFY | L4 证据 | evidence.md + review.md（② 三路审查）+ 完成度报告 + convergence + **H3 收敛报告卡** | ③ `check_evidence.py` + `rollup_coverage.py traceability.md reality-audit.md`（需求+现状闭合）+ `check_convergence.py` + 金丝雀 + **`replay_gate.py <基线测试日志> <当前测试日志>`**（批准权：受保护行为零回归，八种格式自动识别） | 连败 3 次、金丝雀召回持续低、连续空转、越红线 |
 
 L1 是"需求的初解释 + 设计约束"，**不写方案**——方案属于 L2；**L2 实施设计回答怎么拆、怎么做**（模块/接口/状态机/依赖），**L3 验收契约回答怎么证明做对了**（可观测行为 + 失败样例）。GWT 不是拆解文档——它表达不了模块划分、接口签名、工作依赖，硬塞进去只会两头不讨好。跳过 L2/L3 直接实现必然遗漏。
 
@@ -223,13 +223,18 @@ python3 scripts/selftest.py        # 15+ 条用例，正向必须放行、负向
 
 ## 平台适配层（方法论多端复用）
 
-五层模型、三重闭合、收敛判据是**平台无关**的；构建命令、测试框架、隐性耦合、AI 能力边界是**平台相关**的，全部收敛进适配包：
+五层模型、三重闭合、收敛判据是**平台无关**的；构建命令、测试框架、隐性耦合、AI 能力边界是**平台相关**的，全部收敛进适配包。
 
-1. **CHARTER 阶段**先跑 `python3 scripts/detect_platform.py <项目根>`，确定性识别平台（xcodeproj/Package.swift→iOS，build.gradle→Android，package.json→Web…）。
-2. 加载对应适配包（当前已实现 `references/adapters/ios.md`），把实测命令、证据强度映射、隐性耦合清单、AI 能力边界写进项目契约。
-3. 新增平台 = 按适配包八项契约字段实现新包 + 在 detect_platform 注册 + 实测全部命令。步骤见 `references/platform-adapter.md`。
+**验收命令由探测得出，不由人告知。** 测试命令躺在 `Package.swift` / `pyproject.toml` / `package.json` / `go.mod` 里，是代码库事实，不是人的意图——所以它不在"必答四项"里，也不该在 VERIFY 阶段回过头问人。取值顺序固定：`AGENTS.md` → 适配包 → 探针实测 → 都没有才升级，且问完必须写回契约。规范见 `references/command-contract.md`。
+
+1. **CHARTER 阶段**跑 `python3 scripts/detect_platform.py <项目根>`，确定性识别平台，并**只报告真实存在的适配包**——检测到却没实现时明确失败，不给一个打开就是 404 的路径。
+2. `python3 scripts/toolchain-probe.py --root <项目根>` 输出**五个槽位的可执行命令**（build / test / test-log / lint / coverage），DEGRADED 项带上必需参数，直接粘进项目契约。`test-log` 不可缺省：它是批准权闸门唯一的输入。
+3. 加载对应适配包（已实现 **ios / android / web-js / python / go / rust** 六个），把实测命令、证据强度映射、隐性耦合清单、AI 能力边界写进项目契约。
+4. 新增平台 = 按适配包八项契约字段实现新包 + 在两处脚本注册信号与探测组 + 给 `replay_gate.py` 补解析器 + **加自检用例**。步骤见 `references/platform-adapter.md`。
 
 判断口诀：**换一个平台这句话还成立吗？成立→方法论；不成立→适配包。**
+
+`replay_gate.py` 的格式支持是这条链路的硬约束：它认 `xctest` / `swift-testing` / `pytest` / `go` / `cargo` / `junit` / `jest` / `tap` 八种，认不出时用 `--format` 指定或 `--pattern` 给自定义正则。**认不出就明确报错，绝不静默放行**——放行等于把 55% 回归放进来；反过来，只认一种格式则会把其他平台永久否决，闸门退化成路障。
 
 ## 变更维度：先分类，再验收
 
@@ -255,7 +260,8 @@ python3 scripts/selftest.py        # 15+ 条用例，正向必须放行、负向
 - `layer-model.md`：为什么 GWT 不能当拆解/设计文档，五层模型（L0 干系人需求→L1 需求规格→L2 实施设计→L3 验收契约→L4 实现证据）的职责划分、ID 体系、变更频率差异。
 - `codebase-reality.md`：**同样先读**。第二只读锚（代码现状）、SURVEY 五步法、变更三分法、六层影响半径、REG 回归不变式、三重完成判据。想知道"AI 凭什么说完成了"时读。
 - `change-dimensions.md`：**SPEC 必读**。四变更维度（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION）的分类信号、分维度 AC 模板、组合拆条规则、与 SURVEY 的交叉印证。
-- `platform-adapter.md` + `adapters/`：**平台适配层**。适配包契约、新增平台步骤；`adapters/ios.md` 是当前唯一适配包（实测命令/证据映射/隐性耦合/AI 边界）。
+- `platform-adapter.md` + `adapters/`：**平台适配层**。适配包八项契约、新增平台步骤。已实现六个包：`ios.md` / `android.md` / `web-js.md` / `python.md` / `go.md` / `rust.md`（iOS 为本机实测，其余四包标注"首次使用须用探针校准"——**未实测的命令必须自曝，不能伪装成实测过**）。
+- `command-contract.md`：**验收命令的唯一来源规范**。五个槽位定义、取值顺序（AGENTS.md → 适配包 → 探针 → 升级）、为什么测试命令不该问人、`test-log` 为何不可缺省。**VERIFY 不知道该跑什么时读。**
 - `methodology-map.md`：**长期维护必读**。每层对标的业内方法论（SDD/EARS/BDD/C4/ADR/测试金字塔/变异测试）与演进方向、采纳原则。
 - `document-architecture.md`：人轨/机轨双轨分工、每层是上层的解释与补充（解释/补充/新增标记）、新增必须回写、三张人轨卡片何时生成。
 - `execution-flows.md`：**操作手册**。五流程（自主 diff / AI review / 验证 / 回写 / 重新 loop）的输入、输出、门禁、失败路径与人轨刷新时机。不知道"现在该做什么"时查这里。
@@ -286,8 +292,8 @@ python3 scripts/selftest.py        # 15+ 条用例，正向必须放行、负向
 **scripts/**（确定性检查，交给脚本而非 LLM）
 - `kickoff.py intake.md [--feature 名] [--root .] [--force] [--dry-run]`：**一句话启动**——解析条件表，判定必答项是否齐备；缺项时 exit 1 且**不生成任何文件**，只输出"要问什么 + 其余项的默认值"；齐备时生成 `charter.md` + `.ai-workflow/state.json` + `kickoff-report.md`（给人看：我读到了什么 / 将自动做什么 / 何时打断你）。必答项恰好等于代码库读不出来的四件事，其余靠 SURVEY 勘察，所以人只需答四题。
 - `loopctl.py init|next|status|gate|enter|rework|answer`：**loop 状态机**——状态外置到 `.ai-workflow/state.json`，门禁 pass 才允许推进，同层三次失败自动 BLOCKED，新会话跑 `next` 即可续跑。这是"持续 loop"的操作入口。
-- `detect_platform.py <项目根>`：**平台识别**——CHARTER 阶段确定性入口，输出平台与应加载的适配包，绝不靠 AI 猜。
-- `toolchain-probe.py [--json]`：**CHARTER 探针**——实测本机 build/test/模拟器/搜索工具能力，输出能力矩阵；绝不臆测（实证中 AI 把模拟器不可用判错了）。
+- `detect_platform.py <项目根>`：**平台识别**——CHARTER 阶段确定性入口，输出平台与应加载的适配包，绝不靠 AI 猜；**只报告真实存在的适配包**，检测到但未实现时明确失败并给新增指引。
+- `toolchain-probe.py [--root .] [--json]`：**命令契约探针**——按平台输出 build / test / **test-log** / lint / coverage 五个槽位的可执行命令，状态分 AVAILABLE / DEGRADED / UNAVAILABLE，DEGRADED 必须带上附加参数。输出直接粘进 AGENTS.md，VERIFY 阶段从这里取命令，**不再回头问人**。
 - `check_spec.py spec.md`：检查 L1 规格可验证性——散文规则（模糊词/逃生条款/开放结尾/未决标记/术语替换，**装了 Vale 就交给 Vale：带行列号且自动跳过代码块**，没装则退回内置词表）、验收结构（GWT/EARS）、**每条 RS 的维度标签与该维度强制 AC**、边界覆盖、需求 ID 映射、**残留 [NEEDS CLARIFICATION] 拦截**、**`CON-xx` 约束双向一致**（被引用 ↔ 已登记 ↔ 引用的 RS 存在）。
 - `check_reality.py reality-audit.md [gwt.md]`：**SURVEY 格式门禁**——基线可复现、现状侧有文件:行号、勘察证据含命令、ADD 有搜索记录、MODIFY 有六层影响半径与 REG，并与 gwt.md 交叉校验 REG 强度（self 不算）。只验格式，须配合 verify_evidence.py。
 - `verify_evidence.py reality-audit.md <项目根> [--test-log <测试日志>] [--mutation-report <mutation.json>]`：**SURVEY 事实门禁**——把文档声称的事实回译到真实代码库核对：文件是否存在、行号是否有效、搜索命中数是否属实、可见性声明（internal/public）是否自洽、基线数字是否等于真实测试日志。实证中抓出全部 5 项造假（幻觉文件/命中数/可见性/基线数字），诚实文档静默放行。**这是防"格式完美但事实造假"的关键**。传 `--mutation-report`（Muter 输出）时追加第五项：涉及文件存在存活变异体 → 说明测试对实现变更不敏感（改实现测试仍绿），该文件的"无回归"结论不可信，auto 证据须降级 review。
@@ -296,7 +302,7 @@ python3 scripts/selftest.py        # 15+ 条用例，正向必须放行、负向
 - `check_evidence.py evidence.md spec.md`：检查 L4 证据包完整性——每条验收是否有证据、失败样例、测试日志引用。
 - `rollup_coverage.py traceability.md [reality-audit.md]`：**三重闭合反推**——从 L4 证据经 L3 验收契约、L2 实施设计逐层推到 L1/L0，输出覆盖缺口、孤儿节点（反向追溯）与兑现缺口；传 reality-audit 时追加现状闭合度与回归缺口清单。分母用上层总数，AI 自报权重为 0；兼容旧四层格式。**同时做版本失效与矩阵缺陷判定**：`predated`（需求升到 `@2` 但链接仍指 `@1`）不计覆盖、`outdated`（证据针对旧版验收）不计分、`duplicate`（同 ID 同版本重复定义）、`unwanted`（表内 parent 与链接表不一致，挂错上层）、`transitive defect`（上游需求未 reviewed，下游证据不算完成）。这五项堵的是"改过之后还绿"——追溯矩阵最容易骗人的失效模式。
 - `check_convergence.py convergence.md`：**收敛判定**——检查未消解分叉、金丝雀召回率、A/B/C 三类审查、回写四要素、连续空转。防"收敛到自洽"。
-- `replay_gate.py <基线测试日志> <当前测试日志> [--protected a,b,c]`：**批准权闸门**——逐 test case 对比回写前后，基线 PASS 变 FAIL/消失即否决（防"修好一个弄坏一个"）。实证中故意破坏 `saveRenewalDate` 后准确否决，恢复后放行；`--protected` 可限定受保护子集。
+- `replay_gate.py <基线测试日志> <当前测试日志> [--protected a,b,c] [--format X] [--pattern <regex>]`：**批准权闸门**——逐 test case 对比回写前后，基线 PASS 变 FAIL/消失即否决（防"修好一个弄坏一个"）。**平台无关**：内置 xctest / swift-testing / pytest / go / cargo / junit / jest / tap 八种解析器；认不出格式时明确报错（exit 2）而非静默放行；基线 PASS 但当前被 skip 也算否决（跳过等于不再验证）。实证中故意破坏 `saveRenewalDate` 后准确否决，恢复后放行；`--protected` 可限定受保护子集。
 - `selftest.py [--case NAME] [--list]`：**门禁的回归矩阵**——按 `selftest/cases/*/expect.json` 跑正向（golden 必须放行）与负向（六类缺陷必须拦截）用例，输出 `N checks, M unexpected`。**永远放行的门禁比没有门禁更危险**，改任何脚本或模板后必须先跑它。
 - `check_release.py [--root .]`：**发布自检**——README/LICENSE/CHANGELOG 齐备、README 三节齐全、`name`/`install.sh` 的 `SKILL_NAME`/README 首行三处名字一致、description ≤ 500 字符。改名时最容易漏的就是这三处，互不一致会让装上的技能对上一个不存在的名字。
 

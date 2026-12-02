@@ -7,6 +7,7 @@
 
 - 分支 / commit：abc1234
 - 全量测试命令：swift test --disable-sandbox --filter BillingCoreTests
+- 基线日志：baseline_tests.txt（12 个 case）
 - 基线结果：12 passed, 0 failed
 - 基线构建：PASS
 - 勘察时间：2026-12-02

@@ -1,0 +1,11 @@
+{
+  "why": "文档声称 12 个 case，实际日志只有 3 个 —— 基线数字造假与'基线缺失'一样致命",
+  "checks": [
+    {
+      "script": "check_reality.py",
+      "args": ["reality-audit.md"],
+      "exit": 1,
+      "contains": ["case 数与声称不符"]
+    }
+  ]
+}

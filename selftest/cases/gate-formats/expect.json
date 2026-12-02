@@ -1,0 +1,35 @@
+{
+  "why": "批准权闸门必须跨测试框架工作：只认 XCTest 时，非 Apple 项目会被永久否决（闸门退化成路障），且认不出格式时绝不能静默放行",
+  "checks": [
+    {
+      "script": "replay_gate.py",
+      "args": ["pytest_base.txt", "pytest_cur.txt"],
+      "exit": 1,
+      "contains": ["否决", "test_sub"]
+    },
+    {
+      "script": "replay_gate.py",
+      "args": ["pytest_base.txt", "pytest_base.txt"],
+      "exit": 0,
+      "contains": ["通过"]
+    },
+    {
+      "script": "replay_gate.py",
+      "args": ["go_base.txt", "go_cur.txt"],
+      "exit": 1,
+      "contains": ["否决", "TestSub"]
+    },
+    {
+      "script": "replay_gate.py",
+      "args": ["custom_base.txt", "custom_cur.txt", "--pattern", "case=(?P<name>\\w+) result=(?P<status>\\w+)"],
+      "exit": 1,
+      "contains": ["否决", "beta"]
+    },
+    {
+      "script": "replay_gate.py",
+      "args": ["pytest_base.txt", "junk.txt"],
+      "exit": 2,
+      "contains": ["未解析到任何 test case"]
+    }
+  ]
+}
