@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-20%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-iOS%20%C2%B7%20agnostic-lightgrey)
+![selftest](https://img.shields.io/badge/gates-24%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-iOS%20%C2%B7%20agnostic-lightgrey)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -74,7 +74,30 @@ cd trustee
 
 覆盖已有安装要加 `--force`，且目标必须含 `SKILL.md`——否则脚本拒绝执行。**带 `rm -rf` 的脚本不该有"猜一下也行"的余地。**
 
-## 快速开始
+## 一句话启动
+
+装好之后，你只需要说这一句：
+
+> 把 `docs/requirements/renewal.md` 按 trustee 跑完，只动 Billing 模块，验收看 `swift test --filter RenewalTests`，别碰发票流程。
+
+四个成分：**原文路径 + 范围 + 验收口径 + 禁区**。AI 读完原文会把 `assets/intake.template.md` 填到能跑的程度（这张表是给它填的，不是给你填的），然后：
+
+```bash
+python3 scripts/kickoff.py intake.md
+```
+
+- **缺必答项** → exit 1，**一个文件都不写**，只回你"缺什么、为什么必答、其余项默认是什么"
+- **齐备** → 生成 `charter.md` + `.ai-workflow/state.json` + `kickoff-report.md`
+
+`kickoff-report.md` 第一节是「我读到了什么」，扫十秒就能看出理解有没有错；第三节写明它会在什么时候打断你——只有四类：意图冲突、业务取舍、连败 3 次、越授权红线。
+
+必答项只有四个，恰好是代码库里读不出来的：**需求原文、目标、不做清单、验收口径**。范围、约束、已知现状、授权红线都有保守默认值，由 SURVEY 勘察补。所以人答四题，AI 干剩下的——**一句话能成立不是门禁调松了，是人该答的题被压到四道**。
+
+协议全文、断点续跑、三种跑不动的情况：`references/one-shot.md`。
+
+## 手动启动
+
+不想用一句话入口时，也可以直接接管状态机：
 
 ```bash
 # 1. 在项目里初始化 loop 状态
@@ -95,6 +118,9 @@ python3 .trustee/scripts/loopctl.py enter SURVEY
 
 ```
 .ai-workflow/state.json     # 流程状态（只经 loopctl 改）
+intake.md                   # 一句话启动的条件表（AI 填）
+charter.md                  # CHARTER：目标/不做清单/授权红线/约束登记
+kickoff-report.md           # 给人看：读到了什么、何时打断你
 spec.md                     # L1
 reality-audit.md            # SURVEY
 workorders.md / gwt.md      # L2 / L3
@@ -134,13 +160,14 @@ python3 scripts/check_release.py
 SKILL.md                  # 技能入口（何时用、原则、状态机、脚本索引）
 install.sh                # 安装程序（探测解释器 / 自检后原子替换）
 references/               # 方法论正文，按需加载
+  one-shot.md             # 一句话启动协议（先读这篇）
   naming-system.md        # 术语与职责的唯一权威
   granularity-ladder.md   # 为什么分层、沉到多细、28 项必答
   loop-controller.md      # 状态外置与断点续跑
   harness-discipline.md   # 凭什么相信门禁的结论
   ...
-assets/                   # 可复制模板 + Vale 中文规则集
-scripts/                  # 12 个门禁脚本 + selftest + release（纯标准库）
+assets/                   # 可复制模板（含 intake）+ Vale 中文规则集
+scripts/                  # 15 个脚本：门禁 + 状态机 + 启动器 + 自检（纯标准库）
 selftest/                 # 门禁自身的回归矩阵
 ```
 

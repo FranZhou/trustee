@@ -9,7 +9,7 @@
 
 检查:
   1. 发布物齐备：README.md / LICENSE / CHANGELOG.md
-  2. README 含 安装 / 快速开始 / 验证 三节
+  2. README 含 安装 / 上手（一句话启动 或 快速开始）/ 验证 三节
   3. SKILL.md frontmatter：name 与目录名一致；description ≤ 500 字符
   4. 名字跨文件一致：SKILL.md / install.sh / README 标题三处不得互不相同
 
@@ -24,7 +24,10 @@ from pathlib import Path
 
 SKILL_NAME = "trustee"
 DESC_LIMIT = 500
-README_SECTIONS = ["安装", "快速开始", "验证"]
+# 三节的实质是"能装上 / 能上手 / 能验证"。上手那节的名字会随版本改（快速开始 → 一句话启动），
+# 所以只要求二者之一存在——把检查绑在营销标题上，改一次文案就得改一次门禁。
+README_SECTIONS = ["安装", "验证"]
+README_ENTRY = ["一句话启动", "快速开始"]
 def frontmatter(text: str) -> dict[str, str]:
     m = re.match(r"^---\n(.*?)\n---", text, re.S)
     if not m:
@@ -56,6 +59,9 @@ def main() -> int:
         for sec in README_SECTIONS:
             if sec not in text:
                 problems.append(f"README 缺少『{sec}』一节 — 访问者 5 分钟内无法判断怎么用")
+        if not any(x in text for x in README_ENTRY):
+            problems.append("README 缺少上手一节（『" + "』或『".join(README_ENTRY) +
+                            "』）— 访问者不知道第一条命令该敲什么")
 
     # 3. frontmatter
     skill = root / "SKILL.md"

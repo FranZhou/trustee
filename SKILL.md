@@ -1,7 +1,7 @@
 ---
 name: trustee
-version: 1.0.0
-description: 把整件事托付给 AI 的前提，是它能交账。本 skill 规定 AI 交付一个非平凡功能的完整契约：五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层交出前须答完该层 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、版本失效与层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置到 .ai-workflow/state.json，门禁 pass 才准推进，同层三次失败强制升级。对比 SDD（Spec Kit/Kiro）补上从"人能做决策"到"AI 能独立执行并交账"的最后一公里。适用于 AI 生成非平凡功能代码、需求漂移、自证式验证、幻觉复用、返工反复的场景。
+version: 1.1.0
+description: 把整件事托付给 AI 的前提，是它能交账。本 skill 规定 AI 交付一个非平凡功能的完整契约：五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层交出前须答完该层 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、版本失效与层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置到 .ai-workflow/state.json，门禁 pass 才准推进，同层三次失败强制升级。对比 SDD（Spec Kit/Kiro）补上从"人能做决策"到"AI 能独立执行并交账"的最后一公里。一句话启动：给一份需求文档 + 范围/验收/禁区，AI 自动填条件表、逐层跑门禁、只在意图冲突/业务取舍/连败三次/越红线时回来问。适用于 AI 生成非平凡功能代码、需求漂移、自证式验证、幻觉复用、返工反复的场景。
 agent_created: true
 ---
 
@@ -40,6 +40,25 @@ agent_created: true
 - 需要把一次性的纠正沉淀为长期项目资产（规则、规格、测试用例）
 
 不适用：改文案、调颜色、一次性原型等无需验收的琐碎改动——直接用 AI 做，不要走本流水线。
+
+## 一句话启动（推荐入口）
+
+人不需要读本 skill 的任何一篇文档。只需要说一句话：
+
+```
+把 docs/requirements/renewal.md 按 trustee 跑完，只动 Billing 模块，
+验收看 swift test --filter RenewalTests，别碰发票流程。
+```
+
+四个成分：**原文路径** + **范围** + **验收口径** + **禁区**。缺哪个就问哪个，不自己编。
+
+AI 收到后固定七步：填 `intake.md`（**这张表由 AI 填，不由人填**）→ 跑 `kickoff.py` 判定 → 齐备则生成 `charter.md` + `.ai-workflow/state.json` + `kickoff-report.md` → 把报告的"我读到了什么"念一遍给人十秒确认 → 按 `loopctl.py next` 逐层推进 → 门禁 fail 就归桶自修（3 次升级）→ 给收敛报告。
+
+**必答项只有四个**，恰好等于代码库里读不出来的东西：需求原文、目标、不做清单、验收口径。其余四项（范围边界 / 约束 / 已知现状 / 授权红线）都有保守默认值，因为都能由 SURVEY 勘察推出来。这就是"一句话"能成立的原因——**不是把门禁调松，而是把人该答的题压缩到代码说不出来的那四件**。
+
+`kickoff.py` 缺项时 **exit 1 且一个文件都不写**。启动时把该问的问完，因为中途打断的代价是启动时的十倍。
+
+人在整条流程里只会被问四类：意图冲突、业务取舍、连败 3 次、越授权红线。**没有第五类**——"我想跟你确认一下"不是升级理由，归不进这四类的，本来就是 AI 该自己定的。完整协议、断点续跑、以及三种"跑不动"的情况见 `references/one-shot.md`。
 
 ## 不可动摇的原则
 
@@ -228,6 +247,7 @@ python3 scripts/selftest.py        # 15+ 条用例，正向必须放行、负向
 ## bundled resources 使用方式
 
 **references/**（按需加载，不要一次全读）
+- `one-shot.md`：**入口协议**。一句话的四个成分、AI 的固定七步、必答项为什么只有四个、人被问的四类边界、换会话怎么用 `status` 接上、三种跑不动的情况（需求没想清/无可执行基线/跨团队契约变更）。第一次用本 skill 时读这一篇就够。
 - `naming-system.md`：**术语与职责的唯一权威**。五层正式名/英文对标/ID 前缀、每层 owns/does-not-own、层间交接契约、四维命名与边界裁决、横切标签、旧名迁移表。任何命名冲突以本文件为准。
 - `granularity-ladder.md`：**为什么必须逐层下沉、下沉到多细**。SDD 的 spec/plan 粒度上限（服务人的决策，不服务机器执行）、四类不确定性各 7 项必答清单（28 项＝AI 会自己发明的东西的全集）、下沉不足与过度下沉的判别话术、五级能力（读懂/执行/验收/完善/loop）的层归属、DoR 就绪判据、合法跳层条件。**觉得"这层写完了但其实还没法执行"时读。**
 - `tooling-map.md`：**成熟工具采纳地图**。规则内容与判定机制用现成的（Vale / INCOSE GfWR 42 条 / OpenFastTrace / Muter），工件结构与层间契约为 AI 场景特有、必须自建；逐阶段采纳级别（采纳/包裹/借鉴/不采纳）、四个重点工具的详细评估与限制（含 Vale 对中文分词的真实边界）、OFT 比我们强在哪（`predated`/`outdated` 版本失效检测）、以及明确"什么时候不要用现成的"。**决定某项检查该自建还是接现成工具时读。**
@@ -253,6 +273,7 @@ python3 scripts/selftest.py        # 15+ 条用例，正向必须放行、负向
 - `metrics.md`：五维评分与返工分桶统计，用于证明流程确实改善。需要评估效果时读。
 
 **assets/**（模板，复制后填写；填好的完整样例见 `selftest/cases/golden/`，可直接复制改造）
+- `intake.template.md`：**条件表**（一句话启动的唯一输入）。八字段，四个必答（原文/目标/不做清单/验收口径）。**这张表默认由 AI 填**，人只在必答项填不出来时补——人看到的是"三个问题"而不是"一张空表"。
 - `requirements-checklist.template.md`：**需求的单元测试**（对标 Spec Kit checklist）。30 条问句，按意图/可判定性/一致性/覆盖/CON/维度专项分组；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"，由 `check_granularity.py` 拦截。
 - `vale/`：**Vale 配置与中文规则集**（`.vale.ini` + `styles/DomainSpec/`）。把 INCOSE R7（模糊词）/R8（逃生条款）/R9（开放结尾）/R10（冗余不定式）做成声明式规则，语法感知（跳过代码块），可接 CI 与 pre-commit。用法：`vale --config assets/vale/.vale.ini spec.md`。
 - `AGENTS.template.md`：项目常驻契约模板（含 iOS/Swift 专项段落）
@@ -263,6 +284,7 @@ python3 scripts/selftest.py        # 15+ 条用例，正向必须放行、负向
 - `spec.template.md`（L1，**用户故事 + EARS AC + 维度标签 + Open Questions**）、`workorder.template.md` + `gwt.template.md`（L2/L3，GWT 带维度标签）、`evidence.template.md` + `review.template.md`（L4）
 
 **scripts/**（确定性检查，交给脚本而非 LLM）
+- `kickoff.py intake.md [--feature 名] [--root .] [--force] [--dry-run]`：**一句话启动**——解析条件表，判定必答项是否齐备；缺项时 exit 1 且**不生成任何文件**，只输出"要问什么 + 其余项的默认值"；齐备时生成 `charter.md` + `.ai-workflow/state.json` + `kickoff-report.md`（给人看：我读到了什么 / 将自动做什么 / 何时打断你）。必答项恰好等于代码库读不出来的四件事，其余靠 SURVEY 勘察，所以人只需答四题。
 - `loopctl.py init|next|status|gate|enter|rework|answer`：**loop 状态机**——状态外置到 `.ai-workflow/state.json`，门禁 pass 才允许推进，同层三次失败自动 BLOCKED，新会话跑 `next` 即可续跑。这是"持续 loop"的操作入口。
 - `detect_platform.py <项目根>`：**平台识别**——CHARTER 阶段确定性入口，输出平台与应加载的适配包，绝不靠 AI 猜。
 - `toolchain-probe.py [--json]`：**CHARTER 探针**——实测本机 build/test/模拟器/搜索工具能力，输出能力矩阵；绝不臆测（实证中 AI 把模拟器不可用判错了）。
@@ -276,6 +298,6 @@ python3 scripts/selftest.py        # 15+ 条用例，正向必须放行、负向
 - `check_convergence.py convergence.md`：**收敛判定**——检查未消解分叉、金丝雀召回率、A/B/C 三类审查、回写四要素、连续空转。防"收敛到自洽"。
 - `replay_gate.py <基线测试日志> <当前测试日志> [--protected a,b,c]`：**批准权闸门**——逐 test case 对比回写前后，基线 PASS 变 FAIL/消失即否决（防"修好一个弄坏一个"）。实证中故意破坏 `saveRenewalDate` 后准确否决，恢复后放行；`--protected` 可限定受保护子集。
 - `selftest.py [--case NAME] [--list]`：**门禁的回归矩阵**——按 `selftest/cases/*/expect.json` 跑正向（golden 必须放行）与负向（六类缺陷必须拦截）用例，输出 `N checks, M unexpected`。**永远放行的门禁比没有门禁更危险**，改任何脚本或模板后必须先跑它。
-- `check_release.py [--root .]`：**发布自检**——README/LICENSE/CHANGELOG 齐备、README 三节齐全、`name` 与目录一致、description ≤ 500 字符、旧名与旧状态名零残留（只允许留在 CHANGELOG）。
+- `check_release.py [--root .]`：**发布自检**——README/LICENSE/CHANGELOG 齐备、README 三节齐全、`name`/`install.sh` 的 `SKILL_NAME`/README 首行三处名字一致、description ≤ 500 字符。改名时最容易漏的就是这三处，互不一致会让装上的技能对上一个不存在的名字。
 
 用法：每层自检时跑对应脚本（CHARTER→`toolchain-probe.py`，L1→`check_spec.py` + `check_granularity.py`，AS-IS→`check_reality.py` + `verify_evidence.py ... <项目根> --test-log <基线日志>`（有变异报告再传 `--mutation-report`），L2/L3→`check_units.py workorders.md` 与 `check_units.py gwt.md` 各一次，并各跑一次 `check_granularity.py`，L4→`check_evidence.py` + `rollup_coverage.py traceability.md reality-audit.md` + `check_convergence.py` + `replay_gate.py <基线> <当前>`）。回写沉淀为长期规则前必过 `replay_gate.py`。**改动脚本或模板后必跑 `selftest.py`**；发布前跑 `check_release.py`。脚本失败则该层自动收敛循环继续，不进下一层。脚本"成功静默、失败才输出"，避免把数千行日志塞进上下文。
