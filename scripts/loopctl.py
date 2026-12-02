@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -117,14 +118,20 @@ def gate_stale(state: dict, name: str | None = None) -> str:
     gate = gate_of(state, name)
     if not gate or gate.get("result") != "pass":
         return ""
-    art, sha = gate.get("artifact") or "", gate.get("artifact_sha") or ""
-    if not art or not sha:
-        return ""
-    p = Path(art)
-    if not p.exists():
-        return f"产物已不存在: {art}"
-    if fingerprint(p) != sha:
-        return f"产物在放行后被修改: {art}（放行时 {sha}，现在 {fingerprint(p)}）"
+    # 一个状态可能绑定多份产物（DESIGN 同时管 workorders.md 与 gwt.md）。
+    # 只记最后一份会让先前那份在放行后被随意改动——旧绿灯继续为它背书。
+    recorded = gate.get("artifacts") or []
+    if not recorded and gate.get("artifact"):
+        recorded = [{"path": gate["artifact"], "sha": gate.get("artifact_sha", "")}]
+    for item in recorded:
+        art, sha = item.get("path") or "", item.get("sha") or ""
+        if not art or not sha:
+            continue
+        p = Path(art)
+        if not p.exists():
+            return f"产物已不存在: {art}"
+        if fingerprint(p) != sha:
+            return f"产物在放行后被修改: {art}（放行时 {sha}，现在 {fingerprint(p)}）"
     return ""
 
 
@@ -161,8 +168,9 @@ def cmd_status(args) -> int:
     line = f"gate    : {gate['result'] if gate else '未运行'}"
     if gate and gate.get("note"):
         line += f"  ({gate['note']})"
-    if gate and gate.get("artifact"):
-        line += f"\n          artifact: {gate['artifact']} @{gate.get('artifact_sha', '')}"
+    arts = (gate.get("artifacts") or []) if gate else []
+    for item in arts:
+        line += f"\n          artifact: {item['path']} @{item['sha']}"
     print(line)
     stale = gate_stale(state)
     if stale:
@@ -212,6 +220,66 @@ def cmd_enter(args) -> int:
     return 0
 
 
+# 每个产物由哪个脚本裁决。记 pass 时**必须实际执行**，不能只验文件存在——
+# 否则 gate 变成了"AI 说它跑过了"的登记处，正是本 skill 要消灭的那种自证。
+# 值 = (必需文件, [命令 argv...])；命令的 cwd 是当前工作目录（项目根）。
+ARTIFACT_CHECKS = {
+    "spec.md": (
+        ["spec.md"],
+        [["check_spec.py", "spec.md"], ["check_granularity.py", "spec.md"]],
+    ),
+    "reality-audit.md": (
+        ["reality-audit.md"],
+        [["check_reality.py", "reality-audit.md"]],
+    ),
+    "workorders.md": (
+        ["workorders.md", "traceability.md"],
+        [["check_units.py", "workorders.md", "traceability.md"],
+         ["check_granularity.py", "workorders.md"]],
+    ),
+    "gwt.md": (
+        ["gwt.md", "traceability.md"],
+        [["check_units.py", "gwt.md", "traceability.md"],
+         ["check_granularity.py", "gwt.md"]],
+    ),
+    "evidence.md": (
+        ["evidence.md", "spec.md"],
+        [["check_evidence.py", "evidence.md", "spec.md"]],
+    ),
+    "convergence.md": (
+        ["convergence.md"],
+        [["check_convergence.py", "convergence.md"]],
+    ),
+}
+
+
+def run_artifact_checks(ap: Path) -> list[str]:
+    """跑产物对应的校验器。返回阻塞原因列表（空 = 全部通过）。"""
+    spec = ARTIFACT_CHECKS.get(ap.name)
+    if not spec:
+        return [f"没有为 {ap.name} 登记校验器 —— 未知产物不能获得放行"
+                f"（已登记: {', '.join(sorted(ARTIFACT_CHECKS))}）"]
+    required, cmds = spec
+    reasons = []
+    for name in required:
+        if not Path(name).exists():
+            reasons.append(f"缺少 {name} —— {ap.name} 的裁决依赖它，不能单独放行")
+    if reasons:
+        return reasons
+    for argv in cmds:
+        script = SCRIPTS_DIR / argv[0]
+        if not script.exists():
+            reasons.append(f"校验器不存在: {script} —— 缺了裁决者的放行没有意义")
+            continue
+        proc = subprocess.run([sys.executable, str(script), *argv[1:]],
+                              capture_output=True, text=True)
+        if proc.returncode != 0:
+            body = (proc.stdout + proc.stderr).strip()
+            reasons.append(f"{argv[0]} exit {proc.returncode}:\n" +
+                           "\n".join("        " + ln for ln in body.splitlines()[:12]))
+    return reasons
+
+
 def cmd_gate(args) -> int:
     state = load()
     target = args.state.upper()
@@ -242,9 +310,25 @@ def cmd_gate(args) -> int:
         print(f"        通过后应为: loopctl.py gate {target} pass --artifact {ARTIFACT_HINT[target].split()[0]}")
         return 1
 
-    state.setdefault("gates", {})[target] = {
+    # 记 pass 之前先真的跑裁决脚本。跳过这一步，gate 就只是"AI 说它跑过了"的登记处。
+    if result == "pass" and artifact:
+        blocking = run_artifact_checks(Path(artifact))
+        if blocking:
+            print(f"[DENY] {target} 不能放行：产物未通过裁决脚本")
+            for i, reason in enumerate(blocking, 1):
+                print(f"  {i}. {reason}")
+            print("        门禁不接受『我看过了』；只接受脚本 exit 0。")
+            return 1
+
+    prev = state.setdefault("gates", {}).get(target) or {}
+    recorded = list(prev.get("artifacts") or []) if prev.get("result") == "pass" else []
+    if artifact:
+        recorded = [r for r in recorded if r.get("path") != artifact]
+        recorded.append({"path": artifact, "sha": art_sha})
+    state["gates"][target] = {
         "result": result, "at": now(), "note": args.note or "",
         "artifact": artifact, "artifact_sha": art_sha,
+        "artifacts": recorded,
     }
     if result == "pass":
         state["attempts"][target] = 0
@@ -304,10 +388,16 @@ def cmd_next(args) -> int:
         nxt = FORWARD.get(current, "DONE")
         print(f"[NEXT] 门禁已通过 → loopctl.py enter {nxt}")
         return 0
-    print(f"[NEXT] 当前 {current}：运行门禁")
-    print(f"       {resolve_paths(GATE_CMD.get(current, '按 references/execution-flows.md 执行'))}")
     hint = f" --artifact {ARTIFACT_HINT[current].split()[0]}" if current in DOC_STATES else ""
-    print(f"       通过后: loopctl.py gate {current} pass{hint}")
+    if current in DOC_STATES:
+        # 文档类产物的裁决由 gate 自己执行，人/AI 不必先跑一遍再"报告通过"。
+        print(f"[NEXT] 当前 {current}：产物写好，直接记门禁（gate 会自己跑裁决脚本）")
+        print(f"       loopctl.py gate {current} pass{hint}")
+        print(f"       失败时未通过项会直接打出来，按提示修产物而不是改期望")
+    else:
+        print(f"[NEXT] 当前 {current}：运行门禁")
+        print(f"       {resolve_paths(GATE_CMD.get(current, '按 references/execution-flows.md 执行'))}")
+        print(f"       通过后: loopctl.py gate {current} pass{hint}")
     print(f"       失败后: loopctl.py gate {current} fail --note '失败原因'")
     return 0
 

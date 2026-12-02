@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 1.6.0
+version: 1.7.0
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .ai-workflow/state.json，门禁 pass 才推进，同层三次失败强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/业务取舍/连败三次/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 ---
@@ -155,7 +155,7 @@ IMPLEMENT 产代码
 | IMPLEMENT | L4 代码 | 代码 + 测试 + 证据片段 + `diff-audit.md`（① 自主 diff） | 失败测试先行、build/test 全绿、diff 在范围内 | 连败 3 次 |
 | VERIFY | L4 证据 | evidence.md + review.md（② 三路审查）+ 完成度报告 + convergence + **H3 收敛报告卡** | ③ `check_evidence.py` + `rollup_coverage.py traceability.md reality-audit.md`（需求+现状闭合）+ `check_convergence.py` + 金丝雀 + **`replay_gate.py <基线测试日志> <当前测试日志>`**（批准权：受保护行为零回归，八种格式自动识别） | 连败 3 次、金丝雀召回持续低、连续空转、越红线 |
 
-> **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` / `G1 放行` 都指 `loopctl.py gate SPEC pass --artifact spec.md`（脚本裁决 + 绑定产物版本）。**人不签字**，只在 H1/H2/H3 卡片上提异议——签字制只在团队尚未建立信任时作为过渡。
+> **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` / `G1 放行` 都指 `loopctl.py gate SPEC pass --artifact spec.md`（**gate 自己跑 check_spec**，并绑定产物版本指纹）。**人不签字**，只在 H1/H2/H3 卡片上提异议——签字制只在团队尚未建立信任时作为过渡。
 
 L1 是"需求的初解释 + 设计约束"，**不写方案**——方案属于 L2；**L2 实施设计回答怎么拆、怎么做**（模块/接口/状态机/依赖），**L3 验收契约回答怎么证明做对了**（可观测行为 + 失败样例）。GWT 不是拆解文档——它表达不了模块划分、接口签名、工作依赖，硬塞进去只会两头不讨好。跳过 L2/L3 直接实现必然遗漏。
 
@@ -212,7 +212,7 @@ python3 scripts/loopctl.py enter IMPLEMENT  # 只有门禁 pass 才允许推进
 一个永远返回 0 的门禁比没有门禁更危险——它让人更放心，实际什么都没查。所以门禁本身也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 85 条用例 / 24 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 89 条用例 / 25 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |

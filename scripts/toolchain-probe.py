@@ -109,11 +109,37 @@ def slots_ios(root: Path) -> dict:
     return out
 
 
+def py_runner(root: Path) -> tuple[str, str]:
+    """返回 (解释器命令, 来源说明)。
+
+    Python 的"解释器"不是全局事实，是项目事实：绝大多数项目把依赖装在
+    .venv 里，PATH 上的裸 pytest 根本不存在。只查 PATH 会让探针在
+    最常见的布局上误报 UNAVAILABLE，于是 VERIFY 退回问人——正是本 skill
+    承诺不做的事。按确定性别序探测，每一步都是"文件/工具真的存在"。
+    """
+    for rel in (".venv/bin/python", "venv/bin/python", "env/bin/python"):
+        cand = root / rel
+        if cand.exists():
+            return f"./{rel}", "项目内虚拟环境"
+    if (root / "uv.lock").exists() and has("uv"):
+        return "uv run python", "uv 项目"
+    if (root / "poetry.lock").exists() and has("poetry"):
+        return "poetry run python", "poetry 项目"
+    if (root / "pdm.lock").exists() and has("pdm"):
+        return "pdm run python", "pdm 项目"
+    if has("python3"):
+        return "python3", "系统解释器"
+    if has("python"):
+        return "python", "系统解释器"
+    return "", ""
+
+
 def slots_python(root: Path) -> dict:
     out = {}
-    py = "python3" if has("python3") else ("python" if has("python") else "")
+    py, src = py_runner(root)
+    source = f"adapter:python/{src}" if py else "adapter:python"
     out["build"] = (slot(f"{py} -m compileall -q .", "AVAILABLE",
-                         note="语法级校验，不是类型检查", source="adapter:python")
+                         note="语法级校验，不是类型检查", source=source)
                     if py else slot("", "UNAVAILABLE"))
     if py and (root / "manage.py").exists():
         test_cmd = f"{py} manage.py test -v 2"
@@ -121,22 +147,23 @@ def slots_python(root: Path) -> dict:
         test_cmd = f"{py} -m pytest -v"
     else:
         test_cmd = ""
-    pytest_ok = py and run([py, "-m", "pytest", "--version"])[0] == 0
-    out["test"] = (slot(test_cmd, "AVAILABLE", source="adapter:python") if pytest_ok
-                   else slot("", "UNAVAILABLE", note="未安装 pytest；先 pip install pytest"))
+    pytest_ok = bool(py) and run([*py.split(), "-m", "pytest", "--version"])[0] == 0
+    out["test"] = (slot(test_cmd, "AVAILABLE", source=source) if pytest_ok
+                   else slot("", "UNAVAILABLE",
+                             note=f"未安装 pytest（探测到 {src or '无解释器'}）；先 pip install pytest"))
     out["test-log"] = (slot(f"{test_cmd} 2>&1 | tee baseline_tests.txt", "AVAILABLE",
-                            note="pytest -v 逐 case 行，replay_gate 可解析", source="adapter:python")
+                            note="pytest -v 逐 case 行，replay_gate 可解析", source=source)
                        if pytest_ok else slot("", "UNAVAILABLE"))
     lint = ""
     if has("ruff"):
         lint = "ruff check ."
-    elif py and run([py, "-m", "flake8", "--version"])[0] == 0:
+    elif py and run([*py.split(), "-m", "flake8", "--version"])[0] == 0:
         lint = f"{py} -m flake8"
-    out["lint"] = (slot(lint, "AVAILABLE", source="adapter:python") if lint
+    out["lint"] = (slot(lint, "AVAILABLE", source=source) if lint
                    else slot("", "UNAVAILABLE", note="未安装 ruff/flake8"))
     out["coverage"] = (slot(f"{py} -m pytest --cov --cov-report=term-missing", "AVAILABLE",
-                            source="adapter:python")
-                       if pytest_ok and run([py, "-c", "import pytest_cov"])[0] == 0
+                            source=source)
+                       if pytest_ok and run([*py.split(), "-c", "import pytest_cov"])[0] == 0
                        else slot("", "UNAVAILABLE", note="未安装 pytest-cov"))
     return out
 
