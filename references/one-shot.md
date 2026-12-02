@@ -4,32 +4,40 @@
 
 ```
 把 docs/requirements/renewal.md 按 trustee 跑完，只动 Billing 模块，
-验收看 swift test --filter RenewalTests，别碰发票流程。
+验收看 pytest -q，别碰发票流程。
 ```
 
 四个成分：**原文路径** + **范围** + **验收口径** + **禁区**。缺哪个，`kickoff.py` 会问哪个——而不是自己编。
 
+触发词：`按 trustee 跑` / `交给 trustee` / `用 trustee 做`。出现任一即进入本协议。
+
 底线是：**人不需要读本 skill 的任何一篇文档**，只要会说这句话。
 
-## AI 收到这句话后的固定七步
+## AI 收到这句话后的固定六步
 
 ```bash
-# 1. 读原文，把条件表填到能跑的程度（表是 AI 填的，不是人填的）
-$EDITOR intake.md
+# 0. 脚本在技能根，不在项目里。先定位它，别假设 cwd 是仓库。
+TRUSTEE="${TRUSTEE:-$HOME/.workbuddy/skills/trustee}"
 
-# 2. 判定还缺什么；缺必答项就停，不生成任何文件
-python3 scripts/kickoff.py intake.md
+# 1. 从原文直接生成条件表（不要手抄模板：抄错标题会被误诊成"缺必答项"）
+python3 "$TRUSTEE/scripts/kickoff.py" --from docs/requirements/renewal.md \
+  --goal "付费用户在宽限期内续费后能拿回完整 30 天" \
+  --not-do "不动发票流程" \
+  --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
 
-# 3. 齐备 → 生成 charter.md + .ai-workflow/state.json + kickoff-report.md
-# 4. 把 kickoff-report.md 的第一节念给人听（"我读到了什么"），十秒确认
-# 5. 从状态机推进，逐层跑门禁
-python3 scripts/loopctl.py next
+# 2. 缺项 → exit 1，只列出真缺的几项与对应参数；齐备 → 生成三件产物
+#    charter.md + .ai-workflow/state.json + kickoff-report.md
+# 3. 把 kickoff-report.md 的第一节念给人听（"我读到了什么"），十秒确认
+# 4. 从状态机推进，逐层跑门禁
+python3 "$TRUSTEE/scripts/loopctl.py" next
 
-# 6. 每层门禁 fail → 归桶 → 自修 → 重跑，累计 3 次才升级
-# 7. VERIFY 全过后给收敛报告卡
+# 5. 每层门禁 fail → 归桶 → 自修 → 重跑，累计 3 次才升级
+# 6. VERIFY 全过后给收敛报告卡
 ```
 
-第 2 步是关键：`kickoff.py` 缺项时 **exit 1 且一个文件都不写**。它必须在启动时把该问的问完，因为中途打断的代价是启动时的十倍。
+第 1 步是关键。走 `--from` 时，缺项会直接告诉你加哪个参数（`--goal` / `--not-do` / `--accept`）；如果连条件表都认不出来（标题格式不对），脚本报的是**格式问题**而不是"你缺四项"——把格式错伪装成内容缺失，会让人对着已经说过的需求重答一遍。
+
+只有需要精细控制时才手写 `intake.md` 再跑 `kickoff.py intake.md`。缺项时同样 **exit 1 且不生成任何产物**：必须在启动时把该问的问完，因为中途打断的代价是启动时的十倍。
 
 ## 为什么「必答项」只有四个
 
@@ -71,8 +79,8 @@ python3 scripts/loopctl.py next
 状态全在 `.ai-workflow/state.json`，不在对话里：
 
 ```bash
-python3 scripts/loopctl.py status     # 卡在哪个阶段、失败几次、有没有待答的选择题
-python3 scripts/loopctl.py next       # 下一条该跑的命令
+python3 "$TRUSTEE/scripts/loopctl.py" status   # 卡在哪个阶段、失败几次、有没有待答的选择题
+python3 "$TRUSTEE/scripts/loopctl.py" next     # 下一条该跑的命令
 ```
 
 新会话的第一条命令永远是 `status`，不是"我们上次说到哪了"。**只要这句还需要问人，loop 就不成立。**

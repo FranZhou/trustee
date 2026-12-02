@@ -1,0 +1,17 @@
+{
+  "why": "Java 项目必须被识别为 java 而非 android——两者共用 build.gradle，判错的后果是拿到一套 Android 变体与仪器测试约束，命令全跑不通；探针也必须给出 Gradle 的命令而非空槽位",
+  "checks": [
+    {
+      "script": "detect_platform.py",
+      "args": ["."],
+      "exit": 0,
+      "contains": ["platform=java", "references/adapters/java.md", "status=ready"]
+    },
+    {
+      "script": "toolchain-probe.py",
+      "args": ["--root", "."],
+      "exit": 0,
+      "contains": ["platform=java", "gradlew test --continue", "test-results/test", "jacocoTestReport"]
+    }
+  ]
+}

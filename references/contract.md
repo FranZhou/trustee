@@ -37,7 +37,7 @@
 
 **本文件是平台无关的。** 一切平台相关内容（构建命令、测试框架、隐性耦合、AI 能力边界、测试策略范式）都在适配包里：
 
-1. 先跑 `python3 scripts/detect_platform.py <项目根>` 识别平台；
+1. 先跑 `python3 "$TRUSTEE/scripts/detect_platform.py" <项目根>` 识别平台；
 2. 加载对应适配包（当前已实现：`references/adapters/ios.md`）；
 3. 把适配包里的实测命令、能力边界、隐性耦合清单写进项目 AGENTS.md。
 

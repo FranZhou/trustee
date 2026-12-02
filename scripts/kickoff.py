@@ -3,12 +3,18 @@
 
 用法:
   python3 kickoff.py intake.md [--feature 名称] [--root .] [--force] [--dry-run]
+  python3 kickoff.py --from docs/req.md [--goal ...] [--not-do ...] [--accept ...]
+                     [--scope ...] [--constraint ...] [--redline ...]
 
 它做四件事，顺序不可交换:
   1. 解析 intake 条件表（由 AI 填，不是由人填）
   2. 判定必答项是否齐备；缺项时只输出「要问什么」，不生成任何文件
   3. 齐备时生成 charter.md + .ai-workflow/state.json + kickoff-report.md
   4. 打印下一步命令，让 agent 直接从 loopctl.py next 开始
+
+--from 是给人用的最短入口：只给需求原文路径，条件表由脚本生成。
+没有它，AI 要先手抄 62 行模板，抄错一个标题就变成「你还缺 4 个必答项」——
+把格式错误伪装成内容缺失，是这个入口最贵的失败模式。
 
 为什么缺项要 exit 1 而不是猜:
   "全自动"和"不许发明"是冲突的。唯一的解法是把必答项**前置**——在启动时一次性收齐，
@@ -43,7 +49,7 @@ REQUIRED = {
     ),
     "验收口径": (
         "这是 L3 验收契约的种子。启动时写不出「怎么算成功」，说明需求还没想清。",
-        "可执行命令 + 可量阈值，例：`swift test --filter X` 全绿，且到期日 = 原到期日 + 30 天",
+        "可执行命令 + 可量阈值，例：`<test 槽位>` 全绿，且到期日 = 原到期日 + 30 天",
     ),
 }
 
@@ -55,18 +61,33 @@ OPTIONAL_DEFAULTS = {
     "授权红线": "删/迁移数据、改数据库 schema、加第三方依赖、改 CI、发版、改公开 API",
 }
 
+# 段标题别名：不同人生成的条件表措辞不同，但语义只有这八项。
+# 认不出一个别名就报"缺必答项"，等于把格式问题误诊成内容问题。
+FIELD_ALIASES = {
+    "需求原文": ("需求原文", "原文", "需求文档", "需求来源", "requirement", "source"),
+    "目标": ("目标", "goal", "objective"),
+    "不做清单": ("不做清单", "非目标", "不做什么", "non-goals", "out-of-scope"),
+    "验收口径": ("验收口径", "验收标准", "验收", "acceptance", "done-when"),
+    "范围边界": ("范围边界", "范围", "scope"),
+    "约束": ("约束", "constraints"),
+    "已知现状": ("已知现状", "现状", "current-state"),
+    "授权红线": ("授权红线", "红线", "redlines"),
+}
+
 PLACEHOLDER_RE = re.compile(r"^(\{.*\}|[.…]+|TBD|TODO|待定|待补)\s*$", re.I | re.S)
 PATH_HINT_RE = re.compile(r"^(?:路径|文件)[：:]\s*(\S+)\s*$", re.M)
 DOC_EXTS = {".md", ".markdown", ".txt", ".rst"}
 
 
 def read_field(text: str, name: str) -> str:
-    """取 `## name` 段落的正文，到下一个 `##` 为止。"""
-    m = re.search(rf"^##\s*{re.escape(name)}\s*$\n(.*?)(?=^##\s|\Z)", text, flags=re.M | re.S)
-    if not m:
-        return ""
-    body = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S)
-    return body.strip()
+    """取 `## name` 段落的正文，到下一个 `##` 为止。标题措辞走别名表。"""
+    for alias in FIELD_ALIASES.get(name, (name,)):
+        m = re.search(rf"^##\s*{re.escape(alias)}\s*[:：]?\s*$\n(.*?)(?=^##\s|\Z)",
+                      text, flags=re.M | re.S | re.I)
+        if m:
+            body = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S)
+            return body.strip()
+    return ""
 
 
 def is_filled(value: str) -> bool:
@@ -215,7 +236,7 @@ def build_report(feature: str, fields: dict, source: str, source_text: str,
 | 不做清单 | {todo_n} 条 |
 | 验收口径 | {cell(fields.get('验收口径', ''), '—')} |
 | 范围边界 | {cell(fields.get('范围边界', ''), OPTIONAL_DEFAULTS['范围边界'])} |
-| 约束 | {con_n} 条 → CON-01…CON-{max(con_n, 1):02d} |
+| 约束 | {f'{con_n} 条 → CON-01…CON-{con_n:02d}' if con_n else '0 条（未登记）'} |
 | 已知现状 | {cell(fields.get('已知现状', ''), OPTIONAL_DEFAULTS['已知现状'])} |
 | 授权红线 | {cell(fields.get('授权红线', ''), OPTIONAL_DEFAULTS['授权红线'])} |
 
@@ -259,26 +280,113 @@ python3 {rel_scripts}/loopctl.py next      # 看当前该做什么
 """
 
 
+def _rel_to(path: Path, root: Path) -> str:
+    try:
+        return str(path.relative_to(root))
+    except ValueError:
+        return str(path)
+
+
+def render_intake(feature: str, doc_ref: str, values: dict) -> str:
+    """生成标准条件表。缺的项留空——空着能被门禁发现，写占位符反而会被当已填。"""
+    def one(title: str, body: str) -> str:
+        body = (body or "").strip()
+        return f"## {title}\n\n{body}\n" if body else f"## {title}\n\n"
+
+    def many(title: str, items: list) -> str:
+        items = [x.strip() for x in (items or []) if x and x.strip()]
+        body = "\n".join(f"- {x}" for x in items)
+        return f"## {title}\n\n{body}\n" if body else f"## {title}\n\n"
+
+    parts = [
+        f"# INTAKE — {feature}",
+        "> 由 `scripts/kickoff.py --from` 生成。空着的段落就是脚本接下来要问你的那几项。",
+        one("需求原文", f"路径：{doc_ref}"),
+        one("目标", values.get("目标", "")),
+        many("不做清单", values.get("不做清单", [])),
+        one("验收口径", values.get("验收口径", "")),
+        one("范围边界", values.get("范围边界", "")),
+        many("约束", values.get("约束", [])),
+        one("已知现状", values.get("已知现状", "")),
+        one("授权红线", values.get("授权红线", "")),
+    ]
+    return "\n".join(parts)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="一句话启动：intake → charter + state + 报告")
-    ap.add_argument("intake", help="填好的 intake.md 路径")
+    ap.add_argument("intake", nargs="?", help="填好的 intake.md 路径")
+    ap.add_argument("--from", dest="from_doc", default="",
+                    help="从需求原文直接生成 intake.md（最短入口，人不必手抄模板）")
+    ap.add_argument("--goal", default="", help="--from 用：目标，一句话含主语")
+    ap.add_argument("--not-do", action="append", default=[], help="--from 用：不做清单，可重复")
+    ap.add_argument("--accept", default="", help="--from 用：验收口径，命令 + 阈值")
+    ap.add_argument("--scope", default="", help="--from 用：范围边界（可留空，由 SURVEY 提案）")
+    ap.add_argument("--constraint", action="append", default=[], help="--from 用：约束，可重复")
+    ap.add_argument("--current", default="", help="--from 用：已知现状（可留空）")
+    ap.add_argument("--redline", default="", help="--from 用：授权红线（留空取默认）")
+    ap.add_argument("--intake-out", default="", help="--from 生成的条件表路径，默认 <root>/intake.md")
     ap.add_argument("--feature", default="", help="功能名；默认取 intake 的 H1 或文件名")
     ap.add_argument("--root", default=".", help="项目根（生成 .ai-workflow/ 的位置）")
-    ap.add_argument("--force", action="store_true", help="覆盖已有 state.json")
+    ap.add_argument("--force", action="store_true", help="覆盖已有 state.json / intake.md")
     ap.add_argument("--dry-run", action="store_true", help="只判定与预览，不落盘")
     args = ap.parse_args()
 
-    intake_path = Path(args.intake).expanduser()
-    if not intake_path.exists():
-        print(f"[ERROR] intake 不存在: {intake_path}", file=sys.stderr)
-        return 2
     root = Path(args.root).expanduser().resolve()
-    text = intake_path.read_text(encoding="utf-8")
 
-    h1 = re.search(r"^#\s*INTAKE\s*[—\-]+\s*(.+?)\s*$", text, re.M)
-    feature = args.feature or (h1.group(1).strip() if h1 else intake_path.stem)
+    if args.from_doc:
+        if args.intake:
+            print("[ERROR] --from 与 intake 路径只能二选一：\n"
+                  "        --from 从原文生成条件表；给 intake 路径则直接判定那份表。", file=sys.stderr)
+            return 2
+        doc = Path(args.from_doc).expanduser()
+        if not doc.is_absolute() and not doc.exists():
+            doc = root / args.from_doc
+        if not doc.exists():
+            print(f"[ERROR] 需求原文不存在: {args.from_doc}", file=sys.stderr)
+            return 2
+        rel_doc = _rel_to(doc.resolve(), root)
+        doc_text = doc.read_text(encoding="utf-8", errors="ignore")
+        h1 = re.search(r"^#\s+(.+?)\s*$", doc_text, re.M)
+        feature = args.feature or (h1.group(1).strip() if h1 else Path(args.from_doc).stem)
+        text = render_intake(feature, rel_doc, {
+            "目标": args.goal, "不做清单": args.not_do, "验收口径": args.accept,
+            "范围边界": args.scope, "约束": args.constraint,
+            "已知现状": args.current, "授权红线": args.redline,
+        })
+        intake_path = Path(args.intake_out).expanduser() if args.intake_out else root / "intake.md"
+        if intake_path.exists() and not args.force:
+            print(f"[ERROR] {intake_path} 已存在。加 --force 覆盖，或直接编辑它后按 intake 路径运行——\n"
+                  f"        别让两次启动各写一份条件表，两份一定对不上。", file=sys.stderr)
+            return 2
+        if not args.dry_run:
+            intake_path.parent.mkdir(parents=True, exist_ok=True)
+            intake_path.write_text(text, encoding="utf-8")
+            print(f"[OK] 条件表已生成: {intake_path}")
+    else:
+        if not args.intake:
+            print("[ERROR] 需要 intake 路径，或用 --from <需求原文> 直接生成。\n"
+                  "        例：kickoff.py --from docs/requirements/renewal.md --goal ... --accept ...",
+                  file=sys.stderr)
+            return 2
+        intake_path = Path(args.intake).expanduser()
+        if not intake_path.exists():
+            print(f"[ERROR] intake 不存在: {intake_path}", file=sys.stderr)
+            return 2
+        text = intake_path.read_text(encoding="utf-8")
+        h1 = re.search(r"^#\s*INTAKE\s*[—\-]+\s*(.+?)\s*$", text, re.M)
+        feature = args.feature or (h1.group(1).strip() if h1 else intake_path.stem)
 
     fields = {k: read_field(text, k) for k in list(REQUIRED) + list(OPTIONAL_DEFAULTS)}
+
+    # 一个段都没认出来 → 是格式问题，不是内容问题。误诊成"你缺四项"会让人重填一遍表。
+    if not any(fields.values()):
+        print("[ERROR] 没有识别到任何条件表段落——这是格式问题，不是你少填了内容。\n")
+        print("  条件表需要 `## 二级标题`，标题名用下列任一（别名均可）：")
+        for k in list(REQUIRED) + list(OPTIONAL_DEFAULTS):
+            print(f"    ## {k}      别名：{', '.join(FIELD_ALIASES[k])}")
+        print("\n  用 --from <需求原文> 可自动生成一份合规的条件表。")
+        return 2
 
     missing = [k for k in REQUIRED if not is_filled(fields[k])]
     # 不做清单必须是真条目：写"无"等于没写，写一句话也不构成排除项
@@ -290,7 +398,8 @@ def main() -> int:
         fields["不做清单"] = ""
 
     if missing:
-        print(f"[BLOCKED] {feature}：还缺 {len(missing)} 个必答项。未生成任何文件。\n")
+        produced = "只生成了 intake.md" if args.from_doc else "未生成任何文件"
+        print(f"[BLOCKED] {feature}：还缺 {len(missing)} 个必答项；{produced}。\n")
         print("这些项代码库里读不出来，只能你定：\n")
         for i, name in enumerate(missing, 1):
             why, how = REQUIRED[name]
@@ -302,7 +411,13 @@ def main() -> int:
             print(f"\n其余 {len(defaults)} 项已有默认值，说一句「默认」即可接受：")
             for k in defaults:
                 print(f"  - {k}：{OPTIONAL_DEFAULTS[k]}")
-        print(f"\n补完 `{intake_path}` 后重跑同一条命令。")
+        if args.from_doc:
+            flags = {"目标": "--goal", "不做清单": "--not-do", "验收口径": "--accept"}
+            hints = [f"{flags[k]} \"...\"" for k in missing if k in flags]
+            if hints:
+                print(f"\n补齐只需加参数重跑：{' '.join(hints)}")
+        else:
+            print(f"\n补完 `{intake_path}` 后重跑同一条命令。")
         return 1
 
     source, source_text = resolve_source(fields["需求原文"], intake_path.parent, root)
@@ -347,8 +462,9 @@ def main() -> int:
     print(f"  charter.md          {root / 'charter.md'}")
     print(f"  kickoff-report.md   {root / 'kickoff-report.md'}")
     print(f"  state.json          {loopctl.STATE_FILE}")
-    print(f"\n下一步：python3 scripts/loopctl.py next")
-    print(f"启动门禁：{loopctl.GATE_CMD['CHARTER']}")
+    scripts_dir = Path(__file__).resolve().parent
+    print(f"\n下一步：python3 {scripts_dir / 'loopctl.py'} next")
+    print(f"启动门禁：{loopctl.resolve_paths(loopctl.GATE_CMD['CHARTER'])}")
     return 0
 
 

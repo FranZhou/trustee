@@ -218,7 +218,7 @@ def main() -> int:
 
     # 6. 空白门禁检查
     if "- [ ]" in text:
-        problems.append("存在未勾选的门禁项 — G1 签字前必须全部完成")
+        problems.append("存在未勾选的门禁项 — G1 放行前必须全部完成")
 
     # 7. 未消解的澄清标记
     open_marks = re.findall(r"\[NEEDS CLARIFICATION[^\]]*\]", prose)

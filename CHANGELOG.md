@@ -2,6 +2,45 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.3.0] — 2026-12-02
+
+### 动机：入口指向一个不存在的路径
+
+用户读 README 时问了两句：「README 的入口也不对」「一句话启动这里是不是没有优化」。两句都指到同一处：**文档描述的路径与安装后的实际布局不一致**。
+
+安装后技能在 `~/.workbuddy/skills/trustee/`（`--project` 则在 `<项目>/.workbuddy/skills/trustee/`），项目根是另一个目录。但 README 写的是 `python3 scripts/kickoff.py`（假设 cwd 是仓库克隆目录），手动启动又写 `.trustee/scripts/loopctl.py`（安装脚本从不创建这个目录）。两种写法都不成立——新人第一步就会 `No such file or directory`。
+
+同一处还有第二层损耗：所谓「一句话」实际要走「先手抄 62 行 intake 模板 → 再跑脚本」。标题写成 `## 需求` 而不是 `## 需求原文`，脚本就报「你还缺 4 个必答项」——**把格式错误伪装成内容缺失**，让人对着已经说过的需求重答一遍。
+
+### Added
+
+- **`references/adapters/java.md`**：第七个适配包。覆盖 Gradle / Maven 双构建、JUnit XML 作 test-log、jacoco/checkstyle 槽位、以及 Java 特有的隐性耦合（AOP 自调用、注解与反射字符串契约、编译期常量内联、Flyway 版本、依赖仲裁、repackage 改类名）。**命令未在本机实测**，包内已显式标注。
+- **`detect_platform.py` 支持 `unless` 断言**：Android 改以 `AndroidManifest.xml`（含 `app/src/main/` 嵌套）为准，纯 Java Gradle 工程不再被误判成 Android。
+- **`kickoff.py --from <需求原文>`**：最短入口。条件表由脚本生成，支持 `--goal / --not-do / --accept / --scope / --constraint / --current / --redline`；缺项时直接告诉你要加哪个参数，已存在的 `intake.md` 不静默覆盖。
+- **条件表标题别名与格式误诊拦截**：`需求原文|原文|需求文档…` 等八组别名；一个段落都没认出来时明确报「这是格式问题」，不再谎称缺必答项。
+- **自检用例隔离（`"isolate": true`）**：会写文件的用例先复制到临时目录再跑。此前第二次运行会把上一次的产物当成本次结果，`kickoff-from` 因此暴露了这个长期存在的假绿。
+- **`selftest/cases/platform-java/` 与 `platform-java-android/`**：锁住「Java 识别为 java」与「Android 优先于 Java」，防止适配包套错。
+
+### Changed
+
+- **README 重写**：首屏改成「30 秒上手」三步；所有命令改用 `$TRUSTEE` 指技能根；新增「每个阶段产什么、用哪个模板、谁裁决」对照表；验证段换成真实输出（39 checks）。
+- **脚本输出真实路径**：`loopctl.py` 与 `kickoff.py` 打印的门禁命令不再写 `python3 scripts/x.py`，而是解析出的绝对路径——两者本来就是两回事。
+- **模板去掉人签字**：`spec` / `evidence` 的「G1/G2/G3 人签字」改为「门禁 pass + H1/H2/H3 卡片无人异议」，与原则 5（人只在异常时介入）一致；`SKILL.md` 补上门禁代号定义，模板里的 G1/G2/G3 不再是悬空术语。
+- **`spec.template.md` 旧前缀 `R-` → `RS-`**：新模板一律输出新前缀，与 `naming-system.md` 的兼容策略对齐。
+- **`workorder.template.md` 增加「实施顺序（会话切片）」**：吸收原 `tasks.template` 的并行分组，明确「一次会话只做一个单元」。
+
+### Removed
+
+- **`assets/design.template.md`**：与 `workorder.template.md` 的改动边界/接口契约/状态流转完全重复，且无人引用。两份文档写同一件事，必然对不上。
+- **`assets/tasks.template.md`**：`T-` 在 `naming-system.md` 里本就是 `DS-` 的旧别名；字段又与 `gwt.md` / `workorder.md` 重复。删除后模板 14 → 12。
+
+### 验证
+
+- `selftest.py` **31 → 39 checks，0 unexpected**；连续运行两次结果一致，用例目录无残留。
+- `detect_platform` 五个构造工程：纯 Gradle → java、Maven → java、根 Manifest → android、嵌套 Manifest → android、pom + Manifest → android。
+- `kickoff.py --from`：只给原文 → exit 1 且只报三项并给参数提示；四要素齐备 → exit 0 并生成三件产物；重复运行 → exit 2 拒绝覆盖。
+- `check_release` exit 0；15 个脚本 `ast.parse(feature_version=(3,8))` 全通过。
+
 ## [1.2.0] — 2026-12-02
 
 ### 动机：验收被 iOS 实证样本绑死了

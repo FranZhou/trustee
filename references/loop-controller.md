@@ -54,11 +54,11 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 ## 一个新会话怎么续跑
 
 ```bash
-python3 scripts/loopctl.py status   # 我在哪、试了几次、卡在哪
-python3 scripts/loopctl.py next     # 下一步跑什么
+python3 "$TRUSTEE/scripts/loopctl.py" status   # 我在哪、试了几次、卡在哪
+python3 "$TRUSTEE/scripts/loopctl.py" next     # 下一步跑什么
 # ……执行门禁脚本……
-python3 scripts/loopctl.py gate DESIGN pass
-python3 scripts/loopctl.py enter IMPLEMENT
+python3 "$TRUSTEE/scripts/loopctl.py" gate DESIGN pass
+python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT
 ```
 
 这就是"持续 loop"的全部操作面。AI 不需要记住上一轮对话，只需要读状态文件。

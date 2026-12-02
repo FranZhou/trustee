@@ -20,7 +20,12 @@ from pathlib import Path
 # rglob 用于没有工程文件的裸源码目录（如纯 .swift 文件）。
 PLATFORMS = [
     {"name": "ios", "signals": ["*.xcodeproj", "*.xcworkspace", "Package.swift"], "rglob": "*.swift"},
-    {"name": "android", "signals": ["build.gradle", "build.gradle.kts", "settings.gradle", "AndroidManifest.xml"]},
+    # Android 以 AndroidManifest.xml 为准，不以 build.gradle 为准：后者纯 Java 工程也有。
+    # rglob 覆盖 app/src/main/AndroidManifest.xml 这种不在根目录的布局。
+    {"name": "android", "signals": ["AndroidManifest.xml"], "rglob": "AndroidManifest.xml"},
+    # Java 与 Android 共用 build.gradle：unless 让 Android 工程不被误判成纯 Java
+    {"name": "java", "signals": ["pom.xml", "build.gradle", "build.gradle.kts", "gradlew", "mvnw"],
+     "unless": ["AndroidManifest.xml", "**/AndroidManifest.xml"]},
     {"name": "web-js", "signals": ["package.json"]},
     {"name": "python", "signals": ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"]},
     {"name": "go", "signals": ["go.mod"]},
@@ -43,6 +48,9 @@ def detect_platforms(root: Path) -> list[dict]:
     hits: list[dict] = []
     for p in PLATFORMS:
         name = p["name"]
+        # unless 命中即跳过：共用同一构建文件的两个平台靠它分开（Android vs 纯 Java）
+        if any(list(root.glob(u)) for u in p.get("unless", [])):
+            continue
         signal = None
         for sig in p["signals"]:
             if list(root.glob(sig)):

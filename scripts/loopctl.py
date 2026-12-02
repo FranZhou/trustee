@@ -31,6 +31,15 @@ from pathlib import Path
 
 STATE_FILE = Path(".ai-workflow") / "state.json"
 
+# 脚本装在哪、项目根在哪是两件事：安装后脚本在 <技能根>/scripts/，而 cwd 是用户项目。
+# 输出里写 "python3 scripts/x.py"，用户会在自己项目里找一个不存在的文件。
+SCRIPTS_DIR = Path(__file__).resolve().parent
+
+
+def resolve_paths(text: str) -> str:
+    """把输出里的 `python3 scripts/` 换成真实脚本目录。"""
+    return text.replace("python3 scripts/", f"python3 {SCRIPTS_DIR}/")
+
 STATES = ["CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "TRIAGE", "DONE", "BLOCKED"]
 FORWARD = {
     "CHARTER": "SPEC",
@@ -99,7 +108,7 @@ def cmd_init(args) -> int:
     }
     log(state, "init", feature=args.feature)
     save(state)
-    print(f"[OK] 初始化 {args.feature} → CHARTER；下一步：{GATE_CMD['CHARTER']}")
+    print(f"[OK] 初始化 {args.feature} → CHARTER；下一步：{resolve_paths(GATE_CMD['CHARTER'])}")
     return 0
 
 
@@ -141,7 +150,7 @@ def cmd_enter(args) -> int:
     gate = gate_of(state)
     # TRIAGE 是验证失败的出口，不要求 VERIFY 门禁通过
     if target != "TRIAGE" and (not gate or gate["result"] != "pass"):
-        print(f"[DENY] {current} 门禁尚未通过，不能进入 {target}；先运行: {GATE_CMD.get(current, '')}")
+        print(f"[DENY] {current} 门禁尚未通过，不能进入 {target}；先运行: {resolve_paths(GATE_CMD.get(current, ''))}")
         return 1
     state["state"] = target
     state["attempts"][target] = 0
@@ -213,7 +222,7 @@ def cmd_next(args) -> int:
         print(f"[NEXT] 门禁已通过 → loopctl.py enter {nxt}")
         return 0
     print(f"[NEXT] 当前 {current}：运行门禁")
-    print(f"       {GATE_CMD.get(current, '按 references/execution-flows.md 执行')}")
+    print(f"       {resolve_paths(GATE_CMD.get(current, '按 references/execution-flows.md 执行'))}")
     print(f"       通过后: loopctl.py gate {current} pass")
     print(f"       失败后: loopctl.py gate {current} fail --note '失败原因'")
     return 0

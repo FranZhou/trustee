@@ -213,6 +213,67 @@ def slots_rust(root: Path) -> dict:
     }
 
 
+def slots_java(root: Path) -> dict:
+    """Gradle / Maven 双构建。wrapper 优先（版本被仓库锁定，换机器结果一致）。"""
+    gradle_files = ("build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts")
+    is_gradle = (root / "gradlew").exists() or any((root / f).exists() for f in gradle_files)
+    is_maven = (root / "mvnw").exists() or (root / "pom.xml").exists()
+
+    if is_gradle:
+        if (root / "gradlew").exists():
+            w = root / "gradlew"
+            g = "./gradlew" if os.access(w, os.X_OK) else "sh gradlew"
+            note = "" if os.access(w, os.X_OK) else "gradlew 无执行权限，改用 sh 调用（或 chmod +x）"
+        elif has("gradle"):
+            g, note = "gradle", "无 wrapper，用全局 gradle：版本可能与本仓库期望不一致"
+        else:
+            return {s: slot("", "UNAVAILABLE", note="有 build.gradle 但缺 gradlew、本机也无 gradle")
+                    for s in SLOT_ORDER}
+        out = {
+            "build": slot(f"{g} build -x test", "AVAILABLE", note=note or "跳过测试的编译与打包",
+                          source="adapter:java"),
+            "test": slot(f"{g} test --continue", "AVAILABLE",
+                         note="多模块须 --continue，否则首个失败会中断其余模块", source="adapter:java"),
+            "test-log": slot(
+                f"{g} test --continue; find . -path '*/build/test-results/test/*.xml' -exec cat {{}} + "
+                f"> baseline_tests.txt",
+                "AVAILABLE", note="聚合 JUnit XML，replay_gate 以 junit 格式解析", source="adapter:java"),
+            "lint": slot(f"{g} check", "AVAILABLE",
+                         note="含 test 与已启用的 checkstyle/spotbugs；只查静态规则用 checkstyleMain",
+                         source="adapter:java"),
+            "coverage": slot(f"{g} jacocoTestReport", "DEGRADED",
+                             note="需在构建文件启用 jacoco 插件", source="adapter:java"),
+        }
+        return out
+
+    if is_maven:
+        if (root / "mvnw").exists():
+            w = root / "mvnw"
+            m = "./mvnw" if os.access(w, os.X_OK) else "sh mvnw"
+            note = "" if os.access(w, os.X_OK) else "mvnw 无执行权限，改用 sh 调用（或 chmod +x）"
+        elif has("mvn"):
+            m, note = "mvn", "无 wrapper，用全局 mvn：版本可能与本仓库期望不一致"
+        else:
+            return {s: slot("", "UNAVAILABLE", note="有 pom.xml 但缺 mvnw、本机也无 mvn")
+                    for s in SLOT_ORDER}
+        return {
+            "build": slot(f"{m} -q -DskipTests package", "AVAILABLE", note=note or "跳过测试打包",
+                          source="adapter:java"),
+            "test": slot(f"{m} -q test", "AVAILABLE", note="*IT 集成测试走 failsafe，不在本槽位",
+                         source="adapter:java"),
+            "test-log": slot(
+                f"{m} -q test; find . -path '*/target/surefire-reports/*.xml' -exec cat {{}} + "
+                f"> baseline_tests.txt",
+                "AVAILABLE", note="聚合 JUnit XML，replay_gate 以 junit 格式解析", source="adapter:java"),
+            "lint": slot(f"{m} -q checkstyle:check", "DEGRADED",
+                         note="需配置 checkstyle 插件，否则任务不存在", source="adapter:java"),
+            "coverage": slot(f"{m} -q jacoco:report", "DEGRADED",
+                             note="需在 pom 启用 jacoco 插件", source="adapter:java"),
+        }
+
+    return {s: slot("", "UNAVAILABLE", note="未找到 build.gradle / pom.xml") for s in SLOT_ORDER}
+
+
 def slots_android(root: Path) -> dict:
     gradlew = root / "gradlew"
     if not gradlew.exists():
@@ -236,6 +297,7 @@ SLOT_BUILDERS = {
     "go": slots_go,
     "rust": slots_rust,
     "android": slots_android,
+    "java": slots_java,
 }
 
 

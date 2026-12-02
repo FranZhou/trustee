@@ -38,7 +38,7 @@ VERIFY 阶段取命令只走这四步，顺序固定：
 **写契约时不要手抄。** CHARTER 阶段直接跑：
 
 ```bash
-python3 scripts/toolchain-probe.py --root . --emit-agents   # 输出可粘贴的「命令契约」段
+python3 "$TRUSTEE/scripts/toolchain-probe.py" --root . --emit-agents   # 输出可粘贴的「命令契约」段
 ```
 
 手抄是整条链路里唯一会漏参数的环节（尤其是 `DEGRADED` 槽位那个必需的 flag）。平台由脚本判定，人不需要回答"这是什么平台"；`--platform` 只在脚本误判时用于覆盖。

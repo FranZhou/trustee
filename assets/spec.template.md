@@ -3,7 +3,7 @@
 > 本文件是骨架：`{...}` 是待填占位符，未填时门禁会失败——这是预期行为。
 > 已填好、可完整通过全部门禁的样例见 `selftest/cases/golden/spec.md`。
 
-- 状态：DRAFT / G1-SIGNED
+- 状态：DRAFT / G1-PASS
 - 关联需求：{干系人需求链接或编号}
 - 负责人：{人}
 - 规格 ≤ 2000 字；超了先拆 feature
@@ -66,13 +66,13 @@
 
 ## 属性（不变量，可选）
 
-- 属性：{for any ... 的不变量描述} — Validates: R-{ID}
+- 属性：{for any ... 的不变量描述} — Validates: RS-{ID}
 
 ## Open Questions
 
 | 问题 | 选项与代价 | 决定 | 回写位置 |
 |---|---|---|---|
-| {消解不了的歧义} | A: {...} / B: {...}（推荐 B） | {已答} | {已回写 R-0x} |
+| {消解不了的歧义} | A: {...} / B: {...}（推荐 B） | {已答} | {已回写 RS-0x} |
 
 > 未消解的歧义在正文打 `[NEEDS CLARIFICATION: {问题}]`；G1 前必须全部清空，`check_spec.py` 会拦截残留标记。
 
@@ -97,4 +97,4 @@
 - [ ] 每条需求有 ID、维度标签、AC、证据
 - [ ] 各维度强制 AC 齐全（DATA→迁移/存量；VISUAL/INTERACTION→走查类证据；DOMAIN→失败样例；X-NFR→数字+单位；X-INTERFACE→兼容 AC + REG）
 - [ ] 澄清回合已跑，无残留 [NEEDS CLARIFICATION]
-- [ ] G1 人签字：{签名/日期}
+- [ ] G1 放行：`loopctl.py gate SPEC pass`（H1 意图确认卡无人异议；有异议即阻断）

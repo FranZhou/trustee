@@ -9,3 +9,4 @@ DerivedData/
 # 自检用例里 kickoff 会生成这三样；它们是运行产物，不是用例本身
 selftest/cases/*/charter.md
 selftest/cases/*/kickoff-report.md
+selftest/cases/*/intake.md

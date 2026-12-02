@@ -1,6 +1,6 @@
 # EVIDENCE — {FEATURE_NAME}
 
-- 关联规格：spec.md（G1 签字）
+- 关联规格：spec.md（G1 通过）
 - 验证者：{独立 Reviewer / Verifier 标识}
 - 验证环境：{OS / 运行时版本 / 设备或容器 / 模型版本}
 - 基线日志：`baseline_tests.txt`（{N} 个 case，{SURVEY 阶段导出时间}）
@@ -51,4 +51,4 @@
 - [ ] `check_evidence.py` 通过
 - [ ] 每条验收有对应证据，且证据强度与维度匹配
 - [ ] 无 P0/P1 未解决
-- [ ] G3 放行：{脚本判定 / 人签字}
+- [ ] G3 放行：`loopctl.py gate VERIFY pass`，且 H3 收敛报告卡无人异议

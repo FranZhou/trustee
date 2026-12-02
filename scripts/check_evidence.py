@@ -69,7 +69,7 @@ def main() -> int:
 
     # 7. 未勾选门禁
     if "- [ ]" in evidence:
-        problems.append("存在未勾选的门禁项 — G3 签字前必须全部完成")
+        problems.append("存在未勾选的门禁项 — G3 放行前必须全部完成")
 
     if not problems:
         return 0
