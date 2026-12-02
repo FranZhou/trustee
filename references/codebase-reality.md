@@ -64,27 +64,28 @@ SURVEY 产出 `reality-audit.md`，它与 `traceability.md` 平行维护——�
 ```markdown
 - 分支 / commit：<hash>
 - 全量测试命令：<实际命令，不得写"跑测试">
+- 基线日志：<文件名>（N 个 case）
 - 基线结果：N passed, 0 failed
 - 基线构建：PASS / FAIL
 ```
 
-没有基线快照，就**无法证明无回归**——"我没看到报错"不等于"没坏"。基线命令必须写在 CHARTER 里（iOS 见 `contract.md` 的 xcodebuild 段落），不能每次现编。
+没有基线快照，就**无法证明无回归**——"我没看到报错"不等于"没坏"。基线命令必须来自 CHARTER 的命令契约（见 `command-contract.md` 五槽位），不能每次现编。基线日志必须是**逐 case 有状态行**的文件：只写汇总数字的话，VERIFY 阶段 `replay_gate.py` 无从逐条比对，"这条原本是通过的现在还在不在"就永远答不出来。
 
 #### Step 2 — 现状盘点（只读，带证据）
 
 针对每条 L1 需求，搜索代码库回答"现在有没有"。**每一次判断都要留下勘察证据**（搜索命令 + 命中位置 `文件:行号` + 判定），不能只写结论。
 
-iOS/Swift 项目尤其要搜以下位置，因为隐式耦合大量存在：
+隐式耦合每个平台都有，只是形态不同（iOS 的八类清单见 `adapters/ios.md` 第 5 节，其他平台见各自适配包）。以下八类与平台无关，无论什么语言都要搜：
 
 | 类别 | 要搜什么 | 遗漏的后果 |
 |---|---|---|
-| 符号实现 | 同名/近义的 class、struct、func、protocol | 重复造轮子 |
-| **协议遵循** | 所有 `protocol X` 的 conforming types | 改协议方法签名，实现者全断 |
-| **extension** | 目标类型的所有 extension（含其他文件/模块） | 改了主类型，extension 行为不一致 |
-| **SwiftUI 状态** | `@State` / `@Binding` / `@ObservedObject` / `@Published` | 状态传播链断裂，UI 不刷新 |
-| **隐式通知** | `NotificationCenter`、`delegate`、`KVO`、URL scheme、deep link | grep 调用方找不到，运行时才坏 |
-| **持久化** | UserDefaults key、CoreData 实体/schema、文件缓存 key、数据库迁移 | 老用户数据不兼容 |
-| **构建边界** | target membership、`@public`/`@Package`、`import` 方向 | 模块外调用方编译失败 |
+| 符号实现 | 同名/近义的类型、函数、方法 | 重复造轮子 |
+| **契约实现** | 接口/协议的所有实现点（隐式实现的语言尤其危险，改签名只在赋用处报错） | 实现者全断 |
+| **扩展/混入** | 目标类型的所有 extension、mixin、派生、装饰 | 行为不一致 |
+| **状态传播** | 响应式状态、绑定、观察者链、全局 store | 状态链断裂，界面不刷新 |
+| **隐式通知** | 事件总线、字符串事件名、delegate/callback、深链、URL scheme | 搜调用方找不到，运行时才坏 |
+| **持久化** | 本地存储 key、schema 定义、迁移脚本、缓存键 | 老用户数据不兼容 |
+| **构建边界** | target/module 边界、可见性修饰、依赖方向 | 模块外调用方编译失败 |
 | 现有测试 | 覆盖该路径的测试文件与用例 | 改坏了没人发现 |
 
 工具纪律：符号级用 LSP 的 find-references（比 grep 准，能处理重载与协议分派）；字符串资源、UserDefaults key、通知名这类用全文搜索。**两种都要留命中清单**，不写"我搜过了"。

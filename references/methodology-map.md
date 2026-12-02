@@ -6,7 +6,7 @@
 
 | 层 | 产出 | 对标的业内方法论 | 借鉴了什么 | 演进方向 |
 |---|---|---|---|---|
-| **CHARTER** | AGENTS.md + 能力矩阵 | Kiro steering / GitHub AGENTS.md 约定；"只写无法从代码推断的事"研究（LLM 自动生成上下文文件反而降 0.5–3% 成功率） | 上下文工程三原则：可推断不写、实测命令、渐进披露 | MCP 化：契约从"文件"演进为"可查询服务" |
+| **CHARTER** | AGENTS.md + 命令契约 | Kiro steering / GitHub AGENTS.md 约定；"只写无法从代码推断的事"研究（LLM 自动生成上下文文件反而降 0.5–3% 成功率） | 上下文工程三原则：可推断不写、实测命令、渐进披露 | MCP 化：契约从"文件"演进为"可查询服务" |
 | **SPEC** | AC 为核心的澄清规格 | **SDD（GitHub Spec Kit / Kiro）**：EARS 记法、`/speckit.clarify` 澄清回合、`[NEEDS CLARIFICATION]` 标记、规格 ≤2000 字、非目标与负空间 | 用户故事 + AC 组织；AI 反向审规格列歧义；人答后回写 | 规格即测试：AC 直接生成 RED 测试骨架（Spec Kit test-first 文章路线） |
 | **SURVEY** | 现状勘察 + 差距矩阵 | 变更影响分析实践（变更分类 × 影响维度矩阵，ONES 等）；任务分类治理（database/interface change 按"最强风险"归类）；blast radius 分级 | 基线快照、变更三分法、六层影响半径、REG 不变式 | 依赖图工具化：用 LSP/callgraph 自动生成 R1/R2，人工只查字符串耦合 |
 | **DESIGN(L2 实施设计)** | 实施设计 | C4 model（上下文/容器/组件分层表达结构）；ADR（架构决策记录）；任务切片与依赖（Spec Kit tasks） | 设计单元承载结构信息，验收契约不承载 | C4-DSL（Structurizr）让结构可 diff；ADR 自动从 DESIGN 提取 |

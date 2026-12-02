@@ -18,11 +18,11 @@
 
 ### 不该写的
 
-- AI 已经知道的通用知识（"Swift 是编程语言"）
+- AI 已经知道的通用知识（"{本语言}是一门编程语言"这类）
 - 代码风格长篇描述（用一段真实代码示例替代，LLM 是 in-context learner）
 - 只在个别任务适用的临时 hotfix（会让整个文件被忽略）
 - 密钥（文件会进 Git）
-- 格式化规则（交给 SwiftFormat/swiftlint 和 pre-commit hook，确定性的事交给确定性机制）
+- 格式化规则（交给格式化/静态检查工具和 pre-commit hook，确定性的事交给确定性机制）
 
 ## 文件约定
 
@@ -37,8 +37,8 @@
 
 **本文件是平台无关的。** 一切平台相关内容（构建命令、测试框架、隐性耦合、AI 能力边界、测试策略范式）都在适配包里：
 
-1. 先跑 `python3 scripts/detect_platform.py <项目根>` 识别平台；
-2. 加载对应适配包（当前已实现：`references/adapters/ios.md`）；
+1. 先跑 `python3 "$TRUSTEE/scripts/detect_platform.py" <项目根>` 识别平台；
+2. 加载它挑出的那个适配包（已实现 7 个：`ios` / `android` / `java` / `web-js` / `python` / `go` / `rust`，在 `references/adapters/` 下同名；平台由脚本判定，不问人）；
 3. 把适配包里的实测命令、能力边界、隐性耦合清单写进项目 AGENTS.md。
 
 适配包的契约字段与新增平台的步骤见 `references/platform-adapter.md`。判断口诀：**换一个平台这句话还成立吗？成立→本文；不成立→适配包。**

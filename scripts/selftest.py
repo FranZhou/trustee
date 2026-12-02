@@ -26,8 +26,11 @@ case 目录约定:
 from __future__ import annotations
 import argparse
 import json
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,8 +66,15 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
     cmd, script = build_cmd(check)
     if not script.exists():
         return False, f"脚本不存在: {check['script']}", cmd
+    # env: 覆盖单条检查的环境变量。值里的 {case} 展开成用例目录——
+    # 没有它就没法测"按 HOME 探测客户端目录"这类行为，只能测不需要环境的路径。
+    env = os.environ.copy()
+    for k, v in (check.get("env") or {}).items():
+        env[str(k)] = str(v).replace("{case}", str(case_dir))
     try:
-        proc = subprocess.run(cmd, cwd=case_dir, capture_output=True, text=True, timeout=TIMEOUT)
+        proc = subprocess.run(
+            cmd, cwd=case_dir, capture_output=True, text=True, timeout=TIMEOUT, env=env
+        )
     except subprocess.TimeoutExpired:
         return False, f"超时 {TIMEOUT}s", cmd
     output = (proc.stdout or "") + (proc.stderr or "")
@@ -94,19 +104,28 @@ def main() -> int:
             print(f"{c.name:<24} {meta.get('why', '')}")
         return 0
 
-    rows: list[tuple[str, str, str, bool, str, list[str]]] = []
+    rows: list[tuple[str, str, str, bool, str, list[str], Path]] = []
+    temps: list[Path] = []
     for case in cases:
         meta = json.loads((case / "expect.json").read_text(encoding="utf-8"))
+        workdir = case
+        # isolate：用例会写文件时，先复制到临时目录再跑。
+        # 否则第二次运行会读到上一次的产物，把"状态残留"误判成"门禁行为变了"。
+        if meta.get("isolate"):
+            tmp = Path(tempfile.mkdtemp(prefix=f"selftest-{case.name}-"))
+            workdir = tmp / case.name
+            shutil.copytree(case, workdir)
+            temps.append(tmp)
         for check in meta.get("checks", []):
             label = " ".join([check["script"], *map(str, check.get("args", []))])
-            ok, reason, cmd = run_check(case, check)
-            rows.append((case.name, label, f"{check.get('exit', 0)}", ok, reason, cmd))
+            ok, reason, cmd = run_check(workdir, check)
+            rows.append((case.name, label, f"{check.get('exit', 0)}", ok, reason, cmd, workdir))
 
     width = max(len(r[1]) for r in rows)
     print(f"{'CASE':<24}{'CHECK':<{width + 2}}{'WANT':<6}{'RESULT'}")
     print("-" * (24 + width + 2 + 12))
     unexpected = 0
-    for case, label, want, ok, reason, cmd in rows:
+    for case, label, want, ok, reason, cmd, workdir in rows:
         if ok:
             result = "PASS(放行)" if want == "0" else "PASS(拦截)"
         else:
@@ -115,9 +134,12 @@ def main() -> int:
         print(f"{case:<24}{label:<{width + 2}}{want:<6}{result}")
         if not ok and args.verbose:
             # 用真实命令重放，而不是从 label 反解析——参数含空格时反解析会跑成别的命令
-            proc = subprocess.run(cmd, cwd=CASES / case, capture_output=True, text=True, timeout=TIMEOUT)
+            proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=TIMEOUT)
             print((proc.stdout + proc.stderr).rstrip())
             print()
+
+    for tmp in temps:
+        shutil.rmtree(tmp, ignore_errors=True)
 
     total = len(rows)
     print("-" * (24 + width + 2 + 12))

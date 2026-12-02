@@ -1,0 +1,2 @@
+case=alpha result=pass
+case=beta result=fail

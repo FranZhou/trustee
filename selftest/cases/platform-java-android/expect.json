@@ -1,0 +1,17 @@
+{
+  "why": "Android 的 Manifest 常常不在根目录（app/src/main/）。只按根目录 build.gradle 判定会把 Android 工程当成纯 Java，导致适配包套错；这里锁住 rglob 命中与优先级",
+  "checks": [
+    {
+      "script": "detect_platform.py",
+      "args": ["."],
+      "exit": 0,
+      "contains": ["platform=android", "references/adapters/android.md"]
+    },
+    {
+      "script": "toolchain-probe.py",
+      "args": ["--root", "."],
+      "exit": 0,
+      "contains": ["platform=android", "assembleDebug", "build/test-results"]
+    }
+  ]
+}

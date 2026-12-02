@@ -1,0 +1,10 @@
+{
+  "why": "项目只维护 CLAUDE.md 时，写进 AGENTS.md 的入口不会有人读——「注入了」和「命中不了」同时成立，是最难查的一种失败",
+  "isolate": true,
+  "checks": [
+    {"script": "agents_hook.py", "args": ["inject", "--skill-root", "."], "exit": 0, "contains": ["改写 CLAUDE.md", "写入入口块"]},
+    {"script": "agents_hook.py", "args": ["check", "CLAUDE.md"], "exit": 0, "contains": ["入口块有效"]},
+    {"script": "agents_hook.py", "args": ["remove"], "exit": 0, "contains": ["已移除入口块"]},
+    {"script": "agents_hook.py", "args": ["check", "CLAUDE.md"], "exit": 1, "contains": ["MISS"]}
+  ]
+}

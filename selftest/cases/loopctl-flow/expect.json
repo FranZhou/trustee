@@ -1,0 +1,31 @@
+{
+  "why": "状态机的每一次放行都必须绑定到具体产物版本；TRIAGE 是归因层不是门禁层；人答完选择题必须回到原层而不是死在 BLOCKED",
+  "isolate": true,
+  "checks": [
+    {"script": "loopctl.py", "args": ["init", "flow"], "exit": 0, "contains": ["初始化"]},
+    {"script": "loopctl.py", "args": ["gate", "CHARTER", "pass"], "exit": 0, "contains": ["下一步"]},
+    {"script": "loopctl.py", "args": ["enter", "SPEC"], "exit": 0, "contains": ["进入 SPEC"]},
+
+    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass"], "exit": 1, "contains": ["必须带 --artifact"]},
+    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "missing.md"], "exit": 1, "contains": ["不存在"]},
+    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SURVEY"], "exit": 0, "contains": ["进入 SURVEY"]},
+
+    {"script": "loopctl.py", "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "DESIGN"], "exit": 0, "contains": ["进入 DESIGN"]},
+    {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "workorders.md"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "IMPLEMENT"], "exit": 0, "contains": ["进入 IMPLEMENT"]},
+    {"script": "loopctl.py", "args": ["gate", "IMPLEMENT", "pass"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "VERIFY"], "exit": 0, "contains": ["进入 VERIFY"]},
+
+    {"script": "loopctl.py", "args": ["enter", "TRIAGE"], "exit": 0, "contains": ["进入 TRIAGE"]},
+    {"script": "loopctl.py", "args": ["next"], "exit": 1, "contains": ["rework"]},
+    {"script": "loopctl.py", "args": ["gate", "TRIAGE", "pass"], "exit": 1, "contains": ["TRIAGE 不设门禁"]},
+    {"script": "loopctl.py", "args": ["enter", "DONE"], "exit": 1, "contains": ["只能 rework"]},
+    {"script": "loopctl.py", "args": ["rework", "DESIGN", "--reason", "验收契约漏了失败路径"], "exit": 0, "contains": ["返工到 DESIGN"]},
+
+    {"script": "loopctl.py", "args": ["escalate", "改不改契约", "--option", "改|代价一", "--option", "不改|代价二"], "exit": 0, "contains": ["BLOCKED"]},
+    {"script": "loopctl.py", "args": ["answer", "2"], "exit": 0, "contains": ["回到 DESIGN"]},
+    {"script": "loopctl.py", "args": ["status"], "exit": 0, "contains": ["state   : DESIGN"]}
+  ]
+}

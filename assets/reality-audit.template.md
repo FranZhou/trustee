@@ -9,10 +9,16 @@
 > 改动前记录，事后才能证明"没改坏"。命令必须来自 CHARTER，不得现编。
 
 - 分支 / commit：abc123def
-- 全量测试命令：xcodebuild test -workspace App.xcworkspace -scheme App -destination 'platform=iOS Simulator,name=iPhone 16'
+- 全量测试命令：{从 AGENTS.md 的命令契约抄 test 槽位，如 `pytest -v` / `xcodebuild test -scheme App ...`}
+- 基线日志：baseline_tests.txt（128 个 case）
 - 基线结果：128 passed, 0 failed
 - 基线构建：PASS
 - 勘察时间：2026-12-02
+
+> 「基线日志」必须是**真实存在、逐 case 有状态行**的文件（走 `command-contract.md` 的 `test-log` 槽位导出），
+> 它是 VERIFY 阶段 `replay_gate.py` 的唯一输入。只写"128 passed"这种汇总数字，
+> 闸门无法逐 case 比对，回归裁决就无从执行——汇总数字只能证明总数，证明不了"原本通过的那条还在"。
+> 项目确实尚无测试时，写 `基线日志：无（{具体理由}）`，并把回归证明降级为 manual 登记在残余风险里。
 
 ## C-01 — 续费状态机复用
 

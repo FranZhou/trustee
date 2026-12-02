@@ -1,5 +1,8 @@
 # VERIFY 阶段：独立验证与证据包
 
+> 本文件平台无关。验证命令从 `references/command-contract.md` 的五个槽位取；
+> 平台专项（走查方式、UI 测试工具、AI 能力边界）一律见 `references/adapters/<platform>.md`。
+
 ## 核心目标
 
 把"完成"从 AI 自报的状态变成可核查的事实。SWE-CoWork 基准显示：模型自报"已完成"的需求里，约每 3 条有 1 条实际跑不过对应测试，且模型自报完成后平均还继续干了 3.4 小时——它自己都没意识到活没干完。
@@ -41,9 +44,9 @@
 - [ ] 部署与回滚计划已就位（涉及发布时）
 
 证据强度分层（犯错成本越高，要求越强）：
-最弱 = Agent 说改动有效 → 测试通过 → CI 全绿 → 模拟器走查记录 → 真机验证 → 最强 = 生产灰度/影子结果满足阈值。
+最弱 = Agent 说改动有效 → 测试通过 → CI 全绿 → 人工走查记录 → 目标环境实际运行 → 最强 = 生产灰度/影子结果满足阈值。
 
-iOS 专项：UI 变更必须有模拟器走查记录或截图；Agent 声称的 preview 验证一律不认（它无法运行 Xcode preview）。关键的持久化流程要有"关掉 App 重开数据还在"这类可观测证据。
+**人工走查的具体形态由适配包定义**（模拟器截图、浏览器录屏、真机日志…），本文件只规定通用判据：走查必须留下**能被人复核的产物**（截图/录屏/日志文件），且产物里看得出验收项对应的那个状态。AI 声称"我在预览里看过了"但拿不出产物，一律登记为 `self`（权重 0）。涉及持久化的流程，证据必须跨一次进程重启（关掉再打开，数据仍在）。
 
 ## 独立测试原则
 
@@ -87,7 +90,11 @@ python3 scripts/replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt
 ```
 任一失败则不放行。脚本成功静默、失败才输出。**证据强度登记规则**：自动化测试结果记 `auto`，人工走查记录记 `manual`，独立 reviewer 批准记 `review`，AI 自报记 `self`（权重为 0，不计入完成度）。**REG 回归不变式只接受 auto/review**——自报不能证明"没破坏既有功能"。登记时须写清关联的 AC-xx（REG 也用同一个 ID 空间），否则无法反推。
 
-**基线日志怎么来**：SURVEY 阶段跑全量测试，用 `grep -E "Test Case.*(passed|failed)" > /tmp/baseline_tests.txt` 存成逐 case 日志。VERIFY 阶段同样导出 `/tmp/current_tests.txt`，两个文件交给 replay_gate。若改动后新增了测试用例，用 `--protected` 限定只对比基线中已有的受保护 case，避免新增 case 干扰判定。
+**基线日志怎么来**：走 `test-log` 槽位——它负责把测试输出导出成逐 case 状态行。SURVEY 阶段跑一次存 `baseline_tests.txt`，VERIFY 阶段再跑一次存 `current_tests.txt`，两份交给 replay_gate。
+
+命令按固定顺序取，**不许跳级**：项目 `AGENTS.md` → 平台适配包 → `toolchain-probe.py` 实测 → 都没有才问人。测试命令是代码库事实（躺在 `Package.swift`/`pyproject.toml`/`package.json`/`go.mod` 里），不是人的意图；反复问等于把可探测的事变成人的负担。问过之后必须写回 `AGENTS.md`。契约细节见 `references/command-contract.md`。
+
+若改动后新增了测试用例，用 `--protected` 限定只对比基线中已有的受保护 case，避免新增 case 干扰判定。若闸门报"未解析到任何 test case"，说明日志格式不在已支持的八种之内——用 `--format` 指定，或用 `--pattern` 给自定义正则兜底，**不要因此跳过闸门**：跳过等于把 55% 类回归放进来。
 
 ## 发现问题后的回写闭环
 

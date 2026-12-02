@@ -54,7 +54,7 @@
 
 | ID | 关联AC | 结果 | 强度 | 说明 |
 |---|---|---|---|---|
-| EV-01 | AC-01a | PASS | auto | `swift test --filter renewal` |
+| EV-01 | AC-01a | PASS | auto | `{test 槽位} --filter renewal` |
 | EV-02 | AC-01b | PARTIAL | manual | 模拟器走查，边界未覆盖 |
 
 结果: PASS / PARTIAL / FAIL　强度: auto / manual / review / self

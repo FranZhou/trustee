@@ -20,25 +20,37 @@
 | 模拟器 | 不能用 `head` 截断判断（曾误判不可用，实际 11 台） | `xcrun simctl list devices available` 看完整输出 |
 | Xcode preview | AI 无法运行 | UI 变更需人工在 Xcode 确认（登记为 manual） |
 
-## 3. 构建与测试命令（实测过的才允许写进 AGENTS.md）
+## 3. 命令契约（五槽位）
+
+槽位定义见 `../command-contract.md`；下面每条都必须实测过才允许写进 AGENTS.md。
 
 ```bash
-# SwiftPM 包（AI 可独立完成）
+# build —— SwiftPM 包（AI 可独立完成）
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift build --disable-sandbox
+
+# test
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sandbox
 
-# 基线日志（replay_gate.py 可解析的格式）
-... swift test --disable-sandbox | grep -E "Test Case.*(passed|failed)" > baseline_tests.txt
+# test-log —— replay_gate 可解析（XCTest 逐 case 行）
+... swift test --disable-sandbox 2>&1 | grep -E "Test Case.*(passed|failed|skipped)" | tee baseline_tests.txt
 
-# Xcode 工程（需确认 scheme / 设备名）
+# Xcode 工程（需确认 scheme / 设备名，无法自动推断 → DEGRADED）
 xcodebuild -list -project MyApp.xcodeproj
 xcodebuild test -project MyApp.xcodeproj -scheme MyApp \
   -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.0'
+
+# lint
+swiftlint lint --quiet
+
+# coverage
+xcrun xccov view --report <result.xcresult>   # 需先以 -resultBundlePath 跑测试
 
 # 模拟器操作
 xcrun simctl list devices available
 xcrun simctl boot "<设备名>"
 ```
+
+`DEGRADED` 的两条（xcodebuild 的 scheme、覆盖率报告路径）必须在 CHARTER 阶段补齐并写回 AGENTS.md，否则之后每次跑都失败。
 
 ## 4. 验收证据强度映射
 
@@ -51,6 +63,8 @@ xcrun simctl boot "<设备名>"
 | 设计走查（对照标注逐项） | manual / review | D-VISUAL 主证据，AI 无法看渲染结果 |
 | 交互走查（四态/键盘/无障碍） | manual | D-INTERACTION 不可自动化的部分 |
 | Xcode Preview 确认、签名、真机 | manual | AI 做不到，必须登记给人 |
+
+**UI 走查的判定（iOS 专项，平台无关判据在 `../verify.md`）**：UI 变更必须有模拟器走查记录或截图；AI 声称"我在 preview 里看过"一律不认——它无法运行 Xcode preview。产物要求：截图或录屏里看得出验收项对应的那个状态；涉及持久化的流程要有"关掉 App 重开数据还在"这类跨进程可观测证据。
 
 ## 5. 隐性耦合清单（SURVEY 必查，符号搜索抓不到）
 
@@ -86,3 +100,20 @@ xcrun simctl boot "<设备名>"
 - 测试 `@Observable` service 直接测；UI-bound 状态测试类加 `@MainActor`。
 - SwiftUI property wrapper 语义是高频 bug 源：`@StateObject` 自己创建持有；`@ObservedObject` 父创建子传入；`@EnvironmentObject` 根注入。
 - Swift 6 并发：`@MainActor` 标 ViewModel；跨 actor 需 `Sendable`；共享可变状态用 actor。
+
+## 9. AGENTS.md 片段（照抄进项目契约，替换花括号）
+
+```markdown
+## 命令契约
+- 平台：{iOS 17+, Swift 6.0, SwiftUI}
+- build：`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift build --disable-sandbox`
+- test：`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sandbox`
+- test-log：`... swift test --disable-sandbox 2>&1 | grep -E "Test Case.*(passed|failed|skipped)" | tee baseline_tests.txt`
+- lint：`swiftlint lint --quiet`
+- coverage：`xcrun xccov view --report <result.xcresult>`
+
+## 平台禁令与边界
+- 禁止在 `.xcodeproj` target membership 外引用新文件（需人工加入 target）
+- AI 无法运行 Xcode preview：UI 变更的视觉结论必须人工在 Xcode 确认并留截图
+- AI 无法签名/真机部署；模拟器操作用 `xcrun simctl`
+```

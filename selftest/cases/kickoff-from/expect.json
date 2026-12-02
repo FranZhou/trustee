@@ -1,0 +1,71 @@
+{
+  "why": "最短入口必须能「只给一份需求文档」就跑起来，并且缺项时报出的是真缺项、不是格式没认出来；条件表已存在时不许静默覆盖（两份表一定对不上）",
+  "checks": [
+    {
+      "script": "kickoff.py",
+      "args": [
+        "--from",
+        "req.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "还缺 3 个必答项",
+        "只生成了 intake.md",
+        "--goal",
+        "--accept"
+      ]
+    },
+    {
+      "script": "kickoff.py",
+      "args": [
+        "--from",
+        "req.md",
+        "--goal",
+        "宽限期内续费的用户拿回完整 30 天",
+        "--not-do",
+        "不动发票流程",
+        "--accept",
+        "pytest -q 全绿，且到期日 = 原到期日 + 30 天",
+        "--force"
+      ],
+      "exit": 0,
+      "contains": [
+        "CHARTER",
+        "charter.md",
+        "kickoff-report.md",
+        "state.json"
+      ]
+    },
+    {
+      "script": "kickoff.py",
+      "args": [
+        "--from",
+        "req.md",
+        "--goal",
+        "x",
+        "--not-do",
+        "y",
+        "--accept",
+        "z"
+      ],
+      "exit": 2,
+      "contains": [
+        "已存在",
+        "--force"
+      ]
+    },
+    {
+      "script": "kickoff.py",
+      "args": [
+        "intake.md",
+        "--dry-run"
+      ],
+      "exit": 0,
+      "contains": [
+        "DRY-RUN",
+        "将生成 3 个文件"
+      ]
+    }
+  ],
+  "isolate": true
+}
