@@ -10,7 +10,7 @@
 set -eu
 
 SKILL_NAME="trustee"
-VERSION="1.4.0"
+VERSION="1.5.0"
 PY_FLOOR_MINOR=8
 
 SRC_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

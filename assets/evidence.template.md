@@ -51,4 +51,4 @@
 - [ ] `check_evidence.py` 通过
 - [ ] 每条验收有对应证据，且证据强度与维度匹配
 - [ ] 无 P0/P1 未解决
-- [ ] G3 放行：`loopctl.py gate VERIFY pass`，且 H3 收敛报告卡无人异议
+- [ ] G3 放行：`loopctl.py gate VERIFY pass --artifact evidence.md`，且 H3 收敛报告卡无人异议

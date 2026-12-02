@@ -2,6 +2,46 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.5.0] — 2026-12-02
+
+### 动机：状态机把「AI 的一句话」当成了许可证
+
+一次对抗式自检（不是跑绿就收工，而是给每个门禁喂坏输入）暴露出四个真问题，全部集中在 `loopctl.py`。
+
+**最严重的一个直接推翻了本 skill 的核心命题。** 文档里写「门禁只认脚本结果，不认自然语言（AI 自述"通过了"不改变状态）」，但 `loopctl.py gate SPEC pass` 从不检查 `spec.md` 是否存在、更不检查它是否通过 `check_spec.py`。也就是说：**AI 说"过了"就过了**。实测里，一份内容为「垃圾内容，什么都不是」的 spec.md 顺利拿到了 SPEC 放行。这等于在整套体系的中枢上开了一个自证后门——外面十四道门禁再严，只要这里能被一句话推开，全套就是装饰。
+
+第二严重的是死锁：`escalate` 把状态改成 `BLOCKED` 之后才去读"原来在哪一层"，于是记下的是 `BLOCKED` 自己。人答完选择题，`answer` 把它还原成 `BLOCKED`——**回答没有让 loop 前进一步**，只能 `reset` 重来，历史全废。用一次就废掉的升级机制，等于没有升级机制。
+
+另两个是出口错乱：`TRIAGE` 既不能 `enter` 也不能 `gate`，唯一出口是 `rework`，但 `next` 先让跑一个不存在的门禁，记 pass 后又让 `enter DONE`——而 `enter DONE` 必然被拒。指令与规则互相矛盾，AI 会在这里反复试。
+
+### Added
+
+- **`gate pass` 必须绑定产物**：SPEC / SURVEY / DESIGN / VERIFY 记 `pass` 时必须带 `--artifact <产物>`，文件必须存在，脚本记录 SHA-256 前 16 位。
+- **放行失效检测（STALE）**：放行后产物被修改，`status` / `next` 明确标失效，`enter` 拒绝推进。这让「版本失效」从天真的口号变成机制——否则 `gate pass` 只证明"某一刻某次运行通过过"，改几个字就能让旧绿灯继续为新版本背书。
+- **`agents_hook.py` 的 CLAUDE.md 兜底**：项目只维护 `CLAUDE.md` 时自动改写它。写进没人读的 `AGENTS.md` 会造成「注入了」与「命中不了」同时成立，这是最难查的一类失败。
+- **三组回归用例**：`loopctl-flow`（21 条，覆盖全状态链与三个拦截点）、`loopctl-stale`（8 条，放行后改文档）、`agents-hook-claude`（4 条）。
+
+### Changed
+
+- **`TRIAGE` 明确为归因层**：不设门禁（`gate TRIAGE` 直接拒绝并给 `rework` 用法），`next` 只提示定向回退，不再输出会被自己拒绝的 `enter` 指令。
+- **GATE_CMD 输出带 `--artifact`**：`next` 打印的"通过后"命令已经能直接复制执行，不再需要人补参数。
+- **文档与模板同步**：README / SKILL / loop-controller / spec / evidence 模板里所有 `gate X pass` 示例补上 `--artifact`——示例写错，抄的人一定会错。
+
+### Fixed
+
+- **`escalate` → `answer` 死锁**：先记原状态再置 `BLOCKED`。
+- **`--artifact` 接受不存在的文件**：改为拒绝。为不存在的产物放行是最隐蔽的伪造。
+- **`references/contract.md` 与 `platform-adapter.md` 仍写「当前唯一已实现 ios」**：实际已有 7 个适配包，文档落后于代码。
+- **README 三处计数过期**：checks 39 → 78、脚本 15 → 16、用例集 18 → 23。
+- **`check_spec.py` 两个从未被引用的常量**（`DIMENSIONS` / `DIMENSION_ORDER`）删除。
+
+### 验证
+
+- `selftest.py` **45 → 78 checks，0 unexpected**；连续两次运行结果一致、用例目录无残留。
+- 对抗性测试：五个文档门禁对空文件 / 空白 / 只有标题 / 纯散文四种输入全部拦截（无一静默放行）；`verify_evidence` 能抓出幻觉定位、命中数虚报、行号越界三类虚报。
+- 手动复现四个缺陷→修复后逐一复测：一句话记 pass 被拒、不存在产物被拒、改文档后 `enter` 被拒、`answer` 回到 DESIGN、`TRIAGE` 只吐 `rework`。
+- `check_release` exit 0；16 个脚本 3.8 语法通过；`sh -n install.sh` 通过。
+
 ## [1.4.0] — 2026-12-02
 
 ### 动机：入口假设了它已经生效

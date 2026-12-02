@@ -127,6 +127,13 @@ def main() -> int:
     args = ap.parse_args()
 
     path = Path(args.path).expanduser()
+    # 契约文件有两个常见名字：AGENTS.md（通用）与 CLAUDE.md（Claude Code）。
+    # 默认写 AGENTS.md，但如果项目只维护 CLAUDE.md，写进去的那段不会被读到——
+    # 于是"注入了"和"命中不了"同时成立，这是最难查的一种失败。
+    if args.path == "AGENTS.md" and not path.exists() and Path("CLAUDE.md").exists():
+        path = Path("CLAUDE.md")
+        print(f"[INFO] 未找到 AGENTS.md，改写 CLAUDE.md（该项目只维护后者）")
+
     if args.action == "inject":
         if not args.skill_root:
             print("[ERROR] inject 需要 --skill-root", file=sys.stderr)

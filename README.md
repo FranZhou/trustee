@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-45%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.4.0-blue)
+![selftest](https://img.shields.io/badge/gates-78%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.5.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -171,7 +171,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" next
 
 # 3. 按 next 的指引产出工件，跑门禁（门禁命令里已带真实脚本路径）
 python3 "$TRUSTEE/scripts/check_spec.py" spec.md
-python3 "$TRUSTEE/scripts/loopctl.py" gate SPEC pass
+python3 "$TRUSTEE/scripts/loopctl.py" gate SPEC pass --artifact spec.md
 
 # 4. 门禁过了才推进
 python3 "$TRUSTEE/scripts/loopctl.py" enter SURVEY
@@ -208,7 +208,7 @@ kickoff-from            kickoff.py --from req.md                 1     PASS(拦�
 platform-java           detect_platform.py .                     0     PASS(放行)
 neg-predated            rollup_coverage.py traceability.md       1     PASS(拦截)
 ------------------------------------------------------------------
-39 checks, 0 unexpected
+78 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截；**误报与漏报都算失败，不许"调低期望让它变绿"**。会写文件的用例（`kickoff*`）在临时副本里跑，所以重复执行结果一致。
@@ -233,7 +233,7 @@ references/               # 方法论正文，按需加载
   harness-discipline.md   # 凭什么相信门禁的结论
   adapters/               # 七个平台适配包
 assets/                   # 12 个可复制模板 + Vale 中文规则集
-scripts/                  # 15 个脚本：门禁 + 状态机 + 启动器 + 自检（纯标准库）
+scripts/                  # 16 个脚本：门禁 + 状态机 + 启动器 + 自检（纯标准库）
 selftest/                 # 门禁自身的回归矩阵
 ```
 

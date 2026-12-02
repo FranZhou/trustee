@@ -57,7 +57,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 python3 "$TRUSTEE/scripts/loopctl.py" status   # 我在哪、试了几次、卡在哪
 python3 "$TRUSTEE/scripts/loopctl.py" next     # 下一步跑什么
 # ……执行门禁脚本……
-python3 "$TRUSTEE/scripts/loopctl.py" gate DESIGN pass
+python3 "$TRUSTEE/scripts/loopctl.py" gate DESIGN pass --artifact workorders.md
 python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT
 ```
 
@@ -75,6 +75,16 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT
 | VERIFY | `check_evidence` + `rollup_coverage` + `check_convergence` + `replay_gate` | 三重闭合 + 零回归 |
 
 `gate` 记录的是**脚本 exit code 的结论**，不是 AI 的判断。没有跑脚本就 `gate pass`，等于伪造许可证——TRIAGE 归桶里单列一类"伪造门禁"。
+
+**仅靠这句声明拦不住伪造**，所以它被做成了机制：SPEC / SURVEY / DESIGN / VERIFY 记 `pass` 时必须带 `--artifact <产物>`，且该文件必须存在；脚本记录它的 SHA-256 前 16 位。
+
+| 情况 | 行为 |
+|---|---|
+| 无 `--artifact` 记 pass | 拒绝，并给出该层应放的产物名 |
+| `--artifact` 指向不存在的文件 | 拒绝——为不存在的产物放行是最隐蔽的伪造 |
+| 放行后产物又被修改 | `status` / `next` 标 `STALE`，`enter` 拒绝推进，要求重跑门禁 |
+
+第三条是关键：没有它，"门禁 pass"只证明"某一刻某次运行通过过"，而文档在那之后可以被随意修改，旧绿灯继续为新版本背书——这正是 OpenFastTrace 用 `predated` / `outdated` 想解决的问题，我们把同一原则下沉到了状态机层。
 
 ## 什么仍然必须人
 

@@ -78,4 +78,4 @@
 - [x] 每条需求有 ID、维度标签、AC、证据
 - [x] 各维度强制 AC 齐全
 - [x] 澄清回合已跑，无残留澄清标记
-- [x] G1 放行：`loopctl.py gate SPEC pass`（H1 卡片无人异议）
+- [x] G1 放行：`loopctl.py gate SPEC pass --artifact spec.md`（H1 卡片无人异议）

@@ -97,4 +97,4 @@
 - [ ] 每条需求有 ID、维度标签、AC、证据
 - [ ] 各维度强制 AC 齐全（DATA→迁移/存量；VISUAL/INTERACTION→走查类证据；DOMAIN→失败样例；X-NFR→数字+单位；X-INTERFACE→兼容 AC + REG）
 - [ ] 澄清回合已跑，无残留 [NEEDS CLARIFICATION]
-- [ ] G1 放行：`loopctl.py gate SPEC pass`（H1 意图确认卡无人异议；有异议即阻断）
+- [ ] G1 放行：`loopctl.py gate SPEC pass --artifact spec.md`（H1 意图确认卡无人异议；有异议即阻断）

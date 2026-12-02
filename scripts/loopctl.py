@@ -24,6 +24,7 @@
 
 from __future__ import annotations
 import argparse
+import hashlib
 import json
 import sys
 from datetime import datetime
@@ -53,6 +54,17 @@ FORWARD = {
 REWORK_SOURCES = {"VERIFY", "TRIAGE", "IMPLEMENT", "DESIGN", "SURVEY", "SPEC"}
 REWORK_TARGETS = {"SPEC", "SURVEY", "DESIGN", "IMPLEMENT"}
 MAX_ATTEMPTS = 3
+
+# 这些状态的产物是"可以被悄悄改动的文档"。记 pass 时必须指到具体文件并留下指纹，
+# 否则事后无法回答：这次放行是关于哪一版 spec 的？
+# 凭一句话记 pass 等于伪造许可证——门禁脚本的结论必须能追到具体文件版本。
+DOC_STATES = {"SPEC", "SURVEY", "DESIGN", "VERIFY"}
+ARTIFACT_HINT = {
+    "SPEC": "spec.md",
+    "SURVEY": "reality-audit.md",
+    "DESIGN": "workorders.md gwt.md",
+    "VERIFY": "evidence.md convergence.md",
+}
 GATE_CMD = {
     "CHARTER": "python3 scripts/toolchain-probe.py",
     "SPEC": "python3 scripts/check_spec.py spec.md",
@@ -92,6 +104,30 @@ def gate_of(state: dict, name: str | None = None) -> dict | None:
     return state.get("gates", {}).get(name or state["state"])
 
 
+def fingerprint(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+
+
+def gate_stale(state: dict, name: str | None = None) -> str:
+    """门禁放行后产物又被改过？返回失效原因，否则空串。
+
+    没有这一步，"门禁 pass"只证明"某个时刻某次运行通过了"，
+    而文档在那之后可以被随意修改，旧的绿灯继续为新版本背书。
+    """
+    gate = gate_of(state, name)
+    if not gate or gate.get("result") != "pass":
+        return ""
+    art, sha = gate.get("artifact") or "", gate.get("artifact_sha") or ""
+    if not art or not sha:
+        return ""
+    p = Path(art)
+    if not p.exists():
+        return f"产物已不存在: {art}"
+    if fingerprint(p) != sha:
+        return f"产物在放行后被修改: {art}（放行时 {sha}，现在 {fingerprint(p)}）"
+    return ""
+
+
 def cmd_init(args) -> int:
     if STATE_FILE.exists() and not args.force:
         print(f"[SKIP] 已存在 {STATE_FILE}；如需重建加 --force")
@@ -122,8 +158,15 @@ def cmd_status(args) -> int:
     print(f"feature : {state['feature']}")
     print(f"state   : {state['state']}")
     print(f"attempts: {attempts}/{MAX_ATTEMPTS}")
-    print(f"gate    : {gate['result'] if gate else '未运行'}"
-          + (f"  ({gate.get('note')})" if gate and gate.get("note") else ""))
+    line = f"gate    : {gate['result'] if gate else '未运行'}"
+    if gate and gate.get("note"):
+        line += f"  ({gate['note']})"
+    if gate and gate.get("artifact"):
+        line += f"\n          artifact: {gate['artifact']} @{gate.get('artifact_sha', '')}"
+    print(line)
+    stale = gate_stale(state)
+    if stale:
+        print(f"          失效: {stale} — 需重跑门禁")
     if state.get("escalation"):
         esc = state["escalation"]
         print(f"escalate: {esc['question']}")
@@ -143,14 +186,23 @@ def cmd_enter(args) -> int:
     current = state["state"]
     allowed = {FORWARD.get(current)} | ({"TRIAGE"} if current == "VERIFY" else set())
     if target not in allowed:
-        print(f"[DENY] {current} → {target} 非法；允许: {', '.join(sorted(x for x in allowed if x))}")
-        if target in REWORK_TARGETS:
+        legal = sorted(x for x in allowed if x)
+        print(f"[DENY] {current} → {target} 非法；允许: {', '.join(legal) if legal else '（无，本层只能 rework）'}")
+        if current == "TRIAGE":
+            print("       TRIAGE 只能定向回退: loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '归因'")
+        elif target in REWORK_TARGETS:
             print("       返工请用: loopctl.py rework <目标> --reason ...")
         return 1
     gate = gate_of(state)
     # TRIAGE 是验证失败的出口，不要求 VERIFY 门禁通过
     if target != "TRIAGE" and (not gate or gate["result"] != "pass"):
         print(f"[DENY] {current} 门禁尚未通过，不能进入 {target}；先运行: {resolve_paths(GATE_CMD.get(current, ''))}")
+        return 1
+    stale = gate_stale(state)
+    if stale:
+        print(f"[DENY] {current} 的放行已失效：{stale}")
+        print(f"        产物改动后必须重跑门禁并重新记录: "
+              f"loopctl.py gate {current} pass --artifact <产物路径>")
         return 1
     state["state"] = target
     state["attempts"][target] = 0
@@ -166,13 +218,33 @@ def cmd_gate(args) -> int:
     if target != state["state"]:
         print(f"[ERROR] 当前状态是 {state['state']}，不能记录 {target} 的门禁")
         return 1
+    if target == "TRIAGE":
+        print("[ERROR] TRIAGE 不设门禁 — 它是归因分流层，出口是 rework 到具体某一层")
+        print("        用法: loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '归因结论'")
+        return 1
     result = args.result.lower()
     if result not in ("pass", "fail"):
         print("[ERROR] 门禁结果只能是 pass 或 fail")
         return 1
+
+    artifact, art_sha = "", ""
+    if args.artifact:
+        ap = Path(args.artifact)
+        if not ap.exists():
+            print(f"[ERROR] --artifact 指向的文件不存在: {ap}")
+            print("        不能为一份不存在的产物记放行——那是最隐蔽的伪造。")
+            return 1
+        artifact, art_sha = str(ap.resolve()), fingerprint(ap)
+
+    if result == "pass" and target in DOC_STATES and not artifact:
+        print(f"[ERROR] {target} 记 pass 必须带 --artifact（应含 {ARTIFACT_HINT[target]}）")
+        print("        凭一句话记 pass 等于伪造许可证：门禁结论必须能追到具体的文件版本。")
+        print(f"        通过后应为: loopctl.py gate {target} pass --artifact {ARTIFACT_HINT[target].split()[0]}")
+        return 1
+
     state.setdefault("gates", {})[target] = {
         "result": result, "at": now(), "note": args.note or "",
-        "artifact": args.artifact or "",
+        "artifact": artifact, "artifact_sha": art_sha,
     }
     if result == "pass":
         state["attempts"][target] = 0
@@ -216,6 +288,17 @@ def cmd_next(args) -> int:
     if current == "DONE":
         print("[DONE] 已收敛；如需新需求，运行 init 另建 feature")
         return 0
+    if current == "TRIAGE":
+        # TRIAGE 没有前向状态，唯一出口是定向回退；
+        # 这里若沿用 FORWARD.get(current, "DONE") 会输出一条 enter 必然拒绝的指令。
+        print("[TRIAGE] 先归因，再定向回退到出问题的那一层：")
+        print("       loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '根因与归桶结论'")
+        return 1
+    stale = gate_stale(state)
+    if stale:
+        print(f"[STALE] {current} 的放行已失效：{stale}")
+        print(f"        重跑门禁后重新记录: loopctl.py gate {current} pass --artifact <产物路径>")
+        return 1
     gate = gate_of(state)
     if gate and gate["result"] == "pass":
         nxt = FORWARD.get(current, "DONE")
@@ -223,21 +306,26 @@ def cmd_next(args) -> int:
         return 0
     print(f"[NEXT] 当前 {current}：运行门禁")
     print(f"       {resolve_paths(GATE_CMD.get(current, '按 references/execution-flows.md 执行'))}")
-    print(f"       通过后: loopctl.py gate {current} pass")
+    hint = f" --artifact {ARTIFACT_HINT[current].split()[0]}" if current in DOC_STATES else ""
+    print(f"       通过后: loopctl.py gate {current} pass{hint}")
     print(f"       失败后: loopctl.py gate {current} fail --note '失败原因'")
     return 0
 
 
 def cmd_escalate(args) -> int:
     state = load()
-    if state["state"] != "BLOCKED":
-        state["state"] = "BLOCKED"
+    # 先抓住"从哪一层升上来的"。原实现先把自己改成 BLOCKED 再读 state["state"]，
+    # 于是 answer 之后回到 BLOCKED —— 人答完选择题，状态机却原地死锁。
+    origin = state["state"]
+    if origin == "BLOCKED" and state.get("escalation"):
+        origin = state["escalation"].get("state", "BLOCKED")
+    state["state"] = "BLOCKED"
     options = args.option or ["继续修复", "回退上层", "人工接手"]
     state["escalation"] = {
         "question": args.question,
         "options": options,
         "recommend": args.recommend,
-        "state": state["escalation"].get("state") if state.get("escalation") else state["state"],
+        "state": origin,
         "at": now(),
     }
     log(state, "escalate", question=args.question)

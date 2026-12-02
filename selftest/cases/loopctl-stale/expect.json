@@ -1,0 +1,14 @@
+{
+  "why": "放行之后文档又被改动，旧绿灯不得为新版本背书——否则 gate pass 只证明某一刻通过过，套一层改字就能绕过门禁",
+  "isolate": true,
+  "checks": [
+    {"script": "loopctl.py", "args": ["init", "stale"], "exit": 0, "contains": ["初始化"]},
+    {"script": "loopctl.py", "args": ["gate", "CHARTER", "pass"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SPEC"], "exit": 0, "contains": ["进入 SPEC"]},
+    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "selftest/cases/loopctl-stale/mutate.sh", "runner": "sh", "args": [], "exit": 0, "contains": []},
+    {"script": "loopctl.py", "args": ["next"], "exit": 1, "contains": ["STALE"]},
+    {"script": "loopctl.py", "args": ["enter", "SURVEY"], "exit": 1, "contains": ["失效"]},
+    {"script": "loopctl.py", "args": ["status"], "exit": 0, "contains": ["需重跑门禁"]}
+  ]
+}

@@ -6,9 +6,10 @@
 
 ```
 references/           ← 平台无关：五层模型/追溯/收敛/harness
-references/adapters/  ← 平台相关：每个平台一个适配包
-  ios.md              ← 当前唯一已实现的适配包
-  （android.md / web.md / server.md 预留，按同一契约实现）
+references/adapters/  ← 平台相关：每个平台一个适配包（已实现 7 个）
+  ios.md      ← 本机实测
+  android.md  java.md  web-js.md  python.md  go.md  rust.md
+              ← 未本机实测，包内显式标注"首次使用须用探针校准"
 ```
 
 ## 适配器契约（新增平台必须填齐的字段）

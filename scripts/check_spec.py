@@ -39,10 +39,6 @@ VAGUE_TERMS = [
 ACCEPTANCE_MARKERS = ["Given ", "When ", "While ", "The ", "- [RS-", "- [R-"]
 EVIDENCE_MARKER = "证据"
 # 正式名 + 旧名兼容（旧名见 references/naming-system.md 迁移表）
-DIMENSIONS = {"D-VISUAL", "D-DATA", "D-DOMAIN", "D-INTERACTION",
-              "D-DESIGN", "D-LOGIC", "D-UI"}
-# 按最高风险排序：D-DATA > D-DOMAIN > D-INTERACTION > D-VISUAL
-DIMENSION_ORDER = ["D-DATA", "D-DOMAIN", "D-INTERACTION", "D-VISUAL"]
 # 各维度的强制关键词：AC 正文必须出现其一
 DIMENSION_REQUIRED = {
     "D-DATA": ["迁移", "存量", "兼容", "回滚", "回填"],
