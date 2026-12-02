@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-89%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.7.0-blue)
+![selftest](https://img.shields.io/badge/gates-130%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.8.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -157,16 +157,18 @@ L4 实现证据   EV   代码 + 测试 + 可复核记录    ← 不能改判据�
 
 模板都在 `assets/`，共 12 个；填好的完整样例在 `selftest/cases/golden/`，可直接复制改造。
 
-| 阶段 | 产出物 | 模板 | 门禁（脚本裁决） |
+| 阶段 | 产出物 | 模板 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|---|
-| **CHARTER** | `AGENTS.md` + `charter.md` | `AGENTS.template.md`（charter 由 `kickoff.py` 生成） | `detect_platform.py` → `toolchain-probe.py`（五槽位命令契约） |
-| **SPEC** | `spec.md` + `traceability.md` + `convergence.md` + H1 卡 | `spec` / `traceability` / `convergence` / `human-cards` | `check_spec.py` + `check_granularity.py` + 三视角比对 |
-| **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `reality-audit.template.md` | `check_reality.py` + `verify_evidence.py`（回译核对） |
-| **DESIGN** | `workorders.md` + `gwt.md` + `traceability.md` + H2 卡 | `workorder` / `gwt` / `traceability` / `human-cards` | `check_units.py` ×2 + `check_granularity.py` |
-| **IMPLEMENT** | 代码 + 测试 + `diff-audit.md` | 无固定模板（按 `references/implement.md`） | 失败测试先行 + build/test 全绿 + diff 在界内 |
-| **VERIFY** | `evidence.md` + `review.md` + `convergence.md` + H3 卡 | `evidence` / `review` / `convergence` / `human-cards` | `check_evidence.py` + `rollup_coverage.py` + `check_convergence.py` + `replay_gate.py` |
+| **CHARTER** | `AGENTS.md` + `charter.md` | `AGENTS.template.md`（charter 由 `kickoff.py` 生成） | `toolchain-probe.py`（实测 test 槽位，含 smoke test） |
+| **SPEC** | `spec.md` + `traceability.md` + `convergence.md` + H1 卡 | `spec` / `traceability` / `convergence` / `human-cards` | `check_spec.py` + `check_granularity.py`（需 `--artifact spec.md`） |
+| **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `reality-audit.template.md` | `check_reality.py` + `verify_evidence.py`（**必须** `--artifact` + `--test-log <基线日志>`） |
+| **DESIGN** | `workorders.md` + `gwt.md` + `traceability.md` + H2 卡 | `workorder` / `gwt` / `traceability` / `human-cards` | 两份产物各跑 `check_units.py` + `check_granularity.py`，**缺一份 `enter` 即拒** |
+| **IMPLEMENT** | 代码 + 测试 + `diff-audit.md` | 无固定模板（按 `references/implement.md`） | 失败测试先行 + build/test 全绿 + diff 在界内 + `replay_gate.py --require-green` |
+| **VERIFY** | `evidence.md` + `review.md` + `convergence.md` + H3 卡 | `evidence` / `review` / `convergence` / `human-cards` | `check_evidence.py` + `check_convergence.py` + `rollup_coverage.py` + `verify_evidence.py` + `replay_gate.py --require-green` |
 | 横切 | `intake.md`（条件表） | `intake.template.md` | `kickoff.py`（缺必答项即拒绝） |
 | 需求质量 | 30 条自检问句 | `requirements-checklist.template.md` | `check_granularity.py` |
+
+`gate pass` 会**自己执行**上表右侧的脚本，任何一条 `exit≠0` 就拒绝登记——不是"AI 说它跑过了"的登记处。完整语义见 `references/loop-controller.md`。
 
 设计单元不单独建 `tasks.md`：**任务切片就是设计单元本身**（`DS-xx`，≤200 行），`workorders.md` 末尾的「实施顺序」给出会话分组。多一层 ID 只会多一份对不上的账。
 
@@ -220,12 +222,12 @@ kickoff-from            kickoff.py --from req.md                 1     PASS(拦�
 platform-java           detect_platform.py .                     0     PASS(放行)
 neg-predated            rollup_coverage.py traceability.md       1     PASS(拦截)
 ------------------------------------------------------------------
-89 checks, 0 unexpected
+130 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截；**误报与漏报都算失败，不许"调低期望让它变绿"**。会写文件的用例（`kickoff*`）在临时副本里跑，所以重复执行结果一致。
 
-发布前再跑一次身份自检（名字三处一致、README 章节齐全）：
+发布前再跑一次身份自检（名字三处一致、README 章节齐全、版本号与自测计数徽章对齐）：
 
 ```bash
 python3 "$TRUSTEE/scripts/check_release.py" --root "$TRUSTEE"
@@ -278,7 +280,7 @@ toolchain-probe.py --emit-agents     → 直接产出可粘贴进 AGENTS.md 的�
 
 `--platform` 只在脚本误判时用于覆盖。验收命令一律来自探测，不由人告知：测试命令躺在 `pom.xml` / `package.json` / `go.mod` 里，是代码库事实，不是人的意图。
 
-`replay_gate.py` 支持八种测试日志格式（xctest / swift-testing / pytest / go / cargo / junit / jest / tap），Java 与 Android 走 JUnit XML。认不出格式时明确报错，**绝不静默放行**。
+`replay_gate.py` 支持九种测试日志格式（xctest / swift-testing / pytest / go / cargo / junit / jest / tap），Java 与 Android 走 JUnit XML。认不出格式时明确报错，**绝不静默放行**。
 
 ## 贡献
 

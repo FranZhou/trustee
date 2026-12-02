@@ -17,19 +17,24 @@ import sys
 from pathlib import Path
 
 # 识别信号 → 平台。顺序即优先级，多命中时全部报告。
-# rglob 用于没有工程文件的裸源码目录（如纯 .swift 文件）。
+# signals 是「工程文件」：有它才能确定构建/测试怎么跑，优先级最高。
+# fallback 是「裸源码后缀」：只在完全没有工程文件时才启用。
+#   不能把源码后缀并进 signals —— 一个 Go 仓库里带个 tools/gen.py 就会被判成 Python，
+#   而 Python 在列表里排在 Go 前面。
 PLATFORMS = [
-    {"name": "ios", "signals": ["*.xcodeproj", "*.xcworkspace", "Package.swift"], "rglob": "*.swift"},
+    {"name": "ios", "signals": ["*.xcodeproj", "*.xcworkspace", "Package.swift"], "fallback": "*.swift"},
     # Android 以 AndroidManifest.xml 为准，不以 build.gradle 为准：后者纯 Java 工程也有。
     # rglob 覆盖 app/src/main/AndroidManifest.xml 这种不在根目录的布局。
-    {"name": "android", "signals": ["AndroidManifest.xml"], "rglob": "AndroidManifest.xml"},
+    {"name": "android", "signals": ["AndroidManifest.xml"], "fallback": "AndroidManifest.xml"},
     # Java 与 Android 共用 build.gradle：unless 让 Android 工程不被误判成纯 Java
     {"name": "java", "signals": ["pom.xml", "build.gradle", "build.gradle.kts", "gradlew", "mvnw"],
      "unless": ["AndroidManifest.xml", "**/AndroidManifest.xml"]},
-    {"name": "web-js", "signals": ["package.json"]},
-    {"name": "python", "signals": ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"]},
-    {"name": "go", "signals": ["go.mod"]},
-    {"name": "rust", "signals": ["Cargo.toml"]},
+    {"name": "web-js", "signals": ["package.json"], "fallback": "*.js"},
+    # 单文件脚本是最常见的「简单工程」形态：没有 pyproject 也仍然是 Python
+    {"name": "python", "signals": ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"],
+     "fallback": "*.py"},
+    {"name": "go", "signals": ["go.mod"], "fallback": "*.go"},
+    {"name": "rust", "signals": ["Cargo.toml"], "fallback": "*.rs"},
 ]
 
 ADAPTER_DIR = Path(__file__).resolve().parent.parent / "references" / "adapters"
@@ -43,29 +48,44 @@ def adapter_rel(platform: str) -> str:
     return f"references/adapters/{platform}.md"
 
 
+def _hit(p: dict, signal: str, kind: str) -> dict:
+    return {
+        "platform": p["name"],
+        "signal": signal,
+        "kind": kind,          # manifest | source
+        "adapter": adapter_rel(p["name"]),
+        "ready": adapter_path(p["name"]).exists(),
+    }
+
+
 def detect_platforms(root: Path) -> list[dict]:
-    """返回 [{platform, signal, adapter, ready}]，按 PLATFORMS 顺序。"""
+    """返回 [{platform, signal, kind, adapter, ready}]，按 PLATFORMS 顺序。
+
+    两轮：先找工程文件；一个工程文件都没有时才退到源码后缀。
+    这样「有构建系统的项目」不会被顺手放进来的源码文件抢走判定。
+    """
     hits: list[dict] = []
+    usable = []
     for p in PLATFORMS:
-        name = p["name"]
         # unless 命中即跳过：共用同一构建文件的两个平台靠它分开（Android vs 纯 Java）
         if any(list(root.glob(u)) for u in p.get("unless", [])):
             continue
-        signal = None
+        usable.append(p)
+
+    for p in usable:
         for sig in p["signals"]:
             if list(root.glob(sig)):
-                signal = sig
+                hits.append(_hit(p, sig, "manifest"))
                 break
-        if signal is None and p.get("rglob"):
-            if list(root.rglob(p["rglob"])):
-                signal = f'{p["rglob"]}(rglob)'
-        if signal:
-            hits.append({
-                "platform": name,
-                "signal": signal,
-                "adapter": adapter_rel(name),
-                "ready": adapter_path(name).exists(),
-            })
+    if hits:
+        return hits
+
+    for p in usable:
+        fb = p.get("fallback")
+        if not fb:
+            continue
+        if list(root.rglob(fb)):
+            hits.append(_hit(p, f"{fb}(源码)", "source"))
     return hits
 
 

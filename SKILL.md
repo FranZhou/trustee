@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 1.7.0
+version: 1.8.0
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .ai-workflow/state.json，门禁 pass 才推进，同层三次失败强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/业务取舍/连败三次/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 ---
@@ -153,7 +153,7 @@ IMPLEMENT 产代码
 | **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + **逐 case 基线日志** + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引）**并与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式 + **基线日志存在且 case 数属实**）+ **`verify_evidence.py reality-audit.md <项目根> --test-log <基线日志>`**（回译核对事实：文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 实施设计 + L3 验收契约 | workorders.md（结构/组织，**引用 C-xx**）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接、关系标记）+ **H2 方案决策卡** | `check_units.py` 各查一遍 + L1/L2 覆盖缺口=0 + 依赖无环（含横向引用校验）+ 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
 | IMPLEMENT | L4 代码 | 代码 + 测试 + 证据片段 + `diff-audit.md`（① 自主 diff） | 失败测试先行、build/test 全绿、diff 在范围内 | 连败 3 次 |
-| VERIFY | L4 证据 | evidence.md + review.md（② 三路审查）+ 完成度报告 + convergence + **H3 收敛报告卡** | ③ `check_evidence.py` + `rollup_coverage.py traceability.md reality-audit.md`（需求+现状闭合）+ `check_convergence.py` + 金丝雀 + **`replay_gate.py <基线测试日志> <当前测试日志>`**（批准权：受保护行为零回归，八种格式自动识别） | 连败 3 次、金丝雀召回持续低、连续空转、越红线 |
+| VERIFY | L4 证据 | evidence.md + review.md（② 三路审查）+ 完成度报告 + convergence + **H3 收敛报告卡** | ③ `check_evidence.py` + `rollup_coverage.py traceability.md reality-audit.md`（需求+现状闭合）+ `check_convergence.py` + 金丝雀 + **`replay_gate.py <基线测试日志> <当前测试日志> --require-green`**（批准权：现在全绿且受保护行为零回归，九种格式自动识别） | 连败 3 次、金丝雀召回持续低、连续空转、越红线 |
 
 > **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` / `G1 放行` 都指 `loopctl.py gate SPEC pass --artifact spec.md`（**gate 自己跑 check_spec**，并绑定产物版本指纹）。**人不签字**，只在 H1/H2/H3 卡片上提异议——签字制只在团队尚未建立信任时作为过渡。
 
@@ -276,7 +276,7 @@ python3 scripts/selftest.py        # 89 条用例 / 25 个用例集，正向必�
 
 判断口诀：**换一个平台这句话还成立吗？成立→方法论；不成立→适配包。**
 
-`replay_gate.py` 的格式支持是这条链路的硬约束：它认 `xctest` / `swift-testing` / `pytest` / `go` / `cargo` / `junit` / `jest` / `tap` 八种，认不出时用 `--format` 指定或 `--pattern` 给自定义正则。**认不出就明确报错，绝不静默放行**——放行等于把 55% 回归放进来；反过来，只认一种格式则会把其他平台永久否决，闸门退化成路障。
+`replay_gate.py` 的格式支持是这条链路的硬约束：它认 `xctest` / `swift-testing` / `pytest` / `go` / `cargo` / `junit` / `jest` / `unittest` / `tap` 九种，认不出时用 `--format` 指定或 `--pattern` 给自定义正则。**认不出就明确报错，绝不静默放行**——放行等于把 55% 回归放进来；反过来，只认一种格式则会把其他平台永久否决，闸门退化成路障。
 
 ## 变更维度：先分类，再验收
 
@@ -348,7 +348,7 @@ python3 scripts/selftest.py        # 89 条用例 / 25 个用例集，正向必�
 - `check_evidence.py evidence.md spec.md`：检查 L4 证据包完整性——每条验收是否有证据、失败样例、测试日志引用。
 - `rollup_coverage.py traceability.md [reality-audit.md]`：**三重闭合反推**——从 L4 证据经 L3 验收契约、L2 实施设计逐层推到 L1/L0，输出覆盖缺口、孤儿节点（反向追溯）与兑现缺口；传 reality-audit 时追加现状闭合度与回归缺口清单。分母用上层总数，AI 自报权重为 0；兼容旧四层格式。**同时做版本失效与矩阵缺陷判定**：`predated`（需求升到 `@2` 但链接仍指 `@1`）不计覆盖、`outdated`（证据针对旧版验收）不计分、`duplicate`（同 ID 同版本重复定义）、`unwanted`（表内 parent 与链接表不一致，挂错上层）、`transitive defect`（上游需求未 reviewed，下游证据不算完成）。这五项堵的是"改过之后还绿"——追溯矩阵最容易骗人的失效模式。
 - `check_convergence.py convergence.md`：**收敛判定**——检查未消解分叉、金丝雀召回率、A/B/C 三类审查、回写四要素、连续空转。防"收敛到自洽"。
-- `replay_gate.py <基线测试日志> <当前测试日志> [--protected a,b,c] [--format X] [--pattern <regex>]`：**批准权闸门**——逐 test case 对比回写前后，基线 PASS 变 FAIL/消失即否决（防"修好一个弄坏一个"）。**平台无关**：内置 xctest / swift-testing / pytest / go / cargo / junit / jest / tap 八种解析器；认不出格式时明确报错（exit 2）而非静默放行；基线 PASS 但当前被 skip 也算否决（跳过等于不再验证）。实证中故意破坏 `saveRenewalDate` 后准确否决，恢复后放行；`--protected` 可限定受保护子集。
+- `replay_gate.py <基线测试日志> <当前测试日志> [--require-green] [--allow-changed x,y] [--protected a,b,c] [--format X] [--pattern <regex>]`：**批准权闸门**——逐 test case 对比回写前后，基线 PASS 变 FAIL/消失即否决（防"修好一个弄坏一个"）。**平台无关**：内置 xctest / swift-testing / pytest / go / cargo / junit / jest / unittest / tap 九种解析器；认不出格式时明确报错（exit 2）而非静默放行；基线 PASS 但当前被 skip 也算否决（跳过等于不再验证）。实证中故意破坏 `saveRenewalDate` 后准确否决，恢复后放行；`--protected` 可限定受保护子集；`--require-green` 要求当前全绿（只比旧的全还绿会放过新增红灯）；`--allow-changed` 的豁免清单只能由 `gwt.md` 的 REG 块登记、`loopctl.py` 代传，不接受命令行临时给。断言被改松无法从日志发现，属已知盲点，靠 diff 审计与 review 证据兜。
 - `selftest.py [--case NAME] [--list]`：**门禁的回归矩阵**——按 `selftest/cases/*/expect.json` 跑正向（golden 必须放行）与负向（六类缺陷必须拦截）用例，输出 `N checks, M unexpected`。**永远放行的门禁比没有门禁更危险**，改任何脚本或模板后必须先跑它。
 - `check_release.py [--root .]`：**发布自检**——README/LICENSE/CHANGELOG 齐备、README 三节齐全、`name`/`install.sh` 的 `SKILL_NAME`/README 首行三处名字一致、description ≤ 500 字符。改名时最容易漏的就是这三处，互不一致会让装上的技能对上一个不存在的名字。
 

@@ -37,7 +37,7 @@
 
 ### 现状勘察（来自 SURVEY，强制前置）
 
-- 基线快照：见 reality-audit.md（无 git，工作区快照 / 3 passed）
+- 基线快照：见 reality-audit.md（无 git，工作区快照 / 基线 3 条用例全绿）
 - 关联变更项：C-01、C-02
 - 变更分类：复用（C-01）/ 新增（C-02）
 - 复用点（若有）：src/intervals/core.py:5 的 Interval，直接复用它表达区间，不另立结构
@@ -82,7 +82,7 @@
 
 ### 现状勘察（来自 SURVEY，强制前置）
 
-- 基线快照：见 reality-audit.md（无 git，工作区快照 / 3 passed）
+- 基线快照：见 reality-audit.md（无 git，工作区快照 / 基线 3 条用例全绿）
 - 关联变更项：C-03
 - 变更分类：调整
 - 调整项（若有）：C-03 → 影响半径见 reality-audit.md R5；回归契约见 REG-01

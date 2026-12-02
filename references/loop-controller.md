@@ -30,11 +30,16 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
                                                           ↓
                                       BLOCKED ← 同层连续失败 3 次
                                          │
-                                    人工选择题 → answer → 回到原状态（预算清零）
+                    人工选择题 → answer ─┼─ stay    → 回到原状态（预算清零）
+                                        ├─ rework  → 回退到上一层（清空该层门禁）
+                                        └─ handoff → 停在 BLOCKED，由人接管
 ```
 
 - `TRIAGE` 是验证失败的**唯一出口**：先归因，再决定回退到哪一层，不许在 VERIFY 里直接改代码。
+  从 VERIFY 进 TRIAGE **不要求** evidence/convergence 已放行——测试挂了恰是它们还不存在的时候，
+  在这里查产物齐全会把唯一的归因通道锁死。
 - `BLOCKED` 不是失败，是**交还控制权**：预算耗尽或越红线时进入，等人回答。
+  每个选项都绑定一个 `action`，选"回退上层"就必须真的回退，选项文字不能只是装饰。
 - `DONE` 只能从 VERIFY 门禁通过后进入；`enter DONE` 不能跳过任何一层。
 
 ## 命令
@@ -45,11 +50,17 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `status [--json]` | 当前状态、尝试次数、门禁结果、待答问题、已沉淀规则 |
 | `next` | **恢复入口**：输出下一步该跑什么，或卡在哪 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
-| `gate <STATE> pass\|fail [--artifact] [--note]` | 记 pass 时**自己跑产物对应的裁决脚本**，exit≠0 即拒绝；fail 累计尝试，3 次进 BLOCKED |
-| `escalate "问题" --option "A\|代价" --option "B\|代价"` | 登记选择题（不是开放题） |
-| `answer <n> --rule "..."` | 记录人的选择，并把答案沉淀为规则 |
+| `gate <STATE> pass\|fail [--artifact] [--test-log] [--note]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；fail 累计尝试，3 次进 BLOCKED |
+| `escalate "问题" --option "A\|做法（含代价）\|rework" [--recommend A]` | 登记选择题（不是开放题）；第三段 `action` = stay / rework / handoff |
+| `answer <字母\|序号> --rule "..."` | 记录人的选择并执行该选项绑定的动作，答案可沉淀为规则 |
 | `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 从 TRIAGE 定向回退，清空该层门禁 |
 | `reset` | 重来（历史保留） |
+
+选项写法：`--option "A|改契约：代价一|rework"` ——分隔符前只认**单个字母/数字**作编号，
+最后一段可写 `stay` / `rework` / `handoff` 绑定选后行为（省略即 `stay`）；
+`"改|代价一"` 这种中文短标签会被当成说明文字并自动分配 A/B，界面上不会出现第二套编号。
+`answer A`、`answer 1` 等价；`--recommend` 必须指向一个真实选项，越界直接报错；
+`answer` 越界会列出可用选项，且状态留在 BLOCKED 等人重答，不吞掉这次中断。
 
 ## 一个新会话怎么续跑
 
@@ -57,26 +68,37 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 python3 "$TRUSTEE/scripts/loopctl.py" status   # 我在哪、试了几次、卡在哪
 python3 "$TRUSTEE/scripts/loopctl.py" next     # 下一步跑什么
 python3 "$TRUSTEE/scripts/loopctl.py" gate DESIGN pass --artifact workorders.md
+python3 "$TRUSTEE/scripts/loopctl.py" gate DESIGN pass --artifact gwt.md
 python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT
 ```
 
-`gate pass` 不是登记处：它会自己调用该产物对应的裁决脚本（`spec.md → check_spec + check_granularity`、
-`workorders.md → check_units + check_granularity`、`evidence.md → check_evidence` 等），
-任一 exit≠0 就拒绝放行并把失败原因打出来。没有登记校验器的产物名一律拒绝。
-**「AI 说它跑过了」不再是可接受的输入**——否则整套门禁只是给人看的装饰。
+`gate pass` 不是登记处，它跑两遍裁决：
+
+1. **产物级**：该产物对应的校验器（`spec.md → check_spec + check_granularity`、
+   `workorders.md → check_units + check_granularity`、`evidence.md → check_evidence` 等），
+   任一 exit≠0 就拒绝放行并把失败原因打出来。没有登记校验器的产物名一律拒绝。
+2. **状态级**：项目真实状态（见下表）。只验产物的话，VERIFY 可以在"测试全红"的代码上放行。
+
+一个状态可以由多份产物共同担保，`enter` 时逐份核对 `GATE_REQUIRED_ARTIFACTS`，
+只记了一份不放行。**「AI 说它跑过了」不再是可接受的输入**——否则整套门禁只是给人看的装饰。
 
 这就是"持续 loop"的全部操作面。AI 不需要记住上一轮对话，只需要读状态文件。
 
-## 与门禁脚本的绑定
+## 与门禁脚本的绑定（`gate <STATE> pass` 实际执行什么）
 
-| 状态 | 门禁 | 通过条件 |
-|---|---|---|
-| CHARTER | `toolchain-probe.py` | 命令契约落盘，五槽位齐备（test-log 不可缺省） |
-| SPEC | `check_spec.py` | 0 问题 + 无 `[NEEDS CLARIFICATION]` |
-| SURVEY | `check_reality.py` + `verify_evidence.py` | 格式 + 事实回译均通过 |
-| DESIGN | `check_units.py` ×2 | 设计单元/验收契约均 0 问题，依赖无环 |
-| IMPLEMENT | 构建 + 测试 + diff 审计 | 全绿且在改动边界内 |
-| VERIFY | `check_evidence` + `rollup_coverage` + `check_convergence` + `replay_gate` | 三重闭合 + 零回归 |
+| 状态 | 产物校验器（按 `--artifact`） | 状态级裁决（无条件执行） | 额外硬性要求 |
+|---|---|---|---|
+| CHARTER | — | `toolchain-probe.py --root .`（实测 test 槽位） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
+| SPEC | `check_spec` + `check_granularity`（spec.md） | — | `--artifact spec.md` |
+| SURVEY | `check_reality`（reality-audit.md） | — | 必须 `--test-log <基线日志>`，路径+指纹钉进 state |
+| DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
+| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green` | 当前日志须由 `--test-log` 给出或落在 `current_tests.txt` |
+| VERIFY | `check_evidence`（evidence.md）、`check_convergence`（convergence.md） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | `evidence.md` **和** `convergence.md` 都要记 pass |
+| TRIAGE | 不设门禁 | 出口是 `rework` | —— |
+
+`--require-green` 的含义是"**现在全绿**"而不只是"旧的全部还绿"：新增用例挂着红灯不算实现完成。
+`replay_gate` 的 `--allow-changed` 清单由 `loopctl` 每次从 `gwt.md` 的
+`基线变更：<case> — 理由/决策人/依据` 读出，不接受命令行临时豁免，也不接受基线里不存在的用例。
 
 `gate` 记录的是**脚本 exit code 的结论**，不是 AI 的判断。没有跑脚本就 `gate pass`，等于伪造许可证——TRIAGE 归桶里单列一类"伪造门禁"。
 
@@ -84,8 +106,12 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT
 
 | 情况 | 行为 |
 |---|---|
-| 无 `--artifact` 记 pass | 拒绝，并给出该层应放的产物名 |
+| 无 `--artifact` 记 pass（SPEC/SURVEY/DESIGN/VERIFY） | 拒绝，并给出该层应放的产物名 |
 | `--artifact` 指向不存在的文件 | 拒绝——为不存在的产物放行是最隐蔽的伪造 |
+| `gate` 产物名没登记校验器 | 拒绝——未知产物不能获得放行 |
+| SURVEY 记 pass 没带 `--test-log` | 拒绝——基线是后面所有回归裁决的唯一输入 |
+| `enter` 时该层多份产物只记了一份 | 拒绝，并逐份列出该跑的 `gate ... pass --artifact` |
+| IMPLEMENT/VERIFY 拿不到基线或当前日志 | 拒绝，并提示 `test-log` 槽位导出命令 |
 | 放行后产物又被修改 | `status` / `next` 标 `STALE`，`enter` 拒绝推进，要求重跑门禁 |
 
 第三条是关键：没有它，"门禁 pass"只证明"某一刻某次运行通过过"，而文档在那之后可以被随意修改，旧绿灯继续为新版本背书——这正是 OpenFastTrace 用 `predated` / `outdated` 想解决的问题，我们把同一原则下沉到了状态机层。

@@ -1,0 +1,8 @@
+test_contains_inclusive_bounds (tests.test_core.TestInterval.test_contains_inclusive_bounds) ... ok
+test_interval_rejects_inverted_bounds (tests.test_core.TestInterval.test_interval_rejects_inverted_bounds) ... ok
+test_merge_touching (tests.test_merge.TestMerge.test_merge_touching) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+OK

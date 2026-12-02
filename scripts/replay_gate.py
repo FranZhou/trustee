@@ -7,6 +7,7 @@
 
 用法:
   python3 replay_gate.py <baseline-log> <current-log> [--protected a,b,c]
+                         [--allow-changed x,y] [--require-green]
                          [--format auto|xctest|swift-testing|pytest|go|cargo|jest|junit|tap|custom]
                          [--pattern <regex>]
 
@@ -14,9 +15,16 @@
   - 逐 test case 对比 baseline 与 current 的状态（passed / failed / 消失）
   - baseline PASS 的 case 在 current 变 FAIL 或消失 → 回归，否决
   - 若给 --protected，只对这些 case 做『受保护回放』（其余新增失败单独列出）
+  - 若给 --allow-changed，这些 case 退出受保护范围并在输出里逐条列出；
+    它们必须在 gwt.md 的 REG 块里登记过（loopctl 会替你传），不允许在命令行临时豁免
   - baseline 中 FAIL 且 current PASS → 记为修复，不算回归
   - baseline PASS 但 current 被 skip → 单列为『证据缺口』，否决（跳过等于不再验证）
   - 两侧都解析不到 case，或两边 case 交集为空 → 报错退出（拒绝在无可比证据时放行）
+
+已知盲点（无法从日志发现，必须靠人）:
+  - 断言被改松：用例名不变、状态从 FAIL 变 PASS，日志看起来是"修复"。
+    闸门只能看到"这条现在还过"，看不到"它的断言变弱了"。防这一点的位置在
+    diff 审计（IMPLEMENT 的改动边界）+ review 证据，不在本闸门。
 
 设计原则:
   - 批准权不交给提案者：脚本只看两份真实测试日志，不看 AI 的自述。
@@ -152,6 +160,25 @@ def parse_junit(text: str) -> dict:
     return out
 
 
+def parse_unittest(text: str) -> dict:
+    """标准库 unittest -v: `test_a (tests.test_x.TestX.test_a) ... ok`
+    结果可能是 ok / FAIL / ERROR / skipped '...' / expected failure。"""
+    out = {}
+    pat = re.compile(
+        r"(?m)^(test\w*)\s+\(([\w.]+)\)[^\n]*?\.\.\.\s*"
+        r"(ok|FAIL|ERROR|skipped\b.*|expected failure|unexpected success)\s*$")
+    for m in pat.finditer(text):
+        name = m.group(2).strip()
+        raw = m.group(3)
+        if raw in ("ok", "expected failure"):
+            out[name] = "PASS"
+        elif raw.startswith("skipped"):
+            out[name] = "SKIP"
+        else:
+            out[name] = "FAIL"
+    return out
+
+
 def parse_tap(text: str) -> dict:
     """TAP: ok 1 - name  /  not ok 2 - name"""
     out = {}
@@ -169,6 +196,7 @@ PARSERS = [
     ("cargo", parse_cargo),
     ("junit", parse_junit),
     ("jest", parse_jest),
+    ("unittest", parse_unittest),
     ("tap", parse_tap),
 ]
 PARSER_MAP = dict(PARSERS)
@@ -219,6 +247,7 @@ def main() -> int:
     args = sys.argv[1:]
     if len(args) < 2:
         print("用法: python3 replay_gate.py <baseline-log> <current-log> [--protected a,b,c] "
+              "[--allow-changed x,y] [--require-green] "
               "[--format auto|" + "|".join(FORMAT_NAMES) + "] [--pattern <regex>]")
         return 2
     base, cur = Path(args[0]), Path(args[1])
@@ -262,19 +291,38 @@ def main() -> int:
         if idx + 1 < len(args):
             protected = {c.strip() for c in args[idx + 1].split(",") if c.strip()}
 
+    # --allow-changed：登记为"按新规则应当改变"的基线用例。
+    # 没有这个出口时，规格与基线真的冲突（封顶 30% vs 免单 100%）就只有两条路：
+    # 偷偷改基线测试（篡改），或永远过不了门禁。登记位在 gwt.md 的 REG 块里，
+    # loopctl 从那里读出来传进来——所以它不可能是一次顺手夹带，必须写进验收契约。
+    allowed: set[str] = set()
+    if "--allow-changed" in args:
+        idx = args.index("--allow-changed")
+        if idx + 1 < len(args):
+            allowed = {c.strip() for c in args[idx + 1].split(",") if c.strip()}
+    unknown = sorted(c for c in allowed if c not in before)
+    if unknown:
+        print(f"[ERROR] --allow-changed 里的 case 不在基线中: {', '.join(unknown)}")
+        print("        登记一个不存在的用例，等于把豁免额度留给以后随手用。")
+        return 2
+
+    require_green = "--require-green" in args
+
     regressions: list[str] = []
     fixes: list[str] = []
     newfails: list[str] = []
     skipped: list[str] = []
 
-    scope = protected if protected is not None else set(before)
+    scope = (protected if protected is not None else set(before)) - allowed
     for name in sorted(scope):
         was = before.get(name)
         now = after.get(name)
         if was == "PASS" and now == "SKIP":
             skipped.append(name)
-        elif was == "PASS" and now in ("FAIL", None):
-            regressions.append(f"{name}: 基线 PASS → 当前 {now or '消失'}")
+        elif was == "PASS" and now == "FAIL":
+            regressions.append(f"{name}: 基线 PASS → 当前 FAIL（用例还在，跑挂了）")
+        elif was == "PASS" and now is None:
+            regressions.append(f"{name}: 基线 PASS → 当前日志里没有这条（被删除、改名或未执行）")
         elif was == "FAIL" and now == "PASS":
             fixes.append(name)
 
@@ -282,8 +330,18 @@ def main() -> int:
         if after[name] == "FAIL":
             newfails.append(name)
 
+    # --require-green：不只是"没弄坏旧的"，还要"现在全绿"。
+    # IMPLEMENT 门禁要的正是这一条——新增用例挂着红灯不能算实现完成。
+    all_fails = sorted(n for n, st in after.items() if st == "FAIL")
+    if require_green and all_fails and not regressions:
+        print(f"[REPLAY GATE: 否决] 当前仍有 {len(all_fails)} 个失败用例（不只是回归）:")
+        for i, n in enumerate(all_fails, 1):
+            print(f"  {i}. {n}")
+        print("        实现完成的标准是测试全绿，不是『旧的全部还绿』。")
+        return 1
+
     if regressions:
-        print(f"[REPLAY GATE: 否决] {len(regressions)} 个受保护行为被弄坏（55% 类回归）:")
+        print(f"[REPLAY GATE: 否决] {len(regressions)}/{len(scope)} 个受保护行为被弄坏:")
         for i, r in enumerate(regressions, 1):
             print(f"  {i}. {r}")
         if skipped:
@@ -295,7 +353,7 @@ def main() -> int:
         return 1
 
     if skipped:
-        print(f"[REPLAY GATE: 否决] {len(skipped)} 项基线通过、当前被跳过 — 跳过等于不再验证:")
+        print(f"[REPLAY GATE: 否决] {len(skipped)}/{len(scope)} 项基线通过、当前被跳过 — 跳过等于不再验证:")
         for i, r in enumerate(skipped, 1):
             print(f"  {i}. {r}")
         print("  确属环境不可用时，须在证据里登记为 manual 并说明缺口，不能算 auto 通过。")
@@ -303,6 +361,13 @@ def main() -> int:
 
     print(f"[REPLAY GATE: 通过] 受保护行为 {len(scope)} 项无回归（格式 {fmt_a}）"
           + (f"，修复 {len(fixes)} 项" if fixes else ""))
+    # 登记过的变更必须打在输出里，不能静默少算：读者要能一眼看出
+    # "这次放行是从哪几个旧行为上松的手"。
+    if allowed:
+        print(f"  已登记变更 {len(allowed)} 项（不计入受保护范围，须在 gwt.md 的 REG 块可查）:")
+        for i, n in enumerate(sorted(allowed), 1):
+            now = after.get(n, "缺失")
+            print(f"    {i}. {n} — 当前 {now}")
     if newfails:
         print(f"  注意：{len(newfails)} 个新增 case 失败（非受保护）：{', '.join(newfails)}")
     return 0

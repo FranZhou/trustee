@@ -287,6 +287,23 @@ def _rel_to(path: Path, root: Path) -> str:
         return str(path)
 
 
+def _is_unfilled_skeleton(path: Path) -> bool:
+    """这份 intake.md 是否仍是 kickoff 自己写的空骨架：四个必答段落全空。
+
+    只认带生成标记的文件；人手写的 intake 一律视为"有内容"。
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if "由 `scripts/kickoff.py --from` 生成" not in text:
+        return False
+    # 「需求原文」由 --from 自动填入路径，不算人填的内容；
+    # 其余三项只要有一项非空，就说明有人动过，不能再覆盖。
+    return all(not is_filled(read_field(text, name))
+               for name in REQUIRED if name != "需求原文")
+
+
 def render_intake(feature: str, doc_ref: str, values: dict) -> str:
     """生成标准条件表。缺的项留空——空着能被门禁发现，写占位符反而会被当已填。"""
     def one(title: str, body: str) -> str:
@@ -356,9 +373,15 @@ def main() -> int:
         })
         intake_path = Path(args.intake_out).expanduser() if args.intake_out else root / "intake.md"
         if intake_path.exists() and not args.force:
-            print(f"[ERROR] {intake_path} 已存在。加 --force 覆盖，或直接编辑它后按 intake 路径运行——\n"
-                  f"        别让两次启动各写一份条件表，两份一定对不上。", file=sys.stderr)
-            return 2
+            # 上一次 --from 只写了空骨架（因为缺必答项），这次补齐参数重跑：
+            # 覆盖自己刚生成的骨架是正常的两步操作，不该被自己的产物挡住。
+            # 但已经有人往里填过内容就必须拦——那才叫"两份条件表对不上"。
+            if _is_unfilled_skeleton(intake_path):
+                print(f"[INFO] 覆盖上次生成的空条件表: {intake_path}")
+            else:
+                print(f"[ERROR] {intake_path} 已存在且已有内容。加 --force 覆盖，或直接编辑它后按 intake 路径运行——\n"
+                      f"        别让两次启动各写一份条件表，两份一定对不上。", file=sys.stderr)
+                return 2
         if not args.dry_run:
             intake_path.parent.mkdir(parents=True, exist_ok=True)
             intake_path.write_text(text, encoding="utf-8")
@@ -464,7 +487,7 @@ def main() -> int:
     print(f"  state.json          {loopctl.STATE_FILE}")
     scripts_dir = Path(__file__).resolve().parent
     print(f"\n下一步：python3 {scripts_dir / 'loopctl.py'} next")
-    print(f"启动门禁：{loopctl.resolve_paths(loopctl.GATE_CMD['CHARTER'])}")
+    print(f"启动门禁：{loopctl.gate_hint('CHARTER')}（gate 会自己跑工具链探针）")
     return 0
 
 

@@ -13,12 +13,17 @@
   3. SKILL.md frontmatter：name 与目录名一致；description ≤ 500 字符，
      且含技能名与 ≥3 个口语场景词（决定用户的话能不能命中）
   4. 名字跨文件一致：SKILL.md / install.sh / README 标题三处不得互不相同
+  5. 数字跨文件一致：SKILL 版本号 = README 徽章版本号 = CHANGELOG 最新条目；
+     README 的 checks 徽章 = selftest/cases/*/expect.json 的 checks 总数。
+     这两个数字每次发布都会变，却是纯手写——用例涨到 130 条、首页还挂着
+     "89 checks"，就是本 skill 自己定义的"声明存在，机制缺失"。
 
 退出码: 0 = 可发布；1 = 有阻塞项
 """
 
 from __future__ import annotations
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -112,6 +117,50 @@ def main() -> int:
         first_line = readme.read_text(encoding="utf-8").splitlines()[0].strip()
         if not first_line.startswith(f"# {SKILL_NAME}"):
             problems.append(f"README 标题是『{first_line}』，应以『# {SKILL_NAME}』开头")
+
+    # 5. 手写数字的一致性。徽章与 CHANGELOG 都是人写的，人一忙就会滞后；
+    #    把「算得出来的数」改成「从工件读出来的数」，才不会再出现
+    #    "89 checks" 挂在已经跑 130 条用例的首页上。
+    version = ""
+    if skill.exists():
+        version = frontmatter(skill.read_text(encoding="utf-8")).get("version", "")
+    if not version:
+        problems.append("SKILL.md frontmatter 缺 version — 版本号是唯一基准，其余两处都向它对齐")
+    if readme.exists():
+        badge_version = re.search(r"version-([0-9]+\.[0-9]+\.[0-9]+)-",
+                                  readme.read_text(encoding="utf-8"))
+        if not badge_version:
+            problems.append("README 缺 version 徽章 — 首页显示的版本将无法与 SKILL.md 对齐")
+        elif version and badge_version.group(1) != version:
+            problems.append(
+                f"README 徽章版本 {badge_version.group(1)} ≠ SKILL.md 版本 {version} — "
+                "用户按徽章找 CHANGELOG 会翻到错误的一段")
+    changelog = root / "CHANGELOG.md"
+    if changelog.exists() and version and f"## [{version}]" not in changelog.read_text(encoding="utf-8"):
+        problems.append(f"CHANGELOG.md 没有 [{version}] 条目 — 版本升了但没写动机/改动/证据")
+
+    cases_dir = root / "selftest" / "cases"
+    if cases_dir.is_dir():
+        total = 0
+        for f in sorted(cases_dir.glob("*/expect.json")):
+            try:
+                total += len(json.loads(f.read_text(encoding="utf-8")).get("checks", []))
+            except (ValueError, OSError) as ex:
+                problems.append(f"{f.name} 无法读取: {ex}")
+        if readme.exists():
+            m = re.search(r"gates-(\d+)%20checks", readme.read_text(encoding="utf-8"))
+            if not m:
+                problems.append("README 缺 gates-<N>%20checks 徽章 — 自测规模无法核对")
+            elif int(m.group(1)) != total:
+                problems.append(
+                    f"README 徽章写 {m.group(1)} checks，expect.json 实际 {total} 条 — "
+                    "用例增减后必须同步，否则首页数字是假的")
+            readme_text = readme.read_text(encoding="utf-8")
+            mm = re.search(r"^(\d+) checks, 0 unexpected", readme_text, re.M)
+            if mm and int(mm.group(1)) != total:
+                problems.append(
+                    f"README 正文写 {mm.group(1)} checks，expect.json 实际 {total} 条 — "
+                    "示例输出是复制粘贴来的，最容易忘改")
 
     if not problems:
         return 0

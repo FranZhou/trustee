@@ -1,0 +1,26 @@
+{
+  "why": "规格与基线真的冲突时（封顶 30% vs 免单 100%），框架必须给一条合法出路：在验收契约里登记『这条旧用例按新规则应当改变 + 理由』。没有它，AI 只剩偷偷改基线测试或永远过不了门禁两条路。豁免必须写在 gwt.md、必须带理由、必须每次重读——不能在命令行临时给，也不能登记一条不存在的用例当额度。",
+  "isolate": true,
+  "checks": [
+    {"script": "check_units.py", "args": ["gwt.md", "traceability.md"], "exit": 0, "contains": []},
+    {"script": "check_units.py", "args": ["gwt_bad.md", "traceability.md"], "exit": 1, "contains": ["基线变更登记格式不对"]},
+
+    {"script": "replay_gate.py", "args": ["baseline_tests.txt", "current_tests.txt", "--require-green"], "exit": 1, "contains": ["被删除、改名或未执行"]},
+    {"script": "replay_gate.py", "args": ["baseline_tests.txt", "current_tests.txt", "--require-green", "--allow-changed", "tests.test_core.TestInterval.test_overlaps_touching_endpoints_count"], "exit": 0, "contains": ["已登记变更 1 项", "不计入受保护范围"]},
+
+    {"script": "loopctl.py", "args": ["init", "baseline-change"], "exit": 0, "contains": ["初始化"]},
+    {"script": "loopctl.py", "args": ["gate", "CHARTER", "pass"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SPEC"], "exit": 0, "contains": ["进入 SPEC"]},
+    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SURVEY"], "exit": 0, "contains": ["进入 SURVEY"]},
+    {"script": "loopctl.py", "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md", "--test-log", "baseline_tests.txt"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "DESIGN"], "exit": 0, "contains": ["进入 DESIGN"]},
+    {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "workorders.md"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "gwt.md"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "IMPLEMENT"], "exit": 0, "contains": ["进入 IMPLEMENT"]},
+    {"script": "loopctl.py", "args": ["gate", "IMPLEMENT", "pass", "--test-log", "current_tests.txt"], "exit": 0, "contains": ["门禁通过"]},
+
+    {"script": "selftest/cases/loopctl-baseline-change/mutate.sh", "runner": "sh", "args": [], "exit": 0, "contains": []},
+    {"script": "loopctl.py", "args": ["gate", "IMPLEMENT", "pass", "--test-log", "current_tests.txt"], "exit": 1, "contains": ["不在基线中", "不能放行"]}
+  ]
+}

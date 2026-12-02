@@ -108,11 +108,20 @@ def main() -> int:
                     if not cases_found:
                         problems.append(
                             f"基线日志 {m.group(1)} 解析不出任何 case — 需要逐 case 状态行"
-                            "（八种格式见 replay_gate.py，或用 --pattern 自定义）")
-                    elif m.group(2) and int(m.group(2)) != len(cases_found):
-                        problems.append(
-                            f"基线日志 case 数与声称不符：文档写 {m.group(2)} 个，"
-                            f"日志实际 {len(cases_found)} 个（格式 {fmt}）")
+                            "（九种格式见 replay_gate.py，或用 --pattern 自定义）")
+                    elif m.group(2):
+                        # 口径必须写死，否则用户会拿框架自己的汇总数字来对（jest 的
+                        # "8 total" 含 skipped 与 todo），对不上就以为是门禁算错了，
+                        # 然后去改文档里的数字凑上——正是"改期望而不是改产物"。
+                        n_claimed = int(m.group(2))
+                        n_pass = sum(1 for v in cases_found.values() if v == "PASS")
+                        if n_claimed != n_pass:
+                            other = len(cases_found) - n_pass
+                            problems.append(
+                                f"基线日志 case 数与声称不符：文档写 {n_claimed} 个，"
+                                f"日志里通过的只有 {n_pass} 个（解析到 {len(cases_found)} 条，"
+                                f"另有 {other} 条跳过/待办/失败不计入；格式 {fmt}）。"
+                                "N 的口径是『可执行且已通过』，不是测试框架的 total。")
 
     # ---- 变更项 ----
     cases = parse_cases(text)

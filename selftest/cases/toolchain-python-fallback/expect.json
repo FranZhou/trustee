@@ -1,0 +1,8 @@
+{
+  "why": "单文件 Python 脚本没有 pyproject/setup.py/包目录，若平台识别只认工程文件，这类仓库会被判成『无法识别平台』——那时给出的建议『按 platform-adapter.md 新增适配包』是误诊，用户会去为一个已支持的平台写适配包。源码后缀必须作为兜底信号，且 test 槽位要真跑出用例才算可自动化。",
+  "isolate": true,
+  "checks": [
+    {"script": "detect_platform.py", "args": ["."], "exit": 0, "contains": ["platform=python", "*.py"]},
+    {"script": "toolchain-probe.py", "args": ["--root", "."], "exit": 0, "contains": ["test      :", "已实测"]}
+  ]
+}

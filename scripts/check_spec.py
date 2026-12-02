@@ -46,6 +46,10 @@ DIMENSION_REQUIRED = {
     "D-DESIGN": ["标注", "色值", "间距", "字号", "设计稿", "走查"],
     "D-INTERACTION": ["加载", "空", "失败", "成功", "四态", "导航", "键盘"],
     "D-UI": ["加载", "空", "失败", "成功", "四态", "导航", "键盘"],
+    # 程序化接口（CLI / HTTP / 库 API）：交互态同样是"加载/空/失败/成功"，
+    # 但它的形态是退出码、stderr、状态码，不是页面。两者证据强度也不同：
+    # 界面要人看，接口可由机器断言。混在一个维度里，CLI 项目只能伪造走查。
+    "D-INTERFACE": ["退出码", "stderr", "状态码", "响应", "返回码", "参数"],
     "D-DOMAIN": [],   # 领域规则无强制关键词，失败路径由边界检查覆盖
     "D-LOGIC": [],
 }
@@ -169,10 +173,10 @@ def main() -> int:
                     problems.append(f"{rid} 未写明验收证据")
 
                 # 维度标签检查（正式名 + 旧名兼容）
-                dims = re.findall(r"D-(?:VISUAL|DATA|DOMAIN|INTERACTION|DESIGN|LOGIC|UI)", segment)
+                dims = re.findall(r"D-(?:VISUAL|DATA|DOMAIN|INTERACTION|INTERFACE|DESIGN|LOGIC|UI)", segment)
                 if not dims:
                     problems.append(f"{rid} 缺少变更维度标签"
-                                    "（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION）")
+                                    "（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION/D-INTERFACE）")
                 else:
                     for d in set(dims):
                         req = DIMENSION_REQUIRED[d]
@@ -224,10 +228,10 @@ def main() -> int:
 
     # 8. 维度合法性（正文出现非法维度写法）
     bad_dims = re.findall(
-        r"D-(?!VISUAL\b|DATA\b|DOMAIN\b|INTERACTION\b|DESIGN\b|LOGIC\b|UI\b)[A-Z]{3,}", prose)
+        r"D-(?!VISUAL\b|DATA\b|DOMAIN\b|INTERACTION\b|INTERFACE\b|DESIGN\b|LOGIC\b|UI\b)[A-Z]{3,}", prose)
     if bad_dims:
         problems.append(f"存在非法维度标签: {', '.join(sorted(set(bad_dims)))} — "
-                        "必须是 D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION 之一")
+                        "必须是 D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION/D-INTERFACE 之一")
 
     # 9. 设计约束登记（CON-xx）：定义与引用双向一致
     #    旧文档无 CON 时不检查，保证兼容。

@@ -78,7 +78,9 @@ python3 scripts/replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt
 - `rollup_coverage.py` 从 L4 证据经 L3 验收契约、L2 实施设计逐层反推 L1/L0 完成度，列出覆盖缺口与兑现缺口；传 `reality-audit.md` 时追加**现状闭合度与回归缺口**。分母用上层节点总数，AI 自报证据权重为 0。
 - `check_convergence.py` 检查：未消解分叉、金丝雀召回率、A/B/C 三类审查齐全性、回写四要素、连续无信息增量的自洽空转。
 - `check_reality.py` 检查：基线可复现、勘察证据可复现、ADD 有搜索记录、MODIFY 有六层影响半径与 REG，并与 gwt.md 交叉校验。**只验格式**——事实核对交给 `verify_evidence.py`（SURVEY 阶段已跑，此处复核）。
-- `replay_gate.py`：**批准权闸门**——逐 test case 对比基线日志与当前日志，基线 PASS 变 FAIL/消失即否决。这是"提案权（AI）与批准权（闸门）分离"的物理边界，防的是 55% 类"修好一个弄坏一个"。
+- `replay_gate.py`：**批准权闸门**——逐 test case 对比基线日志与当前日志，基线 PASS 变 FAIL/消失即否决。这是"提案权（AI）与批准权（闸门）分离"的物理边界，防的是 55% 类"修好一个弄坏一个"。门禁接入时一律带 `--require-green`：实现完成的标准是**现在全绿**，不只是"旧的全部还绿"。
+
+**已知盲点（闸门修不了，必须靠别的机制）**：用例名不变、状态从 FAIL 变 PASS，日志看起来是"修复"，但可能只是**断言被改松**了。闸门只看得到"这条现在还过"，看不到断言强弱。防它的位置在 IMPLEMENT 的 diff 审计（改动边界）与 review 证据，不在本闸门。别把"replay_gate 通过"误读成"测试没被动过"。
 
 **三重闭合 + 批准判定（缺一不可）**：
 ```text
@@ -94,7 +96,17 @@ python3 scripts/replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt
 
 命令按固定顺序取，**不许跳级**：项目 `AGENTS.md` → 平台适配包 → `toolchain-probe.py` 实测 → 都没有才问人。测试命令是代码库事实（躺在 `Package.swift`/`pyproject.toml`/`package.json`/`go.mod` 里），不是人的意图；反复问等于把可探测的事变成人的负担。问过之后必须写回 `AGENTS.md`。契约细节见 `references/command-contract.md`。
 
-若改动后新增了测试用例，用 `--protected` 限定只对比基线中已有的受保护 case，避免新增 case 干扰判定。若闸门报"未解析到任何 test case"，说明日志格式不在已支持的八种之内——用 `--format` 指定，或用 `--pattern` 给自定义正则兜底，**不要因此跳过闸门**：跳过等于把 55% 类回归放进来。
+若改动后新增了测试用例，用 `--protected` 限定只对比基线中已有的受保护 case，避免新增 case 干扰判定。若闸门报"未解析到任何 test case"，说明日志格式不在已支持的九种之内——用 `--format` 指定，或用 `--pattern` 给自定义正则兜底，**不要因此跳过闸门**：跳过等于把 55% 类回归放进来。
+
+**规格与基线真的冲突时**：例如新规则"折扣封顶三成"与基线用例"券 9999 免单"在极端输入上不相容。此时**不要**偷偷改基线测试（篡改），也不要用 `--protected` 把那条用例遮掉。正确做法是在 `gwt.md` 的 REG 块里登记：
+
+```markdown
+- 基线变更：<用例名> — 业主在 BLOCKED 选择题中确认「免单优先于封顶」，旧期望按 RS-02 回写为新规则
+```
+
+`check_units.py` 会拒绝没有理由的豁免；`loopctl.py` 每次从验收契约读出清单传给
+`replay_gate.py --allow-changed`，并在放行输出里逐条列出"这次从哪几个旧行为上松了手"。
+登记一条基线里不存在的用例会被直接拒绝——豁免额度不能留给以后随手用。
 
 ## 发现问题后的回写闭环
 

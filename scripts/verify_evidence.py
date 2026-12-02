@@ -59,15 +59,28 @@ def iter_files(root: Path, path_hint: str | None):
             yield p
 
 
-def count_matches(root: Path, pattern: str, path_hint: str | None) -> int:
-    # 支持 `a|b|c` 交替写法（模板常用），逐个词匹配取并集行
+def count_matches(root: Path, pattern: str, path_hints, exts: set[str] | None = None) -> int:
+    # 口径必须和文档里那条搜索命令一致，否则"回译核对"会变成自己编一套算法再判文档造假。
+    # 1) grep BRE 的 `a\|b` 与 rg/Python 的 `a|b` 是同一个意思；不归一化就会把
+    #    第一个词当成带反斜杠的字面量，永远匹配不到（实测误报"声称 4 实际 1"）。
+    # 2) `grep -rn "pat" src tests` 扫的是两个目录，只取第一个提示会把 tests 漏掉。
+    # 3) `--include=*.py` 限定后缀；忽略它会把 .md / .json 一起数进去（实测 4 → 42）。
+    pattern = pattern.replace(r"\|", "|")
     words = [w.strip() for w in pattern.split("|") if w.strip()] or [pattern]
     compiled: list[re.Pattern] = []
     for w in words:
         ident = bool(re.fullmatch(r"\w+", w))
         compiled.append(re.compile((r"\b" + re.escape(w) + r"\b") if ident else re.escape(w)))
+    if isinstance(path_hints, str) or path_hints is None:
+        path_hints = [path_hints]
+    files: dict[Path, None] = {}
+    for hint in path_hints or [None]:
+        for f in iter_files(root, hint):
+            if exts and f.suffix not in exts:
+                continue
+            files[f] = None
     total = 0
-    for f in iter_files(root, path_hint):
+    for f in files:
         try:
             text = f.read_text(encoding="utf-8", errors="ignore")
         except OSError:
@@ -76,16 +89,17 @@ def count_matches(root: Path, pattern: str, path_hint: str | None) -> int:
     return total
 
 
-def first_pattern(evidence: str) -> tuple[str, str | None]:
-    """从勘察证据里提取被搜索的符号与路径提示。
+def first_pattern(evidence: str) -> tuple[str, list[str] | None, set[str] | None]:
+    """从勘察证据里提取被搜索的符号、**搜索范围**与**后缀限定**。
 
-    优先识别 `rg "pat" path` / `grep -rn "pat" path` 这类命令里的引号内容；
-    再退到 LSP find-references `Symbol`；最后才取任意引号词。
-    避免把命令名（rg/grep）误当成被搜索的词。
+    范围与限定必须一并读出来：文档写 `grep ... --include=*.py src tests`，核对却
+    整仓连 .md 一起数，等于自己换了一套口径再判文档失实。
     """
+    tail = ""
     cmd = re.search(r"\b(?:rg|grep)\b(?:\s+-[\w]+)*\s+[\"'`]([^\"'`]+)[\"'`]", evidence)
     if cmd:
         pattern = cmd.group(1)
+        tail = re.split(r"[`；;]|命中", evidence[cmd.end():])[0]
     else:
         lsp = re.search(r"find-references\s+[\"'`]([^\"'`]+)[\"'`]", evidence)
         quoted = re.findall(r"[\"'`]([^\"'`]+)[\"'`]", evidence)
@@ -93,11 +107,15 @@ def first_pattern(evidence: str) -> tuple[str, str | None]:
         pattern = (lsp.group(1) if lsp else "") or next(
             (q for q in quoted if q.strip() and q.strip() not in skip and len(q.strip()) > 1), ""
         )
-    path_hint = None
-    m = re.search(r"\b(Sources?|Tests?|src|app|lib)(?:/[\w/\-]+)?", evidence)
-    if m:
-        path_hint = m.group(0).rstrip("/")
-    return pattern, path_hint
+    # `--include=*.py` → 只数 .py；先取出来，再把整个 flag 从路径串里抹掉
+    exts = {m.group(1) for m in re.finditer(r"--include[= ]\*(\.[\w]+)", tail)}
+    tail = re.sub(r"--?[A-Za-z][\w-]*(?:=[^\s`]+)?", "", tail)
+    hints = [t for t in re.findall(r"[\w./\-]+", tail) if "*" not in t and "?" not in t]
+    if not hints:
+        m = re.search(r"\b(Sources?|Tests?|src|tests|app|lib)(?:/[\w/\-]+)?", evidence)
+        hints = [m.group(0).rstrip("/")] if m else []
+    # 去重保序；返回 None 表示"整仓扫描"
+    return pattern, list(dict.fromkeys(hints)) or None, exts or None
 
 
 def claimed_counts(evidence: str) -> list[int]:
@@ -259,10 +277,10 @@ def main() -> int:
 
         # ---- 2. 搜索命中数（数量级判定，避免口径误伤）----
         evidence = field(body, "勘察证据")
-        pattern, path_hint = first_pattern(evidence)
+        pattern, path_hints, exts = first_pattern(evidence)
         claims = claimed_counts(evidence)
         if pattern and claims:
-            actual = count_matches(root, pattern, path_hint)
+            actual = count_matches(root, pattern, path_hints, exts)
             for claim in claims:
                 if claim == 0 and actual >= 3:
                     problems.append(

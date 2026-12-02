@@ -2,6 +2,97 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.8.0] — 2026-12-02
+
+### 动机：换三个难度、三种技术栈真跑，收集到 17 个问题
+
+1.7.0 的绿灯来自一套自己写的夹具。这次换了简单（单文件 Python / `--wrap` 折行）、
+中等（src 布局 Python / 折扣封顶，含一次三振与人工回写）、困难（Node ESM + Jest /
+`order.created` v1→v2 金额改整数分）三个工程，各从 `kickoff` 走到 `DONE`，
+把每一处卡点记成 F1~F17 再逐条修。结论比 1.7.0 更不体面：**上一版只证明了
+"gate 会跑一次校验器"，没证明"每道门禁都有裁决者"**。
+
+三类洞反复出现：
+
+1. **声明存在，机制缺失**：`verify_evidence.py` / `rollup_coverage.py` /
+   `replay_gate.py` 在文档里出现 53 次，`GATE_CMD` 里也写着，但没有任何代码路径调用；
+   实证把 `normalize` 改坏、3 条基线用例回归时，`gate VERIFY pass` 仍打印 `[OK]`。
+   CHARTER 与 IMPLEMENT 两道门禁压根没有裁决脚本。
+2. **假绿**：探针把"名字存在"当"命令跑得通"（`npm exec jest` 标 AVAILABLE 实跑 0 用例）；
+   打印 `[BLOCKED]` 却 `exit 0`；`55%` 是硬编码字面量；用例还在只是 FAIL 却报"消失"。
+3. **人机接口错配**：选项有三套编号（`answer A` 直接崩、状态死锁在 BLOCKED），
+   选"回退上层"仍回到卡住的那一层；CLI 项目被 UI 维度词表逼着写"加载/四态"。
+
+### Fixed
+
+- **门禁补齐裁决者**（F3/F9/F12）：`run_state_checks()` 让 CHARTER 实测工具链探针、
+  IMPLEMENT/VERIFY 跑 `replay_gate.py --require-green`、VERIFY 再跑
+  `rollup_coverage.py` 与 `verify_evidence.py`。SURVEY 记 pass 必须带 `--test-log`，
+  把基线路径与指纹钉进 state；此后每一层回归裁决都从它取，不再问人。
+  `enter` 逐份核对 `GATE_REQUIRED_ARTIFACTS`（DESIGN 要 workorders+gwt，
+  VERIFY 要 evidence+convergence），只记一份不放行。
+- **探针真跑**（F2/F15）：新增 smoke test 实跑 test 槽位并解析用例数；
+  优先 `node_modules/.bin`，ESM 工程自动加 `NODE_OPTIONS=--experimental-vm-modules`；
+  lint 只认项目内真装的工具，不再用会联网的 `npx`。`[BLOCKED]` 必 `exit 1`。
+  空项目改为 `exit 2`（CHARTER 放行并警告，硬门槛留给 SURVEY 的基线日志）。
+- **零依赖基线**（F1/F4）：`detect_platform` 增加源码后缀兜底信号（单 `.py` 不再被误诊成
+  "需新增适配包"）；无 pytest 时回退 `python -m unittest discover -v`，
+  `replay_gate` 新增 unittest 解析器。
+- **维度体系**（F6/F8）：新增 `D-INTERFACE`（退出码 / stderr / 状态码 / 响应 / 返回码 / 参数），
+  与 `D-INTERACTION` 的界面态分界写进 `references/change-dimensions.md`。
+  程序化接口可挂 auto 证据，不再被强迫伪造一条 review 走查。
+- **人机接口**（F5/F11/F14）：选项统一为 `{"label","text","action"}`；`answer` 同吃字母与
+  1-based 序号，越界给出可用选项；`action=rework` 真的回退到 `BACK_LAYER`，
+  `handoff` 停在 BLOCKED。`next` / `status` 不再打印原始 dict。
+  `kickoff --from` 缺项时生成的空骨架允许被第二次运行覆盖（文档承诺"一个文件都不写"）。
+- **回归裁决口径**（F7/F16/F17）：删除硬编码 `55%`；区分"跑挂了"与"被删除/改名/未执行"；
+  `--require-green` 把"旧的没坏"升级成"现在全绿"；基线 N 的口径写成
+  "可执行且已通过"，`check_reality` 报错时同时给出框架 total 的差异。
+  `replay_gate` 把"断言被改松"显式列为已知盲点（防的位置在 diff 审计，不在闸门）。
+- **规格与基线冲突的合法出口**（F13）：`gwt.md` 的 REG 块可写
+  `基线变更：<case> — 理由/决策人/依据`；`check_units` 拒绝无理由的豁免；
+  `loopctl` 每次从验收契约读出清单传给 `replay_gate --allow-changed`，
+  且拒绝登记基线里不存在的用例。放行时逐条打印已登记变更，绝不静默少算。
+- **REG 单独成块**（F19）：`check_units` 的切块正则补 `REG`，否则 REG 段并进前一个 AC
+  造成"误报 + 必填项漏检 + 多个 REG 只查一个"同时发生。
+- **发布自检补数字**（整体审视）：`check_release.py` 现在核对
+  SKILL 版本 = README 徽章版本 = CHANGELOG 最新条目、以及
+  README 的 checks 徽章/示例输出 = `expect.json` 的 checks 总数。
+  它在本轮里立刻抓到两次自己写错的计数（122→126→129→130），没有再靠人记得改。
+- **事实回译的求值口径**（重跑时才暴露）：`verify_evidence.py` 原先自己换了一套算法再判文档造假——
+  grep BRE 的 `a\|b` 没归一化成 `a|b`（第一个词永远匹配不到）、
+  `src tests` 两个搜索目录只取了第一个、`--include=*.py` 被忽略（把 .md 一起数进去，
+  实测把诚实的「4 处」报成「42 处」）。现在范围、后缀、交替写法都从文档里那条命令读出，
+  引擎计数与 shell 命令逐行一致；`verify-evidence-scope` 用四种 examples 把口径锁住。
+- **SURVEY 也跑事实回译**：`verify_evidence.py` 原本只在 VERIFY 执行，而 README / kickoff-report
+  一直承诺 SURVEY 就核对。现状是「改动前只读锚」，等 DESIGN/IMPLEMENT 做完再核对，
+  中间几层全建在没验过的现状上——现在钉在 SURVEY，用刚登记的 `--test-log` 做输入。
+
+### 验证证据
+
+- F1~F19 的完整问题清单、归桶与逐条修法见 `references/e2e-validation-findings.md`（本轮新增）。
+- `python3 scripts/selftest.py` → **130 checks, 0 unexpected**（1.7.0 为 89）。
+  新增 7 个夹具：`toolchain-python-fallback`、`neg-toolchain-blocked`、
+  `neg-replay-red`、`neg-replay-deleted`、`neg-reg-no-strength`、
+  `loopctl-baseline-change`、`verify-evidence-scope`；`loopctl-flow` 从 20 条扩到 33 条，覆盖
+  SURVEY 基线登记、DESIGN 双产物、IMPLEMENT 回归裁决、TRIAGE 出口、
+  选择题字母/序号/越界与 rework 行为。
+- 三个难度工程修复后重跑：easy 12 passed、mid 14 passed、
+  hard 15 passed（1 skipped / 1 todo），**三者均从 CHARTER 一路重新走到 DONE**，
+  旧产物一个字没为凑绿而删改；全部使用 1.8.0 的新门禁语义（含 SURVEY 事实回译、
+  DESIGN 双产物、IMPLEMENT/VERIFY 的 `--require-green` 与完成度反推）。
+- 重跑**真的抓出了上一版漏掉的东西**，这正是 F12 的证词：
+  - `mid`：`rollup_coverage.py` 报 `cov(L1→L2)=66.7%`——RS-03「历史订单金额不受影响」
+    没有任何设计单元承接。旧版从不执行完成度反推，所以这个缺口一直是隐形的。
+    已补 `RS-03 → DS-01（补充，REG-01 承接）` 追溯链接，复核回到 100%。
+  - `mid` / `hard`：`reality-audit.md` 的勘察命中数与当前代码不符。查明是
+    「改动前快照 vs 实现后代码」的回放时点差（真实 loop 里 SURVEY 在 IMPLEMENT 之前，
+    不会相遇），按 append-only 纪律做了一次显式重勘察并记录原始值；
+    同时修掉了上面那条求值口径 bug。**没有改门禁、没有改期望。**
+- 端到端过程中真实抓到并修掉两个回归：`enter TRIAGE` 在无 VERIFY 门禁时空指针崩溃、
+  以及 `enter` 对 TRIAGE 误查 evidence/convergence 齐全（把唯一的归因通道锁死）；
+  空项目在 CHARTER 被误挡。三者都有对应用例锁住。
+
 ## [1.7.0] — 2026-12-02
 
 ### 动机：拿真工程跑一遍，门禁还是自证的
@@ -226,7 +317,7 @@ $ check_spec.py spec.md          # exit 1，四个必填项全缺
 
 ### Changed
 
-- **`replay_gate.py` 平台无关化**：改为解析器注册表，支持 `xctest` / `swift-testing` / `pytest` / `go` / `cargo` / `junit` / `jest` / `tap` 八种，`--format` 指定、`--pattern` 自定义正则兜底。
+- **`replay_gate.py` 平台无关化**：改为解析器注册表，支持 `xctest` / `swift-testing` / `pytest` / `go` / `cargo` / `junit` / `jest` / `tap` 八种，`--format` 指定、`--pattern` 自定义正则兜底。（该版本的历史记录按当时事实保留；1.8.0 起新增第九种 `unittest` 解析器。）
   - 认不出格式 → 明确 exit 2 并列出可用格式，**绝不静默放行**（放行等于把 55% 回归放进来）。
   - 两份日志 case 名**零交集** → 也 exit 2：此时"全部消失"是格式不匹配的假象，不是回归。
   - 基线 PASS、当前被 **skip** → 否决：跳过等于不再验证。

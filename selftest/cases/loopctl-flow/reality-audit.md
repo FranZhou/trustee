@@ -3,10 +3,10 @@
 ## 基线快照
 
 - 分支 / commit：main（无 git 仓库，快照为工作区文件树，见下方说明）
-- 全量测试命令：`./.venv/bin/python -m pytest -v`（取自 AGENTS.md 的 test 槽位，与 test-log 槽位同源）
-- 基线日志：baseline_tests.txt（3 个 case）
-- 基线结果：3 passed, 0 failed
-- 基线构建：PASS（`./.venv/bin/python -m compileall -q .`）
+- 全量测试命令：`python3 -m unittest discover -v`（取自 AGENTS.md 的 test 槽位，与 test-log 槽位同源）
+- 基线日志：baseline_tests.txt（3 个 case，取自 tests/test_core.py）
+- 基线结果：3 passed, 0 failed（unittest 汇总为 `Ran 3 tests — OK`）
+- 基线构建：PASS（`python3 -m compileall -q .`）
 - 勘察时间：2026-12-02
 
 ## C-01 — 区间表示与闭区间语义

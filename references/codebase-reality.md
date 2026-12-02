@@ -71,6 +71,18 @@ SURVEY 产出 `reality-audit.md`，它与 `traceability.md` 平行维护——�
 
 没有基线快照，就**无法证明无回归**——"我没看到报错"不等于"没坏"。基线命令必须来自 CHARTER 的命令契约（见 `command-contract.md` 五槽位），不能每次现编。基线日志必须是**逐 case 有状态行**的文件：只写汇总数字的话，VERIFY 阶段 `replay_gate.py` 无从逐条比对，"这条原本是通过的现在还在不在"就永远答不出来。
 
+**N 的口径只有一个：日志里「可执行且已通过」的用例条数。**不是测试框架自己打印的 total。
+
+| 框架输出 | 实际计入 N 的 | 不计入的 |
+|---|---|---|
+| pytest `5 passed, 2 skipped, 1 xfailed` | 5 | skipped / xfailed |
+| jest `Tests: 1 skipped, 1 todo, 6 passed, 8 total` | 6 | skipped / todo |
+| unittest `Ran 6 tests … OK` | 6 | `skipped '...'` 行 |
+| xcodebuild `Executed 12 tests, with 0 failures` | 12 | 被 skip 的 case |
+
+对不上就先看是不是把 total 当成 N 了。**不要**为了让数字对上改文档——那是"改期望而不是改产物"；
+真正要改的是日志来源（确认 `test-log` 槽位过滤了 skip），或这句话里的 N。
+
 #### Step 2 — 现状盘点（只读，带证据）
 
 针对每条 L1 需求，搜索代码库回答"现在有没有"。**每一次判断都要留下勘察证据**（搜索命令 + 命中位置 `文件:行号` + 判定），不能只写结论。
