@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-39%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.3.0-blue)
+![selftest](https://img.shields.io/badge/gates-45%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.4.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -16,7 +16,8 @@
 
 ```bash
 git clone https://github.com/FranZhou/trustee.git
-cd trustee && ./install.sh
+cd trustee
+./install.sh --with-agents --agents-dir /path/to/your-project
 ```
 
 装完技能在 `~/.workbuddy/skills/trustee`（`--project` 则在本项目 `.workbuddy/skills/trustee`）。下面统一用 `TRUSTEE` 指这个目录：
@@ -24,6 +25,8 @@ cd trustee && ./install.sh
 ```bash
 export TRUSTEE="$HOME/.workbuddy/skills/trustee"
 ```
+
+`--with-agents` 往你项目的 `AGENTS.md` 写一段入口，**建议加上**：它不依赖语义检索，是命中率最高的那条路（原因见下）。
 
 **第二步，在你的项目里说一句话。**
 
@@ -46,6 +49,27 @@ python3 "$TRUSTEE/scripts/kickoff.py" --from docs/requirements/renewal.md \
 > 上面这句是示例，`pytest -q` 换成你项目的 test 命令即可。命令不必人肉写——`toolchain-probe.py` 会从代码库里测出来（见「平台适配」）。
 >
 > 手工接管时也用它：`python3 "$TRUSTEE/scripts/loopctl.py" next` 永远告诉你下一步该做什么。
+
+### 「一句话」有个前提：skill 得先被加载
+
+加载不是命令，是检索——客户端把每个 skill 的 name 与 description 给模型看，由模型判断这次任务要不要用它。**没命中时它不会报错，只会悄悄变成一次普通编码任务**：照样改代码，但没有门禁、没有证据、没有交账。这比直接失败更危险，因为它看起来在工作。
+
+三条路，任一条都能走通：
+
+| 路 | 怎么做 | 可靠性 |
+|---|---|---|
+| 常驻契约 | 装的时候带 `--with-agents --agents-dir <你的项目>` | **最高**：`AGENTS.md` 每次会话都被读到，不靠检索 |
+| 显式点名 | 说 `按 trustee 跑` / `交给 trustee` / `照 trustee 来` | 高：直接命中 name |
+| 场景命中 | 说「按 docs/req.md 把这个功能做完，验收看 pytest」 | 中：description ≤ 500 字符，装不下所有说法 |
+
+前两条都失效时，用这句**确定有效**的话——它给的是文件路径，不是概念名：
+
+```
+读 ~/.workbuddy/skills/trustee/SKILL.md，按其中「一句话启动」执行：
+需求文档 docs/req.md，只动 Billing，验收 pytest -q，别碰发票。
+```
+
+反过来也要能识别：**AI 进入了协议，第一句会自报当前阶段**。如果它直接开始改代码、没提 trustee，就是没命中。
 
 ---
 

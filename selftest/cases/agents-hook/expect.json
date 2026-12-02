@@ -1,0 +1,36 @@
+{
+  "why": "常驻入口是唯一不依赖语义检索的命中路径，必须幂等（重复注入不叠加）、可撤销（不动别的规则）、并能在技能被移走后自曝失效",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "agents_hook.py",
+      "args": ["inject", "AGENTS.md", "--skill-root", "."],
+      "exit": 0,
+      "contains": ["写入入口块"]
+    },
+    {
+      "script": "agents_hook.py",
+      "args": ["check", "AGENTS.md"],
+      "exit": 0,
+      "contains": ["入口块有效"]
+    },
+    {
+      "script": "agents_hook.py",
+      "args": ["inject", "AGENTS.md", "--skill-root", "."],
+      "exit": 0,
+      "contains": ["替换入口块"]
+    },
+    {
+      "script": "agents_hook.py",
+      "args": ["remove", "AGENTS.md"],
+      "exit": 0,
+      "contains": ["已移除入口块"]
+    },
+    {
+      "script": "agents_hook.py",
+      "args": ["check", "AGENTS.md"],
+      "exit": 1,
+      "contains": ["MISS"]
+    }
+  ]
+}

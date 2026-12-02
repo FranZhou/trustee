@@ -6,10 +6,11 @@
 #   2. 先装到临时目录并跑自检，通过后才原子替换。安装失败不能破坏已有安装。
 #   3. 覆盖前必须确认目标是个 trustee 安装（含 SKILL.md），防止把用户目录当垃圾清掉。
 #   4. 外部工具（Vale / Muter）默认不装，只有显式 --with-tools 才尝试，且失败不中断。
+#   5. 往 AGENTS.md 注入入口属于改项目契约，只有显式 --with-agents 才做，且可用 --uninstall 撤销。
 set -eu
 
 SKILL_NAME="trustee"
-VERSION="1.3.0"
+VERSION="1.4.0"
 PY_FLOOR_MINOR=8
 
 SRC_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -18,6 +19,8 @@ PY=""
 DRY_RUN=0
 FORCE=0
 WITH_TOOLS=0
+WITH_AGENTS=0
+AGENTS_DIR=""
 DO_UNINSTALL=0
 
 say()  { printf '%s\n' "$*"; }
@@ -35,10 +38,12 @@ trustee ${VERSION} 安装程序
   --project         安装到当前项目的 .workbuddy/skills/${SKILL_NAME}（团队共享、随仓库提交）
   --claude          安装到 ~/.claude/skills/${SKILL_NAME}（Claude Code）
   --python PATH     指定解释器（默认自动探测 python3.13 → python3 → python）
+  --with-agents     把入口写进项目的 AGENTS.md（不依赖语义检索，最稳的命中路径）
+  --agents-dir DIR  配合 --with-agents：写哪个项目（默认当前目录）
   --with-tools      尝试安装可选外部工具（Vale 散文检查；Muter 仅检测并给出指引）
   --force           目标已存在时覆盖（会先确认目标含 SKILL.md）
   --dry-run         只打印计划，不落盘
-  --uninstall       从目标目录移除
+  --uninstall       从目标目录移除（同时带 --with-agents 则一并撤销 AGENTS.md 入口块）
   -h, --help        显示本帮助
 
 解释器要求: Python >= 3.${PY_FLOOR_MINOR}（零第三方依赖，只用标准库）
@@ -53,6 +58,8 @@ while [ $# -gt 0 ]; do
         --project)   TARGET="$(pwd)/.workbuddy/skills/${SKILL_NAME}"; shift ;;
         --claude)    TARGET="${HOME}/.claude/skills/${SKILL_NAME}"; shift ;;
         --python)    [ $# -ge 2 ] || die "--python 需要一个路径参数"; PY="$2"; shift 2 ;;
+        --with-agents) WITH_AGENTS=1; shift ;;
+        --agents-dir)  [ $# -ge 2 ] || die "--agents-dir 需要一个目录参数"; WITH_AGENTS=1; AGENTS_DIR="$2"; shift 2 ;;
         --with-tools) WITH_TOOLS=1; shift ;;
         --force)     FORCE=1; shift ;;
         --dry-run)   DRY_RUN=1; shift ;;
@@ -93,9 +100,30 @@ if [ "$DO_UNINSTALL" -eq 1 ]; then
     [ -d "$TARGET" ] || die "目标不存在: $TARGET"
     [ -f "$TARGET/SKILL.md" ] || die "$TARGET 不像 ${SKILL_NAME} 安装（无 SKILL.md），拒绝删除"
     if [ "$DRY_RUN" -eq 1 ]; then say "[dry-run] 将删除 $TARGET"; exit 0; fi
+    REMOVE_HOOK="$TARGET/scripts/agents_hook.py"
+    if [ "$WITH_AGENTS" -eq 1 ] && [ -f "$REMOVE_HOOK" ]; then
+        "$PY" "$REMOVE_HOOK" remove "${AGENTS_DIR:-$(pwd)}/AGENTS.md" || true
+    fi
     rm -rf "$TARGET"
     say "✓ 已移除 $TARGET"
+    if [ "$WITH_AGENTS" -ne 1 ]; then
+        say "  若曾用 --with-agents 注入过入口，AGENTS.md 里的块不会被自动清理；"
+        say "  重跑一次卸载并带上 --with-agents 即可移除。"
+    fi
     exit 0
+fi
+
+# ---------- 常驻入口的目标目录 ----------
+# 安装通常是在 trustee 克隆目录里跑的，$(pwd) 是克隆目录而不是用户项目。
+# 在这种情况下注入等于往一个没人读的地方写指引——比不做更糟，因为看起来做了。
+if [ "$WITH_AGENTS" -eq 1 ]; then
+    [ -n "$AGENTS_DIR" ] || AGENTS_DIR="$(pwd)"
+    if [ "$(CDPATH= cd -- "$AGENTS_DIR" && pwd)" = "$SRC_DIR" ]; then
+        die "--with-agents 的目标是 trustee 源码目录（${SRC_DIR}），注入到这里没有意义。
+  请在你自己项目的目录里跑，或显式指定:
+    ./install.sh --with-agents --agents-dir /path/to/your-project"
+    fi
+    AGENTS_DIR=$(CDPATH= cd -- "$AGENTS_DIR" && pwd)
 fi
 
 # ---------- 计划 ----------
@@ -107,6 +135,7 @@ info "目标     ${TARGET}"
 info "解释器   ${PY} (${PY_VERSION})"
 # 不能写成 `[ ... ] && info ...`：条件为假时复合命令返回 1，set -e 会直接杀掉脚本
 if [ "$WITH_TOOLS" -eq 1 ]; then info "外部工具 将尝试安装 Vale"; fi
+if [ "$WITH_AGENTS" -eq 1 ]; then info "常驻入口 将写入 ${AGENTS_DIR}/AGENTS.md"; fi
 
 [ -f "$SRC_DIR/SKILL.md" ] || die "源目录里没有 SKILL.md，这不是一个可安装的技能"
 
@@ -128,6 +157,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
     info "2. 写入安装元数据 _user_meta.json"
     info "3. 在临时目录跑 scripts/selftest.py 自检"
     info "4. 自检通过后原子替换 $TARGET"
+    if [ "$WITH_AGENTS" -eq 1 ]; then info "5. 往 ${AGENTS_DIR}/AGENTS.md 注入入口块"; fi
     exit 0
 fi
 
@@ -183,6 +213,19 @@ mv "${STAGE}/${SKILL_NAME}" "$TARGET"
 rm -rf "$BAK"
 info "已就位: $TARGET"
 
+# ---------- 常驻入口（显式开启）----------
+# 卸载/移动技能后，AGENTS.md 里的入口会指向空处，所以注入的块里记录绝对路径，
+# 由 agents_hook.py check 兜底：路径失效时明确报错，而不是留一段死的指引。
+
+if [ "$WITH_AGENTS" -eq 1 ]; then
+    step "写入常驻入口"
+    if "$PY" "$TARGET/scripts/agents_hook.py" inject "$AGENTS_DIR/AGENTS.md" --skill-root "$TARGET"; then
+        info "校验: $("$PY" "$TARGET/scripts/agents_hook.py" check "$AGENTS_DIR/AGENTS.md" 2>&1 | head -1)"
+    else
+        info "入口注入失败——不影响技能安装，可稍后手动重跑 --with-agents"
+    fi
+fi
+
 # ---------- 可选外部工具 ----------
 
 if [ "$WITH_TOOLS" -eq 1 ]; then
@@ -214,6 +257,11 @@ say "✓ ${SKILL_NAME} ${VERSION} 安装完成"
 say ""
 say "下一步："
 say "  1) 重启客户端或新开一个会话（技能在启动时扫描目录）"
+if [ "$WITH_AGENTS" -eq 1 ]; then
+    say "     本项目已注入常驻入口，下次会话读到 AGENTS.md 即知道走 trustee"
+else
+    say "     想让入口更稳（不依赖语义检索），重跑: ./install.sh --with-agents"
+fi
 say "  2) 在项目里初始化 loop:"
 say "     ${PY} ${TARGET}/scripts/loopctl.py init <feature-name>"
 say "  3) 之后每个新会话的第一句:"
