@@ -135,7 +135,7 @@
 
 | 交接 | 就绪判据（全部为 是 才放行） | 自动检查 |
 |---|---|---|
-| L0 → L1 | 每条 `RQ` 可独立编号、无隐含前置 | 人工（源头文件） |
+| L0 → L1 | 每条 `RQ` 可独立编号、有原文锚点、被 RS 承接且解释契约已裁决 | `check_l0.py`（SPEC 门禁自动跑）+ L0 指纹 |
 | L1 → L2 | 7 项意图必答全填；每条 `RS` 有 AC、非目标、约束；每条约束登记为 `CON-xx` 且被引用；无实现级符号 | `check_spec.py` + `check_granularity.py L1` + `requirements-checklist.md` |
 | L2 → L3 | 7 项结构必答全填；无"待定"占位符；每个 `DS` 有接口签名与改动禁区 | `check_units.py` + `check_granularity.py L2` |
 | L3 → L4 | 7 项判据必答全填；有反例表；无断言代码；维度×证据兼容 | `check_units.py` + `check_granularity.py L3` |

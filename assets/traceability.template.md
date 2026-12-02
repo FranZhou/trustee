@@ -20,17 +20,23 @@
 
 ## L0 干系人需求
 
-| ID | 摘要 | 来源 |
-|---|---|---|
-| RQ-01 | {把干系人需求拆成原子条目} | {需求文档 3.2 / 会议记录} |
-| RQ-02 | ... | ... |
+| ID | 摘要 | 来源 | 证据锚点 |
+|---|---|---|---|
+| RQ-01 | {把干系人需求拆成原子条目} | {需求文档 3.2 / 会议记录} | {docs/req.md#原文片段 或 docs/req.md:行号} |
+| RQ-02 | ... | ... | ... |
+
+> 证据锚点由 `check_l0.py` 在 SPEC 门禁裁决：路径必须存在，片段必须在原文里逐字出现。
+> 原文指纹由 kickoff 写入 `.ai-workflow/state.json` 的 `l0.sha256`，改动原文必须走变更记录。
 
 ## L1 需求规格
 
 | ID | 类型 | 摘要 | 评审 |
 |---|---|---|---|
-| RS-01 | req | {对 RQ-01 的初解释} | reviewed |
+| RS-01 | req | {对 RQ-01 的初解释} | approved |
 | RS-02 | constraint | {设计约束：必须离线可用 / 兼容 iOS 15 等不可协商项} | draft |
+
+> 评审状态词表：`draft` / `proposed` / `approved` / `rejected`（旧 `reviewed` 等价 approved，保持兼容）。
+> 需要显式限定下游类型时可加 `Needs` 列（如 `dsn, impl, utest`）；未标类型时靠 ID 前缀隐含。
 
 ## L2 实施设计
 
@@ -60,6 +66,15 @@
 结果: PASS / PARTIAL / FAIL　强度: auto / manual / review / self
 关联 AC 若已升版，须写成 `AC-01a@2`；仍写旧版会被判 `outdated` 而不计分。
 
+
+## L0→L1 解释契约
+
+> 每条 RQ 的解释必须先由 generator 提案、再由独立 evaluator 裁决到一致，才能写完整规格。
+> 裁决只认 agreed / approved（中文可用「已裁决」）；draft 不算通过。
+
+| RQ | generator 提案 | evaluator 裁决 | 验证钩子 |
+|---|---|---|---|
+| RQ-01 | {我把这句理解成什么可观测行为} | agreed | {RS-01 / AC-01} |
 
 ## 链接 L0→L1
 

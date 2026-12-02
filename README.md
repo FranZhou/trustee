@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-130%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.8.0-blue)
+![selftest](https://img.shields.io/badge/gates-141%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.8.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -160,7 +160,7 @@ L4 实现证据   EV   代码 + 测试 + 可复核记录    ← 不能改判据�
 | 阶段 | 产出物 | 模板 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|---|
 | **CHARTER** | `AGENTS.md` + `charter.md` | `AGENTS.template.md`（charter 由 `kickoff.py` 生成） | `toolchain-probe.py`（实测 test 槽位，含 smoke test） |
-| **SPEC** | `spec.md` + `traceability.md` + `convergence.md` + H1 卡 | `spec` / `traceability` / `convergence` / `human-cards` | `check_spec.py` + `check_granularity.py`（需 `--artifact spec.md`） |
+| **SPEC** | `spec.md` + `traceability.md` + `convergence.md` + H1 卡 | `spec` / `traceability` / `convergence` / `human-cards` | `check_spec.py` + `check_granularity.py` + `check_l0.py`（需 `--artifact spec.md`） |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `reality-audit.template.md` | `check_reality.py` + `verify_evidence.py`（**必须** `--artifact` + `--test-log <基线日志>`） |
 | **DESIGN** | `workorders.md` + `gwt.md` + `traceability.md` + H2 卡 | `workorder` / `gwt` / `traceability` / `human-cards` | 两份产物各跑 `check_units.py` + `check_granularity.py`，**缺一份 `enter` 即拒** |
 | **IMPLEMENT** | 代码 + 测试 + `diff-audit.md` | 无固定模板（按 `references/implement.md`） | 失败测试先行 + build/test 全绿 + diff 在界内 + `replay_gate.py --require-green` |
@@ -222,7 +222,7 @@ kickoff-from            kickoff.py --from req.md                 1     PASS(拦�
 platform-java           detect_platform.py .                     0     PASS(放行)
 neg-predated            rollup_coverage.py traceability.md       1     PASS(拦截)
 ------------------------------------------------------------------
-130 checks, 0 unexpected
+141 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截；**误报与漏报都算失败，不许"调低期望让它变绿"**。会写文件的用例（`kickoff*`）在临时副本里跑，所以重复执行结果一致。

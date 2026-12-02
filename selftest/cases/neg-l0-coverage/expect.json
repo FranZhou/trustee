@@ -1,0 +1,17 @@
+{
+  "why": "L0→L1 覆盖缺口必须左移到 SPEC 门禁；等到 VERIFY 才由 rollup_coverage 算，AI 已经基于漏掉的需求写完代码了。",
+  "checks": [
+    {
+      "script": "check_l0.py",
+      "args": [
+        "traceability.md",
+        "--source",
+        "docs/requirements/scheduling.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "无 L1 承接"
+      ]
+    }
+  ]
+}

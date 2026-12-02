@@ -2,10 +2,9 @@
 
 ## L0 干系人需求
 
-| ID | 摘要 | 来源 |
-|---|---|---|
-| RQ-01 | 同一人的重叠或首尾相接班次合并成一段，空档保持断开，结果按开始时间排序 | docs/requirements/scheduling.md |
-
+| ID | 摘要 | 来源 | 证据锚点 |
+|---|---|---|---|
+| RQ-01 | 同一人的重叠或首尾相接班次合并成一段，空档保持断开，结果按开始时间排序 | docs/requirements/scheduling.md | docs/requirements/scheduling.md#重叠或首尾相接班次合并成一段 |
 ## L1 需求规格
 
 | ID | 类型 | 摘要 | 评审 |
@@ -41,6 +40,13 @@
 | EV-05 | REG-01 | PASS | auto | `pytest tests/test_core.py` 三条 |
 
 结果: PASS / PARTIAL / FAIL　强度: auto / manual / review / self
+
+
+## L0→L1 解释契约
+
+| RQ | generator 提案 | evaluator 裁决 | 验证钩子 |
+|---|---|---|---|
+| RQ-01 | 按原文解释为可观测行为：重叠或首尾相接班次合并成一段 | agreed | RS-01（spec AC） |
 
 ## 链接 L0→L1
 

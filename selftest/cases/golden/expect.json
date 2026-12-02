@@ -20,6 +20,12 @@
       "contains": []
     },
     {
+      "script": "check_l0.py",
+      "args": ["traceability.md", "--source", "docs/req.md", "--spec", "spec.md"],
+      "exit": 0,
+      "contains": []
+    },
+    {
       "script": "check_reality.py",
       "args": [
         "reality-audit.md",

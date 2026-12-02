@@ -25,6 +25,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
 import sys
 from datetime import datetime
@@ -444,6 +445,13 @@ def main() -> int:
         return 1
 
     source, source_text = resolve_source(fields["需求原文"], intake_path.parent, root)
+    # L0 只读锚必须有机器指纹。只写"来源路径 + 240 字摘要"时，
+    # 原文被悄改后整条链仍自洽，事后无法回答"判断是基于哪一版现状"。
+    l0_anchor = {
+        "path": source,
+        "sha256": hashlib.sha256(source_text.encode("utf-8")).hexdigest(),
+        "bytes": len(source_text.encode("utf-8")),
+    }
 
     charter = build_charter(feature, fields, source, source_text)
     try:
@@ -477,6 +485,7 @@ def main() -> int:
         "rules": [],
         "history": [],
         "intake": str(intake_path.resolve()),
+        "l0": l0_anchor,
     }
     loopctl.log(state, "init", feature=feature, source="kickoff")
     loopctl.save(state)

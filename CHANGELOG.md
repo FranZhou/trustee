@@ -68,15 +68,40 @@
   一直承诺 SURVEY 就核对。现状是「改动前只读锚」，等 DESIGN/IMPLEMENT 做完再核对，
   中间几层全建在没验过的现状上——现在钉在 SURVEY，用刚登记的 `--test-log` 做输入。
 
+### 追加（同版本，2026-12-03）— L0→L1 保真闸门
+
+整体审视后确认：L0→L1 是唯一没有机器裁决者的交接——`check_spec.py` 只验 RS 内部结构，
+`cov(L0→L1)` 要到 VERIFY 才算且分母来自 AI 自己写的矩阵。补上四道裁决（不升版本）：
+
+- **L0 只读锚指纹**：`kickoff.py` 把原文 `sha256` + 字节数写进 `state.json.l0`；
+  `loopctl` 在 CHARTER / SPEC 校验，原文被偷改直接 `[DENY]` 并要求走变更记录。
+- **`check_l0.py` 左移到 SPEC**：校验每条 RQ 的原文锚点（`路径#片段` / `路径:行号`）、
+  L0→L1 覆盖、解释契约的 generator 提案 / evaluator 裁决 / 验证钩子，以及数字与否定词漂移。
+  `gate SPEC pass` 自动执行，不再等到 VERIFY。
+- **解释契约**：`traceability.md` 新增 `## L0→L1 解释契约`，每条 RQ 必须被独立裁决为
+  agreed/approved——借鉴 Anthropic 长任务 harness 的 sprint contract（generator 提案、evaluator 审查）。
+- **声明式用例 + 消融验证**：`check_l0.py --cases l0/*.jsonl` 用 promptfoo 形态的
+  input/expected/assertions 锁住数字漂移、否定词反转与孤儿承接；
+  `l0-ablation` 一次移除一个检查，证明三项检查都是 load-bearing。
+- **业内 harness 调研**：`references/harness-survey.md` 记录 promptfoo / Braintrust /
+  Temporal / LangGraph / OpenFastTrace / Anthropic harness 与取舍理由；
+  只借机制与用例格式，不引入 SaaS 或外部运行时。
+
 ### 验证证据
 
 - F1~F19 的完整问题清单、归桶与逐条修法见 `references/e2e-validation-findings.md`（本轮新增）。
-- `python3 scripts/selftest.py` → **130 checks, 0 unexpected**（1.7.0 为 89）。
-  新增 7 个夹具：`toolchain-python-fallback`、`neg-toolchain-blocked`、
+- `python3 scripts/selftest.py` → **141 checks, 0 unexpected**（1.7.0 为 89）。
+  新增 13 个夹具：`toolchain-python-fallback`、`neg-toolchain-blocked`、
   `neg-replay-red`、`neg-replay-deleted`、`neg-reg-no-strength`、
-  `loopctl-baseline-change`、`verify-evidence-scope`；`loopctl-flow` 从 20 条扩到 33 条，覆盖
+  `loopctl-baseline-change`、`verify-evidence-scope`、`l0-fidelity`、`neg-l0-anchor`、
+  `neg-l0-contract`、`neg-l0-coverage`、`neg-l0-fingerprint`、`l0-ablation`；
+  `loopctl-flow` 从 20 条扩到 33 条，覆盖
   SURVEY 基线登记、DESIGN 双产物、IMPLEMENT 回归裁决、TRIAGE 出口、
   选择题字母/序号/越界与 rework 行为。
+- 新增真实需求（ThoughtWorks 笔试题 PDF，动物坐标快照）落在
+  `~/Desktop/workspaces/animal-snapshot`：10 条 unittest 全绿，CLI 样例输出逐字一致；
+  用其走 CHARTER→SPEC 时，新门禁先抓到锚点片段与原文不一致（修产物、不松门禁），
+  再把 `docs/req.md` 追加一行偷改后立刻 `[DENY]` 并给出两个指纹。
 - 三个难度工程修复后重跑：easy 12 passed、mid 14 passed、
   hard 15 passed（1 skipped / 1 todo），**三者均从 CHARTER 一路重新走到 DONE**，
   旧产物一个字没为凑绿而删改；全部使用 1.8.0 的新门禁语义（含 SURVEY 事实回译、

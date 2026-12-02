@@ -41,6 +41,7 @@ GWT（Given-When-Then）是 AC 的合法表达形式，在 spec 里可以作 AC 
 2. **升级/消解**：能从 L0 原文或 CHARTER 消解的直接回写；消解不了的放进"Open Questions"升级给人——**必须是选择题**（2–3 个选项 + 代价 + 推荐项）。
 3. **回写**：人答完立即写回规格，删除 `[NEEDS CLARIFICATION]` 标记。
 4. **门禁**：G1 前规格里不允许残留任何 `[NEEDS CLARIFICATION`；`check_spec.py` 会拦截。
+L0→L1 的原子化与解释同时由 `check_l0.py` 在 SPEC 门禁裁决：每条 RQ 要有原文锚点、被 RS 承接、并在 `traceability.md` 的 `## L0→L1 解释契约` 里得到 agreed/approved。
 
 | hunting 项 | 要找什么 | 处理方式 |
 |---|---|---|

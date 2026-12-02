@@ -327,8 +327,41 @@ def registered_baseline_changes() -> list[str]:
             re.finditer(r"基线变更[：:]\s*([\w.:/\-]+)\s*[—\-：:]\s*.{6,}", text)]
 
 
+def check_l0_anchor(state: dict) -> list[str]:
+    """L0 原文被改过吗？指纹来自 kickoff，纯 inline 需求无文件可比时跳过。"""
+    l0 = state.get("l0") or {}
+    src = l0.get("path") or ""
+    want = l0.get("sha256") or ""
+    if not want or not src or not Path(src).is_file():
+        return []
+    actual = hashlib.sha256(Path(src).read_bytes()).hexdigest()
+    if actual != want:
+        return [f"L0 原文已变更: {src}\n"
+                f"        登记指纹 {want[:16]}…，当前 {actual[:16]}…\n"
+                "        L0 是只读锚：要么改回原文，要么在 charter.md 的变更记录里"
+                "登记这次变更并重跑 kickoff，不能直接继续。"]
+    return []
+
+
 def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
     reasons: list[str] = []
+
+    if target in ("CHARTER", "SPEC"):
+        reasons.extend(check_l0_anchor(state))
+
+    if target == "SPEC":
+        # L0→L1 的裁决不能等到 VERIFY：那时分母来自 AI 自己写的矩阵。
+        if not Path("traceability.md").exists():
+            reasons.append("缺少 traceability.md — L0→L1 原子化与承接没有裁决对象；"
+                           "SPEC 阶段必须产出 L0 清单、解释契约与链接表")
+        else:
+            cmd = ["check_l0.py", "traceability.md"]
+            src = (state.get("l0") or {}).get("path") or ""
+            if src and Path(src).is_file():
+                cmd += ["--source", src]
+            if Path("spec.md").exists():
+                cmd += ["--spec", "spec.md"]
+            reasons.extend(run_scripts([cmd]))
 
     if target == "CHARTER":
         # 启动门禁的问题只有一个：现在能不能自动验收。探针自己会实测 test 槽位。
