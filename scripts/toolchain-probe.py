@@ -9,7 +9,11 @@ Swift/Xcode。后果是：换一个平台，矩阵几乎全是 UNAVAILABLE，AI 
 **可直接复制执行的命令**。命令由探测得出，不由人告知。契约规范见 references/command-contract.md。
 
 用法:
-  python3 toolchain-probe.py [--root <项目根>] [--platform <name>] [--json]
+  python3 toolchain-probe.py [--root <项目根>] [--platform <name>] [--json] [--emit-agents]
+
+  --emit-agents  直接输出可粘贴进项目 AGENTS.md 的命令契约片段。
+                 平台由脚本自动判定，人不需要回答"这是什么平台"；
+                 --platform 只在脚本误判时用于覆盖。
 
 状态:
   AVAILABLE  实测可跑，命令可直接用
@@ -289,6 +293,7 @@ def main() -> int:
         if i + 1 < len(argv):
             forced = argv[i + 1]
     as_json = "--json" in argv
+    emit = "--emit-agents" in argv
 
     platform, ready, hits = resolve_platform(root, forced)
 
@@ -318,6 +323,24 @@ def main() -> int:
     slots = builder(root)
     caps = capabilities()
     adapter = f"references/adapters/{platform}.md"
+
+    # 直接产出可粘贴进 AGENTS.md 的片段：少一次手工搬运，就少一次漏参数的机会
+    if emit:
+        print(f"<!-- trustee: platform={platform} adapter={adapter} "
+              f"generated={__import__('datetime').date.today().isoformat()} -->")
+        print("## 命令契约\n")
+        for name in SLOT_ORDER:
+            s = slots.get(name) or slot("", "UNAVAILABLE")
+            if s["status"] == "UNAVAILABLE":
+                print(f"- {name}：未配置（{s.get('note') or '本机不可用'}）")
+            else:
+                suffix = "  ← 含占位符，须补齐后去掉本行" if "<" in s["command"] else ""
+                print(f"- {name}：`{s['command']}`{suffix}")
+        missing = [n for n in SLOT_ORDER if (slots.get(n) or {}).get("status") == "UNAVAILABLE"]
+        if missing:
+            print(f"\n> 缺省槽位：{', '.join(missing)}。`test` 缺省时 VERIFY 无法自动执行；"
+                  f"`lint`/`coverage` 缺省须在证据里登记为缺口，不得伪装通过。")
+        return 0
 
     if as_json:
         print(json.dumps({
