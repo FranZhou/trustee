@@ -10,7 +10,8 @@
 检查:
   1. 发布物齐备：README.md / LICENSE / CHANGELOG.md
   2. README 含 安装 / 上手（一句话启动 或 快速开始）/ 验证 三节
-  3. SKILL.md frontmatter：name 与目录名一致；description ≤ 500 字符
+  3. SKILL.md frontmatter：name 与目录名一致；description ≤ 500 字符，
+     且含技能名与 ≥3 个口语场景词（决定用户的话能不能命中）
   4. 名字跨文件一致：SKILL.md / install.sh / README 标题三处不得互不相同
 
 退出码: 0 = 可发布；1 = 有阻塞项
@@ -24,6 +25,15 @@ from pathlib import Path
 
 SKILL_NAME = "trustee"
 DESC_LIMIT = 500
+# 命中门禁：description 是模型判断"这次任务该不该加载本 skill"的唯一输入。
+# 只写方法论自述（"五层工件""门禁裁决"）时，用户说"按需求文档把功能做完"命中不了，
+# skill 就静默降级成普通编码任务——照样改代码，但没有门禁、没有证据。
+# 这与"门禁永远返回 0"是同一类失败：它看起来在工作。所以必须把口语场景词门禁化。
+DESC_ENTRY_TOKENS = [
+    "需求文档", "按需求", "做完", "一次", "返工", "证明",
+    "验收", "交付", "整个", "全程", "别问", "不要中途", "整套流程",
+]
+DESC_ENTRY_MIN = 3
 # 三节的实质是"能装上 / 能上手 / 能验证"。上手那节的名字会随版本改（快速开始 → 一句话启动），
 # 所以只要求二者之一存在——把检查绑在营销标题上，改一次文案就得改一次门禁。
 README_SECTIONS = ["安装", "验证"]
@@ -75,6 +85,18 @@ def main() -> int:
             problems.append(
                 f"description 长度 {len(desc)} > {DESC_LIMIT} 字符 — "
                 "描述是技能匹配的唯一信号，过长会稀释『何时使用』")
+        if SKILL_NAME not in desc:
+            problems.append(
+                f"description 未含技能名『{SKILL_NAME}』— "
+                "用户显式点名时无法命中，只剩语义检索一条路")
+        # 独立判定，不藏在上面那个 if 的 else 里：两个问题要一次报全，
+        # 否则修掉一个才看得见另一个，人要多跑一轮。
+        hits = [tok for tok in DESC_ENTRY_TOKENS if tok in desc]
+        if len(hits) < DESC_ENTRY_MIN:
+            problems.append(
+                f"description 只含 {len(hits)} 个口语场景词（需 ≥ {DESC_ENTRY_MIN}）：{hits} — "
+                "纯方法论自述会让『按需求文档把功能做完』这类说法检索不到，"
+                f"skill 静默不加载。可用词：{DESC_ENTRY_TOKENS}")
 
     # 4. 名字跨文件一致
     # 改名时最容易漏的不是正文，是这三个地方：脚本常量、文档标题、安装脚本里的名字。

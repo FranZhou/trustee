@@ -2,6 +2,153 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.6.0] — 2026-12-02
+
+### 动机：默认安装位置替用户选了一个客户端
+
+`install.sh` 里写着 `TARGET="${HOME}/.workbuddy/skills/trustee"`。这行把某个客户端的产品目录当成了通用默认值，而本 skill 的 SKILL.md 是 Anthropic Agent Skills 格式，Claude Code / Codex / WorkBuddy 都认——它不该属于其中任何一个。
+
+更麻烦的是这类错误**看不出来**：文件都装齐了、自检也过了，只是没有客户端扫描那个目录。用户下次开新会话，skill 不会被加载，而"没被加载"本身不报错，只是悄悄退化成一次普通编码任务。
+
+这条和 1.5.0 修掉的 `gate pass` 自证是同一类问题：**声明存在，机制缺失**。
+
+### Changed
+
+- **不再有客户端默认目录**。只说 `./install.sh` 时探测本机实际装了的客户端（`~/.claude` / `~/.codex` / `~/.workbuddy`）：
+  唯一命中自动采用并打印原因；**零个或多个都停下来要你点名**，不给"猜一个"的路径。
+  猜错的代价恰好是最难发现的那种，所以宁可在第一步多问一句。
+- `--claude` / `--codex` / `--workbuddy` 三个显式选项；`--project` 改为作用域修饰符，需与客户端选项组合（此前它硬编码 `.workbuddy/`）。
+- 卸载同样探测：只认"真的装着 SKILL.md"的那份，多处都装着则要求指定。
+- 新增 `--where`：只打印解析出的技能根，不落盘。文档里的 `export TRUSTEE="$(./install.sh --where)"` 因此不用手抄一个会过期的字面量。
+- 文档里的降级咒语从 `读 ~/.workbuddy/skills/trustee/SKILL.md` 改成 `读 <技能根>/SKILL.md` 并列出三种实际取值；
+  `references/one-shot.md` 的 `TRUSTEE="${TRUSTEE:-$HOME/.workbuddy/...}"` 改为 `:?` 报错——宁可停住，也不静默落到一个可能没人扫描的目录。
+
+### 验证
+
+- 五种分支逐一实测：只有 `.claude` → 自动采用；两个都存在 → exit 1 且列出两条命令；一个都没有 → exit 1 并给三个选项；`--project` 缺客户端 → exit 1；`--target` → 跳过探测
+- 卸载：两个客户端目录、只有一份装着 → 自动选中；重复卸载 → 明确报"没找到"并列探测过的路径
+- 真实安装到临时目录：`78 checks, 0 unexpected`，153 个文件，exit 0
+- `sh -n install.sh` 通过
+
+## [1.5.0] — 2026-12-02
+
+### 动机：状态机把「AI 的一句话」当成了许可证
+
+一次对抗式自检（不是跑绿就收工，而是给每个门禁喂坏输入）暴露出四个真问题，全部集中在 `loopctl.py`。
+
+**最严重的一个直接推翻了本 skill 的核心命题。** 文档里写「门禁只认脚本结果，不认自然语言（AI 自述"通过了"不改变状态）」，但 `loopctl.py gate SPEC pass` 从不检查 `spec.md` 是否存在、更不检查它是否通过 `check_spec.py`。也就是说：**AI 说"过了"就过了**。实测里，一份内容为「垃圾内容，什么都不是」的 spec.md 顺利拿到了 SPEC 放行。这等于在整套体系的中枢上开了一个自证后门——外面十四道门禁再严，只要这里能被一句话推开，全套就是装饰。
+
+第二严重的是死锁：`escalate` 把状态改成 `BLOCKED` 之后才去读"原来在哪一层"，于是记下的是 `BLOCKED` 自己。人答完选择题，`answer` 把它还原成 `BLOCKED`——**回答没有让 loop 前进一步**，只能 `reset` 重来，历史全废。用一次就废掉的升级机制，等于没有升级机制。
+
+另两个是出口错乱：`TRIAGE` 既不能 `enter` 也不能 `gate`，唯一出口是 `rework`，但 `next` 先让跑一个不存在的门禁，记 pass 后又让 `enter DONE`——而 `enter DONE` 必然被拒。指令与规则互相矛盾，AI 会在这里反复试。
+
+### Added
+
+- **`gate pass` 必须绑定产物**：SPEC / SURVEY / DESIGN / VERIFY 记 `pass` 时必须带 `--artifact <产物>`，文件必须存在，脚本记录 SHA-256 前 16 位。
+- **放行失效检测（STALE）**：放行后产物被修改，`status` / `next` 明确标失效，`enter` 拒绝推进。这让「版本失效」从天真的口号变成机制——否则 `gate pass` 只证明"某一刻某次运行通过过"，改几个字就能让旧绿灯继续为新版本背书。
+- **`agents_hook.py` 的 CLAUDE.md 兜底**：项目只维护 `CLAUDE.md` 时自动改写它。写进没人读的 `AGENTS.md` 会造成「注入了」与「命中不了」同时成立，这是最难查的一类失败。
+- **三组回归用例**：`loopctl-flow`（21 条，覆盖全状态链与三个拦截点）、`loopctl-stale`（8 条，放行后改文档）、`agents-hook-claude`（4 条）。
+
+### Changed
+
+- **`TRIAGE` 明确为归因层**：不设门禁（`gate TRIAGE` 直接拒绝并给 `rework` 用法），`next` 只提示定向回退，不再输出会被自己拒绝的 `enter` 指令。
+- **GATE_CMD 输出带 `--artifact`**：`next` 打印的"通过后"命令已经能直接复制执行，不再需要人补参数。
+- **文档与模板同步**：README / SKILL / loop-controller / spec / evidence 模板里所有 `gate X pass` 示例补上 `--artifact`——示例写错，抄的人一定会错。
+
+### Fixed
+
+- **`escalate` → `answer` 死锁**：先记原状态再置 `BLOCKED`。
+- **`--artifact` 接受不存在的文件**：改为拒绝。为不存在的产物放行是最隐蔽的伪造。
+- **`references/contract.md` 与 `platform-adapter.md` 仍写「当前唯一已实现 ios」**：实际已有 7 个适配包，文档落后于代码。
+- **README 三处计数过期**：checks 39 → 78、脚本 15 → 16、用例集 18 → 23。
+- **`check_spec.py` 两个从未被引用的常量**（`DIMENSIONS` / `DIMENSION_ORDER`）删除。
+
+### 验证
+
+- `selftest.py` **45 → 78 checks，0 unexpected**；连续两次运行结果一致、用例目录无残留。
+- 对抗性测试：五个文档门禁对空文件 / 空白 / 只有标题 / 纯散文四种输入全部拦截（无一静默放行）；`verify_evidence` 能抓出幻觉定位、命中数虚报、行号越界三类虚报。
+- 手动复现四个缺陷→修复后逐一复测：一句话记 pass 被拒、不存在产物被拒、改文档后 `enter` 被拒、`answer` 回到 DESIGN、`TRIAGE` 只吐 `rework`。
+- `check_release` exit 0；16 个脚本 3.8 语法通过；`sh -n install.sh` 通过。
+
+## [1.4.0] — 2026-12-02
+
+### 动机：入口假设了它已经生效
+
+用户一句话点破：「启动这里感觉还是有问题，因为这个不一定能命中我这个 skill」。
+
+确实如此，而且这是个结构性缺陷——之前整套「一句话启动」都建立在「skill 已被加载」之上，但从没设计加载本身。
+
+加载不是命令，是检索：客户端把每个 skill 的 `name` + `description` 摆给模型，由模型判断这次任务要不要用它。而当时的 description 是 446 字的方法论论证——「五层工件」「门禁裁决」「发明量就是幻觉量」——**没有一句是用户会说出口的话**。用户说「按 docs/req.md 把续费功能做完」，撞不上这些词。
+
+更糟的是没命中时**不会报错**：它悄悄变成一次普通编码任务，照样改代码，只是没有门禁、没有证据、没有交账。这和「门禁永远返回 0」是同一类失败——它看起来在工作。区别只是发生在加载之前，所以连日志都没有。
+
+### Added
+
+- **`scripts/agents_hook.py`**：把入口写进项目 `AGENTS.md`，绕开语义检索。三条约束都是必须的：幂等（重复注入替换而非叠加，否则跑三次就三段入口，人开始无视它）、可撤销（标记块包裹，只删自己写的部分）、可校验（块内记技能根绝对路径，技能被移动或卸载后 `check` 明确报错，而不是留一段指向空处的指引）。
+- **`install.sh --with-agents [--agents-dir DIR]`**：装完顺手注入常驻入口；`--uninstall --with-agents` 一并撤销，原文件其余内容不动。
+- **`check_release.py` 命中门禁**：description 必须含技能名，且命中 ≥3 个口语场景词。**这是防退化**——把一个只在发布时才可能出错的属性变成门禁，否则下次改文案又会写回纯论文式自述，而这个问题在运行时完全看不出来。
+- **`selftest/cases/neg-desc-no-entry`**：只写方法论自述的 description 必须被拦，且「缺技能名」「缺场景词」两个问题要一次报全（分两次报会让人多跑一轮）。
+- **`selftest/cases/agents-hook`**：注入 → 校验 → 重复注入（替换）→ 移除 → 校验失败，五步锁住幂等与可撤销。
+- **SKILL.md「怎么被命中」**：三条入口路径按可靠性排序、加载即自报、不假装命中、降级咒语的写法。
+
+### Changed
+
+- **description 重写**：从「方法论自述」改成「用户会说的话」。开头直接是「用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了」，方法论压缩到中段，末尾留触发说法。420 字符，留出 80 字余量给以后加词。
+- **「加载即自报」写进协议**：进入协议第一句必须说明当前阶段。不说这句，人无法区分「在跑协议」和「在普通聊天」——比跑错更麻烦，因为人会以为有门禁兜底。
+- **README 首屏**：安装命令带 `--agents-dir`，并新增「一句话有个前提」一节，把三条路和降级咒语摆明。
+
+### Fixed
+
+- **`install.sh` 全角括号吞变量名**：`"…源码目录（$SRC_DIR），…"` 里全角 `）` 被部分 shell 当成标识符的一部分，报 `SRC_DIR: unbound variable`。改为 `${SRC_DIR}` 定界。
+- **`--with-agents` 的目标目录默认值是个陷阱**：安装通常在克隆目录里跑，`$(pwd)` 是克隆目录而非用户项目，注入等于往没人读的地方写指引。加了源码目录守卫：目标等于 `SRC_DIR` 时直接拒绝并给出正确用法。
+
+### 验证
+
+- `selftest.py` **39 → 45 checks，0 unexpected**（负例 1 条 + 入口行为 5 条）。
+- 端到端：`install.sh --target /tmp/tt/trustee --with-agents --agents-dir /tmp/tt/proj` → 注入成功且 `check` 通过；`--uninstall --with-agents` → 块被移除，`AGENTS.md` 原有规则完整保留。
+- 守卫：在源码目录跑 `--with-agents` 被明确拒绝。
+- `check_release` exit 0；`neg-desc-no-entry` 被拦且两个问题同时报出。
+- 16 个脚本 `ast.parse(feature_version=(3,8))` 全通过；`sh -n install.sh` 通过。
+
+## [1.3.0] — 2026-12-02
+
+### 动机：入口指向一个不存在的路径
+
+用户读 README 时问了两句：「README 的入口也不对」「一句话启动这里是不是没有优化」。两句都指到同一处：**文档描述的路径与安装后的实际布局不一致**。
+
+安装后技能在 `~/.workbuddy/skills/trustee/`（`--project` 则在 `<项目>/.workbuddy/skills/trustee/`），项目根是另一个目录。但 README 写的是 `python3 scripts/kickoff.py`（假设 cwd 是仓库克隆目录），手动启动又写 `.trustee/scripts/loopctl.py`（安装脚本从不创建这个目录）。两种写法都不成立——新人第一步就会 `No such file or directory`。
+
+同一处还有第二层损耗：所谓「一句话」实际要走「先手抄 62 行 intake 模板 → 再跑脚本」。标题写成 `## 需求` 而不是 `## 需求原文`，脚本就报「你还缺 4 个必答项」——**把格式错误伪装成内容缺失**，让人对着已经说过的需求重答一遍。
+
+### Added
+
+- **`references/adapters/java.md`**：第七个适配包。覆盖 Gradle / Maven 双构建、JUnit XML 作 test-log、jacoco/checkstyle 槽位、以及 Java 特有的隐性耦合（AOP 自调用、注解与反射字符串契约、编译期常量内联、Flyway 版本、依赖仲裁、repackage 改类名）。**命令未在本机实测**，包内已显式标注。
+- **`detect_platform.py` 支持 `unless` 断言**：Android 改以 `AndroidManifest.xml`（含 `app/src/main/` 嵌套）为准，纯 Java Gradle 工程不再被误判成 Android。
+- **`kickoff.py --from <需求原文>`**：最短入口。条件表由脚本生成，支持 `--goal / --not-do / --accept / --scope / --constraint / --current / --redline`；缺项时直接告诉你要加哪个参数，已存在的 `intake.md` 不静默覆盖。
+- **条件表标题别名与格式误诊拦截**：`需求原文|原文|需求文档…` 等八组别名；一个段落都没认出来时明确报「这是格式问题」，不再谎称缺必答项。
+- **自检用例隔离（`"isolate": true`）**：会写文件的用例先复制到临时目录再跑。此前第二次运行会把上一次的产物当成本次结果，`kickoff-from` 因此暴露了这个长期存在的假绿。
+- **`selftest/cases/platform-java/` 与 `platform-java-android/`**：锁住「Java 识别为 java」与「Android 优先于 Java」，防止适配包套错。
+
+### Changed
+
+- **README 重写**：首屏改成「30 秒上手」三步；所有命令改用 `$TRUSTEE` 指技能根；新增「每个阶段产什么、用哪个模板、谁裁决」对照表；验证段换成真实输出（39 checks）。
+- **脚本输出真实路径**：`loopctl.py` 与 `kickoff.py` 打印的门禁命令不再写 `python3 scripts/x.py`，而是解析出的绝对路径——两者本来就是两回事。
+- **模板去掉人签字**：`spec` / `evidence` 的「G1/G2/G3 人签字」改为「门禁 pass + H1/H2/H3 卡片无人异议」，与原则 5（人只在异常时介入）一致；`SKILL.md` 补上门禁代号定义，模板里的 G1/G2/G3 不再是悬空术语。
+- **`spec.template.md` 旧前缀 `R-` → `RS-`**：新模板一律输出新前缀，与 `naming-system.md` 的兼容策略对齐。
+- **`workorder.template.md` 增加「实施顺序（会话切片）」**：吸收原 `tasks.template` 的并行分组，明确「一次会话只做一个单元」。
+
+### Removed
+
+- **`assets/design.template.md`**：与 `workorder.template.md` 的改动边界/接口契约/状态流转完全重复，且无人引用。两份文档写同一件事，必然对不上。
+- **`assets/tasks.template.md`**：`T-` 在 `naming-system.md` 里本就是 `DS-` 的旧别名；字段又与 `gwt.md` / `workorder.md` 重复。删除后模板 14 → 12。
+
+### 验证
+
+- `selftest.py` **31 → 39 checks，0 unexpected**；连续运行两次结果一致，用例目录无残留。
+- `detect_platform` 五个构造工程：纯 Gradle → java、Maven → java、根 Manifest → android、嵌套 Manifest → android、pom + Manifest → android。
+- `kickoff.py --from`：只给原文 → exit 1 且只报三项并给参数提示；四要素齐备 → exit 0 并生成三件产物；重复运行 → exit 2 拒绝覆盖。
+- `check_release` exit 0；15 个脚本 `ast.parse(feature_version=(3,8))` 全通过。
+
 ## [1.2.0] — 2026-12-02
 
 ### 动机：验收被 iOS 实证样本绑死了

@@ -1,0 +1,11 @@
+{
+  "why": "description 只写方法论自述时，用户说「按需求文档把功能做完」检索不到，skill 静默不加载——必须拦住，且两个问题要一次报全",
+  "checks": [
+    {
+      "script": "check_release.py",
+      "args": ["--root", "."],
+      "exit": 1,
+      "contains": ["口语场景词", "未含技能名"]
+    }
+  ]
+}

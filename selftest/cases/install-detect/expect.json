@@ -1,0 +1,110 @@
+{
+  "why": "安装位置不能有客户端默认值。这条防的是「默认写死某个厂商目录」无声回归：探测唯一命中才自动采用，零个或多个都必须停下来要你点名——猜错的后果是文件装齐了但没有客户端扫描它。另含一条：--where 优先回答「装在哪」，而不是「哪个客户端存在」。",
+  "checks": [
+    {
+      "runner": "sh",
+      "script": "install.sh",
+      "args": [
+        "--dry-run"
+      ],
+      "env": {
+        "HOME": "{case}/home-claude"
+      },
+      "exit": 0,
+      "contains": [
+        "Claude Code",
+        "唯一命中"
+      ]
+    },
+    {
+      "runner": "sh",
+      "script": "install.sh",
+      "args": [
+        "--dry-run"
+      ],
+      "env": {
+        "HOME": "{case}/home-both"
+      },
+      "exit": 1,
+      "contains": [
+        "探测到多个客户端",
+        "--codex",
+        "--workbuddy"
+      ]
+    },
+    {
+      "runner": "sh",
+      "script": "install.sh",
+      "args": [
+        "--dry-run"
+      ],
+      "env": {
+        "HOME": "{case}/home-none"
+      },
+      "exit": 1,
+      "contains": [
+        "没探测到任何已安装的客户端",
+        "--target"
+      ]
+    },
+    {
+      "runner": "sh",
+      "script": "install.sh",
+      "args": [
+        "--dry-run",
+        "--project"
+      ],
+      "env": {
+        "HOME": "{case}/home-both"
+      },
+      "exit": 1,
+      "contains": [
+        "--project 要知道装给哪个客户端"
+      ]
+    },
+    {
+      "runner": "sh",
+      "script": "install.sh",
+      "args": [
+        "--where",
+        "--codex"
+      ],
+      "env": {
+        "HOME": "{case}/home-none"
+      },
+      "exit": 0,
+      "contains": [
+        "home-none/.codex/skills/trustee"
+      ]
+    },
+    {
+      "runner": "sh",
+      "script": "install.sh",
+      "args": [
+        "--where",
+        "--claude"
+      ],
+      "env": {
+        "HOME": "{case}/home-both"
+      },
+      "exit": 0,
+      "contains": [
+        "home-both/.claude/skills/trustee"
+      ]
+    },
+    {
+      "runner": "sh",
+      "script": "install.sh",
+      "args": [
+        "--where"
+      ],
+      "env": {
+        "HOME": "{case}/home-where"
+      },
+      "exit": 0,
+      "contains": [
+        "home-where/.codex/skills/trustee"
+      ]
+    }
+  ]
+}

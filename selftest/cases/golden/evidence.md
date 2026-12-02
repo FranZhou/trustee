@@ -1,6 +1,6 @@
 # EVIDENCE — 会员续费延长（golden 样例）
 
-- 关联规格：spec.md（G1 签字）
+- 关联规格：spec.md（G1 通过）
 - 验证者：独立 Verifier（新上下文，不看实现过程）
 - 验证环境：macOS / Swift 6.4 / iPhone 16 模拟器
 - 生成时间：2026-12-02T02:10+08:00
@@ -40,4 +40,4 @@
 - [x] `check_evidence.py` 通过
 - [x] 每条验收有对应证据
 - [x] 无 P0/P1 未解决
-- [x] G3 人签字：示例负责人 / 2026-12-02
+- [x] G3 放行：`loopctl.py gate VERIFY pass`（H3 卡片无人异议）

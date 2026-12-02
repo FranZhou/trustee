@@ -3,27 +3,51 @@
   "checks": [
     {
       "script": "kickoff.py",
-      "args": ["intake-bad.md"],
+      "args": [
+        "intake-bad.md"
+      ],
       "exit": 1,
-      "contains": ["还缺", "验收口径", "未生成任何文件"]
+      "contains": [
+        "还缺",
+        "验收口径",
+        "未生成任何文件"
+      ]
     },
     {
       "script": "kickoff.py",
-      "args": ["intake-ok.md", "--force"],
+      "args": [
+        "intake-ok.md",
+        "--force"
+      ],
       "exit": 0,
-      "contains": ["CHARTER", "charter.md", "kickoff-report.md", "state.json"]
+      "contains": [
+        "CHARTER",
+        "charter.md",
+        "kickoff-report.md",
+        "state.json"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["status"],
+      "args": [
+        "status"
+      ],
       "exit": 0,
-      "contains": ["宽限期顺延", "CHARTER"]
+      "contains": [
+        "宽限期顺延",
+        "CHARTER"
+      ]
     },
     {
       "script": "kickoff.py",
-      "args": ["intake-ok.md"],
+      "args": [
+        "intake-ok.md"
+      ],
       "exit": 1,
-      "contains": ["已存在"]
+      "contains": [
+        "已存在"
+      ]
     }
-  ]
+  ],
+  "isolate": true
 }
