@@ -1,0 +1,29 @@
+{
+  "why": "一句话启动是新用户的唯一入口；它要是猜了不该猜的，后面五层全建在错的锚点上",
+  "checks": [
+    {
+      "script": "kickoff.py",
+      "args": ["intake-bad.md"],
+      "exit": 1,
+      "contains": ["还缺", "验收口径", "未生成任何文件"]
+    },
+    {
+      "script": "kickoff.py",
+      "args": ["intake-ok.md", "--force"],
+      "exit": 0,
+      "contains": ["CHARTER", "charter.md", "kickoff-report.md", "state.json"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["status"],
+      "exit": 0,
+      "contains": ["宽限期顺延", "CHARTER"]
+    },
+    {
+      "script": "kickoff.py",
+      "args": ["intake-ok.md"],
+      "exit": 1,
+      "contains": ["已存在"]
+    }
+  ]
+}

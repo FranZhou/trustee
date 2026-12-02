@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""一句话启动：把「一句话 + 需求文档」变成可执行的 loop 起点。
+
+用法:
+  python3 kickoff.py intake.md [--feature 名称] [--root .] [--force] [--dry-run]
+
+它做四件事，顺序不可交换:
+  1. 解析 intake 条件表（由 AI 填，不是由人填）
+  2. 判定必答项是否齐备；缺项时只输出「要问什么」，不生成任何文件
+  3. 齐备时生成 charter.md + .ai-workflow/state.json + kickoff-report.md
+  4. 打印下一步命令，让 agent 直接从 loopctl.py next 开始
+
+为什么缺项要 exit 1 而不是猜:
+  "全自动"和"不许发明"是冲突的。唯一的解法是把必答项**前置**——在启动时一次性收齐，
+  而不是中途打断。所以本脚本不是绕过门禁，是把门禁提前到第 0 分钟。
+  必答项恰好等于"代码里读不出来的东西"：意图、边界、判据。其余全部可由现状勘察得到。
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import loopctl  # noqa: E402
+
+# 必答项：代码库读不出来，只能由人给。缺一个就停。
+REQUIRED = {
+    "需求原文": (
+        "没有原文就只能靠转述，转述即改写——L0 一旦被改写，后面五层全建在错的锚点上。",
+        "`路径：docs/requirements/xxx.md` 或把原文贴进来（≥ 80 字）",
+    ),
+    "目标": (
+        "目标决定「不做什么」。写不出目标，范围必然蔓延。",
+        "一句话，含明确主语：做完之后，<谁> 能 <做什么以前做不到的事>",
+    ),
+    "不做清单": (
+        "不写不做清单等于范围无限。这是防蔓延最有效的单一措施。",
+        "至少一条明确排除项，写成 `- 不动 <某模块>`",
+    ),
+    "验收口径": (
+        "这是 L3 验收契约的种子。启动时写不出「怎么算成功」，说明需求还没想清。",
+        "可执行命令 + 可量阈值，例：`swift test --filter X` 全绿，且到期日 = 原到期日 + 30 天",
+    ),
+}
+
+# 可选项：有默认值，默认即接受。默认一律取"不扩大范围"的保守侧。
+OPTIONAL_DEFAULTS = {
+    "范围边界": "SURVEY 勘察后提案，交付 H2 方案决策卡待批（不预先承诺改动范围）",
+    "约束": "无显式约束；兼容性以现有测试基线为准",
+    "已知现状": "SURVEY 全量勘察",
+    "授权红线": "删/迁移数据、改数据库 schema、加第三方依赖、改 CI、发版、改公开 API",
+}
+
+PLACEHOLDER_RE = re.compile(r"^(\{.*\}|[.…]+|TBD|TODO|待定|待补)\s*$", re.I | re.S)
+PATH_HINT_RE = re.compile(r"^(?:路径|文件)[：:]\s*(\S+)\s*$", re.M)
+DOC_EXTS = {".md", ".markdown", ".txt", ".rst"}
+
+
+def read_field(text: str, name: str) -> str:
+    """取 `## name` 段落的正文，到下一个 `##` 为止。"""
+    m = re.search(rf"^##\s*{re.escape(name)}\s*$\n(.*?)(?=^##\s|\Z)", text, flags=re.M | re.S)
+    if not m:
+        return ""
+    body = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S)
+    return body.strip()
+
+
+def is_filled(value: str) -> bool:
+    if not value.strip():
+        return False
+    # 模板占位符与"待定"都算没填：留着占位符比留空更危险，它看起来像填过了
+    return not PLACEHOLDER_RE.match(value.strip())
+
+
+def bullets(value: str) -> list[str]:
+    """只取真实条目。
+
+    模板里写着 `- {约束}` 时，它是个占位符，不是一条约束——按行数算会把它当已填，
+    于是生成 CON-01「{约束}」这种看起来像人话、实际什么都没说的约束。
+    """
+    out = []
+    for ln in value.splitlines():
+        s = ln.strip()
+        if not s.startswith(("-", "*")):
+            continue
+        item = s.lstrip("-* ").strip()
+        if item and not PLACEHOLDER_RE.match(item):
+            out.append(item)
+    return out
+
+
+def bullet_count(value: str) -> int:
+    return len(bullets(value))
+
+
+def resolve_source(raw: str, base: Path, root: Path) -> tuple[str, str]:
+    """返回 (来源说明, 原文内容)。路径必须真实存在——静默当内联文本会掩盖笔误。"""
+    m = PATH_HINT_RE.search(raw)
+    if m:
+        rel = m.group(1).strip().strip("`'\"")
+        for cand in (base / rel, root / rel):
+            if cand.exists():
+                text = cand.read_text(encoding="utf-8", errors="ignore")
+                return str(cand.resolve()), text
+        raise SystemExit(f"[ERROR] 需求原文指向的文件不存在: {rel}\n"
+                         f"        已尝试 {base / rel} 与 {root / rel}")
+
+    lines = [ln for ln in raw.splitlines() if ln.strip()]
+    if len(lines) == 1 and Path(lines[0].strip().strip("`")).suffix.lower() in DOC_EXTS:
+        cand = base / lines[0].strip().strip("`")
+        if cand.exists():
+            return str(cand.resolve()), cand.read_text(encoding="utf-8", errors="ignore")
+        raise SystemExit(f"[ERROR] 疑似文件路径但不存在: {lines[0].strip()}")
+
+    if len(raw.strip()) < 80:
+        raise SystemExit("[ERROR] 需求原文作为内联文本太短（< 80 字）。\n"
+                         "        要么给文件路径，要么把原文贴完整——半句话的原文等于没有原文。")
+    return "（内联，见 intake.md）", raw
+
+
+def build_charter(feature: str, fields: dict, source: str, source_text: str) -> str:
+    constraints = bullets(fields.get("约束", ""))
+    no_do = bullets(fields.get("不做清单", ""))
+    redlines = fields.get("授权红线") or OPTIONAL_DEFAULTS["授权红线"]
+
+    # 约束原文可能带 `|`，会破坏表格列数——必须转义，否则这一行被解析器整行丢弃
+    safe = [c.replace("|", "\\|") for c in (constraints or ["（未声明显式约束）"])]
+    con_rows = "\n".join(
+        f"| CON-{i:02d} | {c} | 待分类 | 待定验证方式 | 待挂 RS |"
+        for i, c in enumerate(safe, start=1))
+
+    survey_todo = []
+    if not fields.get("范围边界"):
+        survey_todo.append("改动边界：本次允许触及哪些模块？（intake 未指定，须勘察后提案）")
+    if not fields.get("已知现状"):
+        survey_todo.append("现状盘点：相关实现落在哪些文件、哪些测试覆盖了它？")
+    survey_todo.append("影响半径：每个调整项会波及哪些调用方？")
+    survey_todo.append("回归不变式：哪些既有行为是本次不许破坏的？")
+    todo_lines = "\n".join(f"- [ ] {t}" for t in survey_todo)
+
+    plain = re.sub(r"^#{1,6}\s*", "", source_text, flags=re.M)
+    summary = re.sub(r"\s+", " ", plain).strip()
+    if len(summary) > 240:
+        summary = summary[:240] + "…"
+
+    return f"""# CHARTER — {feature}
+
+> 由 `scripts/kickoff.py` 从 `intake.md` 生成。可人工编辑；门禁只校验字段是否存在，不校验措辞。
+
+## 需求来源（L0，只读）
+
+- 原文：`{source}`
+- 摘要：{summary}
+
+L0 一经确认即只读。后续任何一层发现需求本身要改，都必须先回到这里并把变更记入下方「变更记录」。
+
+## 目标
+
+{fields.get('目标', '').strip()}
+
+## 不做清单（防蔓延）
+
+{chr(10).join('- ' + x for x in no_do) if no_do else '- （空）'}
+
+## 授权红线
+
+{redlines}
+
+越过上述任一红线前，必须先升级为人工作选择题；不得以"为了通过门禁"为理由绕过。
+
+## 约束登记
+
+| ID | 约束 | 类别 | 验证方式 | 关联需求 |
+|---|---|---|---|---|
+{con_rows}
+
+> 这些 CON-xx 会在 SPEC 阶段被 `check_spec.py` 双向校验：已登记必须被引用，被引用必须已登记。
+
+## SURVEY 阶段必须回答的问题
+
+{todo_lines}
+
+## 变更记录
+
+| 日期 | 变更 | 来源 |
+|---|---|---|
+| {datetime.now().strftime('%Y-%m-%d')} | kickoff 生成初版 | intake.md |
+"""
+
+
+def build_report(feature: str, fields: dict, source: str, source_text: str,
+                 root: Path, rel_scripts: str) -> str:
+    def cell(v: str, fallback: str) -> str:
+        if not v:
+            return f"*（默认）* {fallback}"
+        return v.strip().replace("\n", "<br>")
+
+    con_n = len(bullets(fields.get("约束") or ""))
+    todo_n = len(bullets(fields.get("不做清单") or ""))
+
+    return f"""# KICKOFF — {feature}
+
+> 由 `scripts/kickoff.py` 生成。**这份文件是给人看的**：确认 AI 理解对了，并知道它会在什么时候来找你。
+
+## 一、我读到了什么
+
+| 项 | 内容 |
+|---|---|
+| 需求原文 | `{source}`（{len(source_text.strip())} 字） |
+| 目标 | {cell(fields.get('目标', ''), '—')} |
+| 不做清单 | {todo_n} 条 |
+| 验收口径 | {cell(fields.get('验收口径', ''), '—')} |
+| 范围边界 | {cell(fields.get('范围边界', ''), OPTIONAL_DEFAULTS['范围边界'])} |
+| 约束 | {con_n} 条 → CON-01…CON-{max(con_n, 1):02d} |
+| 已知现状 | {cell(fields.get('已知现状', ''), OPTIONAL_DEFAULTS['已知现状'])} |
+| 授权红线 | {cell(fields.get('授权红线', ''), OPTIONAL_DEFAULTS['授权红线'])} |
+
+**上表若有一处理解错，现在纠正最便宜**：改 `intake.md`，重跑 `kickoff.py --force`。
+等到 DESIGN 阶段才发现理解错，返工代价是现在的十倍。
+
+## 二、接下来我会自动做什么
+
+| 阶段 | 门禁 | 失败时我的动作 |
+|---|---|---|
+| CHARTER | `toolchain-probe.py` | 降级路径自动记录，不打断你 |
+| SPEC | `check_spec.py` + `check_granularity.py` | 自修到通过；歧义只能靠猜时升级 |
+| SURVEY | `check_reality.py` + `verify_evidence.py` | 重新勘察；事实对不上就报，不硬凑 |
+| DESIGN | `check_units.py` ×2 + 层位校验 | 自修到通过；判据写不出时升级 |
+| IMPLEMENT | 构建 + 测试 + diff 审计 | 自修，累计 3 次失败升级 |
+| VERIFY | `check_evidence.py` + `rollup_coverage.py` + `check_convergence.py` + `replay_gate.py` | 归桶回写再 loop |
+
+每一阶段的门禁都是**脚本裁决**，不是我自己说通过。我改不动结论。
+
+## 三、什么时候会打断你
+
+| 触发 | 你会看到 | 你要做的 |
+|---|---|---|
+| 意图冲突：原文里有互相矛盾的表述 | 冲突片段 + 两种理解的后果 | 二选一或改写原文 |
+| 业务取舍：两个方案都合理，影响产品行为 | H2 卡片：选项 A/B + 各自代价 + 推荐项 | 拍板选一个 |
+| 同阶段连败 3 次 | 失败条目 + 已试修复 + 根因假设 | 判方向，别让我继续瞎试 |
+| 触及授权红线 | 具体操作 + 影响范围 | 授权或否决 |
+
+除此之外不会来找你。**没有「请确认一下」这种空转确认**——需要确认的只有上面四类。
+
+## 四、你现在什么都不用做
+
+直到 H2 方案决策卡出现。在那之前，唯一需要你花时间是第一节那张表。
+
+## 五、启动方式
+
+```bash
+cd {root}
+python3 {rel_scripts}/loopctl.py next      # 看当前该做什么
+```
+"""
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="一句话启动：intake → charter + state + 报告")
+    ap.add_argument("intake", help="填好的 intake.md 路径")
+    ap.add_argument("--feature", default="", help="功能名；默认取 intake 的 H1 或文件名")
+    ap.add_argument("--root", default=".", help="项目根（生成 .ai-workflow/ 的位置）")
+    ap.add_argument("--force", action="store_true", help="覆盖已有 state.json")
+    ap.add_argument("--dry-run", action="store_true", help="只判定与预览，不落盘")
+    args = ap.parse_args()
+
+    intake_path = Path(args.intake).expanduser()
+    if not intake_path.exists():
+        print(f"[ERROR] intake 不存在: {intake_path}", file=sys.stderr)
+        return 2
+    root = Path(args.root).expanduser().resolve()
+    text = intake_path.read_text(encoding="utf-8")
+
+    h1 = re.search(r"^#\s*INTAKE\s*[—\-]+\s*(.+?)\s*$", text, re.M)
+    feature = args.feature or (h1.group(1).strip() if h1 else intake_path.stem)
+
+    fields = {k: read_field(text, k) for k in list(REQUIRED) + list(OPTIONAL_DEFAULTS)}
+
+    missing = [k for k in REQUIRED if not is_filled(fields[k])]
+    # 不做清单必须是真条目：写"无"等于没写，写一句话也不构成排除项
+    # 约束同样是"写了占位符等于没写"：占位符留下的 CON 会让 SPEC 阶段双向校验失效
+    if "约束" not in missing and fields["约束"] and not bullets(fields["约束"]):
+        fields["约束"] = ""
+    if "不做清单" not in missing and bullet_count(fields["不做清单"]) == 0:
+        missing.append("不做清单")
+        fields["不做清单"] = ""
+
+    if missing:
+        print(f"[BLOCKED] {feature}：还缺 {len(missing)} 个必答项。未生成任何文件。\n")
+        print("这些项代码库里读不出来，只能你定：\n")
+        for i, name in enumerate(missing, 1):
+            why, how = REQUIRED[name]
+            print(f"  {i}. {name}")
+            print(f"     为什么必答：{why}")
+            print(f"     怎么写：{how}")
+        defaults = [k for k in OPTIONAL_DEFAULTS if not is_filled(fields[k])]
+        if defaults:
+            print(f"\n其余 {len(defaults)} 项已有默认值，说一句「默认」即可接受：")
+            for k in defaults:
+                print(f"  - {k}：{OPTIONAL_DEFAULTS[k]}")
+        print(f"\n补完 `{intake_path}` 后重跑同一条命令。")
+        return 1
+
+    source, source_text = resolve_source(fields["需求原文"], intake_path.parent, root)
+
+    charter = build_charter(feature, fields, source, source_text)
+    try:
+        rel_scripts = str(Path(__file__).resolve().parent.relative_to(root))
+    except ValueError:
+        rel_scripts = str(Path(__file__).resolve().parent)
+    report = build_report(feature, fields, source, source_text, root, rel_scripts)
+
+    if args.dry_run:
+        print(f"[DRY-RUN] {feature}：必答项齐备，将生成 3 个文件")
+        print(f"  {root / 'charter.md'}")
+        print(f"  {root / '.ai-workflow' / 'state.json'}")
+        print(f"  {root / 'kickoff-report.md'}")
+        return 0
+
+    loopctl.STATE_FILE = root / ".ai-workflow" / "state.json"
+    if loopctl.STATE_FILE.exists() and not args.force:
+        print(f"[SKIP] {loopctl.STATE_FILE} 已存在；确需重建加 --force（会丢掉已有的失败计数与历史）")
+        return 1
+
+    (root / "charter.md").write_text(charter, encoding="utf-8")
+    (root / "kickoff-report.md").write_text(report, encoding="utf-8")
+
+    state = {
+        "version": 1,
+        "feature": feature,
+        "state": "CHARTER",
+        "attempts": {},
+        "gates": {},
+        "escalation": None,
+        "rules": [],
+        "history": [],
+        "intake": str(intake_path.resolve()),
+    }
+    loopctl.log(state, "init", feature=feature, source="kickoff")
+    loopctl.save(state)
+
+    print(f"[OK] {feature} → CHARTER")
+    print(f"  charter.md          {root / 'charter.md'}")
+    print(f"  kickoff-report.md   {root / 'kickoff-report.md'}")
+    print(f"  state.json          {loopctl.STATE_FILE}")
+    print(f"\n下一步：python3 scripts/loopctl.py next")
+    print(f"启动门禁：{loopctl.GATE_CMD['CHARTER']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
