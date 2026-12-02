@@ -2,6 +2,34 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.6.0] — 2026-12-02
+
+### 动机：默认安装位置替用户选了一个客户端
+
+`install.sh` 里写着 `TARGET="${HOME}/.workbuddy/skills/trustee"`。这行把某个客户端的产品目录当成了通用默认值，而本 skill 的 SKILL.md 是 Anthropic Agent Skills 格式，Claude Code / Codex / WorkBuddy 都认——它不该属于其中任何一个。
+
+更麻烦的是这类错误**看不出来**：文件都装齐了、自检也过了，只是没有客户端扫描那个目录。用户下次开新会话，skill 不会被加载，而"没被加载"本身不报错，只是悄悄退化成一次普通编码任务。
+
+这条和 1.5.0 修掉的 `gate pass` 自证是同一类问题：**声明存在，机制缺失**。
+
+### Changed
+
+- **不再有客户端默认目录**。只说 `./install.sh` 时探测本机实际装了的客户端（`~/.claude` / `~/.codex` / `~/.workbuddy`）：
+  唯一命中自动采用并打印原因；**零个或多个都停下来要你点名**，不给"猜一个"的路径。
+  猜错的代价恰好是最难发现的那种，所以宁可在第一步多问一句。
+- `--claude` / `--codex` / `--workbuddy` 三个显式选项；`--project` 改为作用域修饰符，需与客户端选项组合（此前它硬编码 `.workbuddy/`）。
+- 卸载同样探测：只认"真的装着 SKILL.md"的那份，多处都装着则要求指定。
+- 新增 `--where`：只打印解析出的技能根，不落盘。文档里的 `export TRUSTEE="$(./install.sh --where)"` 因此不用手抄一个会过期的字面量。
+- 文档里的降级咒语从 `读 ~/.workbuddy/skills/trustee/SKILL.md` 改成 `读 <技能根>/SKILL.md` 并列出三种实际取值；
+  `references/one-shot.md` 的 `TRUSTEE="${TRUSTEE:-$HOME/.workbuddy/...}"` 改为 `:?` 报错——宁可停住，也不静默落到一个可能没人扫描的目录。
+
+### 验证
+
+- 五种分支逐一实测：只有 `.claude` → 自动采用；两个都存在 → exit 1 且列出两条命令；一个都没有 → exit 1 并给三个选项；`--project` 缺客户端 → exit 1；`--target` → 跳过探测
+- 卸载：两个客户端目录、只有一份装着 → 自动选中；重复卸载 → 明确报"没找到"并列探测过的路径
+- 真实安装到临时目录：`78 checks, 0 unexpected`，153 个文件，exit 0
+- `sh -n install.sh` 通过
+
 ## [1.5.0] — 2026-12-02
 
 ### 动机：状态机把「AI 的一句话」当成了许可证

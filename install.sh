@@ -7,14 +7,18 @@
 #   3. 覆盖前必须确认目标是个 trustee 安装（含 SKILL.md），防止把用户目录当垃圾清掉。
 #   4. 外部工具（Vale / Muter）默认不装，只有显式 --with-tools 才尝试，且失败不中断。
 #   5. 往 AGENTS.md 注入入口属于改项目契约，只有显式 --with-agents 才做，且可用 --uninstall 撤销。
+#   6. 不写死任何客户端的默认目录。技能目录因客户端而异，装到没人扫描的地方等于没装，
+#      而且失败是静默的（文件在那儿，看起来装好了）。所以只探测，猜不出来就要用户点名。
 set -eu
 
 SKILL_NAME="trustee"
-VERSION="1.5.0"
+VERSION="1.6.0"
 PY_FLOOR_MINOR=8
 
 SRC_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-TARGET="${HOME}/.workbuddy/skills/${SKILL_NAME}"
+TARGET=""       # 空 = 交给 resolve_target 决定（探测或由 --claude/--workbuddy 指定）
+CLIENT=""       # claude | workbuddy | 空（未指定）
+SCOPE="user"    # user | project
 PY=""
 DRY_RUN=0
 FORCE=0
@@ -22,6 +26,7 @@ WITH_TOOLS=0
 WITH_AGENTS=0
 AGENTS_DIR=""
 DO_UNINSTALL=0
+DO_WHERE=0
 
 say()  { printf '%s\n' "$*"; }
 info() { printf '  %s\n' "$*"; }
@@ -34,9 +39,11 @@ trustee ${VERSION} 安装程序
 
 用法: ./install.sh [选项]
 
-  --target DIR      安装到指定目录（该目录将成为技能根，默认 ~/.workbuddy/skills/${SKILL_NAME}）
-  --project         安装到当前项目的 .workbuddy/skills/${SKILL_NAME}（团队共享、随仓库提交）
-  --claude          安装到 ~/.claude/skills/${SKILL_NAME}（Claude Code）
+  --claude          装到 Claude Code 的技能目录（~/.claude/skills/${SKILL_NAME}）
+  --codex           装到 Codex 的技能目录（~/.codex/skills/${SKILL_NAME}）
+  --workbuddy       装到 WorkBuddy 的技能目录（~/.workbuddy/skills/${SKILL_NAME}）
+  --project         装到当前项目内（配上面任一个，如 ./.claude/skills/${SKILL_NAME}）
+  --target DIR      装到指定目录，跳过客户端探测（该目录将成为技能根）
   --python PATH     指定解释器（默认自动探测 python3.13 → python3 → python）
   --with-agents     把入口写进项目的 AGENTS.md（不依赖语义检索，最稳的命中路径）
   --agents-dir DIR  配合 --with-agents：写哪个项目（默认当前目录）
@@ -44,7 +51,11 @@ trustee ${VERSION} 安装程序
   --force           目标已存在时覆盖（会先确认目标含 SKILL.md）
   --dry-run         只打印计划，不落盘
   --uninstall       从目标目录移除（同时带 --with-agents 则一并撤销 AGENTS.md 入口块）
+  --where           只打印解析出的技能根（脚本里用它设 TRUSTEE），不做任何改动
   -h, --help        显示本帮助
+
+不给 --target 也不给 --claude/--workbuddy 时，会探测本机实际装了的客户端；
+只有一个才采用，零个或多个都会停下来要你点名——猜错的后果是静默的。
 
 解释器要求: Python >= 3.${PY_FLOOR_MINOR}（零第三方依赖，只用标准库）
 EOF
@@ -55,8 +66,10 @@ EOF
 while [ $# -gt 0 ]; do
     case "$1" in
         --target)    [ $# -ge 2 ] || die "--target 需要一个目录参数"; TARGET="$2"; shift 2 ;;
-        --project)   TARGET="$(pwd)/.workbuddy/skills/${SKILL_NAME}"; shift ;;
-        --claude)    TARGET="${HOME}/.claude/skills/${SKILL_NAME}"; shift ;;
+        --project)   SCOPE="project"; shift ;;
+        --claude)    CLIENT="claude"; shift ;;
+        --codex)     CLIENT="codex"; shift ;;
+        --workbuddy) CLIENT="workbuddy"; shift ;;
         --python)    [ $# -ge 2 ] || die "--python 需要一个路径参数"; PY="$2"; shift 2 ;;
         --with-agents) WITH_AGENTS=1; shift ;;
         --agents-dir)  [ $# -ge 2 ] || die "--agents-dir 需要一个目录参数"; WITH_AGENTS=1; AGENTS_DIR="$2"; shift 2 ;;
@@ -64,6 +77,7 @@ while [ $# -gt 0 ]; do
         --force)     FORCE=1; shift ;;
         --dry-run)   DRY_RUN=1; shift ;;
         --uninstall) DO_UNINSTALL=1; shift ;;
+        --where)     DO_WHERE=1; shift ;;
         -h|--help)   usage; exit 0 ;;
         *)           die "未知选项: $1（用 --help 看用法）" ;;
     esac
@@ -93,6 +107,127 @@ else
     pyenv:             pyenv install 3.12 && pyenv global 3.12
   或者用 --python /path/to/python3 指定一个已存在的解释器。"
 fi
+
+# ---------- 目标目录 ----------
+# 技能目录是客户端的事实，不是我们的偏好。写死任何一个都是在替用户决定他的工具链；
+# 而装错位置的代价恰好最难发现——文件齐了、自检也过了，只是没有客户端扫描它。
+# 所以这里的规则是：能探测就探测，探测不出唯一答案就停下来问，绝不猜。
+
+CLIENTS="claude codex workbuddy"
+
+client_label() {
+    case "$1" in
+        claude)    printf 'Claude Code' ;;
+        codex)     printf 'Codex' ;;
+        workbuddy) printf 'WorkBuddy' ;;
+        *)         printf '%s' "$1" ;;
+    esac
+}
+
+client_dotdir() { printf '.%s' "$1"; }                                    # claude → .claude
+client_root()  { printf '%s/%s/skills' "$HOME" "$(client_dotdir "$1")"; }  # claude → ~/.claude/skills
+
+installed_at() { [ -f "$(client_root "$1")/${SKILL_NAME}/SKILL.md" ]; }
+
+# 打印唯一"真的装着 trustee"的客户端名；多处装着打印 MULTI，没有打印空。
+# 比"哪个客户端存在"更准：用户可能三个客户端都装着，但只往一个里面装过。
+installed_client() {
+    hit=""
+    for c in $CLIENTS; do
+        if installed_at "$c"; then
+            if [ -n "$hit" ]; then printf 'MULTI'; return 0; fi
+            hit="$c"
+        fi
+    done
+    printf '%s' "$hit"
+}
+
+client_hint() {  # 供报错信息复用：列出三个可选项，注释列对齐
+    for c in $CLIENTS; do
+        printf '    ./install.sh --%s%*s# %s/%s\n' \
+            "$c" $((10 - ${#c})) '' "$(client_root "$c")" "${SKILL_NAME}"
+    done
+    printf '    ./install.sh --target DIR # 任意目录\n'
+}
+
+resolve_target() {
+    # 注意：不能写 `[ -n "$TARGET" ] && return 0`。条件为假时整条复合命令返回 1，
+    # set -e 会把脚本直接杀掉——这个脚本里所有判断都必须写成 if。
+    if [ -n "$TARGET" ]; then return 0; fi     # --target 优先，探测完全跳过
+
+    if [ -n "$CLIENT" ]; then
+        if [ "$SCOPE" = "project" ]; then
+            TARGET="$(pwd)/$(client_dotdir "$CLIENT")/skills/${SKILL_NAME}"
+        else
+            TARGET="$(client_root "$CLIENT")/${SKILL_NAME}"
+        fi
+        return 0
+    fi
+
+    if [ "$SCOPE" = "project" ]; then
+        die "--project 要知道装给哪个客户端：
+    ./install.sh --project --claude
+    ./install.sh --project --codex
+    ./install.sh --project --workbuddy
+  或者直接用 --target ./some/dir 指定项目内任意位置"
+    fi
+
+    # 卸载和 --where 都问的是"装在哪"，答案优先取已安装的那份——
+    # 用户三个客户端都装着时，"哪个客户端存在"是干扰项，"哪个装了 trustee"才是答案。
+    if [ "$DO_UNINSTALL" -eq 1 ] || [ "$DO_WHERE" -eq 1 ]; then
+        HIT=$(installed_client)
+        if [ "$HIT" = "MULTI" ]; then
+            VERB="--uninstall"
+            if [ "$DO_WHERE" -eq 1 ]; then VERB="--where"; fi
+            die "多个位置都装着 ${SKILL_NAME}，指定哪一个：
+    ./install.sh ${VERB} --claude
+    ./install.sh ${VERB} --codex
+    ./install.sh ${VERB} --workbuddy"
+        fi
+        if [ -n "$HIT" ]; then
+            CLIENT="$HIT"
+            TARGET="$(client_root "$CLIENT")/${SKILL_NAME}"
+            DETECT_NOTE="已安装于 $(client_label "$CLIENT")"
+            return 0
+        fi
+        if [ "$DO_UNINSTALL" -eq 1 ]; then
+            die "没找到已安装的 ${SKILL_NAME}（探测过：$(for c in $CLIENTS; do printf '%s ' "$(client_root "$c")/${SKILL_NAME}"; done | sed 's/ $//')）。
+  用 --target 指定其它位置，或用 --uninstall --claude / --codex / --workbuddy"
+        fi
+        # --where 且哪儿都没装：继续说"将要装到哪"，下面走常规探测
+    fi
+
+    DETECTED=""
+    for c in $CLIENTS; do
+        if [ -d "${HOME}/$(client_dotdir "$c")" ]; then DETECTED="${DETECTED}${c} "; fi
+    done
+
+    case "$(printf '%s' "$DETECTED" | wc -w | tr -d ' ')" in
+        0)
+            die "没探测到任何已安装的客户端，因此没有默认安装位置。
+  技能目录因客户端而异，装到没人扫描的地方等于没装——而且看不出来。
+  请点名一个:
+$(client_hint)"
+            ;;
+        1)
+            CLIENT=$(printf '%s' "$DETECTED" | tr -d ' ')
+            TARGET="$(client_root "$CLIENT")/${SKILL_NAME}"
+            DETECT_NOTE="探测到 $(client_label "$CLIENT")（唯一命中，自动采用）"
+            ;;
+        *)
+            die "探测到多个客户端：$(printf '%s' "$DETECTED" | sed 's/ *$//')
+  装给哪个需要你决定——猜错的后果是静默的（文件在，但没有客户端扫描它）:
+$(client_hint)"
+            ;;
+    esac
+}
+
+DETECT_NOTE=""
+resolve_target
+
+# 只回答"装在哪"，不落盘：让脚本和文档都能用 $(./install.sh --where) 取路径，
+# 而不是手抄一个可能过期的字面量。
+if [ "$DO_WHERE" -eq 1 ]; then say "$TARGET"; exit 0; fi
 
 # ---------- 卸载 ----------
 
@@ -132,6 +267,7 @@ say "${SKILL_NAME} ${VERSION} · 安装程序"
 say ""
 info "源目录   ${SRC_DIR}"
 info "目标     ${TARGET}"
+if [ -n "$DETECT_NOTE" ]; then info "客户端   ${DETECT_NOTE}"; fi
 info "解释器   ${PY} (${PY_VERSION})"
 # 不能写成 `[ ... ] && info ...`：条件为假时复合命令返回 1，set -e 会直接杀掉脚本
 if [ "$WITH_TOOLS" -eq 1 ]; then info "外部工具 将尝试安装 Vale"; fi

@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-78%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.5.0-blue)
+![selftest](https://img.shields.io/badge/gates-85%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.6.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -17,13 +17,23 @@
 ```bash
 git clone https://github.com/FranZhou/trustee.git
 cd trustee
-./install.sh --with-agents --agents-dir /path/to/your-project
+# 选一个你实际在用的：--claude / --codex / --workbuddy
+./install.sh --claude --with-agents --agents-dir /path/to/your-project
 ```
 
-装完技能在 `~/.workbuddy/skills/trustee`（`--project` 则在本项目 `.workbuddy/skills/trustee`）。下面统一用 `TRUSTEE` 指这个目录：
+**技能装在哪，取决于你用哪个客户端**——这个目录不是我们能定的。装到没人扫描的地方等于没装，而且看不出来：文件齐了、自检也过了，只是没有客户端认识它。所以安装器不猜：只说 `./install.sh` 时，它探测本机实际装了的客户端，**唯一命中才自动采用，零个或多个都会停下来要你点名**。
 
 ```bash
-export TRUSTEE="$HOME/.workbuddy/skills/trustee"
+./install.sh --claude       # ~/.claude/skills/trustee
+./install.sh --codex        # ~/.codex/skills/trustee
+./install.sh --workbuddy    # ~/.workbuddy/skills/trustee
+./install.sh --target DIR   # 任何客户端，任何目录
+```
+
+装完把技能根记进 `TRUSTEE`，后面所有命令都用它（不必手抄，安装器会打印，也可以直接问它）：
+
+```bash
+export TRUSTEE="$(./install.sh --where)"   # 在克隆目录里执行
 ```
 
 `--with-agents` 往你项目的 `AGENTS.md` 写一段入口，**建议加上**：它不依赖语义检索，是命中率最高的那条路（原因见下）。
@@ -65,9 +75,11 @@ python3 "$TRUSTEE/scripts/kickoff.py" --from docs/requirements/renewal.md \
 前两条都失效时，用这句**确定有效**的话——它给的是文件路径，不是概念名：
 
 ```
-读 ~/.workbuddy/skills/trustee/SKILL.md，按其中「一句话启动」执行：
+读 <技能根>/SKILL.md，按其中「一句话启动」执行：
 需求文档 docs/req.md，只动 Billing，验收 pytest -q，别碰发票。
 ```
+
+`<技能根>` 填实际路径（`./install.sh --where` 会告诉你）：Claude Code 是 `~/.claude/skills/trustee`，Codex 是 `~/.codex/skills/trustee`，WorkBuddy 是 `~/.workbuddy/skills/trustee`，`--target` 装的就是你给的那个目录。
 
 反过来也要能识别：**AI 进入了协议，第一句会自报当前阶段**。如果它直接开始改代码、没提 trustee，就是没命中。
 
@@ -208,7 +220,7 @@ kickoff-from            kickoff.py --from req.md                 1     PASS(拦�
 platform-java           detect_platform.py .                     0     PASS(放行)
 neg-predated            rollup_coverage.py traceability.md       1     PASS(拦截)
 ------------------------------------------------------------------
-78 checks, 0 unexpected
+85 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截；**误报与漏报都算失败，不许"调低期望让它变绿"**。会写文件的用例（`kickoff*`）在临时副本里跑，所以重复执行结果一致。
@@ -223,7 +235,7 @@ python3 "$TRUSTEE/scripts/check_release.py" --root "$TRUSTEE"
 
 ```
 SKILL.md                  # 技能入口（何时用、原则、状态机、脚本索引）
-install.sh                # 安装程序（探测解释器 / 自检后原子替换）
+install.sh                # 安装程序（探测客户端与解释器 / 自检后原子替换）
 references/               # 方法论正文，按需加载
   one-shot.md             # 一句话启动协议（先读这篇）
   naming-system.md        # 术语与职责的唯一权威

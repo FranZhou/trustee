@@ -26,6 +26,7 @@ case 目录约定:
 from __future__ import annotations
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -65,8 +66,15 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
     cmd, script = build_cmd(check)
     if not script.exists():
         return False, f"脚本不存在: {check['script']}", cmd
+    # env: 覆盖单条检查的环境变量。值里的 {case} 展开成用例目录——
+    # 没有它就没法测"按 HOME 探测客户端目录"这类行为，只能测不需要环境的路径。
+    env = os.environ.copy()
+    for k, v in (check.get("env") or {}).items():
+        env[str(k)] = str(v).replace("{case}", str(case_dir))
     try:
-        proc = subprocess.run(cmd, cwd=case_dir, capture_output=True, text=True, timeout=TIMEOUT)
+        proc = subprocess.run(
+            cmd, cwd=case_dir, capture_output=True, text=True, timeout=TIMEOUT, env=env
+        )
     except subprocess.TimeoutExpired:
         return False, f"超时 {TIMEOUT}s", cmd
     output = (proc.stdout or "") + (proc.stderr or "")

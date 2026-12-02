@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 1.5.0
+version: 1.6.0
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .ai-workflow/state.json，门禁 pass 才推进，同层三次失败强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/业务取舍/连败三次/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 ---
@@ -62,9 +62,11 @@ agent_created: true
 3. **降级路径必须写给人**。命中失败时人手里要有一句确定有效的话——它不依赖检索，直接指向文件：
 
 ```
-读 ~/.workbuddy/skills/trustee/SKILL.md，按其中「一句话启动」执行：
+读 <技能根>/SKILL.md，按其中「一句话启动」执行：
 需求文档 docs/req.md，只动 Billing，验收 pytest -q，别碰发票。
 ```
+
+`<技能根>` 是安装位置，随客户端而异（`install.sh --where` 会打印）：`~/.claude/skills/trustee`、`~/.codex/skills/trustee`、`~/.workbuddy/skills/trustee`，或 `--target` 指定的目录。
 
 这句话之所以确定，是因为它给的是**文件路径**而不是概念名。读文件是确定性动作，语义检索不是。
 
@@ -210,7 +212,7 @@ python3 scripts/loopctl.py enter IMPLEMENT  # 只有门禁 pass 才允许推进
 一个永远返回 0 的门禁比没有门禁更危险——它让人更放心，实际什么都没查。所以门禁本身也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 78 条用例 / 23 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 85 条用例 / 24 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -331,7 +333,7 @@ python3 scripts/selftest.py        # 78 条用例 / 23 个用例集，正向必�
 
 **scripts/**（确定性检查，交给脚本而非 LLM）
 
-> 命令里的 `scripts/` 指**技能根**下的脚本目录，不是项目目录。仓库内跑 `python3 scripts/x.py`；安装后展开为 `python3 "$TRUSTEE/scripts/x.py"`（`TRUSTEE=~/.workbuddy/skills/trustee`）。两者的 cwd 不同，混用会得到 `No such file or directory`。
+> 命令里的 `scripts/` 指**技能根**下的脚本目录，不是项目目录。仓库内跑 `python3 scripts/x.py`；安装后展开为 `python3 "$TRUSTEE/scripts/x.py"`（`TRUSTEE=$(install.sh --where)`，即技能根）。两者的 cwd 不同，混用会得到 `No such file or directory`。
 - `kickoff.py intake.md [--feature 名] [--root .] [--force] [--dry-run]`：**一句话启动**——解析条件表，判定必答项是否齐备；缺项时 exit 1 且**不生成任何文件**，只输出"要问什么 + 其余项的默认值"；齐备时生成 `charter.md` + `.ai-workflow/state.json` + `kickoff-report.md`（给人看：我读到了什么 / 将自动做什么 / 何时打断你）。必答项恰好等于代码库读不出来的四件事，其余靠 SURVEY 勘察，所以人只需答四题。
 - `kickoff.py --from <需求原文> [--goal ...] [--not-do ...] [--accept ...]`：**最短入口**——直接从原文生成条件表，人不必手抄模板。缺项时报出的是真缺项（`--goal` / `--not-do` / `--accept`），不是"标题没认出来"；`intake.md` 已存在时拒绝静默覆盖。
 - `agents_hook.py inject|remove|check [AGENTS.md] --skill-root <技能根>`：**常驻入口**——把入口写进项目契约文件，不依赖语义检索（description ≤ 500 字符装不下所有说法，命中不了会静默降级成普通编码任务）。幂等（重复注入替换不叠加）、可撤销（只删自己写的标记块）、可校验（块内记绝对路径，技能被移走后 check 明确报错而非留一段死指引）。

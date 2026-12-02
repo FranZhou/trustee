@@ -17,9 +17,11 @@
 两条都失效时的降级咒语——给路径而非概念名，读文件是确定性动作：
 
 ```
-读 ~/.workbuddy/skills/trustee/SKILL.md，按其中「一句话启动」执行：
+读 <技能根>/SKILL.md，按其中「一句话启动」执行：
 需求文档 docs/req.md，只动 Billing，验收 pytest -q，别碰发票。
 ```
+
+`<技能根>` 随客户端而异（`~/.claude/skills/trustee` / `~/.codex/skills/trustee` / `~/.workbuddy/skills/trustee`），由 `install.sh --where` 打印。
 
 **加载即自报**：进入协议后第一句必须说明当前阶段。不说这句，人无法区分"在跑协议"和"在普通聊天"——这比跑错更麻烦，因为人会以为有门禁在兜底。
 
@@ -39,8 +41,10 @@
 ## AI 收到这句话后的固定六步
 
 ```bash
-# 0. 脚本在技能根，不在项目里。先定位它，别假设 cwd 是仓库。
-TRUSTEE="${TRUSTEE:-$HOME/.workbuddy/skills/trustee}"
+# 0. 脚本在技能根，不在项目里。别假设 cwd 是仓库，也别猜客户端目录——
+#    技能目录因客户端而异，猜错的后果是"装好了但没人扫描"，看不出来。
+#    路径来源：项目 AGENTS.md 里 trustee:begin 块记录的绝对路径，或人手给的 $TRUSTEE。
+TRUSTEE="${TRUSTEE:?未设置 TRUSTEE。把它设成技能根（在克隆目录跑 ./install.sh --where 会打印），或从项目 AGENTS.md 的 trustee:begin 块里抄绝对路径}"
 
 # 1. 从原文直接生成条件表（不要手抄模板：抄错标题会被误诊成"缺必答项"）
 python3 "$TRUSTEE/scripts/kickoff.py" --from docs/requirements/renewal.md \
