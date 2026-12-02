@@ -1,0 +1,50 @@
+{
+  "why": "gate pass 不能只验『文件存在』。这条防的是自证后门：拿一份通不过 check_spec 的 spec.md 去记放行，必须被拒——否则 gate 就成了『AI 说它跑过了』的登记处。",
+  "isolate": true,
+  "checks": [
+    {
+      "runner": "python",
+      "script": "loopctl.py",
+      "args": [
+        "init",
+        "garbage"
+      ],
+      "exit": 0
+    },
+    {
+      "runner": "python",
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "CHARTER",
+        "pass"
+      ],
+      "exit": 0
+    },
+    {
+      "runner": "python",
+      "script": "loopctl.py",
+      "args": [
+        "enter",
+        "SPEC"
+      ],
+      "exit": 0
+    },
+    {
+      "runner": "python",
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "SPEC",
+        "pass",
+        "--artifact",
+        "spec.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "不能放行",
+        "check_spec"
+      ]
+    }
+  ]
+}

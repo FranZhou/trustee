@@ -114,7 +114,10 @@ def main() -> int:
         if meta.get("isolate"):
             tmp = Path(tempfile.mkdtemp(prefix=f"selftest-{case.name}-"))
             workdir = tmp / case.name
-            shutil.copytree(case, workdir)
+            # 上一次失败的运行会在用例目录里留下 .ai-workflow，复制进去会让
+            # "干净机器上通过、脏机器上失败"。隔离必须从干净状态开始。
+            shutil.copytree(case, workdir, ignore=shutil.ignore_patterns(
+                ".ai-workflow", "__pycache__", "*.pyc"))
             temps.append(tmp)
         for check in meta.get("checks", []):
             label = " ".join([check["script"], *map(str, check.get("args", []))])

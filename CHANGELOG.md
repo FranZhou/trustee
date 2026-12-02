@@ -2,6 +2,60 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.7.0] — 2026-12-02
+
+### 动机：拿真工程跑一遍，门禁还是自证的
+
+1.6.0 之后做了一次真实能力验收：装到本机客户端，建一个有真实测试的 Python 小工程，
+从 `kickoff` 一路走到 `DONE`。过程中挖出三个问题，第一个又推翻了核心命题。
+
+**`gate pass` 仍然只验"文件存在 + 指纹"，不跑裁决脚本。** 于是这份东西被顺利放行：
+
+```
+$ printf '垃圾内容，什么都不是\n' > spec.md
+$ loopctl.py gate SPEC pass --artifact spec.md
+[OK] SPEC 门禁通过
+$ check_spec.py spec.md          # exit 1，四个必填项全缺
+```
+
+1.5.0 把"一句话记 pass"补上了指纹，但只证明了"这个文件版本被登记过"，
+没证明"它通过过任何检查"。更糟的是**自己的回归套件在编码这个洞**：
+`loopctl-flow` 用例里的 `spec.md` 只有三行占位文本，却被当作 SPEC 放行样本，
+78 条绿灯齐亮。这属于"测试在保护 bug"。
+
+第二个：Python 探针只查 PATH 上的裸 `pytest`。而 Python 项目最常见的布局是把依赖
+装在 `.venv` 里——于是最常见的布局上探针报 `test 槽位不可用`，VERIFY 退回问人，
+正好是本 skill 承诺不做的事。
+
+第三个：隔离测试会把上一次失败留在用例目录里的 `.ai-workflow` 一起复制进去，
+导致"干净机器通过、脏机器失败"。
+
+### Fixed
+
+- **`gate pass` 自己跑裁决脚本**：登记 6 类产物 → 校验器（`spec.md → check_spec + check_granularity`、
+  `reality-audit.md → check_reality`、`workorders.md`/`gwt.md → check_units + check_granularity`、
+  `evidence.md → check_evidence`、`convergence.md → check_convergence`）。
+  任一 exit≠0 即拒绝，并把失败项原样打出；依赖的伴随文件缺失也拒绝；**未登记校验器的产物名一律拒绝**。
+- **探针识别项目内解释器**：按 `.venv` → `venv` → `env` → `uv.lock` → `poetry.lock` → `pdm.lock` → 系统解释器
+  的顺序探测，来源写进 `source`（如 `adapter:python/项目内虚拟环境`），"未安装 pytest"的提示会说明探测到了哪个解释器。
+- **`selftest` 隔离排除 `.ai-workflow`**：否则脏目录的残留状态会被当成被测对象的初始条件。
+
+### Changed
+
+- `next` 对文档类产物不再让人先跑一遍校验器再"报告通过"——直接说 `gate` 会自己跑。
+  两处指令互相矛盾时，AI 会挑省事的那条。
+- `loopctl-flow` / `loopctl-stale` 两份夹具换成了**真能过自己门禁**的文档；
+  此前用三行占位文本，等于用垃圾样本证明门禁有效。
+- 新增 `neg-gate-garbage` 用例（4 checks）：拿通不过 `check_spec` 的 spec.md 记 pass 必须被拒。
+
+### Evidence
+
+- 真实工程端到端：`kickoff --from` → CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE 全通
+- 金丝雀召回 3/3：在代码副本注入「相接判据 `<=` 改 `<`」「删掉排序」「被包含段覆盖外层终点」，
+  分别被 `test_merge_touching` / `test_merge_unsorted_input` / `test_merge_nested` 抓到
+- 对抗扫描：空文件 / 纯空白 / 只有标题 / 纯散文 喂 7 道门禁，全部拦截（无一静默放行）
+- `selftest` 89 checks 0 unexpected，连跑两次一致；`check_release` exit 0
+
 ## [1.6.0] — 2026-12-02
 
 ### 动机：默认安装位置替用户选了一个客户端

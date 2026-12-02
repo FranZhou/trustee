@@ -45,7 +45,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `status [--json]` | 当前状态、尝试次数、门禁结果、待答问题、已沉淀规则 |
 | `next` | **恢复入口**：输出下一步该跑什么，或卡在哪 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
-| `gate <STATE> pass\|fail [--note]` | 记录门禁结果；fail 累计尝试，3 次进 BLOCKED |
+| `gate <STATE> pass\|fail [--artifact] [--note]` | 记 pass 时**自己跑产物对应的裁决脚本**，exit≠0 即拒绝；fail 累计尝试，3 次进 BLOCKED |
 | `escalate "问题" --option "A\|代价" --option "B\|代价"` | 登记选择题（不是开放题） |
 | `answer <n> --rule "..."` | 记录人的选择，并把答案沉淀为规则 |
 | `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 从 TRIAGE 定向回退，清空该层门禁 |
@@ -56,10 +56,14 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 ```bash
 python3 "$TRUSTEE/scripts/loopctl.py" status   # 我在哪、试了几次、卡在哪
 python3 "$TRUSTEE/scripts/loopctl.py" next     # 下一步跑什么
-# ……执行门禁脚本……
 python3 "$TRUSTEE/scripts/loopctl.py" gate DESIGN pass --artifact workorders.md
 python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT
 ```
+
+`gate pass` 不是登记处：它会自己调用该产物对应的裁决脚本（`spec.md → check_spec + check_granularity`、
+`workorders.md → check_units + check_granularity`、`evidence.md → check_evidence` 等），
+任一 exit≠0 就拒绝放行并把失败原因打出来。没有登记校验器的产物名一律拒绝。
+**「AI 说它跑过了」不再是可接受的输入**——否则整套门禁只是给人看的装饰。
 
 这就是"持续 loop"的全部操作面。AI 不需要记住上一轮对话，只需要读状态文件。
 
