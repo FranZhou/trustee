@@ -1,0 +1,3 @@
+tests/test_math.py::test_add PASSED   [ 33%]
+tests/test_math.py::test_sub PASSED   [ 66%]
+tests/test_math.py::test_mul PASSED   [100%]

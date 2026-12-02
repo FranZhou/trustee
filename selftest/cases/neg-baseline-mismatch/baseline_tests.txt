@@ -1,0 +1,3 @@
+Test Case '-[BillingCoreTests testRenewBasic]' passed (0.001 seconds).
+Test Case '-[BillingCoreTests testRenewExpired]' passed (0.002 seconds).
+Test Case '-[BillingCoreTests testRenewRetry]' passed (0.003 seconds).

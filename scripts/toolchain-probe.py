@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""工具能力探针：CHARTER 阶段探测本机真实可用的验证手段，输出能力矩阵。
+"""命令契约探针：CHARTER 阶段探测本机真实可用的验收命令，输出可直接写入 AGENTS.md 的五槽位契约。
 
-AI 不该假设 build/test/simulator 都能跑。本机实证（2026-12-02）：
-  - swift build 默认沙箱下失败，需 --disable-sandbox
-  - swift test 需 DEVELOPER_DIR 指向 Xcode，CLT 下 XCTest 无法解析
-  - iOS 模拟器 runtime 可能 unavailable → UI 走查证据拿不到
+设计转变（v1.1.0）：旧版只输出"能力矩阵"（能否 build/test/模拟器），且整套探测写死了
+Swift/Xcode。后果是：换一个平台，矩阵几乎全是 UNAVAILABLE，AI 拿不到可执行命令，
+最后只能回过头问人"你们测试怎么跑"——验收因此退化成人工触发。
+
+本版只做一件事：按平台给出 build / test / test-log / lint / coverage 五个槽位的
+**可直接复制执行的命令**。命令由探测得出，不由人告知。契约规范见 references/command-contract.md。
 
 用法:
-  python3 toolchain-probe.py [--json]
+  python3 toolchain-probe.py [--root <项目根>] [--platform <name>] [--json]
 
-输出各能力的 AVAILABLE / UNAVAILABLE / DEGRADED 及建议命令，供 CHARTER.md 记录。
+状态:
+  AVAILABLE  实测可跑，命令可直接用
+  DEGRADED   能跑但需附加参数/需补占位符（必须原样带上，否则每次都失败）
+  UNAVAILABLE 本机没有，该槽位降级（test 缺失则整个 loop 升级）
+
 探针只读，不修改系统设置（用 DEVELOPER_DIR 环境变量，不改 xcode-select）。
 """
 
@@ -19,11 +25,15 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 XCODE_DEV = "/Applications/Xcode.app/Contents/Developer"
+SLOT_ORDER = ["build", "test", "test-log", "lint", "coverage"]
 
 
-def run(cmd: list[str], env: dict | None = None, timeout: int = 25) -> tuple[int, str]:
+def run(cmd: list, env: dict = None, timeout: int = 25):
     e = dict(os.environ)
     if env:
         e.update(env)
@@ -34,110 +44,311 @@ def run(cmd: list[str], env: dict | None = None, timeout: int = 25) -> tuple[int
         return 1, str(ex)
 
 
-def probe() -> list[dict]:
-    results: list[dict] = []
+def has(binary: str) -> bool:
+    return shutil.which(binary) is not None
 
-    # Swift 版本
-    rc, out = run(["swift", "--version"])
-    results.append({
-        "capability": "Swift 工具链",
-        "status": "AVAILABLE" if rc == 0 else "UNAVAILABLE",
-        "detail": out.splitlines()[0] if out else "",
-        "command": "swift --version",
-    })
 
-    # Xcode developer dir（不修改系统默认，仅报告）
-    if os.path.isdir(XCODE_DEV):
-        rc, out = run(["xcodebuild", "-version"], env={"DEVELOPER_DIR": XCODE_DEV})
-        results.append({
-            "capability": "Xcode 完整工具链",
-            "status": "AVAILABLE" if rc == 0 else "DEGRADED",
-            "detail": " / ".join(out.splitlines()[:2]),
-            "command": f"DEVELOPER_DIR={XCODE_DEV} xcodebuild -version",
-            "note": "CLT 默认不含 XCTest；测试须用 DEVELOPER_DIR 指向 Xcode",
-        })
+def slot(cmd: str, status: str, note: str = "", source: str = "") -> dict:
+    return {"command": cmd, "status": status, "note": note, "source": source}
+
+
+# ---------------------------------------------------------------------------
+# 各平台槽位构造：只依据"文件存在 + 可执行文件存在"，不猜。
+# 返回 {slot_name: slot_dict}
+# ---------------------------------------------------------------------------
+
+def slots_ios(root: Path) -> dict:
+    dev_env = {"DEVELOPER_DIR": XCODE_DEV} if os.path.isdir(XCODE_DEV) else None
+    has_dev = os.path.isdir(XCODE_DEV)
+    out = {}
+
+    pkg = (root / "Package.swift").exists()
+    proj = list(root.glob("*.xcodeproj")) or list(root.glob("*.xcworkspace"))
+
+    # build
+    if pkg and has("swift"):
+        prefix = f"DEVELOPER_DIR={XCODE_DEV} " if has_dev else ""
+        out["build"] = slot(f"{prefix}swift build --disable-sandbox", "AVAILABLE",
+                            note="受限环境须 --disable-sandbox（sandbox_apply 拒绝）", source="adapter:ios")
+    elif proj and has("xcodebuild"):
+        out["build"] = slot(
+            "xcodebuild -list -project <PROJECT>.xcodeproj  # 先取 scheme",
+            "DEGRADED", note="工程缺 scheme/设备名，须人工确认一次并写回 AGENTS.md", source="adapter:ios")
     else:
-        results.append({
-            "capability": "Xcode 完整工具链",
-            "status": "UNAVAILABLE",
-            "detail": "未找到 /Applications/Xcode.app",
-            "command": "",
-        })
+        out["build"] = slot("", "UNAVAILABLE", note="未找到 Package.swift 或可用的 xcodebuild")
 
-    # SPM 沙箱
-    rc, out = run(["swift", "--version"])  # 占位：沙箱需在项目内测，这里只报告已知约束
-    results.append({
-        "capability": "SPM 构建沙箱",
-        "status": "DEGRADED",
-        "detail": "受限环境需 --disable-sandbox（sandbox_apply: Operation not permitted）",
-        "command": "swift build --disable-sandbox",
-        "note": "在项目根目录实测；若加参数仍失败则标记 UNAVAILABLE",
-    })
+    # test / test-log
+    if pkg and has("swift"):
+        prefix = f"DEVELOPER_DIR={XCODE_DEV} " if has_dev else ""
+        test_cmd = f"{prefix}swift test --disable-sandbox"
+        out["test"] = slot(test_cmd, "AVAILABLE", source="adapter:ios")
+        out["test-log"] = slot(
+            f'{test_cmd} 2>&1 | grep -E "Test Case.*(passed|failed|skipped)" | tee baseline_tests.txt',
+            "AVAILABLE", note="XCTest 逐 case 行，replay_gate 可解析", source="adapter:ios")
+    elif proj and has("xcodebuild"):
+        out["test"] = slot(
+            "xcodebuild test -project <PROJECT>.xcodeproj -scheme <SCHEME> -destination '<DEST>'",
+            "DEGRADED", note="scheme 与 destination 无法自动推断，须确认后写回", source="adapter:ios")
+        out["test-log"] = slot(
+            "xcodebuild test ... 2>&1 | grep -E \"Test Case.*(passed|failed|skipped)\" | tee baseline_tests.txt",
+            "DEGRADED", note="同 test 槽位的占位符", source="adapter:ios")
+    else:
+        out["test"] = slot("", "UNAVAILABLE", note="缺测试工具链，VERIFY 无法自动执行")
 
-    # iOS 模拟器
-    rc, out = run(
-        ["xcrun", "simctl", "list", "devices", "available"],
-        env={"DEVELOPER_DIR": XCODE_DEV} if os.path.isdir(XCODE_DEV) else None,
-    )
-    has_runtime = "SimRuntime" in out and "-- Unavailable" not in out.split("Devices")[-1][:200]
-    available_devices = [ln for ln in out.splitlines() if ln.strip().startswith("iPhone")]
-    results.append({
-        "capability": "iOS 模拟器",
-        "status": "AVAILABLE" if available_devices else "UNAVAILABLE",
-        "detail": f"可用设备 {len(available_devices)} 台" if available_devices else "runtime unavailable（UI 走查证据不可得）",
-        "command": "xcrun simctl list devices available",
-        "note": "不可用时，视觉/交互类验收契约 须改写为 Swift 层可断言形式，或登记为不可验证并升级",
-    })
+    # lint / coverage
+    out["lint"] = (slot("swiftlint lint --quiet", "AVAILABLE", source="adapter:ios")
+                   if has("swiftlint") else
+                   slot("", "UNAVAILABLE", note="未安装 swiftlint，L4 静态门禁降级"))
+    out["coverage"] = slot(
+        "xcrun xccov view --report <result.xcresult>", "DEGRADED",
+        note="需先以 -resultBundlePath 跑测试", source="adapter:ios")
+    return out
 
-    # 常用搜索工具
+
+def slots_python(root: Path) -> dict:
+    out = {}
+    py = "python3" if has("python3") else ("python" if has("python") else "")
+    out["build"] = (slot(f"{py} -m compileall -q .", "AVAILABLE",
+                         note="语法级校验，不是类型检查", source="adapter:python")
+                    if py else slot("", "UNAVAILABLE"))
+    if py and (root / "manage.py").exists():
+        test_cmd = f"{py} manage.py test -v 2"
+    elif py:
+        test_cmd = f"{py} -m pytest -v"
+    else:
+        test_cmd = ""
+    pytest_ok = py and run([py, "-m", "pytest", "--version"])[0] == 0
+    out["test"] = (slot(test_cmd, "AVAILABLE", source="adapter:python") if pytest_ok
+                   else slot("", "UNAVAILABLE", note="未安装 pytest；先 pip install pytest"))
+    out["test-log"] = (slot(f"{test_cmd} 2>&1 | tee baseline_tests.txt", "AVAILABLE",
+                            note="pytest -v 逐 case 行，replay_gate 可解析", source="adapter:python")
+                       if pytest_ok else slot("", "UNAVAILABLE"))
+    lint = ""
+    if has("ruff"):
+        lint = "ruff check ."
+    elif py and run([py, "-m", "flake8", "--version"])[0] == 0:
+        lint = f"{py} -m flake8"
+    out["lint"] = (slot(lint, "AVAILABLE", source="adapter:python") if lint
+                   else slot("", "UNAVAILABLE", note="未安装 ruff/flake8"))
+    out["coverage"] = (slot(f"{py} -m pytest --cov --cov-report=term-missing", "AVAILABLE",
+                            source="adapter:python")
+                       if pytest_ok and run([py, "-c", "import pytest_cov"])[0] == 0
+                       else slot("", "UNAVAILABLE", note="未安装 pytest-cov"))
+    return out
+
+
+def slots_web(root: Path) -> dict:
+    out = {}
+    pkg = root / "package.json"
+    scripts, deps = {}, {}
+    if pkg.exists():
+        try:
+            data = json.loads(pkg.read_text(encoding="utf-8"))
+            scripts = data.get("scripts") or {}
+            deps = {**(data.get("devDependencies") or {}), **(data.get("dependencies") or {})}
+        except (ValueError, OSError):
+            pass
+
+    pm = "npm"
+    if (root / "pnpm-lock.yaml").exists() and has("pnpm"):
+        pm = "pnpm"
+    elif (root / "yarn.lock").exists() and has("yarn"):
+        pm = "yarn"
+
+    if not has(pm):
+        return {s: slot("", "UNAVAILABLE", note=f"未找到包管理器 {pm}") for s in SLOT_ORDER}
+
+    runner = None
+    if "vitest" in deps:
+        runner = f"{pm} exec vitest run --reporter=verbose"
+    elif "jest" in deps:
+        runner = f"{pm} exec jest --verbose"
+
+    out["build"] = (slot(f"{pm} run build", "AVAILABLE", source="adapter:web-js")
+                    if "build" in scripts else slot("", "UNAVAILABLE", note="package.json 无 build 脚本"))
+    test_cmd = runner or (f"{pm} test -- --verbose" if "test" in scripts else "")
+    out["test"] = (slot(test_cmd, "AVAILABLE", source="adapter:web-js") if test_cmd
+                   else slot("", "UNAVAILABLE", note="无测试脚本与已知 runner"))
+    out["test-log"] = (slot(f"{test_cmd} 2>&1 | tee baseline_tests.txt", "AVAILABLE",
+                            note="jest/vitest 的 ✓/✗ 行，replay_gate 可解析", source="adapter:web-js")
+                       if test_cmd else slot("", "UNAVAILABLE"))
+    lint = f"{pm} run lint" if "lint" in scripts else ("npx eslint ." if has("npx") else "")
+    out["lint"] = (slot(lint, "AVAILABLE", source="adapter:web-js") if lint
+                   else slot("", "UNAVAILABLE", note="无 lint 脚本"))
+    out["coverage"] = (slot(f"{pm} test -- --coverage", "AVAILABLE", source="adapter:web-js")
+                       if test_cmd and "test" in scripts else slot("", "UNAVAILABLE"))
+    return out
+
+
+def slots_go(root: Path) -> dict:
+    if not has("go"):
+        return {s: slot("", "UNAVAILABLE", note="未安装 go") for s in SLOT_ORDER}
+    return {
+        "build": slot("go build ./...", "AVAILABLE", source="adapter:go"),
+        "test": slot("go test ./... -v", "AVAILABLE", source="adapter:go"),
+        "test-log": slot("go test ./... -v 2>&1 | tee baseline_tests.txt", "AVAILABLE",
+                         note="--- PASS/FAIL 行，replay_gate 可解析", source="adapter:go"),
+        "lint": (slot("golangci-lint run", "AVAILABLE", source="adapter:go") if has("golangci-lint")
+                 else slot("go vet ./...", "AVAILABLE", note="降级为 vet（无 golangci-lint）", source="adapter:go")),
+        "coverage": slot("go test ./... -coverprofile=coverage.out", "AVAILABLE", source="adapter:go"),
+    }
+
+
+def slots_rust(root: Path) -> dict:
+    if not has("cargo"):
+        return {s: slot("", "UNAVAILABLE", note="未安装 cargo") for s in SLOT_ORDER}
+    return {
+        "build": slot("cargo build", "AVAILABLE", source="adapter:rust"),
+        "test": slot("cargo test", "AVAILABLE", source="adapter:rust"),
+        "test-log": slot("cargo test 2>&1 | tee baseline_tests.txt", "AVAILABLE",
+                         note="test ... ok/FAILED 行，replay_gate 可解析", source="adapter:rust"),
+        "lint": slot("cargo clippy -- -D warnings", "AVAILABLE", source="adapter:rust"),
+        "coverage": (slot("cargo tarpaulin --out Xml > coverage.xml", "AVAILABLE", source="adapter:rust")
+                     if has("cargo-tarpaulin") or has("tarpaulin")
+                     else slot("", "UNAVAILABLE", note="未安装 cargo-tarpaulin")),
+    }
+
+
+def slots_android(root: Path) -> dict:
+    gradlew = root / "gradlew"
+    if not gradlew.exists():
+        return {s: slot("", "UNAVAILABLE", note="缺 gradlew") for s in SLOT_ORDER}
+    return {
+        "build": slot("./gradlew assembleDebug", "AVAILABLE", source="adapter:android"),
+        "test": slot("./gradlew test", "AVAILABLE", source="adapter:android"),
+        "test-log": slot(
+            "./gradlew test --continue; cat build/test-results/test/*.xml > baseline_tests.txt",
+            "AVAILABLE", note="JUnit XML，replay_gate 以 junit 格式解析", source="adapter:android"),
+        "lint": slot("./gradlew lint", "AVAILABLE", source="adapter:android"),
+        "coverage": slot("./gradlew jacocoTestReport", "DEGRADED",
+                         note="需在 build.gradle 启用 jacoco 插件", source="adapter:android"),
+    }
+
+
+SLOT_BUILDERS = {
+    "ios": slots_ios,
+    "python": slots_python,
+    "web-js": slots_web,
+    "go": slots_go,
+    "rust": slots_rust,
+    "android": slots_android,
+}
+
+
+def capabilities() -> list:
+    """与平台无关的本机能力，供 SURVEY 勘察证据用。"""
+    rows = []
     for tool in ("rg", "grep"):
-        found = shutil.which(tool) is not None
-        results.append({
+        found = shutil.which(tool)
+        rows.append({
             "capability": f"搜索工具 {tool}",
             "status": "AVAILABLE" if found else "UNAVAILABLE",
-            "detail": shutil.which(tool) or "",
-            "command": f'{tool} "symbol" Sources/',
+            "detail": found or "未安装：勘察证据里不要写该命令，改用另一个",
         })
-
-    # ---- 可选增强：成熟外部检查工具（不装也能跑，装了门禁更硬）----
-    # 采纳理由与替代关系见 references/tooling-map.md
-    external = [
-        ("vale", "文档词表类检查（INCOSE R7/R8/R9），接管模糊词与逃生条款",
-         "vale --config=assets/vale/.vale.ini spec.md"),
-        ("muter", "Swift 变异测试：证明断言不是照着实现写的",
-         "muter --files-to-mutate Sources/"),
-        ("oft", "OpenFastTrace 严格追溯（revision/predated/outdated）",
-         "oft trace doc src"),
-        ("swiftlint", "Swift 静态检查，L4 辅助门禁",
-         "swiftlint lint --quiet"),
-    ]
-    for tool, purpose, cmd in external:
+    for tool, purpose, cmd in (
+        ("vale", "文档词表检查（INCOSE R7/R8/R9）", "vale --config=assets/vale/.vale.ini spec.md"),
+        ("oft", "OpenFastTrace 严格追溯（revision/predated/outdated）", "oft trace doc src"),
+    ):
         found = shutil.which(tool)
-        results.append({
+        rows.append({
             "capability": f"外部工具·{tool}",
             "status": "AVAILABLE" if found else "UNAVAILABLE",
-            "detail": purpose + (f"｜{found}" if found
-                                 else "｜未安装，降级为脚本自带规则"),
+            "detail": purpose + (f"｜{found}" if found else "｜未安装，降级为脚本自带规则"),
             "command": cmd,
         })
+    return rows
 
-    return results
+
+def resolve_platform(root: Path, forced: str = None) -> tuple:
+    """返回 (platform, adapter_ready, all_hits)。"""
+    if forced:
+        return forced, True, []
+    try:
+        from detect_platform import detect_platforms
+        hits = detect_platforms(root)
+    except Exception:  # 检测器损坏不应让探针一起死
+        return None, False, []
+    ready = [h for h in hits if h["ready"]]
+    if ready:
+        return ready[0]["platform"], True, hits
+    if hits:
+        return hits[0]["platform"], False, hits
+    return None, False, []
 
 
 def main() -> int:
-    rows = probe()
-    if "--json" in sys.argv:
-        print(json.dumps(rows, ensure_ascii=False, indent=2))
-    else:
-        print("=== 工具能力矩阵（CHARTER 阶段记录到 AGENTS.md）===")
-        for r in rows:
-            mark = {"AVAILABLE": "OK ", "DEGRADED": "!! ", "UNAVAILABLE": "XX "}[r["status"]]
-            print(f"[{mark}] {r['capability']}: {r['detail']}")
-            if r.get("command"):
-                print(f"       命令: {r['command']}")
-            if r.get("note"):
-                print(f"       注意: {r['note']}")
-        print("\n提示：本矩阵是本机快照，换机器/换 Xcode 版本须重跑。")
+    argv = sys.argv[1:]
+    root = Path(".")
+    if "--root" in argv:
+        i = argv.index("--root")
+        if i + 1 < len(argv):
+            root = Path(argv[i + 1])
+    forced = None
+    if "--platform" in argv:
+        i = argv.index("--platform")
+        if i + 1 < len(argv):
+            forced = argv[i + 1]
+    as_json = "--json" in argv
+
+    platform, ready, hits = resolve_platform(root, forced)
+
+    if platform is None:
+        msg = {
+            "error": "无法识别平台，无法生成命令契约",
+            "root": str(root),
+            "next": "按 references/platform-adapter.md 新增适配包；不要猜一个最像的平台",
+        }
+        if as_json:
+            print(json.dumps(msg, ensure_ascii=False, indent=2))
+        else:
+            print(f"[ERROR] {msg['error']}（{root}）")
+            print(f"        {msg['next']}")
+        return 1
+
+    builder = SLOT_BUILDERS.get(platform)
+    if builder is None:
+        msg = {"error": f"平台 {platform} 无探测组", "root": str(root),
+               "next": "在 toolchain-probe.py 的 SLOT_BUILDERS 注册该平台探测组"}
+        if as_json:
+            print(json.dumps(msg, ensure_ascii=False, indent=2))
+        else:
+            print(f"[ERROR] 平台 {platform} 无探测组：{msg['next']}")
+        return 1
+
+    slots = builder(root)
+    caps = capabilities()
+    adapter = f"references/adapters/{platform}.md"
+
+    if as_json:
+        print(json.dumps({
+            "root": str(root), "platform": platform, "adapter": adapter,
+            "adapter_ready": ready, "slots": slots, "capabilities": caps,
+        }, ensure_ascii=False, indent=2))
+        return 0
+
+    mark = {"AVAILABLE": "OK ", "DEGRADED": "!! ", "UNAVAILABLE": "XX "}
+    print(f"=== 验收命令契约（platform={platform}  adapter={adapter}）===")
+    if not ready:
+        print(f"[!! ] 适配包 {adapter} 不存在——命令来自内置探测组，无平台专项约束，慎用。")
+    for name in SLOT_ORDER:
+        s = slots.get(name) or slot("", "UNAVAILABLE")
+        shown = s["command"] or "（无可用命令）"
+        print(f"[{mark[s['status']]}] {name:<10}: {shown}")
+        if s.get("note"):
+            print(f"      注意: {s['note']}")
+
+    missing_test = slots.get("test", {}).get("status") == "UNAVAILABLE"
+    print()
+    if missing_test:
+        print("[BLOCKED] test 槽位不可用：VERIFY 无法自动执行，须先补齐测试工具链。")
+    print("把上面五行原样写进项目 AGENTS.md 的「命令」段——VERIFY 阶段从这里取，不再问人。")
+
+    print("\n--- 其他本机能力 ---")
+    for r in caps:
+        print(f"[{mark[r['status']]}] {r['capability']}: {r['detail']}")
+        if r.get("command"):
+            print(f"      命令: {r['command']}")
+    print("\n提示：本契约是本机快照，换机器/换工具链版本须重跑。")
     return 0
 
 

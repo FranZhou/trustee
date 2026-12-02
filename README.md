@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-20%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-iOS%20%C2%B7%20agnostic-lightgrey)
+![selftest](https://img.shields.io/badge/gates-27%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-6%20adapters-lightgrey)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -159,7 +159,9 @@ selftest/                 # 门禁自身的回归矩阵
 
 ## 平台适配
 
-方法论平台无关，构建命令与隐性耦合在适配包里。当前提供 iOS/Swift（`references/adapters/ios.md`），新增平台按 `references/platform-adapter.md` 的契约实现。
+方法论平台无关，构建命令与隐性耦合在适配包里。已实现六个：`ios` / `android` / `web-js` / `python` / `go` / `rust`（iOS 为本机实测，其余四包首次使用须用 `toolchain-probe.py` 校准）。
+
+验收命令由探测得出、不由人告知：`detect_platform.py` 定平台 → `toolchain-probe.py` 输出 build / test / **test-log** / lint / coverage 五槽位可执行命令 → 直接写进项目 `AGENTS.md`。规范见 `references/command-contract.md`。审批闸门 `replay_gate.py` 支持八种测试日志格式，认不出时明确报错而非静默放行。
 
 ## 贡献
 

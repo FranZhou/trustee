@@ -5,7 +5,9 @@
   python3 check_reality.py reality-audit.md [gwt.md]
 
 检查:
-  - 基线快照：commit / 全量测试命令 / 基线结果 / 构建状态
+  - 基线快照：commit / 全量测试命令 / 基线日志 / 基线结果 / 构建状态
+  - 基线日志必须真实存在、逐 case 可解析、case 数与声称数字一致
+    （它是 VERIFY 阶段 replay_gate.py 的唯一输入，缺了就无回归裁决可言）
   - 每个 C-xx：parent、需求侧、现状侧（文件:行号）、勘察证据、变更分类
   - REUSE：必须有具体复用位置；ADD：必须有搜索记录；MODIFY：必须有影响半径六层 + 回归契约
   - 传 gwt.md 时交叉校验：每个 REG 在 GWT 中存在，且强度要求非 self
@@ -15,6 +17,12 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from replay_gate import detect_cases as _detect_cases
+except Exception:  # 解析器不可用不应让 SURVEY 门禁整体失效
+    _detect_cases = None
 
 BLANK = {"", "-", "—", "无", "N/A", "n/a", "tbd", "不适用"}
 # 『不适用』只有在给出理由时才成立：显式豁免 ≠ 留空
@@ -76,6 +84,35 @@ def main() -> int:
         build = field(base, "基线构建")
         if not re.search(r"\b(PASS|FAIL)\b", build, re.I):
             problems.append("基线快照缺构建状态（PASS/FAIL）")
+
+        # 基线日志：批准权闸门的输入。只验汇总数字等于放行"无逐 case 证据"。
+        log_field = field(base, "基线日志")
+        if is_blank(log_field):
+            problems.append("基线快照缺『基线日志』— 没有逐 case 日志，VERIFY 的回归裁决无从执行")
+        elif re.match(r"^(无|不适用)\b", log_field):
+            if not re.search(r"^(无|不适用)\s*[—\-:：（(]\s*(.{6,})", log_field):
+                problems.append("『基线日志』声明无测试但未给理由 — 显式豁免 ≠ 留空")
+        else:
+            m = re.match(r"([\w./\\-]+\.\w+)\s*(?:[（(]\s*(\d+)\s*(?:个)?\s*cases?\s*[）)])?", log_field)
+            if not m:
+                problems.append(f"『基线日志』格式不对（{log_field}）— 应为 `文件名（N 个 case）`")
+            else:
+                log_path = Path(m.group(1))
+                if not log_path.is_absolute():
+                    log_path = path.parent / log_path
+                if not log_path.exists():
+                    problems.append(f"基线日志 {m.group(1)} 不存在 — 声称的基线必须有文件，不能只在文档里写数字")
+                elif _detect_cases is not None:
+                    text_log = log_path.read_text(encoding="utf-8", errors="ignore")
+                    cases_found, fmt = _detect_cases(text_log, "auto", None)
+                    if not cases_found:
+                        problems.append(
+                            f"基线日志 {m.group(1)} 解析不出任何 case — 需要逐 case 状态行"
+                            "（八种格式见 replay_gate.py，或用 --pattern 自定义）")
+                    elif m.group(2) and int(m.group(2)) != len(cases_found):
+                        problems.append(
+                            f"基线日志 case 数与声称不符：文档写 {m.group(2)} 个，"
+                            f"日志实际 {len(cases_found)} 个（格式 {fmt}）")
 
     # ---- 变更项 ----
     cases = parse_cases(text)

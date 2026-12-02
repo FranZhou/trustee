@@ -6,55 +6,254 @@
 没有独立重放闸门，这些回归会被写进长期记忆，成为之后所有任务的隐形前提。
 
 用法:
-  python3 replay_gate.py <baseline-log> <current-log> [--protected <case1,case2,...>]
+  python3 replay_gate.py <baseline-log> <current-log> [--protected a,b,c]
+                         [--format auto|xctest|swift-testing|pytest|go|cargo|jest|junit|tap|custom]
+                         [--pattern <regex>]
 
 判定:
   - 逐 test case 对比 baseline 与 current 的状态（passed / failed / 消失）
   - baseline PASS 的 case 在 current 变 FAIL 或消失 → 回归，否决
   - 若给 --protected，只对这些 case 做『受保护回放』（其余新增失败单独列出）
   - baseline 中 FAIL 且 current PASS → 记为修复，不算回归
-  - 两侧都解析不到 case → 报错退出（拒绝在无可比证据时放行）
+  - baseline PASS 但 current 被 skip → 单列为『证据缺口』，否决（跳过等于不再验证）
+  - 两侧都解析不到 case，或两边 case 交集为空 → 报错退出（拒绝在无可比证据时放行）
 
 设计原则:
   - 批准权不交给提案者：脚本只看两份真实测试日志，不看 AI 的自述。
   - 结果导向：不评 AI 走了什么路径、改了哪些文件，只看受保护行为是否保持。
   - 静默即通过。
+  - 平台无关：解析器按格式注册，不绑定任何单一测试框架；认不出格式就明确报错，
+    绝不静默放行（放行等于把 55% 回归放进来）。
 """
 
 from __future__ import annotations
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
-# XCTest / Swift Testing 单行 case 状态
-CASE_RE = re.compile(r"Test Case '-\[([^\]]+)\]' (passed|failed)")
-SWIFT_TESTING_RE = re.compile(r"(?:✔|✘)\s*Test\s+(?:case\s+)?(\S+)")
+# ---------------------------------------------------------------------------
+# 解析器注册表：每种格式一个纯函数，输入全文，输出 {case_name: PASS|FAIL|SKIP}
+# 约定：只收录该格式特有的行，不做激进猜测；认不出返回空 dict 交给下一个。
+# ---------------------------------------------------------------------------
 
 
-def parse_cases(path: Path) -> dict[str, str]:
-    text = path.read_text(encoding="utf-8", errors="ignore")
-    out: dict[str, str] = {}
-    for m in CASE_RE.finditer(text):
-        name = m.group(1).split()[-1] if " " in m.group(1) else m.group(1)
-        out[name] = "PASS" if m.group(2) == "passed" else "FAIL"
-    for m in SWIFT_TESTING_RE.finditer(text):
-        out[m.group(1)] = "PASS" if m.group(0).startswith("✔") else "FAIL"
+def _norm(status: str) -> str:
+    s = status.strip().lower()
+    if s in ("passed", "pass", "ok", "success", "true"):
+        return "PASS"
+    if s in ("skipped", "skip", "ignored", "pending", "todo"):
+        return "SKIP"
+    return "FAIL"
+
+
+def parse_xctest(text: str) -> dict:
+    """XCTest: Test Case '-[Module.Class testName]' passed (0.001 seconds)."""
+    out = {}
+    for m in re.finditer(r"Test Case '-\[([^\]]+)\]' (passed|failed|skipped)", text):
+        raw = m.group(1).strip()
+        # '-[Class testFoo]' 里最后一段才是方法名；类名可能带模块前缀
+        name = raw.split()[-1] if " " in raw else raw
+        out[name] = _norm(m.group(2))
     return out
+
+
+def parse_swift_testing(text: str) -> dict:
+    """Swift Testing: ✔ Test foo() passed after 0.001 seconds / ✘ Test foo() ..."""
+    out = {}
+    for m in re.finditer(
+        r"(?m)^\s*(✔|✘)\s+Test\s+(.+?)(?:\s+(?:passed|failed|recorded|skipped)\b.*)?$", text
+    ):
+        name = re.sub(r"\s*\(\)$", "", m.group(2).strip())
+        if not name:
+            continue
+        out[name] = "PASS" if m.group(1) == "✔" else "FAIL"
+    return out
+
+
+def parse_pytest(text: str) -> dict:
+    """pytest -v: tests/test_a.py::test_x PASSED   [ 50%]  /  ::TestCls::test_m FAILED"""
+    out = {}
+    pat = re.compile(
+        r"(?m)^\s*(\S+::[^\s]+)\s+(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS)\b"
+    )
+    for m in pat.finditer(text):
+        status = m.group(2)
+        if status in ("XFAIL", "SKIPPED"):
+            out[m.group(1)] = "SKIP"
+        elif status == "XPASS":
+            out[m.group(1)] = "PASS"
+        else:
+            out[m.group(1)] = _norm(status)
+    return out
+
+
+def parse_go(text: str) -> dict:
+    """go test -v: --- PASS: TestAdd (0.00s)  /  --- FAIL: TestSub  /  缩进子测试同样收"""
+    out = {}
+    for m in re.finditer(r"(?m)^\s*---\s+(PASS|FAIL|SKIP):\s+(\S+)", text):
+        out[m.group(2)] = _norm(m.group(1))
+    return out
+
+
+def parse_cargo(text: str) -> dict:
+    """cargo test: test tests::add ... ok  /  test tests::sub ... FAILED  /  ... ignored"""
+    out = {}
+    for m in re.finditer(r"(?m)^test\s+(\S+)\s+\.\.\.\s+(ok|FAILED|ignored)\b", text):
+        out[m.group(1)] = _norm(m.group(2))
+    return out
+
+
+def parse_jest(text: str) -> dict:
+    """Jest / Vitest: ✓ name (5 ms) / ✗ name / × name"""
+    out = {}
+    pat = re.compile(r"(?m)^\s*([✓✔✗✘×])\s+(.+?)(?:\s+\(\d+\s*m?s\))?\s*$")
+    for m in pat.finditer(text):
+        name = m.group(2).strip()
+        # 汇总行形如 "5 tests passed"、"1 test failed"，不是用例
+        if re.match(r"^\d+\s+tests?\b", name):
+            continue
+        out[name] = "PASS" if m.group(1) in "✓✔" else "FAIL"
+    return out
+
+
+def parse_junit(text: str) -> dict:
+    """JUnit XML: <testcase name="x" classname="c"><failure/></testcase>"""
+    if "<testcase" not in text:
+        return {}
+    out = {}
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        # 截断或带命名空间的 XML 也尽量捞：退化为正则
+        for m in re.finditer(
+            r'<testcase\b[^>]*name="([^"]+)"[^>]*?(/>|>(.*?)</testcase>)', text, re.S
+        ):
+            body = m.group(3) or ""
+            name = m.group(1)
+            if "<failure" in body or "<error" in body:
+                out[name] = "FAIL"
+            elif "<skipped" in body:
+                out[name] = "SKIP"
+            else:
+                out[name] = "PASS"
+        return out
+    for tc in root.iter():
+        if not tc.tag.endswith("testcase"):
+            continue
+        name = tc.get("name") or tc.get("classname") or "?"
+        tags = [c.tag.split("}")[-1] for c in list(tc)]
+        if "failure" in tags or "error" in tags:
+            out[name] = "FAIL"
+        elif "skipped" in tags:
+            out[name] = "SKIP"
+        else:
+            out[name] = "PASS"
+    return out
+
+
+def parse_tap(text: str) -> dict:
+    """TAP: ok 1 - name  /  not ok 2 - name"""
+    out = {}
+    for m in re.finditer(r"(?m)^\s*(not ok|ok)\s+\d+\s*(?:-\s*)?(.+?)\s*$", text):
+        out[m.group(2)] = "PASS" if m.group(1) == "ok" else "FAIL"
+    return out
+
+
+# 顺序即自动识别优先级：先特定格式，后通用符号格式（jest 的 ✓ 容易和别的撞，放后）
+PARSERS = [
+    ("xctest", parse_xctest),
+    ("swift-testing", parse_swift_testing),
+    ("pytest", parse_pytest),
+    ("go", parse_go),
+    ("cargo", parse_cargo),
+    ("junit", parse_junit),
+    ("jest", parse_jest),
+    ("tap", parse_tap),
+]
+PARSER_MAP = dict(PARSERS)
+FORMAT_NAMES = [n for n, _ in PARSERS] + ["custom"]
+
+
+def detect_cases(text: str, fmt: str, pattern: str | None) -> tuple[dict, str]:
+    """返回 (cases, 实际使用的格式名)。fmt=auto 时逐个试。"""
+    if pattern:
+        return _parse_custom(text, pattern), "custom"
+    if fmt != "auto":
+        fn = PARSER_MAP.get(fmt)
+        return (fn(text) if fn else {}), fmt
+    for name, fn in PARSERS:
+        got = fn(text)
+        if got:
+            return got, name
+    return {}, "auto"
+
+
+def _parse_custom(text: str, pattern: str) -> dict:
+    """自定义正则：必须含 (?P<name>...) 与 (?P<status>...)。"""
+    try:
+        rx = re.compile(pattern, re.M)
+    except re.error as ex:
+        print(f"[ERROR] --pattern 不是合法正则: {ex}")
+        return {}
+    if "name" not in rx.groupindex or "status" not in rx.groupindex:
+        print("[ERROR] --pattern 必须含命名组 (?P<name>...) 与 (?P<status>...)")
+        return {}
+    out = {}
+    for m in rx.finditer(text):
+        out[m.group("name").strip()] = _norm(m.group("status"))
+    return out
+
+
+def unparsable(path: Path) -> int:
+    print("[ERROR] 未解析到任何 test case — 拒绝在无可比证据时放行")
+    print("        这不是'没有回归'，而是'无法判断'。")
+    print(f"        文件：{path}")
+    print(f"        可用格式：{', '.join(FORMAT_NAMES)}")
+    print("        框架不在列表里时，用自定义正则兜底：")
+    print("          --pattern '(?P<name>[\\w.:/\\\\-]+)\\s+(?P<status>PASS|FAIL)'")
+    return 2
 
 
 def main() -> int:
     args = sys.argv[1:]
     if len(args) < 2:
-        print("用法: python3 replay_gate.py <baseline-log> <current-log> [--protected a,b,c]")
+        print("用法: python3 replay_gate.py <baseline-log> <current-log> [--protected a,b,c] "
+              "[--format auto|" + "|".join(FORMAT_NAMES) + "] [--pattern <regex>]")
         return 2
     base, cur = Path(args[0]), Path(args[1])
     if not base.exists() or not cur.exists():
         print(f"[ERROR] 日志不存在: {base} / {cur}")
         return 2
 
-    before, after = parse_cases(base), parse_cases(cur)
-    if not before or not after:
-        print("[ERROR] 至少一份日志未解析到任何 test case — 拒绝在无可比证据时放行")
+    fmt = "auto"
+    if "--format" in args:
+        idx = args.index("--format")
+        if idx + 1 < len(args):
+            fmt = args[idx + 1]
+            if fmt not in FORMAT_NAMES:
+                print(f"[ERROR] 未知格式 {fmt}；可用: {', '.join(FORMAT_NAMES)}")
+                return 2
+
+    pattern = None
+    if "--pattern" in args:
+        idx = args.index("--pattern")
+        if idx + 1 < len(args):
+            pattern = args[idx + 1]
+
+    before, fmt_a = detect_cases(base.read_text(encoding="utf-8", errors="ignore"), fmt, pattern)
+    after, fmt_b = detect_cases(cur.read_text(encoding="utf-8", errors="ignore"), fmt, pattern)
+    if not before:
+        return unparsable(base)
+    if not after:
+        return unparsable(cur)
+
+    # 交集为空 = 两份日志不是同一套用例（或格式识别不一致），此时"全部消失"是假象
+    if not (set(before) & set(after)):
+        print("[ERROR] 两份日志的 case 名零交集 — 无法区分回归与格式不匹配，拒绝放行")
+        print(f"        基线 {len(before)} 个（格式 {fmt_a}），当前 {len(after)} 个（格式 {fmt_b}）")
+        print(f"        基线示例: {', '.join(sorted(before)[:3])}")
+        print(f"        当前示例: {', '.join(sorted(after)[:3])}")
         return 2
 
     protected: set[str] | None = None
@@ -66,12 +265,15 @@ def main() -> int:
     regressions: list[str] = []
     fixes: list[str] = []
     newfails: list[str] = []
+    skipped: list[str] = []
 
     scope = protected if protected is not None else set(before)
     for name in sorted(scope):
         was = before.get(name)
         now = after.get(name)
-        if was == "PASS" and now in ("FAIL", None):
+        if was == "PASS" and now == "SKIP":
+            skipped.append(name)
+        elif was == "PASS" and now in ("FAIL", None):
             regressions.append(f"{name}: 基线 PASS → 当前 {now or '消失'}")
         elif was == "FAIL" and now == "PASS":
             fixes.append(name)
@@ -84,13 +286,22 @@ def main() -> int:
         print(f"[REPLAY GATE: 否决] {len(regressions)} 个受保护行为被弄坏（55% 类回归）:")
         for i, r in enumerate(regressions, 1):
             print(f"  {i}. {r}")
+        if skipped:
+            print(f"  另有 {len(skipped)} 项基线通过、当前被跳过（等于不再验证）：{', '.join(skipped)}")
         if fixes:
             print(f"  附带修复 {len(fixes)} 项：{', '.join(fixes)} — 但不足以抵销回归")
         if newfails:
             print(f"  另新增失败 {len(newfails)} 项：{', '.join(newfails)}")
         return 1
 
-    print(f"[REPLAY GATE: 通过] 受保护行为 {len(scope)} 项无回归"
+    if skipped:
+        print(f"[REPLAY GATE: 否决] {len(skipped)} 项基线通过、当前被跳过 — 跳过等于不再验证:")
+        for i, r in enumerate(skipped, 1):
+            print(f"  {i}. {r}")
+        print("  确属环境不可用时，须在证据里登记为 manual 并说明缺口，不能算 auto 通过。")
+        return 1
+
+    print(f"[REPLAY GATE: 通过] 受保护行为 {len(scope)} 项无回归（格式 {fmt_a}）"
           + (f"，修复 {len(fixes)} 项" if fixes else ""))
     if newfails:
         print(f"  注意：{len(newfails)} 个新增 case 失败（非受保护）：{', '.join(newfails)}")

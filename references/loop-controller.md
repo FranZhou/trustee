@@ -67,7 +67,7 @@ python3 scripts/loopctl.py enter IMPLEMENT
 
 | 状态 | 门禁 | 通过条件 |
 |---|---|---|
-| CHARTER | `toolchain-probe.py` | 能力矩阵落盘，无臆测项 |
+| CHARTER | `toolchain-probe.py` | 命令契约落盘，五槽位齐备（test-log 不可缺省） |
 | SPEC | `check_spec.py` | 0 问题 + 无 `[NEEDS CLARIFICATION]` |
 | SURVEY | `check_reality.py` + `verify_evidence.py` | 格式 + 事实回译均通过 |
 | DESIGN | `check_units.py` ×2 | 设计单元/验收契约均 0 问题，依赖无环 |

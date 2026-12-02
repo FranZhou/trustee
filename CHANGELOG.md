@@ -2,6 +2,47 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.2.0] — 2026-12-02
+
+### 动机：验收被 iOS 实证样本绑死了
+
+用户两句质疑，把一处结构性缺陷问了出来：**"验收还需要用户提示用什么命令吗？验收不也在 loop 里吗？"** 和 **"验收方式为什么说用 swift？这不符合设计初衷和服务对象。"**
+
+设计意图里验收是 loop 第③步、由 AI review 通过后自动触发，不需要人喊；服务对象是任意项目的开发者，不是 iOS 团队。但实现层有三处把**实证载体当成了默认平台**：
+
+1. `replay_gate.py` 只解析 XCTest 与 Swift Testing 两种格式。换到 Python/Go/Web 项目，它报"未解析到任何 test case"并 exit 2 —— **批准权闸门从"裁决者"退化成"永久路障"**，整个 loop 卡死在 VERIFY。
+2. `toolchain-probe.py` 整个就是 iOS 探针（swift/xcodebuild/simctl/muter/swiftlint）。其他项目跑出来几乎全是 `UNAVAILABLE`，AI 拿不到可执行命令，只能回过头问人"你们测试怎么跑"——这才是"验收要用户提示"的真正来源。
+3. `verify.md` / `evidence.template.md` / `AGENTS.template.md` 把 iOS 专项（模拟器走查、Xcode preview、xcodebuild 示例）写进了平台无关文档与默认模板。
+
+还有一处更糟的**假承诺**：`detect_platform.py` 注册了 6 个平台，但 `references/adapters/` 只有 `ios.md`——其余 5 个路径指向不存在的文件。检测输出了一个打开就是 404 的路径，比"不支持"更危险，因为它看起来可用。
+
+### Added
+
+- **`references/command-contract.md`**：验收命令的唯一来源规范。定义五个槽位（build / test / **test-log** / lint / coverage），固定取值顺序（项目 `AGENTS.md` → 适配包 → 探针实测 → 才升级），并明确：**测试命令是代码库事实，不是人的意图**，所以它不属于"必答四项"，也不该在 VERIFY 阶段问人。`test-log` 是唯一不可缺省的槽位——没有逐 case 日志，回归裁决就没有输入。
+- **四个新适配包**：`python.md` / `web-js.md` / `go.md` / `rust.md`（外加 `android.md`，共 6 个）。每个含八项契约：识别信号、探测陷阱、五槽位命令、证据强度映射、隐性耦合清单、AI 能力边界、SURVEY 映射、测试策略。**除 iOS 外均显式标注"命令未在本机实测，首次使用须用探针校准"**——未实测的命令不能伪装成实测过。
+- **`selftest/cases/gate-formats/`**：五条用例覆盖 pytest / go / 自定义正则 / 通过路径 / 无法解析路径。
+- **`selftest/cases/neg-no-baseline/`** 与 **`neg-baseline-mismatch/`**：基线日志缺失必须拦截；声称 12 个 case 但日志只有 3 个必须拦截。
+
+### Changed
+
+- **`replay_gate.py` 平台无关化**：改为解析器注册表，支持 `xctest` / `swift-testing` / `pytest` / `go` / `cargo` / `junit` / `jest` / `tap` 八种，`--format` 指定、`--pattern` 自定义正则兜底。
+  - 认不出格式 → 明确 exit 2 并列出可用格式，**绝不静默放行**（放行等于把 55% 回归放进来）。
+  - 两份日志 case 名**零交集** → 也 exit 2：此时"全部消失"是格式不匹配的假象，不是回归。
+  - 基线 PASS、当前被 **skip** → 否决：跳过等于不再验证。
+- **`toolchain-probe.py` 重写**：从"能力矩阵"改为"命令契约"。按平台分组探测，直接输出五槽位的可复制命令，状态分 AVAILABLE / DEGRADED / UNAVAILABLE；DEGRADED 必须带上必需参数（漏一个 flag 就会让之后每次都失败，却看起来像环境问题）。节点不存在时明确报"无探测组"，不猜。
+- **`detect_platform.py` 诚实化**：只报告**真实存在**的适配包，缺包时输出 `status=MISSING` 并给新增指引，且 exit 1；新增 `--json` 供其他脚本复用（`toolchain-probe` 直接 import 它的 `detect_platforms`，避免两处各写一套检测逻辑）。
+- **SURVEY 门禁强制基线日志**：`reality-audit.md` 新增「基线日志：文件名（N 个 case）」字段；`check_reality.py` 校验文件存在、能被解析出逐 case 行、且 **case 数与声称数字一致**。只写"128 passed"这种汇总行不再放行——汇总只能证明总数，证明不了"原本通过的那条还在"。项目确实无测试时须写 `无（理由）`，把回归证明降级为 manual 并登记缺口。
+- **`verify_evidence.py` 的基线解析与 `replay_gate` 统一**：优先逐 case 计数，退化为汇总行。两处各写一套解析器会出现"基线核对说 128、闸门说 0"的自相矛盾。
+- **文档去 iOS 化**：`verify.md` 的 iOS 专项移入 `adapters/ios.md`；`codebase-reality.md` 的隐式耦合表改为平台无关的八类（iOS 八项保留在适配包）；`contract.md` 的 Swift 示例改为通用表述；`evidence.template.md` / `AGENTS.template.md` / `reality-audit.template.md` / `traceability.template.md` 的 xcodebuild、swift test 示例改为占位命令。`AGENTS.template.md` 的命令段改为由探针输出直接粘贴，并加了"验收命令不在需上报之列"的授权条目。
+
+### 验证
+
+- `selftest.py` **20 → 27 checks，0 unexpected**（新增 gate-formats 5 条 + 两个基线负例）。
+- `replay_gate` 八格式逐一实测：xctest / swift-testing / pytest / go / cargo / junit / jest / tap 的回归均被准确定位到 case 名；跳过、零交集、无法解析三条路径各自 exit 1/2。
+- `toolchain-probe` 在构造的 python / node / go / rust / 空目录五种项目上输出正确的槽位与状态（本机缺 go/rust/pytest 时如实报 UNAVAILABLE，不臆造）。
+- `detect_platform` 五个平台全部 `status=ready`；空目录 exit 1 并给新增指引。
+- `check_release` exit 0；14 个脚本 `ast.parse(feature_version=(3,8))` 全通过。
+
 ## [1.0.0] — 2026-12-02
 
 首个公开版本。
