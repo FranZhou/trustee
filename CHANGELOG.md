@@ -33,11 +33,15 @@ Node ESM）从 kickoff 走到 DONE，再用一个 PDF 笔试题与一个 iOS Cle
   `scripts/paths.py` 统一解析、旧根目录文件继续可用；`loopctl.py rule --write`
   把项目命令约束（如「用 Xcodebuild MCP，不用 xcodebuild CLI」）沉淀到 AGENTS.md；
   阶段参考见 `references/harness-survey.md`，只借机制不引平台。
+- **启动与输入路由**：提供 `/trustee` slash、`按 trustee 跑` 自然语言、`kickoff --from`
+  三种入口；skill 包自身保持标准结构，项目产物才进 `.trustee/`。追加输入按语义分成
+  需求变化 / 约束变化 / 项目规范 / 执行建议，分别进 `amend` / `constrain` / `rule` /
+  `advice`，禁止关键词硬匹配；拿不准就问人。
 - **发布自检**：`check_release.py` 核对版本、徽章与自测计数；本轮抓到多次手写计数错误。
 
 ### 验证证据
 
-- `selftest.py` → **151 checks, 0 unexpected**（1.7.0 为 89）；新增声明式用例、消融验证、
+- `selftest.py` → **154 checks, 0 unexpected**（1.7.0 为 89）；新增声明式用例、消融验证、
   追加需求/规则沉淀与 D-DATA 负向夹具。
 - `check_release.py --root .` → exit 0；版本保持 1.8.0（本 worktree 只算一次改动）。
 - 三个难度工程重跑：easy 12 / mid 14 / hard 15 passed，均 CHARTER→DONE。

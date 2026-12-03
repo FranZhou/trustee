@@ -805,6 +805,49 @@ def cmd_rule(args) -> int:
     return 0
 
 
+def cmd_constrain(args) -> int:
+    """约束变化：写到 L0 约束台账，并回到 SPEC 重跑。"""
+    state = load()
+    paths.ensure_layout()
+    log_path = paths.target("constraints.md")
+    if not log_path.exists():
+        log_path.write_text(
+            "# L0 约束变更记录（append-only）\n\n"
+            "> 改变「什么不可协商」时写这里；它不是新需求，也不是执行建议。\n\n"
+            "| 时间 | 新约束 | 理由/来源 |\n|---|---|---|\n",
+            encoding="utf-8")
+    safe = (lambda s: (s or "对话中补充").replace("|", "\\|").replace("\n", " "))
+    with log_path.open("a", encoding="utf-8") as fh:
+        fh.write(f"| {now()} | {safe(args.text)} | {safe(args.reason)} |\n")
+    log(state, "constrain", text=args.text, reason=args.reason)
+    state["state"] = "SPEC"
+    state["gates"] = {}
+    state["attempts"]["SPEC"] = 0
+    state["escalation"] = None
+    log(state, "rework", target="SPEC", reason="约束变化后重跑 L0→L1")
+    save(state)
+    print(f"[OK] 约束已写入 {log_path.relative_to(Path.cwd())}")
+    print("[OK] 状态回到 SPEC；请更新 L1 的 CON 登记并重跑门禁")
+    return 0
+
+
+def cmd_advice(args) -> int:
+    """执行建议：只记录，不改需求/约束，也不回退状态。"""
+    state = load()
+    paths.ensure_layout()
+    log_path = paths.trustee_file("feedback.md")
+    if not log_path.exists():
+        log_path.write_text("# 执行建议（append-only）\n\n"
+                            "> 改进 loop 本身，不修改交付物内容。\n\n", encoding="utf-8")
+    with log_path.open("a", encoding="utf-8") as fh:
+        fh.write(f"- {now()} [{args.scope or 'general'}] "
+                 f"{args.text.replace(chr(10), ' ')}\n")
+    log(state, "advice", text=args.text, scope=args.scope or "general")
+    save(state)
+    print(f"[OK] 执行建议已记录到 {log_path.relative_to(Path.cwd())}；状态不变")
+    return 0
+
+
 def cmd_rework(args) -> int:
     state = load()
     if state["state"] not in REWORK_SOURCES:
@@ -879,6 +922,16 @@ def main() -> int:
     p.add_argument("--scope", default="general", help="范围，如 commands / domain")
     p.add_argument("--write", action="store_true", help="同时追加到 AGENTS.md")
     p.set_defaults(func=cmd_rule)
+
+    p = sub.add_parser("constrain", help="约束变化：写 L0 约束台账并回到 SPEC")
+    p.add_argument("text")
+    p.add_argument("--reason", default="", help="来源/理由")
+    p.set_defaults(func=cmd_constrain)
+
+    p = sub.add_parser("advice", help="执行建议：只记录到 .trustee/feedback.md，不改状态")
+    p.add_argument("text")
+    p.add_argument("--scope", default="general", help="如 loop / verify / docs")
+    p.set_defaults(func=cmd_advice)
 
     p = sub.add_parser("rework"); p.add_argument("target"); p.add_argument("--reason", required=True)
     p.set_defaults(func=cmd_rework)

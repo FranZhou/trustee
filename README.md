@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-151%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.8.0-blue)
+![selftest](https://img.shields.io/badge/gates-154%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.8.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -44,6 +44,8 @@ export TRUSTEE="$(./install.sh --where)"   # 在克隆目录里执行
 把 docs/requirements/renewal.md 按 trustee 跑完，只动 Billing 模块，
 验收看 pytest -q，别碰发票流程。
 ```
+
+**启动方式**：`/trustee <需求>`（显式 slash）或「按 trustee 跑 ...」（自然语言）或 `kickoff.py --from ...`（脚本最短入口）。运行中追加的话先按语义分流：需求变化 → `amend`；约束变化 → `constrain`；项目规范 → `rule`；执行建议 → `advice`。不靠关键词硬匹配。
 
 **第三步，看它回给你的第一节。** AI 会先跑启动器，然后把「我读到了什么」摊在你面前——扫十秒，理解错了当场纠正，比三天后返工便宜十倍。
 
@@ -222,7 +224,7 @@ kickoff-from            kickoff.py --from req.md                 1     PASS(拦�
 platform-java           detect_platform.py .                     0     PASS(放行)
 neg-predated            rollup_coverage.py traceability.md       1     PASS(拦截)
 ------------------------------------------------------------------
-151 checks, 0 unexpected
+154 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截；**误报与漏报都算失败，不许"调低期望让它变绿"**。会写文件的用例（`kickoff*`）在临时副本里跑，所以重复执行结果一致。

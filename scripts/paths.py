@@ -19,6 +19,7 @@ STAGE_OF = {
     "charter.md": "L0",
     "raw.md": "L0",
     "change-log.md": "L0",
+    "constraints.md": "L0",
     "spec.md": "L1",
     "traceability.md": "L1",
     "requirements-checklist.md": "L1",
@@ -70,6 +71,12 @@ def display(name: str, root: Path | None = None) -> str:
         return str(p.relative_to(root))
     except ValueError:
         return str(p)
+
+
+def trustee_file(name: str, root: Path | None = None) -> Path:
+    """不属于某个阶段的 .trustee 顶层文件（如 feedback.md）。"""
+    root = root or Path.cwd()
+    return root / TRUSTEE_DIR / name
 
 
 def ensure_layout(root: Path | None = None) -> None:

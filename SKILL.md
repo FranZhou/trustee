@@ -3,6 +3,8 @@ name: trustee
 version: 1.8.0
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .ai-workflow/state.json，门禁 pass 才推进，同层三次失败强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/业务取舍/连败三次/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
+user-invocable: true
+argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 trustee 跑”]"
 ---
 
 # trustee · 托付
@@ -81,13 +83,31 @@ agent_created: true
 
 **触发说法**：`按 trustee 跑` / `交给 trustee` / `照 trustee 来` / `走整套流程`——出现任一即进入本协议，不要当成普通聊天任务处理。若你说的意思是「把这件事整体做完」而 AI 没有提到 trustee，说明没命中，用上节第三句咒语把它叫起来。
 
-**显式启动**：优先用 `/trustee`（若客户端支持 slash command），否则用上面的触发说法。
-不加显式触发时，AI 可能把这句话当成普通编码任务——这是本 skill 最常见的「没命中」。
+## 启动方式（三种都支持）
 
-**追加需求**：运行中用户补一句需求，必须先跑
-`loopctl.py amend "新需求" --reason "来源"`，让需求落进 `.trustee/L0/change-log.md`
-并把状态拉回 SPEC；不许只在对话里接着写。人当场给的工程约束用
-`loopctl.py rule "..." --scope commands --write` 沉淀到 AGENTS.md，避免下次重犯。
+1. **显式 slash**：`/trustee <需求原文或一句话>`。skill 目录名即命令名；`user-invocable: true`
+   与 `argument-hint` 让客户端把它列为可手动调用的命令。显式调用不依赖语义检索，最稳。
+2. **自然语言**：`按 trustee 跑` / `交给 trustee` / `照 trustee 来` / `走整套流程`。
+   不显式触发时可能退化成普通编码任务，这是最常见的「没命中」。
+3. **脚本最短入口**：`kickoff.py --from <原文> --goal ... --not-do ... --accept ...`，
+   适合已知必答项、想跳过对话直接立项的场景；常驻入口由 `agents_hook.py` 注入 AGENTS.md。
+
+三种入口最终都落到同一个状态机，不产生分支流程。
+
+## 输入意图路由（按语义，不按关键字）
+
+运行中用户追加的任何话，先判断它改变的是哪一类东西，再选入口：
+
+| 意图 | 判定问题 | 落点 | 是否回退 |
+|---|---|---|---|
+| 需求变化 | 「交付物要不要多做/少做/改行为？」 | `loopctl.py amend "..." --reason "..."` → `.trustee/L0/change-log.md` | 回到 SPEC |
+| 约束变化 | 「什么不可协商的规则变了？」如权限边界、合规、数据规则 | `loopctl.py constrain "..." --reason "..."` → `.trustee/L0/constraints.md` | 回到 SPEC |
+| 项目规范 | 「以后在这个项目里怎么做事？」如命令、工具、目录、风格约定 | `loopctl.py rule "..." --scope commands --write` → AGENTS.md | 不回退 |
+| 执行建议 | 「这次 loop 怎么做得更好？」不改交付物与约束 | `loopctl.py advice "..." --scope ...` → `.trustee/feedback.md` | 不回退 |
+
+**禁止靠关键词命中**：同一句话可能同时含两类意图，拆开分别处理；拿不准时用一个选择题问人，
+不要擅自归类。机会成本排序：误把需求变化当执行建议最危险（会静默漏需求），
+误把执行建议当需求变化次之（会制造无谓返工）。
 
 四个成分：**原文路径** + **范围** + **验收口径** + **禁区**。缺哪个就问哪个，不自己编。
 
@@ -115,6 +135,9 @@ AI 收到后固定六步：
   L3/                ← gwt.md
   L4/                ← evidence.md、review.md、convergence.md
 ```
+
+**边界**：上面这套 `.trustee/` 只存在于**被开发的项目**里。skill 包自身仍严格按
+`SKILL.md` + `references/` + `assets/` + `scripts/` 的标准结构存放，不塞进任何项目的 `.trustee/`。
 
 旧项目根目录里的同名文件继续可用；`scripts/paths.py` 统一解析，新布局优先、旧布局回退。
 需要搬迁时跑 `python3 scripts/migrate_layout.py`。阶段能力对标见 `references/harness-survey.md`，

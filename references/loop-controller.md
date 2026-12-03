@@ -55,7 +55,9 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `answer <字母\|序号> --rule "..."` | 记录人的选择并执行该选项绑定的动作，答案可沉淀为规则 |
 | `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 从 TRIAGE 定向回退，清空该层门禁 |
 | `amend "新需求" [--reason ...]` | 把对话中追加的需求写进 `.trustee/L0/change-log.md`，并强制回到 SPEC 重跑门禁 |
-| `rule "约束" [--scope commands] [--write]` | 把人当场给的约束沉淀到 state；`--write` 同时追加到 AGENTS.md，避免下次重犯 |
+| `rule "项目规范" [--scope commands] [--write]` | 项目/工具约定沉淀到 state；`--write` 同时写 AGENTS.md。不回退状态 |
+| `constrain "新约束" [--reason ...]` | 约束变化写入 `.trustee/L0/constraints.md`，并回到 SPEC 重跑 |
+| `advice "执行建议" [--scope ...]` | loop 改进建议写入 `.trustee/feedback.md`，不改交付物、不回退 |
 | `reset` | 重来（历史保留） |
 
 工件路径按 `.trustee/<阶段>/` 组织，由 `scripts/paths.py` 统一解析；旧项目根目录文件继续可用。用户只需要看 `.trustee/README.md`。
