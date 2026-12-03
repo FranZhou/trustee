@@ -1,0 +1,14 @@
+{
+  "why": "对话中追加的需求必须落盘并回到 SPEC；项目命令约束也要能当场沉淀成规则，而不是停在聊天记录里。新增关系没有 L0 变更记录时，check_l0 必须拦住。",
+  "isolate": true,
+  "checks": [
+    {"script": "loopctl.py", "args": ["init", "amend-rule"], "exit": 0, "contains": ["初始化"]},
+    {"script": "check_l0.py", "args": ["traceability.md", "--source", "docs/requirements/scheduling.md"], "exit": 1, "contains": ["缺 L0 变更记录"]},
+    {"script": "loopctl.py", "args": ["gate", "CHARTER", "pass"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SPEC"], "exit": 0, "contains": ["进入 SPEC"]},
+    {"script": "loopctl.py", "args": ["amend", "追加同一人的相接判定", "--reason", "对话中补充"], "exit": 0, "contains": ["回到 SPEC"]},
+    {"script": "check_l0.py", "args": ["traceability.md", "--source", "docs/requirements/scheduling.md"], "exit": 0, "contains": []},
+    {"script": "loopctl.py", "args": ["status"], "exit": 0, "contains": ["state   : SPEC"]},
+    {"script": "loopctl.py", "args": ["rule", "不要用 xcodebuild CLI，用 Xcodebuild MCP", "--scope", "commands", "--write"], "exit": 0, "contains": ["AGENTS.md"]}
+  ]
+}

@@ -49,6 +49,7 @@
 - 变更分类：新增
 - 判定依据：代码库不存在延期方法，且 `expiresAt` 无外部写入路径，确为新增能力
 - 搜索记录：`rg "extend|renew|expire" Sources/ Tests/` — 命中均为展示逻辑与上述只读属性，无同类实现；`find . -iname '*renew*'` 仅命中 RenewalService
+- 查询路径：`rg "SELECT|fetch|query|where" Sources/ Tests/` — 写明新增字段/模型会影响哪些查询与读取点；若有不确定项，写 `[NEEDS CONFIRMATION: 具体查询路径]` 并升级给人，禁止自行填空
 - 复用位置：不适用（新增项）
 - 影响半径：不适用（新增项）
 - 回归契约：不适用（新增不改既有行为）

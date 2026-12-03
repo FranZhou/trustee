@@ -32,6 +32,8 @@ import re
 import sys
 from pathlib import Path
 
+import paths
+
 ID_RE = re.compile(r"^([A-Z]+-\d+[a-z]?)(?:@\d+)?$")
 ANCHOR_RE = re.compile(r"([\w./\-]+)\s*([#:：])\s*(.+)")
 NUM_RE = re.compile(r"(?<![\w])(\d+(?:\.\d+)?)\s*(%|天|元|分|ms|秒|次|个)?")
@@ -116,14 +118,17 @@ def anchor_snippet(anchor: str, root: Path, source: str | None) -> tuple[str, li
         return "", ["缺原文锚点（写成 `docs/req.md#原文片段` 或 `docs/req.md:行号`）"]
     path_s, sep, loc = m.groups()
     loc = loc.strip()
-    target = Path(path_s)
-    if not target.is_absolute():
-        target = root / path_s           # 默认相对追溯矩阵所在的项目根
-        if source:
-            src = Path(source)
-            candidate = (src.parent / path_s) if src.is_file() else (root / path_s)
-            if candidate.exists():
-                target = candidate
+    if Path(path_s).name in paths.ARTIFACT_NAMES:
+        target = paths.resolve(path_s, root)
+    else:
+        target = Path(path_s)
+        if not target.is_absolute():
+            target = root / path_s           # 默认相对追溯矩阵所在的项目根
+            if source:
+                src = Path(source)
+                candidate = (src.parent / path_s) if src.is_file() else (root / path_s)
+                if candidate.exists():
+                    target = candidate
     if not target.exists():
         return "", [f"原文锚点文件不存在: {path_s}"]
     text = target.read_text(encoding="utf-8", errors="ignore")
@@ -146,7 +151,8 @@ def rs_text_for(lids: list[str], sections: dict[str, list[str]]) -> str:
     return "\n".join(r.get("摘要", "") for r in rows if base_id(r.get("ID")) in lids)
 
 
-def check_artifact(trace_path: Path, source: str | None, spec_path: str | None) -> list[str]:
+def check_artifact(trace_path: Path, source: str | None, spec_path: str | None,
+                   root: Path | None = None) -> list[str]:
     sections = parse_sections(trace_path.read_text(encoding="utf-8"))
     l0_rows = pick_rows(sections, "L0 干系人需求")
     link_rows = pick_rows(sections, "链接 L0→L1")
@@ -163,7 +169,7 @@ def check_artifact(trace_path: Path, source: str | None, spec_path: str | None) 
             problems.append(f"L0 行 ID 非法: {row.get('ID', '')!r}")
             continue
         anchor = row.get("证据锚点") or row.get("来源") or ""
-        snippet, anchor_problems = anchor_snippet(anchor, trace_path.parent, source)
+        snippet, anchor_problems = anchor_snippet(anchor, root or trace_path.parent, source)
         problems.extend(f"{rid} {p}" for p in anchor_problems)
 
         lids = [base_id(r.get("L1")) for r in link_rows
@@ -184,6 +190,19 @@ def check_artifact(trace_path: Path, source: str | None, spec_path: str | None) 
                 problems.append(f"{rid} 解释契约未裁决（evaluator 裁决须为 agreed/approved）")
             if not (contract.get("验证钩子") or "").strip():
                 problems.append(f"{rid} 解释契约缺验证钩子 — 解释无法被证明")
+
+        # 「新增」关系必须有 L0 变更记录：执行了新需求却不回写 L0 是最隐蔽的漂移。
+        for link in link_rows:
+            if base_id(link.get("L0")) != rid or "新增" not in (link.get("关系") or ""):
+                continue
+            change_log = paths.resolve("change-log.md", root or trace_path.parent)
+            explanation = (link.get("解释/补充内容") or link.get("说明") or "")
+            if not change_log.exists():
+                problems.append(f"{rid} 标了『新增』但缺 L0 变更记录 — "
+                                "先跑 loopctl.py amend，把新需求写进 .trustee/L0/change-log.md")
+            elif not any(k in explanation for k in ("回写", "来源", "变更记录")):
+                problems.append(f"{rid} 标了『新增』但链接说明未引用回写/来源 — "
+                                "新增必须回答「它从哪条人给的变更来」")
 
         rs = rs_text_for(lids, sections)
         if spec_path and Path(spec_path).exists():
@@ -256,7 +275,9 @@ def main() -> int:
     if not path.exists():
         print(f"[ERROR] 文件不存在: {path}")
         return 2
-    problems = check_artifact(path, args.source or None, args.spec or None)
+    # 追溯矩阵可能在 .trustee/L1/ 下，原文锚点相对的是项目根，不是 L1 目录。
+    root = path.parent.parent.parent if ".trustee" in path.parts else path.parent
+    problems = check_artifact(path, args.source or None, args.spec or None, root)
     if problems:
         print(f"[L0 CHECK FAILED] {path} — {len(problems)} 项:")
         for i, p in enumerate(problems, 1):

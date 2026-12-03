@@ -37,6 +37,7 @@ VAGUE_TERMS = [
 ]
 
 ACCEPTANCE_MARKERS = ["Given ", "When ", "While ", "The ", "- [RS-", "- [R-"]
+CONFIRMATION_RE = re.compile(r"\[NEEDS CONFIRMATION[^\]]*\]", re.I)
 EVIDENCE_MARKER = "证据"
 # 正式名 + 旧名兼容（旧名见 references/naming-system.md 迁移表）
 # 各维度的强制关键词：AC 正文必须出现其一
@@ -184,6 +185,13 @@ def main() -> int:
                             problems.append(
                                 f"{rid} 标了 {d} 但缺少该维度的强制 AC 内容"
                                 f"（需出现 {'/'.join(req)} 之一）")
+                    # 数据类改动最容易漏「查询/读取路径」：加了字段却没改过滤逻辑。
+                    if "D-DATA" in dims and not any(
+                            k in segment for k in ["读", "查询", "读取", "访问路径", "过滤"]):
+                        problems.append(
+                            f"{rid} 标了 D-DATA 但没写查询/读取路径 — "
+                            "新增字段必须回答「谁读它、过滤条件是否受影响」；"
+                            "不确定就写 [NEEDS CONFIRMATION: 查询路径] 并升级给人")
 
                 # 横切标签 X-NFR：质量属性必须量化
                 if "X-NFR" in segment and not QUANTIFIED.search(segment):
@@ -225,6 +233,10 @@ def main() -> int:
     if open_marks:
         problems.append(f"存在 {len(open_marks)} 个未消解的 [NEEDS CLARIFICATION] — "
                         "澄清回合未完成，G1 不放行")
+    confirm_marks = CONFIRMATION_RE.findall(prose)
+    if confirm_marks:
+        problems.append(f"存在 {len(confirm_marks)} 个未消解的 [NEEDS CONFIRMATION] — "
+                        "影响面或查询路径需要人来拍板，禁止自行填空")
 
     # 8. 维度合法性（正文出现非法维度写法）
     bad_dims = re.findall(

@@ -37,6 +37,8 @@ STATE_FILE = Path(".ai-workflow") / "state.json"
 # 脚本装在哪、项目根在哪是两件事：安装后脚本在 <技能根>/scripts/，而 cwd 是用户项目。
 # 输出里写 "python3 scripts/x.py"，用户会在自己项目里找一个不存在的文件。
 SCRIPTS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS_DIR))
+import paths  # noqa: E402
 
 STATES = ["CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "TRIAGE", "DONE", "BLOCKED"]
 FORWARD = {
@@ -76,7 +78,7 @@ def gate_hint(state: str) -> str:
     人得先手跑一遍再"报告通过"。现在 gate 自己跑裁决脚本，再叫人先跑一遍
     就是误导：跑两次、且第二次的结论仍以脚本为准。
     """
-    art = f" --artifact {ARTIFACT_HINT[state].split()[0]}" if state in DOC_STATES else ""
+    art = f" --artifact {paths.display(ARTIFACT_HINT[state].split()[0])}" if state in DOC_STATES else ""
     log = ""
     if state == "SURVEY":
         log = " --test-log baseline_tests.txt"
@@ -287,11 +289,16 @@ def run_artifact_checks(ap: Path) -> list[str]:
     required, cmds = spec
     reasons = []
     for name in required:
-        if not Path(name).exists():
-            reasons.append(f"缺少 {name} —— {ap.name} 的裁决依赖它，不能单独放行")
+        if not paths.resolve(name).exists():
+            reasons.append(f"缺少 {paths.display(name)} —— {ap.name} 的裁决依赖它，不能单独放行")
     if reasons:
         return reasons
-    return run_scripts(cmds)
+    # 校验器的参数也要走统一解析：新布局在 .trustee/<阶段>/，旧项目仍在根目录。
+    resolved_cmds = [
+        [argv[0], *[paths.display(a) if a in paths.ARTIFACT_NAMES else a for a in argv[1:]]]
+        for argv in cmds
+    ]
+    return run_scripts(resolved_cmds)
 
 
 def run_scripts(cmds: list) -> list[str]:
@@ -319,7 +326,7 @@ def registered_baseline_changes() -> list[str]:
     豁免必须写在验收契约里，不能在命令行临时给：写在文档里，review 时看得见，
     事后也答得出"是哪条规则让它变的"。
     """
-    gwt = Path("gwt.md")
+    gwt = paths.resolve("gwt.md")
     if not gwt.exists():
         return []
     text = gwt.read_text(encoding="utf-8", errors="ignore")
@@ -351,16 +358,16 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
 
     if target == "SPEC":
         # L0→L1 的裁决不能等到 VERIFY：那时分母来自 AI 自己写的矩阵。
-        if not Path("traceability.md").exists():
+        if not paths.resolve("traceability.md").exists():
             reasons.append("缺少 traceability.md — L0→L1 原子化与承接没有裁决对象；"
                            "SPEC 阶段必须产出 L0 清单、解释契约与链接表")
         else:
-            cmd = ["check_l0.py", "traceability.md"]
+            cmd = ["check_l0.py", paths.display("traceability.md")]
             src = (state.get("l0") or {}).get("path") or ""
             if src and Path(src).is_file():
                 cmd += ["--source", src]
-            if Path("spec.md").exists():
-                cmd += ["--spec", "spec.md"]
+            if paths.resolve("spec.md").exists():
+                cmd += ["--spec", paths.display("spec.md")]
             reasons.extend(run_scripts([cmd]))
 
     if target == "CHARTER":
@@ -388,8 +395,8 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
         # 事实回译必须在 SURVEY 就做：reality-audit.md 里"调用方 1 处 / 基线 128 passed"
         # 这类声称如果等到 VERIFY 才核对，中间 DESIGN/IMPLEMENT 全部建在假现状上。
         # 基线日志此刻刚由 --test-log 给出，正好是核对"声称的 case 数"的输入。
-        if Path("reality-audit.md").exists():
-            cmd = ["verify_evidence.py", "reality-audit.md", "."]
+        if paths.resolve("reality-audit.md").exists():
+            cmd = ["verify_evidence.py", paths.display("reality-audit.md"), "."]
             if test_log:
                 cmd += ["--test-log", test_log]
             reasons.extend(run_scripts([cmd]))
@@ -419,16 +426,16 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
 
     if target == "VERIFY":
         # 完成度反推与证据核验都属 VERIFY 的裁决范围，不再只写在文档里。
-        if Path("traceability.md").exists():
-            cmds = [["rollup_coverage.py", "traceability.md"]]
-            if Path("reality-audit.md").exists():
-                cmds[0].append("reality-audit.md")
+        if paths.resolve("traceability.md").exists():
+            cmds = [["rollup_coverage.py", paths.display("traceability.md")]]
+            if paths.resolve("reality-audit.md").exists():
+                cmds[0].append(paths.display("reality-audit.md"))
             reasons.extend(run_scripts(cmds))
         else:
             reasons.append("缺少 traceability.md —— 完成度无法反推")
-        if Path("reality-audit.md").exists():
+        if paths.resolve("reality-audit.md").exists():
             base = (state.get("baseline_log") or {}).get("path")
-            cmds = [["verify_evidence.py", "reality-audit.md", "."]]
+            cmds = [["verify_evidence.py", paths.display("reality-audit.md"), "."]]
             if base:
                 cmds[0] += ["--test-log", base]
             reasons.extend(run_scripts(cmds))
@@ -742,6 +749,62 @@ def cmd_answer(args) -> int:
     return 0
 
 
+def cmd_amend(args) -> int:
+    """追加需求：必须落进 L0 变更记录，并把状态拉回 SPEC 重跑门禁。
+
+    用户在对话里补一句需求却没进工件，是上下文丢失的典型形态。
+    入口forcing 写盘，不依赖 AI 记得"顺手写一下"。
+    """
+    state = load()
+    paths.ensure_layout()
+    log_path = paths.target("change-log.md")
+    if not log_path.exists():
+        log_path.write_text(
+            "# L0 变更记录（append-only）\n\n"
+            "> 追加需求只写这里，不改 `L0/raw.md`。每条变更都必须重新过 SPEC 门禁。\n\n"
+            "| 时间 | 新需求 | 来源/理由 |\n|---|---|---|\n",
+            encoding="utf-8")
+    safe_text = args.text.replace("|", "\\|").replace("\n", " ")
+    safe_reason = (args.reason or "对话中追加").replace("|", "\\|").replace("\n", " ")
+    with log_path.open("a", encoding="utf-8") as fh:
+        fh.write(f"| {now()} | {safe_text} | {safe_reason} |\n")
+    log(state, "amend", text=args.text, reason=args.reason)
+    state["state"] = "SPEC"
+    state["gates"] = {}
+    state["attempts"]["SPEC"] = 0
+    state["escalation"] = None
+    log(state, "rework", target="SPEC", reason="追加需求后重跑 L0→L1")
+    save(state)
+    print(f"[OK] 追加需求已写入 {log_path.relative_to(Path.cwd())}")
+    print("[OK] 状态回到 SPEC；请更新 L1/L2 工件并重跑门禁，不要在 DONE 上继续写代码")
+    return 0
+
+
+def cmd_rule(args) -> int:
+    """把人当场给的约束沉淀下来：状态里一份，AGENTS.md 里一份（可选）。"""
+    state = load()
+    entry = {"at": now(), "text": args.text, "scope": args.scope or "general"}
+    state.setdefault("rules", []).append(entry)
+    log(state, "rule", **entry)
+    if args.write:
+        agents = Path("AGENTS.md")
+        section = "## 追加约束（append-only）"
+        if agents.exists():
+            text = agents.read_text(encoding="utf-8")
+        else:
+            text = "# AGENTS\n"
+        line = f"- {entry['at']} [{entry['scope']}] {entry['text']}"
+        if section in text:
+            text = text.rstrip() + "\n" + line + "\n"
+        else:
+            text = text.rstrip() + f"\n\n{section}\n\n{line}\n"
+        agents.write_text(text, encoding="utf-8")
+    save(state)
+    print(f"[OK] 约束已沉淀（scope={entry['scope']}）"
+          + ("；已写入 AGENTS.md" if args.write else "；仅存 state，建议加 --write"))
+    return 0
+
+
 def cmd_rework(args) -> int:
     state = load()
     if state["state"] not in REWORK_SOURCES:
@@ -805,6 +868,17 @@ def main() -> int:
     p.add_argument("choice")
     p.add_argument("--rule", default="", help="把这次判断沉淀成规则，同类问题不再问")
     p.set_defaults(func=cmd_answer)
+
+    p = sub.add_parser("amend", help="追加需求：写入 L0 变更记录并回到 SPEC 重跑")
+    p.add_argument("text")
+    p.add_argument("--reason", default="", help="来源/理由")
+    p.set_defaults(func=cmd_amend)
+
+    p = sub.add_parser("rule", help="沉淀人给的约束（如「用 Xcodebuild MCP，不用 xcodebuild CLI」）")
+    p.add_argument("text")
+    p.add_argument("--scope", default="general", help="范围，如 commands / domain")
+    p.add_argument("--write", action="store_true", help="同时追加到 AGENTS.md")
+    p.set_defaults(func=cmd_rule)
 
     p = sub.add_parser("rework"); p.add_argument("target"); p.add_argument("--reason", required=True)
     p.set_defaults(func=cmd_rework)

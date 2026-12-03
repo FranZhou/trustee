@@ -54,7 +54,11 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `escalate "问题" --option "A\|做法（含代价）\|rework" [--recommend A]` | 登记选择题（不是开放题）；第三段 `action` = stay / rework / handoff |
 | `answer <字母\|序号> --rule "..."` | 记录人的选择并执行该选项绑定的动作，答案可沉淀为规则 |
 | `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 从 TRIAGE 定向回退，清空该层门禁 |
+| `amend "新需求" [--reason ...]` | 把对话中追加的需求写进 `.trustee/L0/change-log.md`，并强制回到 SPEC 重跑门禁 |
+| `rule "约束" [--scope commands] [--write]` | 把人当场给的约束沉淀到 state；`--write` 同时追加到 AGENTS.md，避免下次重犯 |
 | `reset` | 重来（历史保留） |
+
+工件路径按 `.trustee/<阶段>/` 组织，由 `scripts/paths.py` 统一解析；旧项目根目录文件继续可用。用户只需要看 `.trustee/README.md`。
 
 选项写法：`--option "A|改契约：代价一|rework"` ——分隔符前只认**单个字母/数字**作编号，
 最后一段可写 `stay` / `rework` / `handoff` 绑定选后行为（省略即 `stay`）；

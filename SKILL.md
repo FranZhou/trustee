@@ -81,18 +81,44 @@ agent_created: true
 
 **触发说法**：`按 trustee 跑` / `交给 trustee` / `照 trustee 来` / `走整套流程`——出现任一即进入本协议，不要当成普通聊天任务处理。若你说的意思是「把这件事整体做完」而 AI 没有提到 trustee，说明没命中，用上节第三句咒语把它叫起来。
 
+**显式启动**：优先用 `/trustee`（若客户端支持 slash command），否则用上面的触发说法。
+不加显式触发时，AI 可能把这句话当成普通编码任务——这是本 skill 最常见的「没命中」。
+
+**追加需求**：运行中用户补一句需求，必须先跑
+`loopctl.py amend "新需求" --reason "来源"`，让需求落进 `.trustee/L0/change-log.md`
+并把状态拉回 SPEC；不许只在对话里接着写。人当场给的工程约束用
+`loopctl.py rule "..." --scope commands --write` 沉淀到 AGENTS.md，避免下次重犯。
+
 四个成分：**原文路径** + **范围** + **验收口径** + **禁区**。缺哪个就问哪个，不自己编。
 
 AI 收到后固定六步：
 
 1. `kickoff.py --from <原文> --goal ... --not-do ... --accept ...`——条件表由脚本生成，**不要手抄模板**（抄错标题会被判成缺必答项，把格式问题误诊成内容问题）
-2. 缺项则 exit 1，只列出真缺的那几项与对应参数；齐备则生成 `charter.md` + `.ai-workflow/state.json` + `kickoff-report.md`
-3. 把报告第一节「我读到了什么」念给人，十秒确认
+2. 缺项则 exit 1，只列出真缺的那几项与对应参数；齐备则生成 `.trustee/L0/charter.md` + `.trustee/L0/raw.md` + `.ai-workflow/state.json` + `.trustee/README.md`
+3. 把 `.trustee/README.md` 第一节「我读到了什么」念给人，十秒确认
 4. 按 `loopctl.py next` 逐层推进，每层跑门禁
 5. 门禁 fail → 归桶 → 自修 → 重跑；同层累计 3 次才升级
 6. VERIFY 全过 → 给收敛报告卡
 
 仓库内跑用 `python3 scripts/kickoff.py`；安装后脚本在技能根，用 `python3 "$TRUSTEE/scripts/kickoff.py"`。**两者都不能写成 `scripts/...` 而假设 cwd 是仓库**——那是把人送到一个不存在的路径上。
+
+## 文档布局：每个阶段只保留关键文件
+
+```
+.trustee/
+  README.md          ← 人只看这一页：读到了什么、何时打断你
+  state.json?        ← 不在这里；机器状态仍在 .ai-workflow/state.json
+  L0/                ← raw.md（原文只读锚）、charter.md、change-log.md、intake.md
+  L1/                ← spec.md、traceability.md、requirements-checklist.md
+  SURVEY/            ← reality-audit.md、baseline_tests.txt
+  L2/                ← workorders.md
+  L3/                ← gwt.md
+  L4/                ← evidence.md、review.md、convergence.md
+```
+
+旧项目根目录里的同名文件继续可用；`scripts/paths.py` 统一解析，新布局优先、旧布局回退。
+需要搬迁时跑 `python3 scripts/migrate_layout.py`。阶段能力对标见 `references/harness-survey.md`，
+**不要把每个阶段的参考文档再复制一份到项目里**。
 
 **必答项只有四个**，恰好等于代码库里读不出来的东西：需求原文、目标、不做清单、验收口径。其余四项（范围边界 / 约束 / 已知现状 / 授权红线）都有保守默认值，因为都能由 SURVEY 勘察推出来。这就是"一句话"能成立的原因——**不是把门禁调松，而是把人该答的题压缩到代码说不出来的那四件**。
 
@@ -257,7 +283,7 @@ python3 scripts/selftest.py        # 89 条用例 / 25 个用例集，正向必�
 
 定义的是流程与产物契约，不绑定具体工具。按所用工具选择原语：
 
-- **具备 subagent + hook 的工具**：VERIFY 用独立 subagent 执行；IMPLEMENT 完成后由 hook 自动触发 build/test；PR 阶段 AI 审查只给结论、不自动合并。
+- **具备 subagent + hook 的工具**：只在 VERIFY 的 B 类回溯审查于必要时启用一个独立 subagent；CHARTER/SPEC/DESIGN 不启用 subagent。hook 可自动触发 build/test，但门禁结论仍以脚本 exit code 为准；PR 阶段 AI 审查只给结论、不自动合并。
 - **仅有规则文件的工具（Cursor/Copilot）**：用 AGENTS.md + rules 固化契约；VERIFY 退化为独立会话 + 强制自检清单，人工执行证据检查脚本。
 - **仅对话的工具**：以新开会话模拟独立验证；每阶段产出物全部落盘为文件，靠文件交接而非上下文记忆。
 
@@ -337,7 +363,9 @@ python3 scripts/selftest.py        # 89 条用例 / 25 个用例集，正向必�
 - `kickoff.py intake.md [--feature 名] [--root .] [--force] [--dry-run]`：**一句话启动**——解析条件表，判定必答项是否齐备；缺项时 exit 1 且**不生成任何文件**，只输出"要问什么 + 其余项的默认值"；齐备时生成 `charter.md` + `.ai-workflow/state.json` + `kickoff-report.md`（给人看：我读到了什么 / 将自动做什么 / 何时打断你）。必答项恰好等于代码库读不出来的四件事，其余靠 SURVEY 勘察，所以人只需答四题。
 - `kickoff.py --from <需求原文> [--goal ...] [--not-do ...] [--accept ...]`：**最短入口**——直接从原文生成条件表，人不必手抄模板。缺项时报出的是真缺项（`--goal` / `--not-do` / `--accept`），不是"标题没认出来"；`intake.md` 已存在时拒绝静默覆盖。
 - `agents_hook.py inject|remove|check [AGENTS.md] --skill-root <技能根>`：**常驻入口**——把入口写进项目契约文件，不依赖语义检索（description ≤ 500 字符装不下所有说法，命中不了会静默降级成普通编码任务）。幂等（重复注入替换不叠加）、可撤销（只删自己写的标记块）、可校验（块内记绝对路径，技能被移走后 check 明确报错而非留一段死指引）。
-- `loopctl.py init|next|status|gate|enter|rework|answer`：**loop 状态机**——状态外置到 `.ai-workflow/state.json`，门禁 pass 才允许推进，同层三次失败自动 BLOCKED，新会话跑 `next` 即可续跑。这是"持续 loop"的操作入口。
+- `loopctl.py init|next|status|gate|enter|rework|answer|amend|rule`：**loop 状态机**——状态外置到 `.ai-workflow/state.json`，门禁 pass 才允许推进，同层三次失败自动 BLOCKED，新会话跑 `next` 即可续跑。这是"持续 loop"的操作入口。
+- `paths.py` / `migrate_layout.py`：**文档布局**——统一解析 `.trustee/<阶段>/` 与旧根目录路径，支持存量项目迁移。
+- `check_l0.py <traceability.md> [--source ...] [--cases ...]`：**L0 保真闸门**——原文锚点、覆盖、解释契约、新增回写与数字/否定词漂移；`--cases` 跑声明式样例。
 - `detect_platform.py <项目根>`：**平台识别**——CHARTER 阶段确定性入口，输出平台与应加载的适配包，绝不靠 AI 猜；**只报告真实存在的适配包**，检测到但未实现时明确失败并给新增指引。
 - `toolchain-probe.py [--root .] [--platform X] [--json] [--emit-agents]`：**命令契约探针**——按平台输出 build / test / **test-log** / lint / coverage 五个槽位的可执行命令；`--emit-agents` 直接产出可粘贴进 `AGENTS.md` 的片段，状态分 AVAILABLE / DEGRADED / UNAVAILABLE，DEGRADED 必须带上附加参数。输出直接粘进 AGENTS.md，VERIFY 阶段从这里取命令，**不再回头问人**。
 - `check_spec.py spec.md`：检查 L1 规格可验证性——散文规则（模糊词/逃生条款/开放结尾/未决标记/术语替换，**装了 Vale 就交给 Vale：带行列号且自动跳过代码块**，没装则退回内置词表）、验收结构（GWT/EARS）、**每条 RS 的维度标签与该维度强制 AC**、边界覆盖、需求 ID 映射、**残留 [NEEDS CLARIFICATION] 拦截**、**`CON-xx` 约束双向一致**（被引用 ↔ 已登记 ↔ 引用的 RS 存在）。

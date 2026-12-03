@@ -53,8 +53,8 @@ python3 "$TRUSTEE/scripts/kickoff.py" --from docs/requirements/renewal.md \
   --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
 
 # 2. 缺项 → exit 1，只列出真缺的几项与对应参数；齐备 → 生成三件产物
-#    charter.md + .ai-workflow/state.json + kickoff-report.md
-# 3. 把 kickoff-report.md 的第一节念给人听（"我读到了什么"），十秒确认
+#    .trustee/L0/{charter.md,raw.md} + .ai-workflow/state.json + .trustee/README.md
+# 3. 把 .trustee/README.md 的第一节念给人听（"我读到了什么"），十秒确认
 # 4. 从状态机推进，逐层跑门禁
 python3 "$TRUSTEE/scripts/loopctl.py" next
 

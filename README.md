@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-141%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.8.0-blue)
+![selftest](https://img.shields.io/badge/gates-151%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.8.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -53,7 +53,7 @@ python3 "$TRUSTEE/scripts/kickoff.py" --from docs/requirements/renewal.md \
   --goal "付费用户在宽限期内续费后能拿回完整 30 天" \
   --not-do "不动发票流程" \
   --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
-# → charter.md + .ai-workflow/state.json + kickoff-report.md
+# → .trustee/L0/{charter.md,raw.md} + .ai-workflow/state.json + .trustee/README.md
 ```
 
 > 上面这句是示例，`pytest -q` 换成你项目的 test 命令即可。命令不必人肉写——`toolchain-probe.py` 会从代码库里测出来（见「平台适配」）。
@@ -197,7 +197,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter SURVEY
 .ai-workflow/state.json     # 流程状态（只经 loopctl 改）
 intake.md                   # 条件表（--from 自动生成）
 charter.md                  # CHARTER：目标/不做清单/授权红线/约束登记
-kickoff-report.md           # 给人看：读到了什么、何时打断你
+.trustee/README.md          # 给人看：读到了什么、何时打断你
 spec.md                     # L1
 reality-audit.md            # SURVEY
 workorders.md / gwt.md      # L2 / L3
@@ -222,7 +222,7 @@ kickoff-from            kickoff.py --from req.md                 1     PASS(拦�
 platform-java           detect_platform.py .                     0     PASS(放行)
 neg-predated            rollup_coverage.py traceability.md       1     PASS(拦截)
 ------------------------------------------------------------------
-141 checks, 0 unexpected
+151 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截；**误报与漏报都算失败，不许"调低期望让它变绿"**。会写文件的用例（`kickoff*`）在临时副本里跑，所以重复执行结果一致。

@@ -60,3 +60,9 @@
      删/迁移数据、改数据库 schema、加第三方依赖、改 CI 配置、发版、改公开 API。 -->
 
 {必须先问的操作}
+
+## 命令约束
+
+<!-- 项目若要求用特定 MCP / 工具而不是命令行，写在这里。
+     例：不要用 xcodebuild CLI，使用 Xcodebuild MCP。
+     运行中追加的约束用 loopctl.py rule "..." --scope commands --write 沉淀。 -->

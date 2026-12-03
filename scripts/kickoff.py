@@ -27,12 +27,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import re
+import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import loopctl  # noqa: E402
+import paths  # noqa: E402
 
 # 必答项：代码库读不出来，只能由人给。缺一个就停。
 REQUIRED = {
@@ -60,6 +62,7 @@ OPTIONAL_DEFAULTS = {
     "约束": "无显式约束；兼容性以现有测试基线为准",
     "已知现状": "SURVEY 全量勘察",
     "授权红线": "删/迁移数据、改数据库 schema、加第三方依赖、改 CI、发版、改公开 API",
+    "命令约束": "无特定命令限制；以 CHARTER 的实测命令契约为准",
 }
 
 # 段标题别名：不同人生成的条件表措辞不同，但语义只有这八项。
@@ -73,6 +76,7 @@ FIELD_ALIASES = {
     "约束": ("约束", "constraints"),
     "已知现状": ("已知现状", "现状", "current-state"),
     "授权红线": ("授权红线", "红线", "redlines"),
+    "命令约束": ("命令约束", "命令限制", "工具约束", "command-policy", "commands"),
 }
 
 PLACEHOLDER_RE = re.compile(r"^(\{.*\}|[.…]+|TBD|TODO|待定|待补)\s*$", re.I | re.S)
@@ -194,6 +198,13 @@ L0 一经确认即只读。后续任何一层发现需求本身要改，都必�
 
 越过上述任一红线前，必须先升级为人工作选择题；不得以"为了通过门禁"为理由绕过。
 
+## 命令与工具约束
+
+{fields.get('命令约束', '').strip() or OPTIONAL_DEFAULTS['命令约束']}
+
+> 项目若要求用特定 MCP / 工具而不是命令行（例如「不要用 xcodebuild CLI，用 Xcodebuild MCP」），
+> 必须写在这里。后续追加约束用 `loopctl.py rule "..." --write`，不允许只停留在对话里。
+
 ## 约束登记
 
 | ID | 约束 | 类别 | 验证方式 | 关联需求 |
@@ -240,6 +251,7 @@ def build_report(feature: str, fields: dict, source: str, source_text: str,
 | 约束 | {f'{con_n} 条 → CON-01…CON-{con_n:02d}' if con_n else '0 条（未登记）'} |
 | 已知现状 | {cell(fields.get('已知现状', ''), OPTIONAL_DEFAULTS['已知现状'])} |
 | 授权红线 | {cell(fields.get('授权红线', ''), OPTIONAL_DEFAULTS['授权红线'])} |
+| 命令约束 | {cell(fields.get('命令约束', ''), OPTIONAL_DEFAULTS['命令约束'])} |
 
 **上表若有一处理解错，现在纠正最便宜**：改 `intake.md`，重跑 `kickoff.py --force`。
 等到 DESIGN 阶段才发现理解错，返工代价是现在的十倍。
@@ -327,6 +339,7 @@ def render_intake(feature: str, doc_ref: str, values: dict) -> str:
         many("约束", values.get("约束", [])),
         one("已知现状", values.get("已知现状", "")),
         one("授权红线", values.get("授权红线", "")),
+        one("命令约束", values.get("命令约束", "")),
     ]
     return "\n".join(parts)
 
@@ -343,6 +356,7 @@ def main() -> int:
     ap.add_argument("--constraint", action="append", default=[], help="--from 用：约束，可重复")
     ap.add_argument("--current", default="", help="--from 用：已知现状（可留空）")
     ap.add_argument("--redline", default="", help="--from 用：授权红线（留空取默认）")
+    ap.add_argument("--command-policy", default="", help="--from 用：命令/工具约束，如「用 Xcodebuild MCP，不用 xcodebuild CLI」")
     ap.add_argument("--intake-out", default="", help="--from 生成的条件表路径，默认 <root>/intake.md")
     ap.add_argument("--feature", default="", help="功能名；默认取 intake 的 H1 或文件名")
     ap.add_argument("--root", default=".", help="项目根（生成 .ai-workflow/ 的位置）")
@@ -371,6 +385,7 @@ def main() -> int:
             "目标": args.goal, "不做清单": args.not_do, "验收口径": args.accept,
             "范围边界": args.scope, "约束": args.constraint,
             "已知现状": args.current, "授权红线": args.redline,
+            "命令约束": args.command_policy,
         })
         intake_path = Path(args.intake_out).expanduser() if args.intake_out else root / "intake.md"
         if intake_path.exists() and not args.force:
@@ -445,12 +460,16 @@ def main() -> int:
         return 1
 
     source, source_text = resolve_source(fields["需求原文"], intake_path.parent, root)
-    # L0 只读锚必须有机器指纹。只写"来源路径 + 240 字摘要"时，
-    # 原文被悄改后整条链仍自洽，事后无法回答"判断是基于哪一版现状"。
+    paths.ensure_layout(root)
+    # L0 只读锚是一份项目内副本 + 机器指纹。原文可能在项目外，或后来被改写；
+    # 没有副本就无法回答"判断是基于哪一版原文"。
+    raw_path = paths.target("raw.md", root)
+    raw_path.write_text(source_text, encoding="utf-8")
     l0_anchor = {
-        "path": source,
-        "sha256": hashlib.sha256(source_text.encode("utf-8")).hexdigest(),
-        "bytes": len(source_text.encode("utf-8")),
+        "path": str(raw_path.resolve()),
+        "origin": source,
+        "sha256": hashlib.sha256(raw_path.read_bytes()).hexdigest(),
+        "bytes": len(raw_path.read_bytes()),
     }
 
     charter = build_charter(feature, fields, source, source_text)
@@ -462,9 +481,9 @@ def main() -> int:
 
     if args.dry_run:
         print(f"[DRY-RUN] {feature}：必答项齐备，将生成 3 个文件")
-        print(f"  {root / 'charter.md'}")
+        print(f"  {paths.target('charter.md', root)}")
         print(f"  {root / '.ai-workflow' / 'state.json'}")
-        print(f"  {root / 'kickoff-report.md'}")
+        print(f"  {root / '.trustee' / 'README.md'}")
         return 0
 
     loopctl.STATE_FILE = root / ".ai-workflow" / "state.json"
@@ -472,8 +491,8 @@ def main() -> int:
         print(f"[SKIP] {loopctl.STATE_FILE} 已存在；确需重建加 --force（会丢掉已有的失败计数与历史）")
         return 1
 
-    (root / "charter.md").write_text(charter, encoding="utf-8")
-    (root / "kickoff-report.md").write_text(report, encoding="utf-8")
+    paths.target("charter.md", root).write_text(charter, encoding="utf-8")
+    (root / ".trustee" / "README.md").write_text(report, encoding="utf-8")
 
     state = {
         "version": 1,
@@ -491,8 +510,8 @@ def main() -> int:
     loopctl.save(state)
 
     print(f"[OK] {feature} → CHARTER")
-    print(f"  charter.md          {root / 'charter.md'}")
-    print(f"  kickoff-report.md   {root / 'kickoff-report.md'}")
+    print(f"  charter.md          {paths.target('charter.md', root)}")
+    print(f"  人轨入口            {root / '.trustee' / 'README.md'}")
     print(f"  state.json          {loopctl.STATE_FILE}")
     scripts_dir = Path(__file__).resolve().parent
     print(f"\n下一步：python3 {scripts_dir / 'loopctl.py'} next")

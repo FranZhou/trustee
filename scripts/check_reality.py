@@ -166,6 +166,14 @@ def main() -> int:
             search = field(body, "搜索记录")
             if is_blank(search) or len(search) < 12 or not any(h in search for h in CMD_HINTS):
                 problems.append(f"{cid} 标为新增但没有搜索记录 — 疑似静默重复实现")
+            # 新增字段/模型最典型的漏项是「写了存储与接口，忘了查询过滤」。
+            # 对这类变更强制交出查询路径勘察，缺了就停在 SURVEY，不靠人记得问。
+            if re.search(r"字段|数据模型|迁移|查询|过滤|权限范围", body):
+                query_path = field(body, "查询路径")
+                if is_blank(query_path) or len(query_path) < 12:
+                    problems.append(
+                        f"{cid} 新增涉及字段/查询但缺『查询路径』勘察 — "
+                        "必须写清哪些查询/读取点受影响，若不确定则升级给人确认")
         else:  # MODIFY
             radius = section(body, "影响半径") or body
             for layer in RADIUS_LAYERS:
