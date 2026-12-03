@@ -37,6 +37,7 @@ Node ESM）从 kickoff 走到 DONE，再用一个 PDF 笔试题与一个 iOS Cle
   三种入口；skill 包自身保持标准结构，项目产物才进 `.trustee/`。追加输入按语义分成
   需求变化 / 约束变化 / 项目规范 / 执行建议，分别进 `amend` / `constrain` / `rule` /
   `advice`，禁止关键词硬匹配；拿不准就问人。
+- **references 分组**：阶段专属文档移入 `references/stages/<阶段>/`（CHARTER / SURVEY / L1 / L2 / L4 / TRIAGE），跨阶段文档留根目录；SKILL 清单写明分组规则，避免同一份文档复制多份。
 - **发布自检**：`check_release.py` 核对版本、徽章与自测计数；本轮抓到多次手写计数错误。
 
 ### 验证证据

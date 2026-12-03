@@ -165,7 +165,7 @@ L4 实现证据   EV   代码 + 测试 + 可复核记录    ← 不能改判据�
 | **SPEC** | `spec.md` + `traceability.md` + `convergence.md` + H1 卡 | `spec` / `traceability` / `convergence` / `human-cards` | `check_spec.py` + `check_granularity.py` + `check_l0.py`（需 `--artifact spec.md`） |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `reality-audit.template.md` | `check_reality.py` + `verify_evidence.py`（**必须** `--artifact` + `--test-log <基线日志>`） |
 | **DESIGN** | `workorders.md` + `gwt.md` + `traceability.md` + H2 卡 | `workorder` / `gwt` / `traceability` / `human-cards` | 两份产物各跑 `check_units.py` + `check_granularity.py`，**缺一份 `enter` 即拒** |
-| **IMPLEMENT** | 代码 + 测试 + `diff-audit.md` | 无固定模板（按 `references/implement.md`） | 失败测试先行 + build/test 全绿 + diff 在界内 + `replay_gate.py --require-green` |
+| **IMPLEMENT** | 代码 + 测试 + `diff-audit.md` | 无固定模板（按 `references/stages/L4/implement.md`） | 失败测试先行 + build/test 全绿 + diff 在界内 + `replay_gate.py --require-green` |
 | **VERIFY** | `evidence.md` + `review.md` + `convergence.md` + H3 卡 | `evidence` / `review` / `convergence` / `human-cards` | `check_evidence.py` + `check_convergence.py` + `rollup_coverage.py` + `verify_evidence.py` + `replay_gate.py --require-green` |
 | 横切 | `intake.md`（条件表） | `intake.template.md` | `kickoff.py`（缺必答项即拒绝） |
 | 需求质量 | 30 条自检问句 | `requirements-checklist.template.md` | `check_granularity.py` |
