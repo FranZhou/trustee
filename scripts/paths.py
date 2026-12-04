@@ -90,7 +90,7 @@ LAYER_OF = {
 
 # ── 阶段 → 门禁（单一来源，供 next/status/README 索引复用） ─────────
 GATE_OF = {
-    "CHARTER": ["detect_platform.py", "toolchain-probe.py"],
+    "CHARTER": ["toolchain-probe.py"],
     "SPEC": ["check_spec.py", "check_granularity.py", "check_l0.py"],
     "SURVEY": ["check_reality.py", "verify_evidence.py"],
     "DESIGN": ["check_units.py", "check_granularity.py"],

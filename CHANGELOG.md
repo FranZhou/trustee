@@ -2,6 +2,47 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.10.0] — 2026-12-04
+
+### 动机
+
+平台适配层是**把别人的机器经验塞给用户**。它由三部分组成：7 个适配包（32KB）、
+`detect_platform.py` 的识别表、`toolchain-probe.py` 里 7 个平台探测组。三层代价：
+
+① 用户没提平台时会被套上一组默认命令，而那些命令来自别人的机器——错了不报错，
+只会在 VERIFY 阶段变成"怎么跑都不对"；
+② 加一个平台要改四处（新包 + 两处注册 + 解析器 + 用例），成本转移给下一个人，
+于是长期只有最初那个平台是实测过的（`ios.md` 自己就标着"唯一本机实测"）；
+③ **识别对了 ≠ 命令能跑**。平台只是大类，参数、scheme、设备名、环境变量仍然要人给。
+多一层"已识别平台"的假安全感，反而让人以为不必再问。
+
+而 skill 的核心目标是「无人值守跑完一件事」——它需要的是**确定能跑的命令**，
+不是一份猜中的平台名。命令的正确来源只有项目自己：用户说的，或 AI 现场试出来的。
+
+### 改动
+
+- 删除 `references/adapters/`（7 个包）、`references/platform-adapter.md`、`scripts/detect_platform.py`。
+- `toolchain-probe.py` 重写（566 → 330 行，去掉了全部 7 个平台探测组）：
+  只读 `AGENTS.md` 的五槽位并**逐条真跑**。没有契约时退出码 2，`--emit-agents`
+  打出带三个必答问题的空模板——这是"去问用户"的载体，不再是"抄命令"的载体。
+- `runtests.py`：`test-log` 槽位缺失时退回 `test` 槽位取命令。多数框架的默认输出
+  本来就含逐条用例行，逼用户额外维护一个导出槽位是把方便成本转嫁给他。
+- `paths.GATE_OF["CHARTER"]` 只剩 `toolchain-probe.py`。
+- `check_release.py` 删掉"适配包八项小节"校验（对象已不存在）。
+- 文档：`command-contract.md` 重写（原标题"命令由探测得出，不由人告知"已反转）、
+  `CHARTER/contract.md`、`AGENTS.template.md`、`SKILL.md`、`ARTIFACT-MAP.md`（由 `paths.py` 重新生成）、
+  `e2e-validation-findings.md` 的 F1 标注为随平台层一并消失。
+- 用例：删 `platform-java` / `platform-java-android`；`toolchain-python-fallback` → `contract-missing`、
+  `neg-toolchain-blocked` → `contract-broken`，新增 `contract-ok`（含 `test-log` 退回 `test` 的验证）。
+
+### 验证证据
+
+- `selftest.py` → **191 checks, 0 unexpected**；`check_release.py` → exit 0。
+- 反向验证：`contract-broken` 在契约写了但 `./gradlew test` 跑不通时 exit 1 并打印 `[BLOCKED]`；
+  `contract-missing` 无 `AGENTS.md` 时 exit 2 并列出三个必答问题，而非猜一个平台。
+- `check_release.py` 在删文件后立刻报出 5 处文档死链（`scripts/detect_platform.py` ×3、
+  `references/platform-adapter.md` ×2），逐条修完才归零——路径门禁这次是真起了作用。
+
 ## [1.9.1] — 2026-12-04
 
 ### 动机

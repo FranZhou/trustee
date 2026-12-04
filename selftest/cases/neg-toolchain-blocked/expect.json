@@ -1,8 +1,0 @@
-{
-  "why": "打了 [BLOCKED] 却 exit 0，等于告诉调用方『一切正常』。CHARTER 门禁读的正是退出码，探针自我打脸就会让整条自动验收链在最开头就失效。这条锁住『诊断结果必须反映在退出码上』。",
-  "isolate": true,
-  "checks": [
-    {"script": "detect_platform.py", "args": ["."], "exit": 0, "contains": ["platform=java"]},
-    {"script": "toolchain-probe.py", "args": ["--root", "."], "exit": 1, "contains": ["[BLOCKED]", "test 槽位不可用"]}
-  ]
-}

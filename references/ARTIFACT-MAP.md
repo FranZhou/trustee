@@ -21,7 +21,7 @@
 
 | 阶段 | 工件 | 层 | 门禁 |
 |---|---|---|---|
-| CHARTER | `change-log.md` | L0 | `detect_platform.py` + `toolchain-probe.py` |
+| CHARTER | `change-log.md` | L0 | `toolchain-probe.py` |
 |  | `charter.md` | 横切 |  |
 |  | `constraints.md` | 横切 |  |
 |  | `intake.md` | L0 |  |
@@ -32,12 +32,12 @@
 |  | `spec.md` | L1 |  |
 |  | `traceability.md` | L1→L4 |  |
 | SURVEY | `baseline_tests.txt` | AS-IS | `check_reality.py` + `verify_evidence.py` |
-|  | `current_tests.txt` | AS-IS |  |
 |  | `reality-audit.md` | AS-IS |  |
 | DESIGN | `gwt.md` | L3 | `check_units.py` + `check_granularity.py` |
 |  | `workorders.md` | L2 |  |
 | IMPLEMENT | `diff-audit.md` | L4 | `replay_gate.py` |
 | VERIFY | `convergence.md` | L4 | `check_evidence.py` + `rollup_coverage.py` + `check_convergence.py` + `replay_gate.py` |
+|  | `current_tests.txt` | AS-IS |  |
 |  | `evidence.md` | L4 |  |
 |  | `review.md` | L4 |  |
 | TRIAGE | （不产工件，只回流） | — | — |

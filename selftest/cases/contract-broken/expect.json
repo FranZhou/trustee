@@ -1,0 +1,7 @@
+{
+  "why": "契约写了但命令跑不通，必须拒绝（exit 1）而不是放行：CHARTER 唯一的判据就是『现在能不能自动验收』。打了 [BLOCKED] 却 exit 0，等于告诉调用方一切正常",
+  "isolate": true,
+  "checks": [
+    {"script": "toolchain-probe.py", "args": ["--root", "."], "exit": 1, "contains": ["[BLOCKED]", "test 槽位跑不通"]}
+  ]
+}

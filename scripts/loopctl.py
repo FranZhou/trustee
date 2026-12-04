@@ -516,16 +516,17 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
                               capture_output=True, text=True)
         body = (proc.stdout + proc.stderr).strip()
         if proc.returncode == 2:
-            # 空项目（无任何工程文件/源文件）。立项阶段放行，但把话说到位：
-            # 后面 SURVEY 硬性要求 --test-log，那时必须已经有能跑的测试。
-            print("[WARN] 当前目录没有可识别的工程，按绿地项目处理：")
-            for ln in body.splitlines()[:3]:
+            # 还没有命令契约。立项阶段放行，但把三个问题摆出来——门禁不猜默认命令，
+            # 也不拦着绿地项目立项；它只是不允许"没问过用户"被当成"已经问过了"。
+            print("[WARN] 还没有命令契约，按绿地项目处理：")
+            for ln in body.splitlines():
                 print("       " + ln)
-            print("       请在 SURVEY 之前建立可自动执行的 test，否则 SURVEY 门禁会拒绝登记基线。")
+            print("       用户不回答时，自己读构建文件试出命令并标注『agent 探测，未确认』。")
+            print("       SURVEY 硬性要求 --test-log，那时必须已经有能跑的 test。")
         elif proc.returncode != 0:
-            reasons.append("工具链探针未通过（test 槽位不可自动化）：\n" +
+            reasons.append("命令契约实测未通过（test 跑不通）：\n" +
                            "\n".join("        " + ln for ln in body.splitlines()[-14:]) +
-                           "\n        先补齐测试工具链（装 pytest / 建 venv / 确认测试脚本），"
+                           "\n        把 test 命令改到能跑，或让用户给出他机器上那条命令，"
                            "再重跑 CHARTER。没有可自动执行的 test，VERIFY 只能退回问人。")
 
     if target == "SURVEY":

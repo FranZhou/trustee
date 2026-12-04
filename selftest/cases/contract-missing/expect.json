@@ -1,0 +1,8 @@
+{
+  "why": "没有契约时不能再猜平台、套默认命令：必须把三个必答问题摆出来让人回答，退出码 2 表示『绿地放行但要先去问』。旧版在这条路上会给出一个平台适配包路径，用户以为有命令可用，实际跑不通",
+  "isolate": true,
+  "checks": [
+    {"script": "toolchain-probe.py", "args": ["--root", "."], "exit": 2, "contains": ["没有命令契约", "三个必答问题"]},
+    {"script": "toolchain-probe.py", "args": ["--root", ".", "--emit-agents"], "exit": 2, "contains": ["未配置", "去问用户"]}
+  ]
+}

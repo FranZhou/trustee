@@ -1,0 +1,35 @@
+{
+  "why": "命令从 AGENTS.md 来，探针只负责实测。这里同时锁住两件事：test 槽位能跑出可解析用例才算 AVAILABLE；test-log 没单独配置时必须退到 test，而不是逼用户再维护一个导出槽位",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "toolchain-probe.py",
+      "args": [
+        "--root",
+        "."
+      ],
+      "exit": 0,
+      "contains": [
+        "已实测",
+        "契约已实测"
+      ]
+    },
+    {
+      "script": "runtests.py",
+      "args": [
+        "--root",
+        ".",
+        "--slot",
+        "test-log",
+        "--out",
+        "t.txt"
+      ],
+      "exit": 0,
+      "contains": [
+        "通过",
+        "unittest",
+        "2 个用例"
+      ]
+    }
+  ]
+}

@@ -113,6 +113,10 @@ def main() -> int:
 
     root = Path(args.root).expanduser().resolve()
     command = args.cmd.strip() or contract_path_command(root, args.slot)
+    # test-log 没单独配置时退到 test：多数框架的默认输出本来就含逐条用例行，
+    # 逼用户额外维护一个「导出日志」的槽位，是把 skill 的方便成本转嫁给他。
+    if not command and args.slot == "test-log":
+        command = contract_path_command(root, "test")
     if not command:
         print(f"[ERROR] AGENTS.md 里没有可用的 `{args.slot}` 命令 — 不猜命令")
         print("        CHARTER 阶段先生成契约：")
