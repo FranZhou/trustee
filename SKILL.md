@@ -130,12 +130,15 @@ AI 收到后固定六步：
   state.json         ← 机器状态：loop 的唯一状态源，只有 loopctl.py 能改
   CHARTER/           ← raw.md（原文只读锚）、charter.md、change-log.md、constraints.md、intake.md
   SPEC/              ← spec.md、traceability.md、requirements-checklist.md、human-cards.md
-  SURVEY/            ← reality-audit.md、baseline_tests.txt
+  SURVEY/            ← reality-audit.md、baseline_tests.txt（+ 同名 .meta.json 来源戳）
   DESIGN/            ← workorders.md（L2 实施设计）、gwt.md（L3 验收契约）
   IMPLEMENT/         ← diff-audit.md（自主 diff 审计）
-  VERIFY/            ← evidence.md、review.md、convergence.md
-  TRIAGE/            ← 不产工件，只做返工归桶
+  VERIFY/            ← evidence.md、review.md、convergence.md、current_tests.txt
 ```
+
+TRIAGE 不产工件，因此**不建目录**——空目录在 git 里不成立，还会让人以为「这一层有东西没写」。
+它是归因状态，出口只有 `rework`。基线日志归 SURVEY、当前日志归 VERIFY：两份日志是不同阶段的产物，
+1.9.0 曾把当前日志也记在 SURVEY，于是同一个目录里躺着两份互斥的日志。
 
 **目录名为什么是阶段名而不是层号**：层与阶段是多对多——DESIGN 一个阶段产 L2+L3
 两层工件，CHARTER 是横切契约，SURVEY 是与 L0 并列的第二只读锚，TRIAGE 不产工件；
@@ -147,6 +150,8 @@ AI 收到后固定六步：
 
 **只有一个写入位置**：路径一律由 `scripts/paths.py` 给出，脚本不许自己拼路径；
 读取按 v3 阶段目录 → v2 层号目录 → v1 项目根 回退，所以升级布局不会让存量项目失联。
+**裸文件名同样走解析**：`gate --test-log baseline_tests.txt` 在 v3 项目里会落到 `.trustee/SURVEY/`，
+在旧项目里仍读项目根——不要求你记住这份文件属于哪一代。
 
 **`.gitignore` 由你改，不由本 skill 改。** 一次运行的产物都在 `.trustee/`，但它该不该进
 版本库是项目的决定：有人把 `spec.md` / `traceability.md` 当团队资产提交，有人只想留本地。
@@ -275,7 +280,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 一个永远返回 0 的门禁比没有门禁更危险——它让人更放心，实际什么都没查。所以门禁本身也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 187 条检查 / 47 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 194 条检查 / 48 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -362,6 +367,22 @@ python3 scripts/selftest.py        # 187 条检查 / 47 个用例集，正向必
 
 下面两张表就是索引：**第二列回答「什么时候加载」**。某工件属于哪个阶段、哪一层、归哪个门禁裁决，查 `ARTIFACT-MAP.md`，不靠目录名猜。
 
+**按阶段看更省事——每个阶段真正必读的只有 1–2 篇，其余都是按需**：
+
+| 阶段 | 开工必读 | 按需（触发条件写在括号里） | 该阶段门禁 |
+|---|---|---|---|
+| CHARTER | `one-shot.md`（第一次用）→ `stages/CHARTER/contract.md` | 适配包 `adapters/<平台>.md`（探针判了平台）、`command-contract.md`（要写 AGENTS.md） | `toolchain-probe` |
+| SPEC | `stages/SPEC/spec.md` + `change-dimensions.md` | `layer-model.md`（争 L2/L3 边界）、`granularity-ladder.md`（写不下去） | `check_spec` `check_l0` `check_granularity` |
+| SURVEY | `stages/SURVEY/codebase-reality.md` | `layered-traceability.md`（质疑完成度）、`harness-discipline.md`（结论站不住） | `check_reality` `verify_evidence` |
+| DESIGN | `stages/DESIGN/design.md` | `granularity-ladder.md`、`document-architecture.md`（人轨卡片） | `check_units` `check_granularity` |
+| IMPLEMENT | `stages/IMPLEMENT/implement.md` | `execution-flows.md`（不知道现在该做什么） | `replay_gate` |
+| VERIFY | `stages/VERIFY/verify.md` | `understanding-fidelity.md`（review 准不准）、`metrics.md` | `check_evidence` `check_convergence` `rollup_coverage` |
+| TRIAGE | `state-machine.md` | `loop-controller.md`（断线/换会话） | 不设门禁，出口是 `rework` |
+
+**35 篇文档里没有"通读"这件事**：7 篇阶段文档各管一段流程，21 篇根文档是被问题触发的（"L2 和 L3
+到底谁写什么"→ `layer-model.md`），7 篇适配包由 `detect_platform.py` 选定。按这张表加载，
+一次会话实际读到的通常不超过 3 篇。
+
 ### 跨阶段文档（`references/` 根目录，任何阶段都可能加载）
 
 | 文档 | 什么时候加载 | 管什么 |
@@ -414,6 +435,8 @@ python3 scripts/selftest.py        # 187 条检查 / 47 个用例集，正向必
 - `spec.template.md`（L1，**用户故事 + EARS AC + 维度标签 + Open Questions**）、`workorder.template.md` + `gwt.template.md`（L2/L3，GWT 带维度标签）、`evidence.template.md` + `review.template.md`（L4）
 
 **scripts/**（确定性检查，交给脚本而非 LLM）
+
+**21 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 13 个是被 `gate` 自动调用的裁决器——写产物的时候不需要记得它们，门禁失败时它自己会报出是哪一条没过。
 
 > 命令里的 `scripts/` 指**技能根**下的脚本目录，不是项目目录。仓库内跑 `python3 scripts/x.py`；安装后展开为 `python3 "$TRUSTEE/scripts/x.py"`（`TRUSTEE=$(install.sh --where)`，即技能根）。两者的 cwd 不同，混用会得到 `No such file or directory`。
 - `kickoff.py intake.md [--feature 名] [--root .] [--force] [--dry-run]`：**一句话启动**——解析条件表，判定必答项是否齐备；缺项时 exit 1 且**不生成任何文件**，只输出"要问什么 + 其余项的默认值"；齐备时生成 `charter.md` + `.trustee/state.json` + `kickoff-report.md`（给人看：我读到了什么 / 将自动做什么 / 何时打断你）。必答项恰好等于代码库读不出来的四件事，其余靠 SURVEY 勘察，所以人只需答四题。

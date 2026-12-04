@@ -44,12 +44,20 @@
   （与"scripts 指技能根"的约定自相矛盾）；适配包改为"八项编号小节 + ios 另有两节"，
   并由 `check_release` 校验缺项。
 
+- **产物接口三处错位**（1.9.0 布局改完之后留下的）：① `current_tests.txt` 仍登记在 `SURVEY`，
+  于是同一个阶段目录里躺着基线（过去）与当前（改后）两份互斥的日志；② `gate --run-tests`
+  默认把日志写到项目根，与"产物只落 `.trustee/`"直接矛盾；③ `gate --test-log <裸文件名>`
+  只在 cwd 找，布局正确的 v3 项目会被判成"基线不存在"，`check_reality` 同样——人会因此
+  再补一份重复日志，把问题掩盖掉。三处统一改走 `paths.py` 解析，`ensure_layout()` 不再建
+  TRIAGE 空目录，并补 `layout-v3-log` 用例钉住。
+
 ### 验证证据
 
-- `selftest.py` → **187 checks, 0 unexpected**（1.9.0 为 155）；`check_release.py` → exit 0。
+- `selftest.py` → **194 checks, 0 unexpected**（1.9.0 为 155）；`check_release.py` → exit 0。
 - 反向验证（先红后绿，不是调期望）：`migrate-v2` 在修 L4 前失败（"L4 残留"），修后通过；
   `neg-state-tamper` 手改 state.json 后 `enter` exit 1 并指名"被改过"；`neg-fabricated-log`
-  无 sidecar 的日志 exit 1，`--trust-log` 无 `--note` 也被拒。
+  无 sidecar 的日志 exit 1，`--trust-log` 无 `--note` 也被拒；`layout-v3-log` 在修路径解析前
+  `check_reality` 报"基线日志不存在"，修后通过。
 - 端到端实测：`runtests.py` 在真实 unittest 工程上 exit 0、解析 2 个用例、写出 sidecar；
   篡改日志后 `log_sha` 不符被拒；无 `AGENTS.md` 契约时 exit 2 并给补齐指引（不猜命令）。
 - 新增用例均为负向或迁移类，未为通过而放宽任何既有门禁。

@@ -49,7 +49,9 @@ STAGE_OF = {
     # SURVEY：AS-IS 事实锚（不属于 L0–L4，故层号体系下它本无家可归）
     "reality-audit.md": "SURVEY",
     "baseline_tests.txt": "SURVEY",
-    "current_tests.txt": "SURVEY",
+    # 当前日志是"改动之后"的产物，属 VERIFY；1.9.0 曾把它也记在 SURVEY，
+    # 于是同一个阶段目录里同时躺着基线与当前两份互斥的日志。
+    "current_tests.txt": "VERIFY",
     # DESIGN：一个阶段产两层工件——L2 实施设计 + L3 验收契约
     "workorders.md": "DESIGN",
     "gwt.md": "DESIGN",
@@ -186,9 +188,16 @@ def layout_report(root: Path | None = None) -> dict:
 
 
 def ensure_layout(root: Path | None = None) -> None:
+    """建出会装东西的阶段目录。TRIAGE 不产工件，不建空壳。
+
+    空目录在 git 里根本不成立，却会让人以为"这一层有东西没写"；
+    它还会让 `layout_report()` 把空项目误判成某个代际。
+    """
     root = root or Path.cwd()
+    stages = {s for s in STAGE_OF.values()}
     for stage in STAGES:
-        (root / TRUSTEE_DIR / stage).mkdir(parents=True, exist_ok=True)
+        if stage in stages:
+            (root / TRUSTEE_DIR / stage).mkdir(parents=True, exist_ok=True)
 
 
 def index_table() -> str:

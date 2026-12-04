@@ -594,6 +594,12 @@ def cmd_gate(args) -> int:
         print("[ERROR] 门禁结果只能是 pass 或 fail")
         return 1
 
+    # 裸文件名也走统一解析：新布局在 .trustee/<阶段>/，旧项目仍在项目根。
+    # 1.9.1 之前这里直接用 Path(args.test_log)，于是"按文档写 baseline_tests.txt"
+    # 在 v3 布局下指向一个不存在的路径——门禁报"日志不存在"，而文件明明在 .trustee/ 里。
+    if args.test_log:
+        args.test_log = str(paths.resolve(args.test_log))
+
     artifact, art_sha = "", ""
     if args.artifact:
         ap = Path(args.artifact)
@@ -617,7 +623,10 @@ def cmd_gate(args) -> int:
             print(f"[ERROR] --run-tests 只用于 {'/'.join(PROVENANCE_STATES)} —"
                   " 这些阶段才拿测试日志做裁决")
             return 1
-        out = args.test_log or ("baseline_tests.txt" if target == "SURVEY" else "current_tests.txt")
+        name = "baseline_tests.txt" if target == "SURVEY" else "current_tests.txt"
+        # 落在该阶段目录里（产物单根）：1.9.1 之前 --run-tests 会把日志写到项目根，
+        # 而 1.9.0 刚把"项目根零散落"定成原则。
+        out = args.test_log or paths.display(name)
         runner = SCRIPTS_DIR / "runtests.py"
         if not runner.exists():
             print(f"[ERROR] 执行器不存在: {runner} — 没有它就只能靠 --test-log 自证")

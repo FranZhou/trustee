@@ -1,0 +1,13 @@
+{
+  "why": "产物单根之后，裸文件名（baseline_tests.txt）必须按布局代际解析：文件在 .trustee/SURVEY/ 里时，check_reality 与 gate 都要找得到。1.9.0 只在文档旁边找，会把布局正确的项目判成缺基线",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/layout-v3-log/mutate.sh", "runner": "sh", "args": [], "exit": 0, "contains": []},
+    {"script": "loopctl.py", "args": ["init", "v3log"], "exit": 0, "contains": ["初始化"]},
+    {"script": "loopctl.py", "args": ["gate", "CHARTER", "pass"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SPEC"], "exit": 0, "contains": ["进入 SPEC"]},
+    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SURVEY"], "exit": 0, "contains": ["进入 SURVEY"]},
+    {"script": "loopctl.py", "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md", "--test-log", "baseline_tests.txt"], "exit": 0, "contains": ["日志来源已验证", "门禁通过"]}
+  ]
+}
