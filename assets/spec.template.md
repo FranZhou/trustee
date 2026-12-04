@@ -123,4 +123,4 @@
 - [ ] 枝干清单已填：来源有锚点、`one-way` 的枝干是升级而不是自己猜、assumed 写了反向代价
 - [ ] 各维度强制 AC 齐全（DATA→迁移/存量；VISUAL/INTERACTION→走查类证据；DOMAIN→失败样例；X-NFR→数字+单位；X-INTERFACE→兼容 AC + REG）
 - [ ] 澄清回合已跑，无残留 [NEEDS CLARIFICATION]
-- [ ] G1 放行：`loopctl.py gate SPEC pass --artifact spec.md`（H1 意图确认卡无人异议；有异议即阻断）
+- [ ] G1 放行：`loopctl.py gate SPEC pass --artifact spec.md`（`check_l0.py` 覆盖缺口 = 0，枝干清单来源齐全）

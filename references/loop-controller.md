@@ -53,6 +53,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `init <feature>` | 建状态文件，初始 CHARTER |
 | `status [--json]` | 当前状态、尝试次数、门禁结果、待答问题、已沉淀规则 |
 | `next` | **恢复入口**：输出下一步该跑什么，或卡在哪 |
+| `view` | 打印人轨那一页（`.trustee/README.md`，现算），并顺手重写它；不用记路径 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
 | `gate <STATE> pass\|fail [--artifact] [--test-log] [--run-tests] [--trust-log] [--note]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-tests` 先真跑测试并给日志盖来源戳；`--trust-log --note` 是显式降级。fail 累计尝试，连败超限进 BLOCKED |
 | `escalate "问题" --one-way --option "A\|做法（含代价）\|rework" [--recommend A]` | 不可逆取舍：进 `BLOCKED` 停下等人。第三段 `action` = stay / rework / handoff |

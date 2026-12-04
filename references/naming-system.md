@@ -158,11 +158,11 @@
 | 阶段 | 正式名 | 别名（兼容） | 产出 |
 |---|---|---|---|
 | CHARTER | 项目章程 | CONTRACT | `AGENTS.md` + 命令契约（五槽位） |
-| SPEC | 需求规格 | — | `spec.md` + H1 |
+| SPEC | 需求规格 | — | `spec.md` + `traceability.md` |
 | SURVEY | 现状勘察 | — | `reality-audit.md` |
-| DESIGN | 实施设计 | — | `workorders.md` + `gwt.md` + H2 |
+| DESIGN | 实施设计 | — | `workorders.md` + `gwt.md` |
 | IMPLEMENT | 实现 | — | 代码 + 测试（改动边界记入 `evidence.md`） |
-| VERIFY | 验证 | — | `evidence.md` + `review.md` + H3 |
+| VERIFY | 验证 | — | `evidence.md` + `review.md` + `convergence.md` + `backcheck.md` |
 | 返工（`rework`） | 归因分流 | — | 返工归桶 + 回写；不占状态、不建目录 |
 | DONE | 收敛 | — | 三重闭合报告 |
 

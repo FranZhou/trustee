@@ -1110,6 +1110,22 @@ def cmd_gate(args) -> int:
     return 0
 
 
+def cmd_view(args) -> int:
+    """打印人轨那一页（`.trustee/README.md`），顺手把它重写一遍。
+
+    存在的理由：这一页是现算的，但"现算"不等于"人能看见"——不指定文件，它只是
+    躺在 `.trustee/` 里的一份 markdown。这条命令给人一个不用记路径的入口。
+    链坏了就只渲染、不落盘：把被篡改的状态顺手重签，等于把证据修好了。
+    """
+    state = load(verify=False)
+    chain_problems, _ = verify_chain(state)
+    if not chain_problems:
+        sweep(state)
+        save(state)                     # save 内部写视图
+    print(render_view(state))
+    return 0
+
+
 def cmd_next(args) -> int:
     state = load_loop()
     current = state["state"]
@@ -1169,6 +1185,16 @@ def cmd_next(args) -> int:
     reads = [n for n in STAGE_READS.get(current, []) if paths.resolve(n).exists()]
     if reads:
         print(f"       先读: {' · '.join(reads)}（落笔前先读完）")
+    # 先读清单里缺的那几份必须说出来。只列存在的文件有个副作用：charter.md 没生成时
+    # 这一行直接消失，AI 看到的是「本阶段不用先读什么」——于是它在没有契约摘要的
+    # 情况下开始写规格，而且全程没有任何东西提醒过它。缺不一定是错（绿地项目没有
+    # raw.md 是正常的），所以这里是提示不是拦截。
+    # 缺不一定是错，所以是提示不是拦截。CHARTER 阶段例外：那时锚还在建，
+    # 绿地项目本来就没有 intake.md，提示它只会教人忽略提示。
+    absent = ([] if current == "CHARTER"
+              else [n for n in STAGE_READS.get(current, []) if not paths.resolve(n).exists()])
+    if absent:
+        print(f"       缺: {' · '.join(absent)}（不存在；若是漏写，先补再落笔）")
     # 一条命令给全本阶段产物——gate_hint 从 GATE_REQUIRED_ARTIFACTS 生成。
     # 这里不再补「另一份也要记一次」：1.10.0 起 --artifact 可重复，那一行会让 AI
     # 多跑一次 gate，恰好抵消上一版修掉的东西。
@@ -1608,6 +1634,8 @@ def main() -> int:
     p.set_defaults(func=cmd_status)
 
     sub.add_parser("next").set_defaults(func=cmd_next)
+    # 人轨那一页：不用记路径，直接打印。
+    sub.add_parser("view").set_defaults(func=cmd_view)
 
     p = sub.add_parser("enter"); p.add_argument("state"); p.set_defaults(func=cmd_enter)
 

@@ -7,7 +7,7 @@ user-invocable: true
 argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 trustee 跑”]"
 ---
 
-# trustee · 托付
+# trustee
 
 受托人只有两个义务：**把事办成**、**向你交账**。这套方法只做这两件事。
 
@@ -168,7 +168,7 @@ IMPLEMENT 产代码
 | IMPLEMENT | L4 代码 | 代码 + 测试（改动边界落进 evidence.md 的「改动边界」一节） | 失败测试先行、build/test 全绿、改动范围内 | 连败超限 |
 | VERIFY | L4 证据 | evidence.md + review.md（② 独立审查）+ convergence + **backcheck.md（拿原文回看交付物 + assumed 枝干收敛）** | `check_evidence.py` + `check_review.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、review 有未处置的 P0/P1、连续空转、越红线、回看发现缺口未回写 |
 
-> **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` 都指 `loopctl.py gate SPEC pass --artifact spec.md`——**gate 自己跑 check_spec**，并绑定产物版本指纹。**人不签字**，只在 H1/H2/H3 上提异议。
+> **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` 都指 `loopctl.py gate SPEC pass --artifact spec.md`——**gate 自己跑 check_spec**，并绑定产物版本指纹。**人不签字**，只在视图上否决默认值或回答升级问题。
 
 L1 是"需求的初解释 + 设计约束"，**不写方案**；L2 回答怎么拆、怎么做（模块/接口/状态机/依赖）；L3 回答怎么证明做对了（可观测行为 + 失败样例）。**GWT 不承担拆解与设计**——它表达不了模块划分、接口签名、工作依赖，硬塞进去只会两头不讨好；跳过 L2/L3 直接实现必然遗漏。
 
