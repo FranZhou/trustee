@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 1.10.2
+version: 1.10.3
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .trustee/state.json，门禁 pass 才推进，同层连败到上限强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/业务取舍/连败超限/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 user-invocable: true
@@ -71,7 +71,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 AI 收到后固定六步：
 
 1. `kickoff.py --from <原文> --goal ... --not-do ... --accept ...`——条件表由脚本生成，**不要手抄模板**（抄错标题会被判成缺必答项，把格式问题误诊成内容问题）
-2. 缺项则 exit 1，只列出真缺的那几项与对应参数；齐备则生成 `.trustee/CHARTER/charter.md` + `raw.md` + `.trustee/state.json` + `.trustee/README.md`
+2. 缺项则 exit 1，只列出真缺的那几项与对应参数；齐备则生成 `.trustee/CHARTER/charter.md` + `raw.md` + `.trustee/state.json`，并由 state 渲染出 `.trustee/README.md`
 3. 把 `.trustee/README.md` 第一节「我读到了什么」念给人，十秒确认
 4. 按 `loopctl.py next` 逐层推进，每层记一次门禁（**门禁自己跑裁决脚本**，不需要先手跑一遍再报告通过）
 5. 门禁 fail → 归桶 → 自修 → 重跑；同层连败到上限才升级
@@ -92,13 +92,15 @@ AI 收到后固定六步：
 | 项目规范 | 以后在这个项目里怎么做事？（命令、工具、目录、风格） | `loopctl.py rule "..." --scope commands --write` → AGENTS.md | 不回退 |
 | 执行建议 | 这次 loop 怎么做得更好？不改交付物与约束 | `loopctl.py advice "..." --scope ...` → `.trustee/feedback.md` | 不回退 |
 
-**禁止靠关键词命中**：同一句话可能同时含两类意图，拆开分别处理；拿不准时用一个选择题问人，不要擅自归类。误把需求变化当执行建议最危险（会静默漏需求）。
+**禁止靠关键词命中**：同一句话可能同时含两类意图，拆开分别处理；拿不准时用一个选择题问人，不要擅自归类。
+
+**红线**：任何一句话只要改变了交付物范围，就必须先 `amend`。没跑就继续写代码，等于这个需求在系统里从未存在——`change-log.md` 里没有它、SPEC 没重跑、VERIFY 也不会为它准备证据，而所有门禁照样全绿。代价不对称：多跑一次 `amend` 是多一轮 SPEC，漏一次是无提示的返工。
 
 ## 产物布局：一次运行只有一个家
 
 ```
 .trustee/                    ← 全部输出只落在这里，项目根不散落任何工件
-  README.md          ← 人只看这一页：读到了什么、何时打断你
+  README.md          ← 人只看这一页：现在在哪、读到了什么、何时打断你（由 state 渲染，每次状态变更自动重写）
   state.json         ← 机器状态：loop 的唯一状态源，只有 loopctl.py 能改
   CHARTER/           ← raw.md（原文只读锚）、charter.md、change-log.md、constraints.md、intake.md
   SPEC/              ← spec.md、traceability.md、requirements-checklist.md、human-cards.md
@@ -222,7 +224,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 228 条检查 / 51 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 234 条检查 / 53 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -280,9 +282,11 @@ python3 scripts/selftest.py        # 228 条检查 / 51 个用例集，正向必
 | 维度 | 信号 | 验收形态 | 主证据 |
 |---|---|---|---|
 | D-VISUAL 视觉呈现 | 设计稿/标注/样式变更 | 对照标注逐项核对（量化到色值/间距/字号） | manual/review + snapshot |
-| D-DATA 数据与持久化 | schema/存储/迁移/存量 | 迁移测试（旧数据可读、幂等、可回滚）+ 存量兼容 | auto（迁移测试） |
+| D-DATA 数据与持久化 | schema/存储/迁移/存量 | 迁移测试（旧数据可读、幂等、可回滚）+ 存量兼容 + **查询范围表态**（不受影响也要写） | auto（迁移测试） |
 | D-DOMAIN 领域逻辑 | 业务规则/计算/状态流转 | EARS/GWT 逐条 + 失败样例 | auto（单元/属性测试） |
 | D-INTERACTION 交互行为 | 页面结构/交互流程/状态呈现 | 四态覆盖（加载/空/失败/成功）+ 交互 AC | UI 测试（有限）+ manual 走查 |
+
+**加了字段就要回答「谁能查到什么」**：只写「字段能存能返回」不算完——1.8.0 就是这样加 `groupIds` 的，迁移做了、接口模型加了，过滤逻辑没跟着改，也没人问。`check_spec.py` 现在要求 D-DATA 的 AC 表态到查询范围一级；确实不影响就明写「不影响查询范围」。
 
 多维拆不了按最高风险验收（D-DATA > D-DOMAIN > D-INTERACTION > D-VISUAL）；**碰存量数据却标"新增/D-DOMAIN"是最危险的伪装**，SURVEY 交叉印证拦截。RS 的维度标签由 `check_spec.py` 强制，GWT 的维度×证据兼容由 `check_units.py` 强制。详见 `references/change-dimensions.md`。
 

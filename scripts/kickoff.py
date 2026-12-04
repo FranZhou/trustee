@@ -225,72 +225,29 @@ L0 一经确认即只读。后续任何一层发现需求本身要改，都必�
 """
 
 
-def build_report(feature: str, fields: dict, source: str, source_text: str,
-                 root: Path, rel_scripts: str) -> str:
-    def cell(v: str, fallback: str) -> str:
-        if not v:
-            return f"*（默认）* {fallback}"
-        return v.strip().replace("\n", "<br>")
+def charter_summary(fields: dict, source: str, source_text: str) -> dict:
+    """把「我读到了什么」压成几行，交给 loopctl 渲染成人轨那一页。
 
-    con_n = len(bullets(fields.get("约束") or ""))
-    todo_n = len(bullets(fields.get("不做清单") or ""))
+    1.10.2 之前这里有一份独立的 build_report()，自己抄了一张阶段表。于是
+    `.trustee/README.md`——文档承诺「用户只需要看」的唯一文件——里面写着
+    早已改掉的失败预算规则，而且只在 kickoff 那一刻写一次。现在只有一个
+    渲染器（loopctl.render_view），它的每个数字都从 state 现算。
+    """
+    def one(v: str) -> str:
+        return (v or "").strip().replace("\n", "<br>")
 
-    return f"""# KICKOFF — {feature}
-
-> 由 `scripts/kickoff.py` 生成。**这份文件是给人看的**：确认 AI 理解对了，并知道它会在什么时候来找你。
-
-## 一、我读到了什么
-
-| 项 | 内容 |
-|---|---|
-| 需求原文 | `{source}`（{len(source_text.strip())} 字） |
-| 目标 | {cell(fields.get('目标', ''), '—')} |
-| 不做清单 | {todo_n} 条 |
-| 验收口径 | {cell(fields.get('验收口径', ''), '—')} |
-| 范围边界 | {cell(fields.get('范围边界', ''), OPTIONAL_DEFAULTS['范围边界'])} |
-| 约束 | {f'{con_n} 条 → CON-01…CON-{con_n:02d}' if con_n else '0 条（未登记）'} |
-| 已知现状 | {cell(fields.get('已知现状', ''), OPTIONAL_DEFAULTS['已知现状'])} |
-| 授权红线 | {cell(fields.get('授权红线', ''), OPTIONAL_DEFAULTS['授权红线'])} |
-| 命令约束 | {cell(fields.get('命令约束', ''), OPTIONAL_DEFAULTS['命令约束'])} |
-
-**上表若有一处理解错，现在纠正最便宜**：改 `intake.md`，重跑 `kickoff.py --force`。
-等到 DESIGN 阶段才发现理解错，返工代价是现在的十倍。
-
-## 二、接下来我会自动做什么
-
-| 阶段 | 门禁 | 失败时我的动作 |
-|---|---|---|
-| CHARTER | `toolchain-probe.py` | 降级路径自动记录，不打断你 |
-| SPEC | `check_spec.py` + `check_granularity.py` | 自修到通过；歧义只能靠猜时升级 |
-| SURVEY | `check_reality.py` + `verify_evidence.py` | 重新勘察；事实对不上就报，不硬凑 |
-| DESIGN | `check_units.py` ×2 + 层位校验 | 自修到通过；判据写不出时升级 |
-| IMPLEMENT | 构建 + 测试 + diff 审计 | 自修，累计 3 次失败升级 |
-| VERIFY | `check_evidence.py` + `rollup_coverage.py` + `check_convergence.py` + `replay_gate.py` | 归桶回写再 loop |
-
-每一阶段的门禁都是**脚本裁决**，不是我自己说通过。我改不动结论。
-
-## 三、什么时候会打断你
-
-| 触发 | 你会看到 | 你要做的 |
-|---|---|---|
-| 意图冲突：原文里有互相矛盾的表述 | 冲突片段 + 两种理解的后果 | 二选一或改写原文 |
-| 业务取舍：两个方案都合理，影响产品行为 | H2 卡片：选项 A/B + 各自代价 + 推荐项 | 拍板选一个 |
-| 同阶段连败 3 次 | 失败条目 + 已试修复 + 根因假设 | 判方向，别让我继续瞎试 |
-| 触及授权红线 | 具体操作 + 影响范围 | 授权或否决 |
-
-除此之外不会来找你。**没有「请确认一下」这种空转确认**——需要确认的只有上面四类。
-
-## 四、你现在什么都不用做
-
-直到 H2 方案决策卡出现。在那之前，唯一需要你花时间是第一节那张表。
-
-## 五、启动方式
-
-```bash
-cd {root}
-python3 {rel_scripts}/loopctl.py next      # 看当前该做什么
-```
-"""
+    return {
+        "source": source,
+        "chars": len(source_text.strip()),
+        "goal": one(fields.get("目标")),
+        "not_do": len(bullets(fields.get("不做清单") or "")),
+        "accept": one(fields.get("验收口径")),
+        "scope": one(fields.get("范围边界") or OPTIONAL_DEFAULTS["范围边界"]),
+        "constraints": len(bullets(fields.get("约束") or "")),
+        "known": one(fields.get("已知现状") or OPTIONAL_DEFAULTS["已知现状"]),
+        "redline": one(fields.get("授权红线") or OPTIONAL_DEFAULTS["授权红线"]),
+        "cmd": one(fields.get("命令约束") or OPTIONAL_DEFAULTS["命令约束"]),
+    }
 
 
 def _rel_to(path: Path, root: Path) -> str:
@@ -480,17 +437,12 @@ def main() -> int:
     }
 
     charter = build_charter(feature, fields, source, source_text)
-    try:
-        rel_scripts = str(Path(__file__).resolve().parent.relative_to(root))
-    except ValueError:
-        rel_scripts = str(Path(__file__).resolve().parent)
-    report = build_report(feature, fields, source, source_text, root, rel_scripts)
 
     if args.dry_run:
         print(f"[DRY-RUN] {feature}：必答项齐备，将生成 3 个文件")
         print(f"  {paths.target('charter.md', root)}")
         print(f"  {paths.state_file(root)}")
-        print(f"  {root / '.trustee' / 'README.md'}")
+        print(f"  {paths.trustee_file('README.md')}（人轨入口，由 state 渲染）")
         return 0
 
     loopctl.set_root(root)
@@ -499,7 +451,6 @@ def main() -> int:
         return 1
 
     paths.target("charter.md", root).write_text(charter, encoding="utf-8")
-    (root / ".trustee" / "README.md").write_text(report, encoding="utf-8")
 
     # 不碰用户的 .gitignore。
     # 一次运行的产物都在 .trustee/ 里，但「它该不该进版本库」是项目的决定：有人把
@@ -513,19 +464,23 @@ def main() -> int:
         "feature": feature,
         "state": "CHARTER",
         "attempts": {},
+        "deny": {},
         "gates": {},
         "escalation": None,
         "rules": [],
         "history": [],
         "intake": str(intake_path.resolve()),
         "l0": l0_anchor,
+        # 「我读到了什么」只在这里留摘要；页面由 loopctl.render_view 渲染，
+        # 否则同一张表会有两个作者，改一处漏一处。
+        "charter": charter_summary(fields, source, source_text),
     }
     loopctl.log(state, "init", feature=feature, source="kickoff")
     loopctl.save(state)
 
     print(f"[OK] {feature} → CHARTER")
     print(f"  charter.md          {paths.target('charter.md', root)}")
-    print(f"  人轨入口            {root / '.trustee' / 'README.md'}")
+    print(f"  人轨入口            {paths.trustee_file('README.md')}")
     print(f"  state.json          {loopctl.STATE_FILE}")
     scripts_dir = Path(__file__).resolve().parent
     print(f"\n下一步：python3 {scripts_dir / 'loopctl.py'} next")

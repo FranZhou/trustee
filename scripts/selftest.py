@@ -21,6 +21,9 @@ case 目录约定:
   - contains: 期望出现在 stdout+stderr 的关键词（用于确认"拦对了地方"，而非只是崩了）
   - not_contains: 不应出现的内容。用来钉住"过期提示不许回来"——只断言存在
     的护栏放行不了这类回归：多打一行错的命令，关键词仍然全在。
+  - file_contains / file_not_contains: 形如 "路径::内容"，断言脚本跑完后**写出来的
+    文件**里有没有这句话。有些承诺不在 stdout 里，而在 `.trustee/README.md` 这种
+    「用户唯一会看」的文件里——只看 stdout 的用例发现不了它已经停在第一天。
 
 退出码: 0 = 全部符合期望；1 = 有偏差；2 = 用法/环境错误
 """
@@ -92,6 +95,21 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
         return False, "缺少关键词: " + ", ".join(missing), cmd
     if banned:
         return False, "出现了不该有的内容: " + ", ".join(banned), cmd
+    # file_contains / file_not_contains：有些承诺不在 stdout 里，而在写出来的文件里。
+    # `.trustee/README.md` 就属于这类——1.10.2 之前它只在 kickoff 那一刻生成，之后
+    # 永远停在第一天，任何只看 stdout 的用例都不会发现「用户唯一会看的那页已经不
+    # 描述当前状态了」。
+    for key, want in (("file_contains", True), ("file_not_contains", False)):
+        spec = check.get(key)
+        if not spec:
+            continue
+        rel, _, needle = spec.partition("::")
+        f = case_dir / rel
+        if not f.exists():
+            return False, f"文件不存在: {rel}", cmd
+        hit = needle in f.read_text(encoding="utf-8")
+        if hit != want:
+            return False, (f"{rel} 应{'包含' if want else '不包含'}『{needle}』"), cmd
     return True, "", cmd
 
 

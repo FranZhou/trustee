@@ -1,0 +1,17 @@
+{
+  "why": "1.10.2 的人轨入口只在 kickoff 那一刻写一次：用户唯一会看的那页，跑起来就停在第一天，里面还写着早已改掉的失败预算规则。本用例钉住它是状态的视图——阶段变了它就变，计数变了它也变，过期结论不许出现。",
+  "isolate": true,
+  "checks": [
+    {"script": "loopctl.py", "args": ["init", "view"], "exit": 0,
+     "file_contains": ".trustee/README.md::## 一、现在在哪"},
+    {"script": "loopctl.py", "args": ["gate", "CHARTER", "pass"], "exit": 0,
+     "file_contains": ".trustee/README.md::## 一、现在在哪"},
+    {"script": "loopctl.py", "args": ["enter", "SPEC"], "exit": 0,
+     "file_contains": ".trustee/README.md::| 阶段 | **SPEC**"},
+    {"script": "loopctl.py", "args": ["gate", "SPEC", "fail", "--note", "边界没定"], "exit": 0,
+     "file_contains": ".trustee/README.md::gate fail 1/3",
+     "file_not_contains": ".trustee/README.md::累计 3 次失败升级"},
+    {"script": "loopctl.py", "args": ["status"], "exit": 0,
+     "file_contains": ".trustee/README.md::记 pass 被拦 0/5"}
+  ]
+}

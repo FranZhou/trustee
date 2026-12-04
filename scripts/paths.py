@@ -203,8 +203,9 @@ def index_table() -> str:
     """渲染「阶段 × 层 × 工件 × 门禁」总表。
 
     存在的理由：层号不再出现在目录名里，但层的归属必须一眼可查——否则"按阶段
-    找文档"的收益要以"查不到这份文档属于哪一层"为代价。这张表同时写进
-    `.trustee/README.md` 与 references/ARTIFACT-MAP.md，两处同源，不会漂移。
+    找文档"的收益要以"查不到这份文档属于哪一层"为代价。本函数是唯一出处：
+    `--write-artifact-map` 把它写进 references/ARTIFACT-MAP.md 的标记块，
+    `check_release.py` 再逐行比对，手改会被门禁挡回。
     """
     lines = ["| 阶段 | 工件 | 层 | 门禁 |", "|---|---|---|---|"]
     by_stage: dict[str, list[str]] = {s: [] for s in STAGES}
@@ -220,5 +221,42 @@ def index_table() -> str:
     return "\n".join(lines)
 
 
+TABLE_BEGIN = "<!-- table:begin"
+TABLE_END = "<!-- table:end -->"
+
+
+def write_artifact_map(doc: Path | None = None) -> tuple[bool, str]:
+    """把总表写回 references/ARTIFACT-MAP.md 的标记块里。
+
+    1.10.2 之前这份文档的开头写着「由 paths.py 直接生成，改了下一次会被覆盖」，
+    而 paths.py 只往 stdout 打印——**没有任何代码写过这个文件**。文件当时是对的
+    （靠人手工同步），但它靠的是人记得同步，那正是会漂的东西。
+    """
+    doc = doc or Path(__file__).resolve().parent.parent / "references" / "ARTIFACT-MAP.md"
+    if not doc.exists():
+        return False, f"找不到 {doc}"
+    text = doc.read_text(encoding="utf-8")
+    if TABLE_BEGIN not in text or TABLE_END not in text:
+        return False, f"{doc.name} 缺少 table:begin/end 标记，无法定位替换范围"
+    head = text[:text.index(TABLE_BEGIN)]
+    tail = text[text.index(TABLE_END):]
+    doc.write_text(head + TABLE_BEGIN + " 由 paths.py --write-artifact-map 生成 -->\n"
+                   + index_table() + "\n\n" + tail, encoding="utf-8")
+    return True, str(doc)
+
+
+def artifact_map_table(doc: Path | None = None) -> str:
+    """读出文档里现存的表块，供自检逐行比对。"""
+    doc = doc or Path(__file__).resolve().parent.parent / "references" / "ARTIFACT-MAP.md"
+    text = doc.read_text(encoding="utf-8")
+    body = text.split(TABLE_BEGIN, 1)[1].split("-->", 1)[1]
+    return body.split(TABLE_END, 1)[0].strip()
+
+
 if __name__ == "__main__":
+    import sys
+    if "--write-artifact-map" in sys.argv:
+        ok, where = write_artifact_map()
+        print(f"{'[OK] 已写入' if ok else '[ERROR]'} {where}")
+        sys.exit(0 if ok else 1)
     print(index_table())

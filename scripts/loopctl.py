@@ -110,13 +110,148 @@ def gate_hint(state: str) -> str:
     return f"loopctl.py gate {state} pass{arts}{log}"
 
 
+VIEW_BANNER = "本页由 loopctl 在每次状态变更时重写"
+DONE_HINT = "收尾：确认 evidence.md 与 convergence.md 已裁决，然后把结论给人"
+
+
+def run_root() -> Path:
+    """这次运行的项目根：state.json 所在目录的上一级。
+
+    不能用 Path.cwd()：`kickoff --root` 可以在别处启动，那时 cwd 不是项目根。
+    视图跟着状态走，才不会写到另一个目录里去。
+    """
+    return STATE_FILE.parent.parent
+
+
+def existing_artifacts() -> list[str]:
+    """只列这个项目真实存在的文件。
+
+    用户问「我该看哪个」时，答案只能是「现在有的这几个」，给一张 21 行的全量表
+    等于把问题退回去。所谓「必交」一列直接从 GATE_REQUIRED_ARTIFACTS 来。
+    """
+    lines = ["| 阶段 | 已产出 | 本阶段必交 |", "|---|---|---|"]
+    for st in STATES[:-2]:
+        arts = sorted(a for a, s in paths.STAGE_OF.items() if s == st)
+        have = [a for a in arts if paths.resolve(a, run_root()).exists()]
+        need = GATE_REQUIRED_ARTIFACTS.get(st, [])
+        cell = lambda xs: "、".join(f"`{x}`" for x in xs) or "—"  # noqa: E731
+        lines.append(f"| {st} | {cell(have)} | {cell(need)} |")
+    return lines
+
+
+def render_view(state: dict) -> str:
+    """把状态渲染成人看的一页。
+
+    1.10.2 之前这一页只在 kickoff 那一刻写一次，之后永远停在第一天：里面写着
+    「累计 3 次失败升级」这种早已改掉的规则，而它恰好是文档承诺「用户只需要看」
+    的唯一文件。快照会撒谎，视图不会——所以这里没有一行是手写的进度，全部从
+    state 现算；门禁名从 paths.GATE_OF 来，阈值从本模块常量来。
+    """
+    cur = state.get("state", "CHARTER")
+    gate = (state.get("gates") or {}).get(cur) or {}
+    a = state.get("attempts", {}).get(cur, 0)
+    d = state.get("deny", {}).get(cur, 0)
+    verdict = {"pass": "已通过", "fail": "未通过"}.get(gate.get("result", ""), "未记录")
+    missing = missing_artifacts(cur, gate)
+    if cur == "BLOCKED":
+        nxt = "已升级：等人答 `loopctl.py answer <序号>`，别继续自愈"
+    elif cur == "DONE":
+        nxt = DONE_HINT
+    elif gate.get("result") == "pass" and not missing:
+        # 门禁过了就该往前走。这里若还写 `gate ... pass`，读的人会再跑一遍门禁
+        # 而不是推进——正是 1.10.1 修过的那类"提示与状态不一致"。
+        nxt = f"`loopctl.py enter {FORWARD.get(cur, 'DONE')}`"
+    elif missing:
+        nxt = f"补齐未裁决的产物：`{gate_hint(cur)}`"
+    else:
+        nxt = f"`{gate_hint(cur)}`"
+    arts = "、".join(a_["path"].split("/")[-1] for a_ in (gate.get("artifacts") or [])) or "—"
+
+    rows = [
+        f"| 阶段 | **{cur}**（{' → '.join(STATES[:-2])}） |",
+        f"| 本阶段门禁 | {verdict} |",
+        f"| 连续未通过 | gate fail {a}/{MAX_ATTEMPTS} · 记 pass 被拦 {d}/{MAX_DENY} |",
+        f"| 已裁决产物 | {arts} |",
+        f"| 下一步 | {nxt} |",
+    ]
+
+    charter = state.get("charter") or {}
+    if charter:
+        blocks = [
+            "## 二、我读到了什么",
+            "",
+            "| 项 | 内容 |",
+            "|---|---|",
+            f"| 需求原文 | `{charter.get('source', '—')}`（{charter.get('chars', 0)} 字） |",
+        ]
+        for k, label in (("goal", "目标"), ("accept", "验收口径"), ("scope", "范围边界"),
+                         ("known", "已知现状"), ("redline", "授权红线"), ("cmd", "命令约束")):
+            blocks.append(f"| {label} | {charter.get(k) or '—'} |")
+        blocks += [
+            f"| 不做清单 | {charter.get('not_do', 0)} 条 |",
+            f"| 约束 | {charter.get('constraints', 0)} 条 |",
+            "",
+            "理解有偏差现在纠正最便宜：改 `intake.md` 重跑 `kickoff.py --force`。",
+        ]
+    else:
+        blocks = [
+            "## 二、我读到了什么",
+            "",
+            "这次运行不是从 `kickoff.py` 起步的，没有「我理解对了吗」的确认表。",
+            "需求原文见 `.trustee/CHARTER/raw.md`（若存在）；若它也不在，说明这次运行",
+            "没有可追溯的需求来源——回到 kickoff 补一步，比在这里猜便宜。",
+        ]
+
+    return "\n".join([
+        f"# TRUSTEE — {state.get('feature', '')}",
+        "",
+        f"> {VIEW_BANNER}，**不要手改**：它是 `state.json` 的视图，删掉会自动重建。",
+        "",
+        "## 一、现在在哪",
+        "",
+        "| 项 | 值 |",
+        "|---|---|",
+        *rows,
+        "",
+        *blocks,
+        "",
+        "## 三、什么时候会打断你",
+        "",
+        "| 触发 | 你会看到 | 你要做的 |",
+        "|---|---|---|",
+        "| 意图冲突：原文里有互相矛盾的表述 | 冲突片段 + 两种理解的后果 | 二选一或改写原文 |",
+        "| 业务取舍：两个方案都合理，影响产品行为 | 选项 A/B + 各自代价 + 推荐项 | 拍板选一个 |",
+        f"| 同层连败（gate fail {MAX_ATTEMPTS} 次，或记 pass 被拦 {MAX_DENY} 次） | 失败条目 + 已试修复 + 根因假设 | 判方向，别让它继续瞎试 |",
+        "| 触及授权红线 | 具体操作 + 影响范围 | 授权或否决 |",
+        "",
+        "除此之外不来找你。**没有「请确认一下」这种空转确认**——需要确认的只有上面四类。",
+        "",
+        "## 四、工件在哪",
+        "",
+        *existing_artifacts(),
+        "",
+        "完整清单（阶段 × 层 × 门禁，含尚未产出的）见 `references/ARTIFACT-MAP.md`。",
+        f"目录约定：`{paths.TRUSTEE_DIR}/<阶段>/`，与 `loopctl.py` 的状态名逐字一致。",
+        "",
+    ])
+
+
+def write_view(state: dict) -> None:
+    """视图写失败不该让门禁崩：state 已经落盘，这一页只是它的投影。"""
+    try:
+        (STATE_FILE.parent / "README.md").write_text(render_view(state), encoding="utf-8")
+    except OSError as exc:  # noqa: BLE001
+        print(f"[WARN] 人轨入口没写成：{exc}")
+
+
 def now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 def load(verify: bool = True) -> dict:
     if not STATE_FILE.exists():
-        sys.exit("[ERROR] 未找到 .trustee/state.json — 先运行 loopctl.py init <feature>")
+        sys.exit("[ERROR] 未找到 .trustee/state.json — 有需求文档就跑 kickoff.py（推荐），\n"
+                 "        没有文档才用 loopctl.py init <feature>")
     state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
     if not verify:
         return state
@@ -137,6 +272,9 @@ def save(state: dict) -> None:
     seal(state)
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # 人轨那一页跟着状态走。挂在 save 上而不是各个子命令里，是因为「忘了刷新」
+    # 这种事只要留一个入口就会发生——1.10.2 的 README 就停在 kickoff 那一刻。
+    write_view(state)
 
 
 def log(state: dict, event: str, **extra) -> None:
@@ -851,7 +989,7 @@ def cmd_next(args) -> int:
         # TRIAGE 状态承担——一个从不产出、从不裁决的状态不值得占一格。
         print("[NEXT] VERIFY 已判失败：先归因，再定向回退到出问题的那一层")
         print("       loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '根因与归桶结论'")
-        print(f"       定位不了就继续同层修: {gate_hint('VERIFY')}（三次失败自动转人工）")
+        print(f"       定位不了就继续同层修: {gate_hint('VERIFY')}（连败超限会自动停下来问你）")
         return 0
     # 所有活跃状态（CHARTER / SPEC / SURVEY / DESIGN / IMPLEMENT / VERIFY）的裁决
     # 都由 gate 自己执行。人/AI 只需写出产物和日志，然后记一次门禁。
@@ -1037,7 +1175,7 @@ def cmd_amend(args) -> int:
     if not log_path.exists():
         log_path.write_text(
             "# L0 变更记录（append-only）\n\n"
-            "> 追加需求只写这里，不改 `L0/raw.md`。每条变更都必须重新过 SPEC 门禁。\n\n"
+            "> 追加需求只写这里，不改 `raw.md`（原文是不可改写的锚）。每条变更都必须重新过 SPEC 门禁。\n\n"
             "| 时间 | 新需求 | 来源/理由 |\n|---|---|---|\n",
             encoding="utf-8")
     safe_text = args.text.replace("|", "\\|").replace("\n", " ")

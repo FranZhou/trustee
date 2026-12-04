@@ -62,7 +62,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `reset` | 状态被改坏或要重来时的**唯一出口**：回到 CHARTER、清空门禁与尝试次数，并记一条 reset 事件（不验链，因为链正是坏的那部分） |
 | `reset` | 重来（历史保留） |
 
-工件路径按 `.trustee/<阶段>/` 组织，由 `scripts/paths.py` 统一解析；旧项目根目录文件继续可用。用户只需要看 `.trustee/README.md`。
+工件路径按 `.trustee/<阶段>/` 组织，由 `scripts/paths.py` 统一解析；旧项目根目录文件继续可用。用户只需要看 `.trustee/README.md`——它是 `state.json` 的视图，每次状态变更自动重写。
 
 选项写法：`--option "A|改契约：代价一|rework"` ——分隔符前只认**单个字母/数字**作编号，
 最后一段可写 `stay` / `rework` / `handoff` 绑定选后行为（省略即 `stay`）；

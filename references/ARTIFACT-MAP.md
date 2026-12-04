@@ -1,6 +1,7 @@
 # 工件索引：阶段 × 层 × 门禁
 
-> 本表由 `python3 scripts/paths.py` 直接生成，**不要手改**——改了也会在下次生成时被覆盖。
+> 表格由 `python3 scripts/paths.py --write-artifact-map` 生成，**不要手改**——
+> `check_release.py` 会逐行比对，改了下一次自检就红。
 > 判断依据在 `scripts/paths.py` 的三张表里：`STAGE_OF`（目录命名）、`LAYER_OF`（写入属性）、
 > `GATE_OF`（门禁归属）。
 
@@ -19,6 +20,7 @@
 
 ## 总表
 
+<!-- table:begin 由 paths.py --write-artifact-map 生成 -->
 | 阶段 | 工件 | 层 | 门禁 |
 |---|---|---|---|
 | CHARTER | `change-log.md` | L0 | `toolchain-probe.py` |
@@ -40,6 +42,8 @@
 |  | `current_tests.txt` | AS-IS |  |
 |  | `evidence.md` | L4 |  |
 |  | `review.md` | L4 |  |
+
+<!-- table:end -->
 
 ## 布局代际与回退顺序
 

@@ -2,6 +2,53 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.10.3] — 2026-12-04
+
+### 动机
+
+拿 1.8.0 那次实战反馈（真实项目：给用户表加 `groupIds` 并按它收紧查询范围）
+逐条复核。当年七条痛点里恢复了五条，剩下两条正是最痛的：**用户不知道看什么**、
+**追加对话进不来**。复核过程中又量到四个同类断点——它们的共同点不是"文件不存在"，
+而是**声称的机制与实际存在的东西不一致**，而 `check_release` 只查路径存在性：
+
+```
+agents_hook.py 注入每个项目 AGENTS.md 的那句 → 指向 SKILL.md「输入意图路由」
+                                              → 1.10.1 已把该节改名（指空了三个版本）
+loopctl.py init                              → 不生成 .trustee/README.md
+                                              （文档六处说"用户只需要看这一页"）
+kickoff 生成的 README                        → 写着「累计 3 次失败升级」（1.10.2 已改）
+ARTIFACT-MAP.md 开头                         → 自称"由 paths.py 生成"，而 paths.py 只打印
+```
+
+### 改动
+
+- **人轨入口从快照改成视图**：`loopctl.render_view()` + `save()` 挂钩，`init` / `gate` /
+  `enter` / `answer` / `rework` / `amend` 之后都会重写 `.trustee/README.md`。
+  内容全部现算：阶段、门禁结论、两种失败计数、未裁决产物、下一步命令（走 `gate_hint`），
+  「我读到了什么」从 `state["charter"]` 来，工件清单只列**这个项目真实存在的**文件。
+  kickoff 的 `build_report()` 删掉——同一张表有两个作者，改一处必漏一处。
+- **锚点护栏**：`check_release` 新增两条。①任何 `X.md「小节」` 引用必须能在 X.md 里
+  找到同名标题（允许前缀匹配），这一条上线就抓出了 `agents_hook.py` 指着不存在的
+  「输入意图路由」；②`ARTIFACT-MAP.md` 的表块必须与 `paths.index_table()` 逐行一致，
+  并配套真正的生成器 `paths.py --write-artifact-map`（此前"生成"只是 print）。
+- **D-DATA 从"出现关键词"改成"必须表态查询范围"**：旧口径是 AC 里出现
+  读/查询/读取/过滤 之一即放行，于是「查询接口返回 `groupIds`」这种措辞原样通过——
+  这正是当年漏掉过滤逻辑时的写法。现在要求写到查询范围一级，不受影响也要明写
+  「不影响查询范围」；沉默不再算回答。
+- **意图分流加了红线**：任何改变交付物范围的话，没跑 `amend` 就继续写代码 =
+  这个需求在系统里从未存在（`change-log.md` 没有它、SPEC 没重跑、VERIFY 不为它
+  备证），而所有门禁照样全绿。同一句也进了 `agents_hook` 注入块——那是唯一
+  跨会话常驻的钩子。
+
+### 验证
+
+- `selftest` 234 checks / 53 用例集 / 0 unexpected。新增 `human-view`（5 条，钉住
+  README 随状态变、过期规则不许回来）与 `neg-l1-field-only`（1 条，钉住 groupIds
+  那类「字段通了就算做完」的 SPEC）。
+- `selftest` 新增 `file_contains` / `file_not_contains` 断言：只看 stdout 的用例
+  发现不了"写出来的文件已经不对"。
+- `check_release` exit 0；锚点检查上线即命中一处真实失效引用。
+
 ## [1.10.2] — 2026-12-04
 
 ### 动机

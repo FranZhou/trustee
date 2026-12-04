@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-228%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.10.2-blue)
+![selftest](https://img.shields.io/badge/gates-234%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.10.3-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -198,7 +198,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter SURVEY
 ```
 .trustee/
   state.json              # 流程状态（只经 loopctl 改）
-  README.md               # 给人看：读到了什么、何时打断你
+  README.md               # 给人看：现在在哪、读到了什么、何时打断你（随状态自动重写）
   CHARTER/                # intake.md（条件表）· raw.md（原文只读锚）· charter.md
                           # · change-log.md · constraints.md
   SPEC/                   # spec.md · traceability.md · requirements-checklist.md
@@ -229,7 +229,7 @@ kickoff-from            kickoff.py --from req.md                 1     PASS(拦�
 contract-broken         toolchain-probe.py --root .               1     PASS(拦截)
 neg-predated            rollup_coverage.py traceability.md       1     PASS(拦截)
 ------------------------------------------------------------------
-228 checks, 0 unexpected
+234 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截；**误报与漏报都算失败，不许"调低期望让它变绿"**。会写文件的用例（`kickoff*`）在临时副本里跑，所以重复执行结果一致。
@@ -246,7 +246,7 @@ python3 "$TRUSTEE/scripts/check_release.py" --root "$TRUSTEE"
 SKILL.md                  # 技能入口（何时用、原则、状态机、脚本索引）
 install.sh                # 安装程序（探测客户端与解释器 / 自检后原子替换）
 references/               # 方法论正文，按需加载
-  ARTIFACT-MAP.md         # 工件索引唯一权威：阶段 × 层 × 门禁（由 scripts/paths.py 生成）
+  ARTIFACT-MAP.md         # 工件索引唯一权威：阶段 × 层 × 门禁（paths.py --write-artifact-map 生成）
   one-shot.md             # 一句话启动协议（先读这篇）
   naming-system.md        # 术语与职责的唯一权威
   command-contract.md     # 验收命令从哪来（五槽位）
@@ -256,7 +256,7 @@ references/               # 方法论正文，按需加载
   stages/                 # 6 个阶段目录：目录名 = loopctl 状态名 = .trustee/ 输出目录名
 assets/                   # 12 个可复制模板 + Vale 中文规则集
 scripts/                  # 21 个脚本：门禁 + 状态机 + 启动器 + 自检（纯标准库）
-selftest/                 # 门禁自身的回归矩阵（51 个用例集 / 228 条检查）
+selftest/                 # 门禁自身的回归矩阵（53 个用例集 / 234 条检查）
 ```
 
 目录命名只有一根轴：**阶段**。层号（L0–L4）不再出现在目录名里，它作为工件属性记在

@@ -37,7 +37,7 @@
 | 需求 ID | 维度 | 证据类型 | 自动化/手工 |
 |---|---|---|---|
 | RS-01 | D-DOMAIN | 单元测试 | 自动 |
-| RS-02 | D-DATA | 迁移测试 + 存量兼容 + 查询路径核对 | 自动 + review |
+| RS-02 | D-DATA | 迁移测试 + 存量兼容 + 查询范围核对 | 自动 + review |
 
 > 维度 = D-VISUAL / D-DATA / D-DOMAIN / D-INTERACTION（可多选）；契约变更加 `X-INTERFACE`，质量属性加 `X-NFR`。各维度强制 AC 见 `references/change-dimensions.md`；多维度拆不了按最高风险（D-DATA > D-DOMAIN > D-INTERACTION > D-VISUAL）验收。
 
@@ -55,6 +55,7 @@
 - 故事：作为{角色}，我想要{能力}，以便{价值}
 - AC：When 旧版本 v{n-1} 的{存量数据}存在，the system shall 升级后可读且字段值不变
 - 迁移：When 迁移执行，the system shall 幂等且失败可回滚
+- 查询范围：{受影响就写清过滤/命中条件怎么变；不受影响就明写「不影响查询范围」}
 - 证据：{迁移测试名}
 
 ### RS-03 — {场景名}

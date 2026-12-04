@@ -44,6 +44,10 @@ CONFIRMATION_RE = re.compile(r"\[NEEDS CONFIRMATION[^\]]*\]", re.I)
 # 否则表格分割线与代码符号会被算成"字"，逼人为了过闸门去删格式。
 SPEC_MAX_CHARS = 2000
 EVIDENCE_MARKER = "证据"
+# D-DATA 的读侧必须表态到「查询范围」这一级：只写"能读到/接口返回"不够，
+# 那正是 groupIds 那次漏掉过滤逻辑时的措辞。
+READ_SCOPE_WORDS = ["过滤", "查询条件", "查询范围", "检索条件", "访问路径", "读取点",
+                    "命中范围", "排序依据", "分页口径", "不影响查询"]
 # 正式名 + 旧名兼容（旧名见 references/naming-system.md 迁移表）
 # 各维度的强制关键词：AC 正文必须出现其一
 DIMENSION_REQUIRED = {
@@ -191,12 +195,17 @@ def main() -> int:
                                 f"{rid} 标了 {d} 但缺少该维度的强制 AC 内容"
                                 f"（需出现 {'/'.join(req)} 之一）")
                     # 数据类改动最容易漏「查询/读取路径」：加了字段却没改过滤逻辑。
-                    if "D-DATA" in dims and not any(
-                            k in segment for k in ["读", "查询", "读取", "访问路径", "过滤"]):
+                    # 1.8.0 的真实事故：加 groupIds 只做了迁移与接口模型，查询过滤
+                    # 没跟着改，也没人发现——因为它"看起来做完了"（字段通了、库通了）。
+                    # 早先的口径是"出现 读/查询/读取 之一即放行"，而「查询接口返回
+                    # groupIds」恰好命中这三个字，于是原样漏掉。现在要求**表态查询
+                    # 范围是否受影响**：不受影响也要写出来，沉默不算回答。
+                    if "D-DATA" in dims and not any(k in segment for k in READ_SCOPE_WORDS):
                         problems.append(
-                            f"{rid} 标了 D-DATA 但没写查询/读取路径 — "
-                            "新增字段必须回答「谁读它、过滤条件是否受影响」；"
-                            "不确定就写 [NEEDS CONFIRMATION: 查询路径] 并升级给人")
+                            f"{rid} 标了 D-DATA 但没说查询范围 — 新增字段会改变"
+                            "「谁能查到什么」。写明过滤/查询条件怎么变；确认不受影响就写"
+                            "「不影响查询范围」。不确定就写 "
+                            "[NEEDS CONFIRMATION: 查询范围] 并升级给人")
 
                 # 横切标签 X-NFR：质量属性必须量化
                 if "X-NFR" in segment and not QUANTIFIED.search(segment):

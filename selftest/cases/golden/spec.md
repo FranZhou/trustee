@@ -48,6 +48,7 @@
 - 故事：作为老用户，我想要升级后原有到期时间不丢失，以便权益不被重置
 - AC：When 旧版本写入的到期时间存在，the system shall 升级后读取到完全相同的值
 - 迁移：When 迁移执行两次，the system shall 结果一致且失败可回滚
+- 查询范围：不影响（只增可读字段，不过滤条件）
 - 证据：`swift test --filter MigrationTests` 的 test_legacy_expiry_read 与 test_migration_idempotent
 - 受约束：CON-02
 

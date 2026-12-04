@@ -330,6 +330,63 @@ def main() -> int:
                     f"loopctl 的子命令 {', '.join(missing)} 没出现在 {doc.name} — "
                     "命令清单漏项等于告诉用户它不存在；改命令时同步更新命令表")
 
+    # 10. 文档里的「小节引用」必须指到真标题。
+    #     路径校验管不到这一层：文件都在，只是 `SKILL.md「某某节」` 那个标题已经不叫
+    #     这个名字了。1.10.1 重写 SKILL.md 时改掉标题，agents_hook.py 注入每个项目
+    #     AGENTS.md 的那句就指空了整整一个版本——而它恰好是"跨会话不丢失"的唯一常驻
+    #     钩子。文件存在、内容正确、测试全绿，只是让人去翻一个不存在的章节。
+    anchor_pat = re.compile(r"([A-Za-z0-9_./-]+\.md)\s*(?:中|里|的)?\s*「([^」]{2,40})」")
+    heading_cache: dict[Path, list[str]] = {}
+
+    def headings_of(path: Path) -> list[str]:
+        if path not in heading_cache:
+            try:
+                lines = path.read_text(encoding="utf-8").splitlines()
+            except (OSError, UnicodeDecodeError):
+                lines = []
+            heading_cache[path] = [ln.lstrip("#").strip() for ln in lines if ln.startswith("#")]
+        return heading_cache[path]
+
+    # 本文件自己讲规则时会引用章节名作例子（"某某节"），扫它只会自我误报。
+    SELF_EXEMPT = {"scripts/check_release.py"}
+    for src in sorted(list(root.rglob("*.md")) + list((root / "scripts").glob("*.py"))):
+        rel = src.relative_to(root).as_posix()
+        if rel in skip_files or rel in SELF_EXEMPT or rel.startswith("selftest/cases/"):
+            continue
+        try:
+            text = src.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for target_name, section in set(anchor_pat.findall(text)):
+            cands = [root / target_name, src.parent / target_name, root / "references" / target_name]
+            target = next((c for c in cands if c.exists()), None)
+            if target is None:
+                continue  # 不存在由第 8 条报，这里不重复
+            # 允许前缀匹配：文档常写短名（「命令从哪来」），标题带副题（「命令从哪来：…」）
+            if not any(h.startswith(section) for h in headings_of(target)):
+                problems.append(
+                    f"{rel} 引用 {target_name}「{section}」，但该文件没有这个标题 — "
+                    "按它去翻的人会找不到；改标题时必须全仓搜一遍引用（含注入到项目 AGENTS.md 的文案）")
+
+    # 11. 自称"由脚本生成"的文档，必须真的能被重新生成且与脚本输出一致。
+    #     ARTIFACT-MAP.md 开头写着「由 paths.py 直接生成，改了下一次会被覆盖」，
+    #     而 paths.py 只往 stdout 打印——没有任何代码写过它。表当时是对的，靠人手工
+    #     同步；下一次改 STAGE_OF 就会静默漂。声明与机制不符，是本 skill 自己的 F12。
+    map_doc = root / "references" / "ARTIFACT-MAP.md"
+    if map_doc.exists() and (root / "scripts" / "paths.py").exists():
+        sys.path.insert(0, str(root / "scripts"))
+        try:
+            import paths as paths_mod  # noqa: PLC0415
+            drift = paths_mod.artifact_map_table() != paths_mod.index_table()
+        except (ImportError, OSError, IndexError) as exc:
+            problems.append(f"references/ARTIFACT-MAP.md 无法核对（{exc}）— "
+                            "生成器坏了等于这张表重新回到手抄状态")
+            drift = False
+        if drift:
+            problems.append(
+                "references/ARTIFACT-MAP.md 的总表与 paths.py 的三张表不一致 — "
+                "跑 `python3 scripts/paths.py --write-artifact-map` 重新生成")
+
     if not problems:
         return 0
     print(f"[RELEASE CHECK FAILED] {len(problems)} 项需修复:")
