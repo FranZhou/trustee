@@ -220,10 +220,16 @@ def main() -> int:
         n_docs = len(list((root / "references").rglob("*.md"))) if (root / "references").is_dir() else 0
         stages_dir = root / "references" / "stages"
         n_stages = len([d for d in stages_dir.iterdir() if d.is_dir()]) if stages_dir.is_dir() else 0
+        # 模板数：1.13 删掉 human-cards.template.md 后，README 两处「13 个」原地不动，
+        # 而 check_release 当时不数模板——数字漂了整整一个版本没人发现。数量类断言
+        # 一律从目录读，不从人写的文字里读。
+        n_templates = len(list((root / "assets").glob("*.template.md"))) if (root / "assets").is_dir() else 0
 
         checks = [
             (readme, r"(\d+) 个脚本", n_scripts, "README 的脚本数"),
             (readme, r"(\d+) 个阶段目录", n_stages, "README 的阶段目录数"),
+            (readme, r"(\d+) 个可复制模板", n_templates, "README 的模板数"),
+            (readme, r"模板在 `assets/`（(\d+) 个）", n_templates, "README 门禁段的模板数"),
             (skill, r"(\d+) 个脚本里你只手敲", n_scripts, "SKILL.md 的脚本数"),
             (skill, r"其余 (\d+) 个是被 `gate` 自动调用", n_gate, "SKILL.md 的「gate 自动调用」数"),
             (skill, r"(\d+) 篇文档里没有", n_docs, "SKILL.md 的文档数"),
@@ -374,6 +380,31 @@ def main() -> int:
                     problems.append(
                         f"{rel} 提到 {name}，但 scripts/ 下没有这个文件 — "
                         "删脚本时必须清理所有教人跑它的地方")
+
+            # 8c. 裸文档名（不带 references/ 前缀）同样要存在。
+            #     8 只看带目录前缀的路径，于是 `triage.md` 这类裸名字死了四次都没人发现：
+            #     归桶表早就搬进 SKILL.md，三篇文档还在让人"见 triage.md 的沉淀步骤"。
+            #     豁免必须点名：.trustee/ 产物（charter.md 等）不是 references 文档，
+            #     Spec Kit 的 plan.md / tasks.md / requirements.md 是外部对照物，
+            #     删除史里被提到的那几份是记录而非指引。
+            try:
+                sys.path.insert(0, str(scripts_dir))
+                import paths as _pnames  # noqa: PLC0415
+                STAGE_OF_NAMES = set(_pnames.STAGE_OF)
+            except Exception:
+                STAGE_OF_NAMES = set()
+            doc_artifact_names = set(STAGE_OF_NAMES)
+            DOC_NAME_EXEMPT = doc_artifact_names | {
+                "plan.md", "tasks.md", "requirements.md",          # Spec Kit 三件套
+                "human-cards.md", "diff-audit.md", "convergence-spec.md",  # 1.13 删除史
+            }
+            existing_md = {p.name for p in root.rglob("*.md")}
+            for name in set(re.findall(r"`([A-Za-z0-9_\-]+\.md)`", text)):
+                if name in DOC_NAME_EXEMPT or name in existing_md:
+                    continue
+                problems.append(
+                    f"{rel} 引用 `{name}`，但仓库里没有这个文档 — "
+                    "文档被合并/删掉后，指向它的句子必须改成新位置或删掉")
 
     # 9. CLI 与文档的命令清单必须覆盖同一组子命令。
     #    SKILL.md 曾手抄一份 `init|next|status|gate|enter|rework|answer|amend|rule`，

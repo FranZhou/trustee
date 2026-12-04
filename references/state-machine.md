@@ -19,7 +19,7 @@
 | Designer | 只读产出 L2 实施设计（结构/组织）与 L3 验收契约（验收契约），引用 C-xx | 写 workorders.md / gwt.md | 独立，只看 spec + reality-audit + 代码 |
 | Unit Auditor | 独立自检 L2/L3：设计单元 parent/规模/依赖、GWT 完整性、失败样例 | 只读，写审计报告 | 全新上下文 |
 | Coder | 按单个 task 实现 | 写业务代码 + 测试 | 单 task 上下文，用完即弃 |
-| Diff Auditor | ① 自主 diff：范围/风格/测试覆盖自检 | 只读，结论归入 evidence.md「改动边界」 | 全新上下文，只看 diff + tasks + CHARTER |
+| Diff Auditor | ① 自主 diff：范围/风格/测试覆盖自检 | 只读，结论归入 evidence.md「改动边界」 | 全新上下文，只看 diff + workorders.md + CHARTER |
 | Reviewer | ② 独立审查：换上下文看契约与 diff，每条发现落到 `文件:行` | 只读，写 review.md | 与实现者不共享上下文，看不到作者推理与 evidence 自评 |
 | Verifier | 执行验收、组装证据包 | 写 evidence.md | 全新上下文，只看规格与产物 |
 | Gatekeeper（闸门） | **持批准权**：重放基线/当前测试日志，任何受保护行为回归即否决回写转正 | 只读日志，写裁决 | 确定性脚本 `replay_gate.py`，不看 AI 自述、不评路径只看结果 |
@@ -121,7 +121,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### DONE
 进入：VERIFY 自检通过 **且 replay_gate 闸门放行**。
-动作：归档本次所有产物（spec/design/tasks/evidence/review），作为下次的上下文资产；若本轮发生过人工升级，把人的回答沉淀为 CHARTER/L1 模板/Gotchas 条目。
+动作：归档本次所有产物（spec / workorders / gwt / evidence / review / convergence / backcheck），作为下次的上下文资产；若本轮发生过人工升级，把人的回答沉淀为 CHARTER/L1 模板/Gotchas 条目。
 **沉淀前的批准闸门**：任何候选规则/修复要写回 CHARTER 或长期记忆成为"以后所有任务的隐形前提"之前，必须过 `replay_gate.py`——提案权归 AI，批准权归闸门。实证：UIC+Capital One 数据中 55% 的自我修复是"修好触发失败、弄坏原本正常功能"，没有这道闸门，这些回归会被沉淀成污染后续所有任务的错误前提。闸门否决时，本次修复连同其候选规则一并驳回，重新归因后再试。
 注意：归档是"代码数字孪生"的一部分——把隐性知识结构化留存，避免重复思考。沉淀这一步是升级次数单调下降的前提，不可省略；但**未经闸门批准的沉淀比不沉淀更危险**。
 

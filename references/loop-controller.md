@@ -65,7 +65,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `amend "新需求" [--reason ...]` | 把对话中追加的需求写进 `.trustee/CHARTER/change-log.md`，并强制回到 SPEC 重跑门禁 |
 | `rule "项目规范" [--scope commands] [--write]` | 项目/工具约定沉淀到 state；`--write` 同时写 AGENTS.md。不回退状态 |
 | `constrain "新约束" [--reason ...]` | 约束变化写入 `.trustee/CHARTER/constraints.md`，并回到 SPEC 重跑 |
-| `advice "执行建议" [--scope ...]` | loop 改进建议写入 `.trustee/feedback.md`，不改交付物、不回退 |
+| `advice "执行建议" [--scope ...]` | loop 改进建议写入 `.trustee/feedback.md`，不改交付物、不回退；`enter DONE` 会报出累计条数 |
 | `reset` | 状态被改坏或要重来时的**唯一出口**：回到 CHARTER、清空门禁与尝试次数，并记一条 reset 事件（不验链，因为链正是坏的那部分） |
 | `reset` | 重来（历史保留） |
 

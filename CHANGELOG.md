@@ -27,7 +27,7 @@
   「什么时候会打断你」改成两类：不可逆的停下等人，可逆的只记一笔。
 - **README 重写**：310 → 176 行。去掉重复段（`replay_gate` 认格式那段落了两遍）、
   删掉指向同行的十条原则与横向对比段（原则的唯一权威在 `SKILL.md`，此处只摘要四条），
-  修正过期事实（`.trustee/` 目录树缺 `backcheck.md`、脚本数写成 21 实为 22），
+  修正过期事实（`.trustee/` 目录树缺 `backcheck.md`、脚本数过期），
   把「skill 得先被加载」压成一段附注而不是独立长章；`.trustee/` 树只留目录名，
   各阶段文件交给门禁表说明，同一份清单不再写两遍；「命令从哪来」改为正面陈述实测流程。
 - **修 `check_backcheck` 的分母重复**：`in_l0 = "L0" in line` 会把 `## 链接 L0→L1`、
@@ -82,6 +82,28 @@
 - **`convergence.md` 不再记录审查结论**：三类审查表与金丝雀表移出，收敛签字里改为引用
   `review.md` 的裁决。一份产物一个职责，比同一件事在四份文件里各写一遍可靠。
 
+### 一致性收尾
+
+改完功能再通读一遍，找的是"文档之间、文档与代码之间对不上"的地方——它们不影响运行，
+但会让读者按错误的心智模型操作：
+
+- **模板数**：删掉 `human-cards.template.md` 后 README 两处仍写 13，实为 12。
+  `check_release.py` 现在从 `assets/*.template.md` 数，两处写法都校（数量类断言一律读目录，不读人写的字）。
+- **读者只剩两类**：SKILL 的布局节还写着 `machine` / `ai` / `human`，`human` 已归零。
+- **VERIFY 必需产物**：机制表仍写 `evidence + convergence`，实际是四份（加 review、backcheck）。
+- **CHARTER 产出**：SKILL 写成「AGENTS.md + 命令契约」，漏了真正必交的 `charter.md` / `raw.md`。
+- **机制计数**：表格 9 行，正文写「八个机制」。
+- **裁决器清单**：漏 `check_review` / `check_backcheck` / `runtests`。
+- **流程名**：`execution-flows.md` 标题与行文仍写「② AI review」，与正文的「独立 review」不一致。
+- **不存在的命令**：`execution-flows.md` 教人跑 `loopctl.py save`——没有这个子命令，视图是在每次状态落盘时重写的。
+- **删掉的概念**：`verify.md` / `codebase-reality.md` 仍说人工走查形态「由适配包定义」，适配包 1.10 已整个删除。
+- **旧工件名**：`state-machine.md` 与归桶表里的 `tasks` / `design` 改为 `workorders.md`；DONE 的归档清单按现有七份产物重写。
+- **死链**：三篇文档仍让人「见 `triage.md` 的沉淀步骤」，而这份文件早已并入 SKILL 的归桶表。
+  `check_release.py` 新增 8c：裸文档名（不带 `references/` 前缀）必须存在——第 8 条只匹配带前缀的路径，
+  这类死链它一直看不见。`.trustee/` 产物名与 Spec Kit 对照名显式豁免，豁免都带理由；`neg-doc-broken-link` 同步补上这类死链。
+- **`feedback.md` 有了回收点**：`advice` 写入后此前没人读，现在 `enter DONE` 打印累计条数——交付是唯一会看结论的时刻。
+  夹具同时钉住：`loopctl-enter-done` 先记一条 advice，DONE 时必须报出「1 条执行建议」。
+
 ### 破坏性
 
 `escalate` 不带 `--reversible` / `--one-way` 现在直接 exit 1。这是故意的：旧用法默认「停下等人」，
@@ -99,7 +121,7 @@
 
 ### 验证
 
-`selftest` 278 checks / 60 用例集 / 0 unexpected；`check_release` exit 0。
+`selftest` 279 checks / 60 用例集 / 0 unexpected；`check_release` exit 0。
 
 新增 `neg-review`（合规 review 放行；P0 无处置被拦；意见落不到行被拦）。
 

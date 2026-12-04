@@ -59,7 +59,7 @@ python3 "$TRUSTEE/scripts/kickoff.py" --from docs/requirements/renewal.md \
 python3 "$TRUSTEE/scripts/loopctl.py" next
 
 # 5. 每层门禁 fail → 归桶 → 自修 → 重跑，连败到上限才升级
-# 6. VERIFY 全过后给收敛报告卡
+# 6. VERIFY 全过后给收敛结论（.trustee/README.md 那一页 + 一句话说清交付了什么）
 ```
 
 第 1 步是关键。走 `--from` 时，缺项会直接告诉你加哪个参数（`--goal` / `--not-do` / `--accept`）；如果连条件表都认不出来（标题格式不对），脚本报的是**格式问题**而不是"你缺四项"——把格式错伪装成内容缺失，会让人对着已经说过的需求重答一遍。

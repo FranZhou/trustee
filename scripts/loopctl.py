@@ -692,6 +692,23 @@ def cmd_enter(args) -> int:
         for p in landed:
             print(f"       {p['id']} {p['question']} → {_opt_text(p, p['default'])}")
         print("       要改: loopctl.py veto <ID> --choose <字母>（会回到提出它的那一层重做）")
+    if target == "DONE":
+        # advice 只写不读时，它是"写完即归档"的又一例：人既不知道有这几条，
+        # 也没机会在交付那一刻决定要不要把它们变成规则。交付是唯一会看结论的时刻，
+        # 所以在这里报一次数，而不是让它躺在目录里。
+        fb = paths.trustee_file("feedback.md")
+        try:
+            n_fb = sum(1 for ln in fb.read_text(encoding="utf-8").splitlines()
+                       if ln.startswith("- "))
+        except OSError:
+            n_fb = 0
+        if n_fb:
+            try:
+                shown = fb.relative_to(Path.cwd()).as_posix()
+            except ValueError:          # 在别的目录跑 loopctl（如安装目录）
+                shown = str(fb)
+            print(f"[NOTE] 本次记下 {n_fb} 条执行建议（{shown}）——"
+                  "只改 loop 本身，要不要沉淀成规则由你决定")
     return 0
 
 
@@ -1208,7 +1225,7 @@ def cmd_next(args) -> int:
 
 
 def _label(i: int) -> str:
-    """选项字母：A/B/C…。文档与人轨卡片都用字母，CLI 也必须认字母。"""
+    """选项字母：A/B/C…。视图与文档都用字母，CLI 也必须认字母。"""
     return chr(ord("A") + i) if i < 26 else str(i + 1)
 
 

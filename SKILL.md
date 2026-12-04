@@ -75,7 +75,7 @@ AI 收到后固定六步：
 3. 把 `.trustee/README.md` 第一节「我读到了什么」念给人，十秒确认
 4. 按 `loopctl.py next` 逐层推进，每层记一次门禁（**门禁自己跑裁决脚本**，不需要先手跑一遍再报告通过）
 5. 门禁 fail → 归桶 → 自修 → 重跑；同层连败到上限才升级
-6. VERIFY 全过 → 给收敛报告卡
+6. VERIFY 全过 → 给出收敛结论：`.trustee/README.md` 那一页 + 一句话说清交付了什么、哪里没做到
 
 仓库内跑 `python3 scripts/kickoff.py`；安装后用 `python3 "$TRUSTEE/scripts/kickoff.py"`。**两者都不能写成 `scripts/...` 而假设 cwd 是仓库**——那是把人送到一个不存在的路径上。
 
@@ -91,6 +91,8 @@ AI 收到后固定六步：
 | 约束变化 | 什么不可协商的规则变了？（权限边界、合规、数据规则） | `loopctl.py constrain "..." --reason "..."` → `.trustee/CHARTER/constraints.md` | 回到 SPEC |
 | 项目规范 | 以后在这个项目里怎么做事？（命令、工具、目录、风格） | `loopctl.py rule "..." --scope commands --write` → AGENTS.md | 不回退 |
 | 执行建议 | 这次 loop 怎么做得更好？不改交付物与约束 | `loopctl.py advice "..." --scope ...` → `.trustee/feedback.md` | 不回退 |
+
+`advice` 记下的建议由 `enter DONE` 报出条数——它是唯一会看这类记录的时刻，写完不读等于没写。
 
 **禁止靠关键词命中**：同一句话可能同时含两类意图，拆开分别处理；拿不准时用一个选择题问人，不要擅自归类。
 
@@ -111,7 +113,7 @@ AI 收到后固定六步：
   VERIFY/            ← evidence.md、review.md、convergence.md、backcheck.md、current_tests.txt
 ```
 
-目录名与 `loopctl.py` 的状态名**逐字一致**（`enter DESIGN` 对应 `.trustee/DESIGN/`），零映射成本；层的归属降级为工件属性，由 `references/ARTIFACT-MAP.md`（与 `scripts/paths.py` 同源生成）承载。同一张表还给出**读者**（`machine` / `ai` / `human`）：`check_release.py` 核对 `machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名——两者都兑不了现的工件，就是每轮白写一份没人打开的文件。返工不是阶段，是对已有阶段的一次重新进入（`rework <目标>`），不建目录、不占状态。基线日志归 SURVEY、当前日志归 VERIFY——两份日志是不同阶段的产物。
+目录名与 `loopctl.py` 的状态名**逐字一致**（`enter DESIGN` 对应 `.trustee/DESIGN/`），零映射成本；层的归属降级为工件属性，由 `references/ARTIFACT-MAP.md`（与 `scripts/paths.py` 同源生成）承载。同一张表还给出**读者**（`machine` / `ai`）：`check_release.py` 核对 `machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名——两者都兑不了现的工件，就是每轮白写一份没人打开的文件。返工不是阶段，是对已有阶段的一次重新进入（`rework <目标>`），不建目录、不占状态。基线日志归 SURVEY、当前日志归 VERIFY——两份日志是不同阶段的产物。
 
 **只有一个写入位置**：路径一律由 `scripts/paths.py` 给出，脚本不许自己拼路径；读取按 v3 阶段目录 → v2 层号目录 → v1 项目根 回退，升级布局不会让存量项目失联。**裸文件名同样走解析**：`gate --test-log baseline_tests.txt` 在 v3 项目里落到 `.trustee/SURVEY/`，在旧项目里仍读项目根。
 
@@ -151,7 +153,7 @@ IMPLEMENT 产代码
   → 无问题：DONE
 ```
 
-① 拦截范围越界、夹带、约定违反、测试缺失，是替代人肉看 diff 的主力；② 审查者与实现者不共享上下文，P0/P1 必须逐条处置；③ 证据/收敛/覆盖三个门禁全过 + 原文回看无未回写缺口；④ 四要素（原因/影响面/版本号/关系标记）+ 标失效，**L0 只读**；⑤ 从受影响层重跑，信息增量检查防自洽空转。
+① 拦截范围越界、夹带、约定违反、测试缺失，是替代人肉看 diff 的主力；② 审查者与实现者不共享上下文，P0/P1 必须逐条处置；③ 证据、审查、收敛、回看四份产物齐备，覆盖缺口与重放闸门全过；④ 四要素（原因/影响面/版本号/关系标记）+ 标失效，**L0 只读**；⑤ 从受影响层重跑，信息增量检查防自洽空转。
 
 每一步的输入/输出/门禁/失败路径见 `references/execution-flows.md`。**人只在视图上的异常点被找**——这是减少人工介入且不失控的关键。
 
@@ -161,7 +163,7 @@ IMPLEMENT 产代码
 
 | 状态 | 工件层级 | 产出物 | 自检（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
-| CHARTER | 横切 | AGENTS.md / CLAUDE.md + **命令契约（五槽位）** | `toolchain-probe.py` 把 build / test / **test-log** / lint / coverage **真跑一遍**；没契约退出码 2，把三个必答问题摆到人面前 | 无 |
+| CHARTER | 横切 | charter.md（目标 / 不做清单 / 验收口径）+ raw.md（原文只读锚）+ **命令契约（五槽位，写进 AGENTS.md / CLAUDE.md）** | `toolchain-probe.py` 把 build / test / **test-log** / lint / coverage **真跑一遍**；没契约退出码 2，把三个必答问题摆到人面前 | 无 |
 | SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS 验收标准 + 枝干清单 BR，≤2000 字**）+ traceability | `check_spec.py` + `check_l0.py` + `check_granularity.py`（层位）+ L0 覆盖缺口=0 | 分叉无法消解、意图冲突、业务取舍 |
 | **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + **逐 case 基线日志** + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引），**与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式 + 基线 case 数属实）+ `verify_evidence.py`（回译核对文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | workorders.md（结构/组织，**引用 C-xx**）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接） | `check_units.py` 各查一遍 + `check_granularity.py`（层位）+ L1/L2 覆盖缺口=0 + 依赖无环 + 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
@@ -174,7 +176,7 @@ L1 是"需求的初解释 + 设计约束"，**不写方案**；L2 回答怎么�
 
 流程（每层内部先跑自动收敛循环，最多 5 次）：
 `CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → ①diff → ②review → ③验证 → DONE`
-失败 → ④回写（归因到层、标失效、刷新卡片）→ ⑤重新 loop（只重跑受影响层）→ 收敛判定；连败超限或触发升级条件 → 卡片上发选择题。
+失败 → ④回写（归因到层、标失效、视图随之重建）→ ⑤重新 loop（只重跑受影响层）→ 收敛判定；连败超限或触发升级条件 → 视图上给选择题。
 
 **回写闭环**：AI 自动回写 L2 → 必要时回写 L1（带原因、影响面、版本号，append-only）→ 标记失效的追溯链接与证据 → 从受影响的层重跑整条链路，而不是在 L3 打补丁。**L0 永远只读**，发现 L0 自相矛盾只能升级给人。收敛判定用 `check_convergence.py`，须同时满足代码侧、理解侧、loop 侧三组条件，详见 `references/understanding-fidelity.md`。
 
@@ -211,7 +213,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 |---|---|
 | 状态外置 | `.trustee/state.json` 记录状态、尝试次数、门禁结果、待答问题、已沉淀规则 |
 | 状态封印 | 只有 `loopctl.py` 能改状态：history 带 `prev` 哈希成链、可裁决字段另有摘要。手改会让 `status` 报「校验失败」并拒绝推进 |
-| 一份产物一次裁决 | 一个阶段由多份产物共同担保（DESIGN = workorders + gwt，VERIFY = evidence + convergence）。`--artifact` 可重复，缺一份 `enter` 直接拒 |
+| 一份产物一次裁决 | 一个阶段由多份产物共同担保（DESIGN = workorders + gwt，VERIFY = evidence + review + convergence + backcheck）。`--artifact` 可重复，缺一份 `enter` 直接拒 |
 | 推进许可 | 当前层门禁 `pass` 才允许 `enter` 下一层；跳过即拒绝 |
 | 失败预算 | 同层连续 fail 3 次，或记 pass 被门禁拦下 5 次 → `BLOCKED`，强制人工选择题，禁止无限自愈。两条路径各自计数，任一次 `gate pass` 通过都清零 |
 | 找人的边界 | 按**改错了收不收得回来**划，不按「AI 有多不确定」划：可回滚的取舍由 AI 定默认值继续跑，只留一次否决窗口（`veto` 可推翻，超时自动采纳）；不可逆的（迁移 / 对外契约 / 删数据 / 计费 / 法务口径）才 `BLOCKED` 停下等人 |
@@ -219,14 +221,14 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 | 断点续跑 | 任何新会话先跑 `next`，不需要复述历史 |
 | 规则沉淀 | `answer --rule` 把人的选择写成规则；不带 `--rule` 会显式警告 |
 
-这八个机制合起来，才使"尽可能无人值守"成立：脚本能判的自动放行，脚本判不了的才找人，且找人的形式是选择题。完整语义与命令对照见 `references/loop-controller.md`。
+这九个机制合起来，才使"尽可能无人值守"成立：脚本能判的自动放行，脚本判不了的才找人，且找人的形式是选择题。完整语义与命令对照见 `references/loop-controller.md`。
 
 ## 门禁自身的可靠性
 
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 278 条检查 / 60 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 279 条检查 / 60 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -356,6 +358,6 @@ python3 scripts/selftest.py        # 278 条检查 / 60 个用例集，正向必
 - `loopctl.py init|next|status|gate|enter|escalate|veto|confirm|answer|rework|reset|amend|constrain|advice|rule`：loop 状态机。`escalate` 必须表态 `--reversible`（给默认值继续跑）或 `--one-way`（停下等人），没有默认路径；可逆项用 `veto <ID> --choose` 推翻、`confirm <ID>` 提前确认。`gate` 自己跑裁决脚本；比测试日志的三个阶段加 `--run-tests` 才真执行并盖来源戳，`--trust-log --note` 是显式降级（会长期显示在 `status` 里）。完整参数见 `--help`。
 - `agents_hook.py inject|remove|check [AGENTS.md] --skill-root <技能根>`：常驻入口。幂等、可撤销、可校验（技能被移走后 `check` 明确报错而非留一段死指引）。
 - `runtests.py [--slot test-log] [--out <日志>] [--cmd "<命令>"]`：按契约执行测试并在旁边写 `<日志>.meta.json`（命令/退出码/HEAD/时间/sha256）。**没有这份 sidecar，日志就只是"AI 交来的一纸自述"**，复制基线成当前即可通过。
-- 其余裁决器（`check_spec` / `check_l0` / `check_reality` / `verify_evidence` / `check_units` / `check_granularity` / `check_evidence` / `rollup_coverage` / `check_convergence` / `replay_gate` / `toolchain-probe`）：由 `gate` 调用，参数与判据见各自 `--help` 与 docstring。`replay_gate` 的 `--allow-changed` 豁免清单只能由 `gwt.md` 的 REG 块登记、`loopctl.py` 代传，不接受命令行临时给。
+- 其余裁决器（`check_spec` / `check_l0` / `check_reality` / `verify_evidence` / `check_units` / `check_granularity` / `check_evidence` / `check_review` / `check_backcheck` / `rollup_coverage` / `check_convergence` / `replay_gate` / `toolchain-probe` / `runtests`）：由 `gate` 调用，参数与判据见各自 `--help` 与 docstring。`replay_gate` 的 `--allow-changed` 豁免清单只能由 `gwt.md` 的 REG 块登记、`loopctl.py` 代传，不接受命令行临时给。
 
 改脚本或模板后必跑 `selftest.py`；发布前跑 `check_release.py`。脚本"成功静默、失败才输出"，不把数千行日志塞进上下文。

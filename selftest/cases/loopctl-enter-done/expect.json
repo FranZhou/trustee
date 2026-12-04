@@ -10,6 +10,12 @@
     },
     {
       "script": "loopctl.py",
+      "args": ["advice", "replay_gate 再认一种日志格式", "--scope", "gate"],
+      "exit": 0,
+      "contains": ["状态不变"]
+    },
+    {
+      "script": "loopctl.py",
       "args": ["gate", "CHARTER", "pass"],
       "exit": 0,
       "contains": ["按绿地项目处理", "CHARTER 门禁通过"]
@@ -114,7 +120,7 @@
       "script": "loopctl.py",
       "args": ["enter", "DONE"],
       "exit": 0,
-      "contains": ["进入 DONE", "可逆决策按默认值落地", "Q-01"],
+      "contains": ["进入 DONE", "可逆决策按默认值落地", "Q-01", "1 条执行建议"],
       "file_contains": ".trustee/state.json::\"status\": \"adopted\""
     },
     {
