@@ -163,7 +163,7 @@
 | DESIGN | 实施设计 | — | `workorders.md` + `gwt.md` + H2 |
 | IMPLEMENT | 实现 | — | 代码 + diff 审计 |
 | VERIFY | 验证 | — | `evidence.md` + `review.md` + H3 |
-| TRIAGE | 归因分流 | — | 返工归桶 + 回写 |
+| 返工（`rework`） | 归因分流 | — | 返工归桶 + 回写；不占状态、不建目录 |
 | DONE | 收敛 | — | 三重闭合报告 |
 
 **阶段名与维度名不再共享词根**：`DESIGN` 阶段产出实施设计，`D-VISUAL` 才是视觉维度。这是旧命名最大的隐性混淆源。

@@ -1,0 +1,19 @@
+{
+  "tool": "runtests.py",
+  "tool_version": 1,
+  "slot": "test-log",
+  "cmd": "python3 -m unittest discover -v 2>&1 | tee current_tests.txt",
+  "cwd": ".",
+  "exit": 0,
+  "timed_out": false,
+  "log": "current_tests.txt",
+  "log_sha": "455ca3e4a6fad222dc8042cf2a037d87efc3ed47e870c43d065c1b418172f39b",
+  "git_head": "",
+  "git_dirty": false,
+  "started_at": "2026-12-04T20:10:00+08:00",
+  "finished_at": "2026-12-04T20:10:01+08:00",
+  "duration_s": 1.0,
+  "cases": 8,
+  "format": "unittest",
+  "fixture": true
+}

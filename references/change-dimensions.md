@@ -55,6 +55,7 @@
 - AC：When 旧版本 v{n-1} 的 {存量数据结构} 存在，the system shall 升级后可读且字段值不变
 - 迁移：When 迁移执行，the system shall 幂等（重复执行结果一致）且失败时回滚到迁移前状态
 - 回填：When 历史记录缺失新字段，the system shall {默认值/回填规则}
+- 查询范围：When 新字段参与筛选，the system shall {谁能查到谁}；确认不受影响就明写「不影响查询范围」
 - REG：存量数据可读性回归不变式（auto/review 证据，self 不计）
 ```
 
@@ -97,7 +98,7 @@
 
 ## 机器可检查的部分
 
-- `check_spec.py`：每条 RS-xx 必须有维度标签；含 D-DATA 的条目必须出现 迁移/存量/兼容 关键词；含 D-VISUAL/D-INTERACTION 的条目 AC 不得只写 auto 证据；`X-NFR` 必须有数字+单位，`X-INTERFACE` 必须有兼容 AC 或 `REG-xx`；正文出现性能/无障碍信号却无量化阈值同样拦截。
+- `check_spec.py`：每条 RS-xx 必须有维度标签；含 D-DATA 的条目必须出现 迁移/存量/兼容 关键词，且必须表态**查询范围**（只写「字段能存能读」不算——1.2.0 加 `groupIds` 就是这么漏掉过滤逻辑的）；含 D-VISUAL/D-INTERACTION 的条目 AC 不得只写 auto 证据；`X-NFR` 必须有数字+单位，`X-INTERFACE` 必须有兼容 AC 或 `REG-xx`；正文出现性能/无障碍信号却无量化阈值同样拦截。
 - `check_units.py`：验收契约的维度标签必须是四个合法值之一；D-VISUAL/D-INTERACTION 的 GWT 证据钩子必须含 走查/snapshot/截图/UI 测试类；D-DATA 的 GWT 必须有存量/迁移样例。
 - `rollup_coverage.py`：维度维度目前不做加权聚合——它是验收质量的约束，不是完成度分母。
 

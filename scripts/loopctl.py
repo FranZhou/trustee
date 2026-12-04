@@ -52,7 +52,7 @@ def set_root(root) -> None:
 def state_path() -> Path:
     return STATE_FILE
 
-STATES = ["CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "TRIAGE", "DONE", "BLOCKED"]
+STATES = ["CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "DONE", "BLOCKED"]
 FORWARD = {
     "CHARTER": "SPEC",
     "SPEC": "SURVEY",
@@ -62,57 +62,222 @@ FORWARD = {
     "VERIFY": "DONE",
 }
 # 只允许从这些状态回退（返工），且必须指明目标
-REWORK_SOURCES = {"VERIFY", "TRIAGE", "IMPLEMENT", "DESIGN", "SURVEY", "SPEC"}
+REWORK_SOURCES = {"VERIFY", "IMPLEMENT", "DESIGN", "SURVEY", "SPEC"}
 REWORK_TARGETS = {"SPEC", "SURVEY", "DESIGN", "IMPLEMENT"}
 MAX_ATTEMPTS = 3
+# 「pass 被拦下」也计入同一套失败预算，否则三次上限在最常见的路径上是死的：
+# next 指挥的是 `gate X pass --run-tests`，测试不过只会打一行 [DENY]，state 一个
+# 字节都不动。AI 于是可以「改一点再试」无限循环——正是 skill 承诺禁止的自愈。
+#
+# 阈值比 MAX_ATTEMPTS 高：改代码→测试→再改是 TDD 的正常节奏，3 次远不够。
+# 5 次还没过基本可以断定是原地打转，而不是在逼近答案。
+MAX_DENY = 5
 
 # 这些状态的产物是"可以被悄悄改动的文档"。记 pass 时必须指到具体文件并留下指纹，
 # 否则事后无法回答：这次放行是关于哪一版 spec 的？
 # 凭一句话记 pass 等于伪造许可证——门禁脚本的结论必须能追到具体文件版本。
 DOC_STATES = {"SPEC", "SURVEY", "DESIGN", "VERIFY"}
-ARTIFACT_HINT = {
-    "SPEC": "spec.md",
-    "SURVEY": "reality-audit.md",
-    "DESIGN": "workorders.md gwt.md",
-    "VERIFY": "evidence.md convergence.md",
-}
-# 每个状态由哪些产物共同担保。enter 时逐份核对，缺一份就拒绝推进。
+# 每个状态由哪些产物共同担保：gate 逐份裁决，enter 逐份核对，缺一份就不许推进。
+# 这是「一个阶段有几份产物」的唯一来源——提示语也从这里生成，不再另抄一份。
 GATE_REQUIRED_ARTIFACTS = {
     "SPEC": ["spec.md"],
     "SURVEY": ["reality-audit.md"],
     "DESIGN": ["workorders.md", "gwt.md"],
     "VERIFY": ["evidence.md", "convergence.md"],
 }
+
+
+def missing_artifacts(target: str, gate: dict | None) -> list[str]:
+    """这个阶段还差哪几份产物没被裁决过。"""
+    have = {Path(a.get("path", "")).name for a in ((gate or {}).get("artifacts") or [])}
+    return [n for n in GATE_REQUIRED_ARTIFACTS.get(target, []) if n not in have]
+
+
 def gate_hint(state: str) -> str:
-    """给出「记这次门禁」的确切命令。
+    """给出「记这次门禁」的确切命令，一次给全本阶段的产物。
 
     1.2.0 之前这里给的是 `python3 scripts/xxx.py`——那时 gate 只是登记处，
     人得先手跑一遍再"报告通过"。现在 gate 自己跑裁决脚本，再叫人先跑一遍
     就是误导：跑两次、且第二次的结论仍以脚本为准。
+
+    1.3.0 之前 `--artifact` 只能给一份，于是 DESIGN/VERIFY 的提示只带第一份：
+    照着做、enter 被拒、再补一份——无人值守时这是一次必然发生的空转。
     """
-    art = f" --artifact {paths.display(ARTIFACT_HINT[state].split()[0])}" if state in DOC_STATES else ""
-    log = ""
-    if state == "SURVEY":
-        log = " --test-log baseline_tests.txt"
-    elif state in ("IMPLEMENT", "VERIFY"):
-        log = " --test-log current_tests.txt"
-    return f"loopctl.py gate {state} pass{art}{log}"
+    arts = "".join(f" --artifact {paths.display(n)}" for n in GATE_REQUIRED_ARTIFACTS.get(state, []))
+    # 比测试日志的三个阶段，提示直接给 --run-tests：它自己执行并写来源戳。
+    # 给 --test-log 是在教人交一份无法证明来源的文本，1.3.0 起不再这么提示。
+    log = " --run-tests" if state in PROVENANCE_STATES else ""
+    return f"loopctl.py gate {state} pass{arts}{log}"
+
+
+VIEW_BANNER = "本页由 loopctl 在每次状态变更时重写"
+DONE_HINT = "收尾：确认 evidence.md 与 convergence.md 已裁决，然后把结论给人"
+
+
+def run_root() -> Path:
+    """这次运行的项目根：state.json 所在目录的上一级。
+
+    不能用 Path.cwd()：`kickoff --root` 可以在别处启动，那时 cwd 不是项目根。
+    视图跟着状态走，才不会写到另一个目录里去。
+    """
+    return STATE_FILE.parent.parent
+
+
+def existing_artifacts() -> list[str]:
+    """只列这个项目真实存在的文件。
+
+    用户问「我该看哪个」时，答案只能是「现在有的这几个」，给一张 21 行的全量表
+    等于把问题退回去。所谓「必交」一列直接从 GATE_REQUIRED_ARTIFACTS 来。
+    """
+    lines = ["| 阶段 | 已产出 | 本阶段必交 |", "|---|---|---|"]
+    for st in STATES[:-2]:
+        arts = sorted(a for a, s in paths.STAGE_OF.items() if s == st)
+        have = [a for a in arts if paths.resolve(a, run_root()).exists()]
+        need = GATE_REQUIRED_ARTIFACTS.get(st, [])
+        cell = lambda xs: "、".join(f"`{x}`" for x in xs) or "—"  # noqa: E731
+        lines.append(f"| {st} | {cell(have)} | {cell(need)} |")
+    return lines
+
+
+def render_view(state: dict) -> str:
+    """把状态渲染成人看的一页。
+
+    1.3.0 之前这一页只在 kickoff 那一刻写一次，之后永远停在第一天：里面写着
+    「累计 3 次失败升级」这种早已改掉的规则，而它恰好是文档承诺「用户只需要看」
+    的唯一文件。快照会撒谎，视图不会——所以这里没有一行是手写的进度，全部从
+    state 现算；门禁名从 paths.GATE_OF 来，阈值从本模块常量来。
+    """
+    cur = state.get("state", "CHARTER")
+    gate = (state.get("gates") or {}).get(cur) or {}
+    a = state.get("attempts", {}).get(cur, 0)
+    d = state.get("deny", {}).get(cur, 0)
+    verdict = {"pass": "已通过", "fail": "未通过"}.get(gate.get("result", ""), "未记录")
+    missing = missing_artifacts(cur, gate)
+    if cur == "BLOCKED":
+        nxt = "已升级：等人答 `loopctl.py answer <序号>`，别继续自愈"
+    elif cur == "DONE":
+        nxt = DONE_HINT
+    elif gate.get("result") == "pass" and not missing:
+        # 门禁过了就该往前走。这里若还写 `gate ... pass`，读的人会再跑一遍门禁
+        # 而不是推进——正是本轮修掉的那类"提示与状态不一致"。
+        nxt = f"`loopctl.py enter {FORWARD.get(cur, 'DONE')}`"
+    elif missing:
+        # 「还没写」和「写了没裁决」是两件事：前者要它去写，后者只要补记一次门禁。
+        gaps = [n for n in missing if not paths.resolve(n, run_root()).exists()]
+        nxt = (f"先写 {'、'.join(gaps)}，然后 `{gate_hint(cur)}`" if gaps
+               else f"补齐未裁决的产物：`{gate_hint(cur)}`")
+    else:
+        nxt = f"`{gate_hint(cur)}`"
+    arts = "、".join(a_["path"].split("/")[-1] for a_ in (gate.get("artifacts") or [])) or "—"
+
+    rows = [
+        f"| 阶段 | **{cur}**（{' → '.join(STATES[:-2])}） |",
+        f"| 本阶段门禁 | {verdict} |",
+        f"| 连续未通过 | gate fail {a}/{MAX_ATTEMPTS} · 记 pass 被拦 {d}/{MAX_DENY} |",
+        f"| 已裁决产物 | {arts} |",
+        f"| 下一步 | {nxt} |",
+    ]
+
+    charter = state.get("charter") or {}
+    if charter:
+        blocks = [
+            "## 二、我读到了什么",
+            "",
+            "| 项 | 内容 |",
+            "|---|---|",
+            f"| 需求原文 | `{charter.get('source', '—')}`（{charter.get('chars', 0)} 字） |",
+        ]
+        for k, label in (("goal", "目标"), ("accept", "验收口径"), ("scope", "范围边界"),
+                         ("known", "已知现状"), ("redline", "授权红线"), ("cmd", "命令约束")):
+            blocks.append(f"| {label} | {charter.get(k) or '—'} |")
+        blocks += [
+            f"| 不做清单 | {charter.get('not_do', 0)} 条 |",
+            f"| 约束 | {charter.get('constraints', 0)} 条 |",
+            "",
+            "理解有偏差现在纠正最便宜：改 `intake.md` 重跑 `kickoff.py --force`。",
+        ]
+    else:
+        blocks = [
+            "## 二、我读到了什么",
+            "",
+            "这次运行不是从 `kickoff.py` 起步的，没有「我理解对了吗」的确认表。",
+            "需求原文见 `.trustee/CHARTER/raw.md`（若存在）；若它也不在，说明这次运行",
+            "没有可追溯的需求来源——回到 kickoff 补一步，比在这里猜便宜。",
+        ]
+
+    return "\n".join([
+        f"# TRUSTEE — {state.get('feature', '')}",
+        "",
+        f"> {VIEW_BANNER}，**不要手改**：它是 `state.json` 的视图，删掉会自动重建。",
+        "",
+        "## 一、现在在哪",
+        "",
+        "| 项 | 值 |",
+        "|---|---|",
+        *rows,
+        "",
+        *blocks,
+        "",
+        "## 三、什么时候会打断你",
+        "",
+        "| 触发 | 你会看到 | 你要做的 |",
+        "|---|---|---|",
+        "| 意图冲突：原文里有互相矛盾的表述 | 冲突片段 + 两种理解的后果 | 二选一或改写原文 |",
+        "| 业务取舍：两个方案都合理，影响产品行为 | 选项 A/B + 各自代价 + 推荐项 | 拍板选一个 |",
+        f"| 同层连败（gate fail {MAX_ATTEMPTS} 次，或记 pass 被拦 {MAX_DENY} 次） | 失败条目 + 已试修复 + 根因假设 | 判方向，别让它继续瞎试 |",
+        "| 触及授权红线 | 具体操作 + 影响范围 | 授权或否决 |",
+        "",
+        "除此之外不来找你。**没有「请确认一下」这种空转确认**——需要确认的只有上面四类。",
+        "",
+        "## 四、工件在哪",
+        "",
+        *existing_artifacts(),
+        "",
+        "完整清单（阶段 × 层 × 门禁，含尚未产出的）见 `references/ARTIFACT-MAP.md`。",
+        f"目录约定：`{paths.TRUSTEE_DIR}/<阶段>/`，与 `loopctl.py` 的状态名逐字一致。",
+        "",
+    ])
+
+
+def write_view(state: dict) -> None:
+    """视图写失败不该让门禁崩：state 已经落盘，这一页只是它的投影。"""
+    try:
+        (STATE_FILE.parent / "README.md").write_text(render_view(state), encoding="utf-8")
+    except OSError as exc:  # noqa: BLE001
+        print(f"[WARN] 人轨入口没写成：{exc}")
 
 
 def now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def load() -> dict:
+def load(verify: bool = True) -> dict:
     if not STATE_FILE.exists():
-        sys.exit("[ERROR] 未找到 .trustee/state.json — 先运行 loopctl.py init <feature>")
-    return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        sys.exit("[ERROR] 未找到 .trustee/state.json — 有需求文档就跑 kickoff.py（推荐），\n"
+                 "        没有文档才用 loopctl.py init <feature>")
+    state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    if not verify:
+        return state
+    problems, _ = verify_chain(state)
+    if problems:
+        # 手改的 pass 一概不认：门禁结论必须以 loopctl 自己写下的记录为准。
+        print("[ERROR] 状态文件与自身记录不一致 —— 它在 loopctl 之外被改过：")
+        for p in problems:
+            print(f"        {p}")
+        print("        这正是『把 pass 写进 JSON 就能过闸门』的那条路，1.3.0 起封掉。")
+        print("        确需重来：loopctl.py reset（历史会重写，但会留下 reset 事件）")
+        sys.exit(1)
+    return state
 
 
 def save(state: dict) -> None:
     state["updated_at"] = now()
+    seal(state)
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # 人轨那一页跟着状态走。挂在 save 上而不是各个子命令里，是因为「忘了刷新」
+    # 这种事只要留一个入口就会发生——此前的 README 就停在 kickoff 那一刻。
+    write_view(state)
 
 
 def log(state: dict, event: str, **extra) -> None:
@@ -126,6 +291,104 @@ def gate_of(state: dict, name: str | None = None) -> dict | None:
 
 def fingerprint(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# ── 状态封印：让「手改 state.json」留下痕迹 ─────────────────────────
+# 1.2.0 及之前，"只有 loopctl 能改状态"是约定不是机制：enter 只读 gates[x].result
+# 和产物 sha，这两样都能直接写进 JSON。实测过——手写一份 state.json，两个内容为
+# "什么都没验"的产物，就能 enter DONE，status 还显示 gate: pass。
+#
+# 这里做两件事，成本都很低：
+#   1. history 每条带 prev 哈希成链，删/改中间任何一条都会断链；
+#   2. 汇总所有可裁决字段的摘要做 seal，改 gates/attempts 而不追加事件就会对不上。
+# 它防的是"顺手改"，不是"读完源码再重算"——后者需要密钥，会让 CI 与迁移都变复杂，
+# 不在本版范围。文档里明说这个边界，不假装它是密码学保证。
+SEALED_FIELDS = ("version", "feature", "state", "attempts", "deny", "gates",
+                 "escalation", "rules", "l0", "baseline_log", "current_log")
+
+
+def _canon(obj) -> str:
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def material_digest(state: dict) -> str:
+    return _sha(_canon({k: state.get(k) for k in SEALED_FIELDS}))
+
+
+def seal(state: dict) -> None:
+    """重算哈希链并盖封印。save() 每次都会调用。"""
+    prev = ""
+    for entry in state.get("history") or []:
+        entry.pop("h", None)
+        entry["h"] = _sha(prev + _canon(entry))
+        prev = entry["h"]
+    state["head"] = prev
+    state["seal"] = material_digest(state)
+
+
+def verify_chain(state: dict) -> tuple[list[str], bool]:
+    """返回 (问题清单, 是否已封印)。
+
+    没有 seal/head = 1.3.0 之前写的旧文件：只提示，不算失败，
+    下次写入时自动建立基线（否则升级当天所有人都会被自己的旧状态拦住）。
+    """
+    if not state.get("seal") or not state.get("head"):
+        return [], False
+    problems: list[str] = []
+    prev = ""
+    for i, entry in enumerate(state.get("history") or [], 1):
+        body = {k: v for k, v in entry.items() if k != "h"}
+        if entry.get("h") != _sha(prev + _canon(body)):
+            problems.append(f"history 第 {i} 条（{entry.get('event')} @ {entry.get('at')}）"
+                            "校验失败 — 该条被改过、插入过或删除过")
+        prev = entry.get("h") or ""
+    if state.get("head") != prev:
+        problems.append("head 与 history 末条不一致 — 结尾的事件被摘掉了")
+    if state.get("seal") != material_digest(state):
+        problems.append("门禁/尝试次数/当前状态在最后一次事件之后被改动过")
+    return problems, True
+
+
+# ── 测试日志的来源 ───────────────────────────────────────────────────
+# 1.2.0 及之前，gate 收到的 --test-log 就是一个文本文件，没有任何东西证明它来自
+# 一次真实执行；把基线复制成当前就能过闸门（gate-formats 里那条用例本身就是证据）。
+# 1.3.0 起，这些阶段记 pass 必须有 sidecar（runtests.py 产出），否则只能显式降级。
+PROVENANCE_STATES = ("SURVEY", "IMPLEMENT", "VERIFY")
+META_SUFFIX = ".meta.json"
+
+
+def provenance_problems(log_path: str) -> list[str]:
+    """检查日志旁边有没有可信的来源戳。返回阻塞原因（空 = 通过）。"""
+    p = Path(log_path)
+    meta_path = Path(str(p) + META_SUFFIX)
+    if not meta_path.exists():
+        return [
+            f"{log_path} 旁边没有 {meta_path.name} — 这份日志无法证明来自一次真实执行",
+            "        用执行器重跑并生成来源戳：",
+            f"          loopctl.py gate <状态> pass --run-tests（或 runtests.py --out {log_path}）",
+            "        确已在 CI 跑过：显式降级 --trust-log --note '日志来源'，"
+            "它会长期显示在 status 里",
+        ]
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as ex:
+        return [f"{meta_path.name} 无法解析: {ex}"]
+    problems: list[str] = []
+    if meta.get("log_sha") != sha256_file(p):
+        problems.append(
+            f"{meta_path.name} 记录的 log_sha 与当前日志不一致 — 日志在该次执行之后被改过")
+    if meta.get("exit") != 0:
+        problems.append(
+            f"该次执行 exit {meta.get('exit')} — 测试没有全绿，不能作为放行依据")
+    return problems
 
 
 def gate_stale(state: dict, name: str | None = None) -> str:
@@ -163,6 +426,7 @@ def cmd_init(args) -> int:
         "feature": args.feature,
         "state": "CHARTER",
         "attempts": {},
+        "deny": {},
         "gates": {},
         "escalation": None,
         "rules": [],
@@ -176,7 +440,8 @@ def cmd_init(args) -> int:
 
 
 def cmd_status(args) -> int:
-    state = load()
+    # status 用不验链的方式读：状态被改坏时，它恰恰是唯一还能说清"坏在哪"的命令。
+    state = load(verify=False)
     if args.json:
         print(json.dumps(state, ensure_ascii=False, indent=2))
         return 0
@@ -185,16 +450,39 @@ def cmd_status(args) -> int:
     print(f"feature : {state['feature']}")
     print(f"state   : {state['state']}")
     print(f"attempts: {attempts}/{MAX_ATTEMPTS}")
+    # pass 被拦下的次数单独列：它和 attempts 一样是"连败"，只是发现者是门禁而不是 AI。
+    # 不显示的话，status 会看起来一片正常，而实际上已经快到升级点了。
+    denied = (state.get("deny") or {}).get(state["state"], 0)
+    if denied:
+        print(f"denied  : {denied}/{MAX_DENY}（记 pass 被门禁拦下的次数）")
     line = f"gate    : {gate['result'] if gate else '未运行'}"
     if gate and gate.get("note"):
         line += f"  ({gate['note']})"
     arts = (gate.get("artifacts") or []) if gate else []
     for item in arts:
         line += f"\n          artifact: {item['path']} @{item['sha']}"
+    prov = (gate or {}).get("provenance")
+    if prov:
+        line += ("\n          日志来源: 已验证" + (f"（{prov.get('cmd', '')[:48]}）" if prov.get("cmd") else "")
+                 if prov.get("verified") else
+                 f"\n          日志来源: 未经验证 — {prov.get('source', '')}（降级放行）")
     print(line)
     stale = gate_stale(state)
     if stale:
         print(f"          失效: {stale} — 需重跑门禁")
+    still = missing_artifacts(state["state"], gate)
+    if still:
+        print(f"          还缺: {', '.join(still)} — 未裁决，enter 会被拒")
+    problems, sealed = verify_chain(state)
+    if problems:
+        print("chain   : 校验失败 — 状态文件在 loopctl 之外被改过")
+        for p in problems:
+            print(f"          {p}")
+        print("          手改的 pass 不认；用 loopctl.py reset 重来")
+    elif not sealed:
+        print("chain   : 未封印（1.3.0 之前的文件；下次写入时建立基线）")
+    else:
+        print(f"chain   : 完好（{len(state.get('history') or [])} 条事件，head {state['head'][:8]}）")
     if state.get("escalation"):
         esc = state["escalation"]
         print(f"escalate: {esc['question']}")
@@ -215,44 +503,39 @@ def cmd_enter(args) -> int:
         print(f"[ERROR] 未知状态 {target}；合法值: {', '.join(STATES)}")
         return 1
     current = state["state"]
-    allowed = {FORWARD.get(current)} | ({"TRIAGE"} if current == "VERIFY" else set())
+    allowed = {FORWARD.get(current)}
     if target not in allowed:
         legal = sorted(x for x in allowed if x)
         print(f"[DENY] {current} → {target} 非法；允许: {', '.join(legal) if legal else '（无，本层只能 rework）'}")
-        if current == "TRIAGE":
-            print("       TRIAGE 只能定向回退: loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '归因'")
-        elif target in REWORK_TARGETS:
+        if target in REWORK_TARGETS:
             print("       返工请用: loopctl.py rework <目标> --reason ...")
         return 1
     gate = gate_of(state)
-    # TRIAGE 是验证失败的出口，不要求 VERIFY 门禁通过
-    if target != "TRIAGE" and (not gate or gate["result"] != "pass"):
+    if not gate or gate["result"] != "pass":
         print(f"[DENY] {current} 门禁尚未通过，不能进入 {target}；先记门禁: {gate_hint(current)}")
         print("       gate 会自己跑裁决脚本，不需要先手跑一遍再报告通过。")
+        if current == "VERIFY":
+            # 验证没过不是死路：定向回退比原地硬改更省一轮。归因写在 --reason 里，
+            # 所以不再需要一个只做归因、不产工件、也没有门禁的中间状态。
+            print("       已确认是某层的错: loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> "
+                  "--reason '根因与归桶结论'")
+            print("       还没定位: loopctl.py gate VERIFY fail --note '哪几项没过'（三次后转人工）")
         return 1
     # 一个状态可能由多份产物共同担保（DESIGN 要 workorders+gwt，VERIFY 要 evidence+convergence）。
     # 只记了一份就放行，等于让另一半从没被裁决过。
-    # 两条豁免必须留着：
-    #   · TRIAGE 是"验证没通过"的出口，此时 evidence/convergence 恰恰还不存在，
-    #     在这里要求产物齐全，等于把唯一的归因通道锁死；
-    #   · gate 可能是 None（VERIFY 尚未记录任何放行），直接 gate.get() 会崩，
-    #     而且崩在"测试挂了、想进归因"这个最需要它的时刻。
-    need = GATE_REQUIRED_ARTIFACTS.get(current, []) if target == FORWARD.get(current) else []
-    have = {Path(a["path"]).name for a in ((gate or {}).get("artifacts") or [])}
-    missing = [n for n in need if n not in have]
+    missing = missing_artifacts(current, gate) if target == FORWARD.get(current) else []
     if missing:
         print(f"[DENY] {current} 还缺门禁记录: {', '.join(missing)}")
-        for n in missing:
-            print(f"        loopctl.py gate {current} pass --artifact {n}")
+        print(f"        {gate_hint(current)}   ← 一条命令补齐，不必逐份记")
         return 1
     stale = gate_stale(state)
     if stale:
         print(f"[DENY] {current} 的放行已失效：{stale}")
-        print(f"        产物改动后必须重跑门禁并重新记录: "
-              f"loopctl.py gate {current} pass --artifact <产物路径>")
+        print(f"        产物改动后必须重跑门禁并重新记录: {gate_hint(current)}")
         return 1
     state["state"] = target
     state["attempts"][target] = 0
+    (state.get("deny") or {}).pop(target, None)
     log(state, "enter", target=target)
     save(state)
     print(f"[OK] 进入 {target}")
@@ -391,16 +674,17 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
                               capture_output=True, text=True)
         body = (proc.stdout + proc.stderr).strip()
         if proc.returncode == 2:
-            # 空项目（无任何工程文件/源文件）。立项阶段放行，但把话说到位：
-            # 后面 SURVEY 硬性要求 --test-log，那时必须已经有能跑的测试。
-            print("[WARN] 当前目录没有可识别的工程，按绿地项目处理：")
-            for ln in body.splitlines()[:3]:
+            # 还没有命令契约。立项阶段放行，但把三个问题摆出来——门禁不猜默认命令，
+            # 也不拦着绿地项目立项；它只是不允许"没问过用户"被当成"已经问过了"。
+            print("[WARN] 还没有命令契约，按绿地项目处理：")
+            for ln in body.splitlines():
                 print("       " + ln)
-            print("       请在 SURVEY 之前建立可自动执行的 test，否则 SURVEY 门禁会拒绝登记基线。")
+            print("       用户不回答时，自己读构建文件试出命令并标注『agent 探测，未确认』。")
+            print("       SURVEY 硬性要求 --test-log，那时必须已经有能跑的 test。")
         elif proc.returncode != 0:
-            reasons.append("工具链探针未通过（test 槽位不可自动化）：\n" +
+            reasons.append("命令契约实测未通过（test 跑不通）：\n" +
                            "\n".join("        " + ln for ln in body.splitlines()[-14:]) +
-                           "\n        先补齐测试工具链（装 pytest / 建 venv / 确认测试脚本），"
+                           "\n        把 test 命令改到能跑，或让用户给出他机器上那条命令，"
                            "再重跑 CHARTER。没有可自动执行的 test，VERIFY 只能退回问人。")
 
     if target == "SURVEY":
@@ -418,15 +702,14 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
         if not base:
             reasons.append("没有基线日志可用 —— 回归裁决无从执行。\n"
                            "        先重跑 SURVEY 门禁并登记基线：\n"
-                           "        loopctl.py gate SURVEY pass --artifact reality-audit.md "
-                           "--test-log baseline_tests.txt")
+                           f"        {gate_hint('SURVEY')}")
         else:
             cur = test_log or (state.get("current_log") or {}).get("path") or "current_tests.txt"
             if not Path(base).exists():
                 reasons.append(f"基线日志不存在: {base}")
             elif not Path(cur).exists():
                 reasons.append(f"当前测试日志不存在: {cur} —— 先跑 test-log 槽位导出\n"
-                               f"        loopctl.py gate {target} pass --test-log <当前日志>")
+                               f"        {gate_hint(target)}")
             else:
                 # --require-green：验收的标准是「现在全绿」，
                 # 只比「旧的全部还绿」会放行"新增用例挂红灯"的实现。
@@ -454,66 +737,176 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
     return reasons
 
 
+def _escalation(target: str, n: int, note: str) -> dict:
+    return {
+        "question": f"{target} 连续 {n} 次未通过门禁：{note or '原因未记录'}",
+        "options": [
+            {"label": "A", "text": "继续在本层修（需给出新假设）", "action": "stay"},
+            {"label": "B", "text": f"回退到上一层（{BACK_LAYER.get(target, '上层')}）修正规格/设计",
+             "action": "rework"},
+            {"label": "C", "text": "人工接手", "action": "handoff"},
+        ],
+        "recommend": "A",
+        "state": target,
+        "at": now(),
+    }
+
+
+def record_deny(state: dict, target: str, reason: str) -> None:
+    """内容不合格的拦截也计入失败预算。
+
+    与 gate fail 的差别只是「谁先发现问题」：fail 是 AI 主动承认，deny 是门禁当场
+    逮到。无人值守时后者才是常态，所以它必须同样能触发升级——否则「连败三次强制
+    转人工」只对本来就愿意认输的 AI 生效，而那恰好是最不需要这条护栏的情形。
+
+    用法错误（少了 --artifact、阶段不支持 --run-tests）不计数：那是调用方式错，
+    报错后下一句就能改对，不该消耗预算。
+    """
+    # 裁决器的失败原因是多行文本；压成一行再记，否则它会顺着 escalation 流进
+    # status 和选择题里，把「一句话说清要人定什么」撑成一段日志。
+    reason = " ".join(str(reason).split())[:160]
+    n = state.setdefault("deny", {}).get(target, 0) + 1
+    state["deny"][target] = n
+    log(state, "gate_deny", target=target, attempt=n, reason=reason)
+    if n < MAX_DENY:
+        save(state)
+        if n >= MAX_ATTEMPTS - 1:
+            # 从这里开始给「换个层试」的建议：同一层第 4 次失败，多半是根因不在这里。
+            print(f"[STALL] {target} 已连续 {n} 次被拦下。若根因在上一层，rework 比原地再试省一轮：")
+            print("        loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> "
+                  "--reason '根因与归桶结论'")
+        return
+    state["state"] = "BLOCKED"
+    state["escalation"] = _escalation(target, n, reason)
+    log(state, "blocked", target=target, attempts=n)
+    save(state)
+    print(f"[BLOCKED] {target} 连续 {n} 次被门禁拦下 → 已升级，等待人工回答")
+    print("          现在需要的是一个新假设，而不是又一次重跑：loopctl.py answer <A|B|C>")
+
+
 def cmd_gate(args) -> int:
     state = load()
     target = args.state.upper()
     if target != state["state"]:
         print(f"[ERROR] 当前状态是 {state['state']}，不能记录 {target} 的门禁")
         return 1
-    if target == "TRIAGE":
-        print("[ERROR] TRIAGE 不设门禁 — 它是归因分流层，出口是 rework 到具体某一层")
-        print("        用法: loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '归因结论'")
-        return 1
     result = args.result.lower()
     if result not in ("pass", "fail"):
         print("[ERROR] 门禁结果只能是 pass 或 fail")
         return 1
 
-    artifact, art_sha = "", ""
-    if args.artifact:
-        ap = Path(args.artifact)
-        if not ap.exists():
-            print(f"[ERROR] --artifact 指向的文件不存在: {ap}")
+    # 裸文件名也走统一解析：新布局在 .trustee/<阶段>/，旧项目仍在项目根。
+    # 1.3.0 之前这里直接用 Path(args.test_log)，于是"按文档写 baseline_tests.txt"
+    # 在 v3 布局下指向一个不存在的路径——门禁报"日志不存在"，而文件明明在 .trustee/ 里。
+    if args.test_log:
+        args.test_log = str(paths.resolve(args.test_log))
+
+    # 一个阶段可能由多份产物共同担保（DESIGN = workorders + gwt，VERIFY = evidence +
+    # convergence）。1.3.0 起 --artifact 可重复，一次把本阶段所有产物都裁决掉：
+    # 之前只收一份，提示也只给一份，照着做必然被 enter 拒一次再补一份。
+    arts = [str(Path(a)) for a in (args.artifact or []) if a]
+    for a in arts:
+        if not Path(a).exists():
+            print(f"[ERROR] --artifact 指向的文件不存在: {a}")
             print("        不能为一份不存在的产物记放行——那是最隐蔽的伪造。")
             return 1
-        artifact, art_sha = str(ap.resolve()), fingerprint(ap)
+    artifact = str(Path(arts[0]).resolve()) if arts else ""
+    art_sha = fingerprint(Path(arts[0])) if arts else ""
 
-    if result == "pass" and target in DOC_STATES and not artifact:
-        print(f"[ERROR] {target} 记 pass 必须带 --artifact（应含 {ARTIFACT_HINT[target]}）")
+    if result == "pass" and target in DOC_STATES and not arts:
+        need = " ".join(f"--artifact {n}" for n in GATE_REQUIRED_ARTIFACTS[target])
+        print(f"[ERROR] {target} 记 pass 必须带 --artifact（应含 "
+              f"{'、'.join(GATE_REQUIRED_ARTIFACTS[target])}）")
         print("        凭一句话记 pass 等于伪造许可证：门禁结论必须能追到具体的文件版本。")
-        print(f"        通过后应为: loopctl.py gate {target} pass --artifact {ARTIFACT_HINT[target].split()[0]}")
+        print(f"        通过后应为: loopctl.py gate {target} pass {need}")
         return 1
+
+    # --run-tests：自己跑一遍测试，日志与来源戳一起产出。
+    # 这是唯一能证明"日志来自真实执行"的路径；其余路径只能靠 sidecar 或显式降级。
+    provenance: dict | None = None
+    if result == "pass" and args.run_tests:
+        if target not in PROVENANCE_STATES:
+            print(f"[ERROR] --run-tests 只用于 {'/'.join(PROVENANCE_STATES)} —"
+                  " 这些阶段才拿测试日志做裁决")
+            return 1
+        name = "baseline_tests.txt" if target == "SURVEY" else "current_tests.txt"
+        # 落在该阶段目录里（产物单根）：1.3.0 之前 --run-tests 会把日志写到项目根，
+        # 而 1.2.0 刚把"项目根零散落"定成原则。
+        out = args.test_log or paths.display(name)
+        runner = SCRIPTS_DIR / "runtests.py"
+        if not runner.exists():
+            print(f"[ERROR] 执行器不存在: {runner} — 没有它就只能靠 --test-log 自证")
+            return 1
+        print(f"[RUN] 执行测试（{target}）→ {out}")
+        proc = subprocess.run([sys.executable, str(runner), "--root", ".", "--slot", "test-log",
+                               "--out", out])
+        if proc.returncode != 0:
+            print(f"[DENY] 测试没通过（exit {proc.returncode}）— 日志留下了，但它不能作为放行依据")
+            print("        先把失败修掉；测试没过就记 pass，等于让闸门自己骗自己。")
+            record_deny(state, target, f"测试 exit {proc.returncode}")
+            return 1
+        args.test_log = out
 
     if result == "pass" and target == "SURVEY" and not args.test_log:
         print("[ERROR] SURVEY 记 pass 必须带 --test-log <基线日志>")
         print("        基线是后面所有回归裁决的唯一输入。不在这里钉住，"
               "IMPLEMENT/VERIFY 就无从证明『原本通过的还在』。")
-        print("        例: loopctl.py gate SURVEY pass --artifact reality-audit.md "
-              "--test-log baseline_tests.txt")
+        print("        一条命令同时跑测试与写日志（推荐）: "
+              f"{gate_hint('SURVEY')}")
         return 1
+
+    # 日志来源：1.3.0 起，比测试日志的三个阶段记 pass 必须能证明日志来自真实执行。
+    # 没有 sidecar 就是"AI 交来的一纸自述"——复制基线成当前即可通过闸门。
+    if result == "pass" and target in PROVENANCE_STATES and args.test_log:
+        if args.trust_log:
+            if not (args.note or "").strip():
+                print("[ERROR] --trust-log 必须配 --note 说明日志来源")
+                print("        降级可以，但要留下可复查的理由：CI 地址、谁跑的、什么时候。")
+                return 1
+            provenance = {"verified": False, "source": (args.note or "").strip()}
+            print("[WARN] 已显式降级：日志来源未经机器证明，此状态会长期显示在 status 里。")
+        else:
+            probs = provenance_problems(args.test_log)
+            if probs:
+                print(f"[DENY] {target} 不能放行：{args.test_log} 没有可信来源")
+                for p in probs:
+                    print(f"  - {p}")
+                record_deny(state, target, "测试日志无可信来源")
+                return 1
+            meta = json.loads(Path(str(Path(args.test_log)) + META_SUFFIX).read_text(encoding="utf-8"))
+            provenance = {"verified": True, "cmd": meta.get("cmd", ""),
+                          "git_head": meta.get("git_head", ""),
+                          "at": meta.get("finished_at", "")}
+            print(f"[OK] 日志来源已验证：exit 0，{meta.get('cases', '?')} 个用例"
+                  f"（{meta.get('format', '?')}）"
+                  + (f"，HEAD {str(meta.get('git_head'))[:7]}" if meta.get("git_head") else ""))
 
     # 记 pass 之前先真的跑裁决脚本。跳过这一步，gate 就只是"AI 说它跑过了"的登记处。
     if result == "pass":
         blocking = []
-        if artifact:
-            blocking += run_artifact_checks(Path(artifact))
+        for a in arts:
+            blocking += run_artifact_checks(Path(a))
         blocking += run_state_checks(target, state, args.test_log or "")
         if blocking:
             print(f"[DENY] {target} 不能放行：产物未通过裁决脚本")
             for i, reason in enumerate(blocking, 1):
                 print(f"  {i}. {reason}")
             print("        门禁不接受『我看过了』；只接受脚本 exit 0。")
+            record_deny(state, target, blocking[0])
             return 1
 
     prev = state.setdefault("gates", {}).get(target) or {}
     recorded = list(prev.get("artifacts") or []) if prev.get("result") == "pass" else []
-    if artifact:
-        recorded = [r for r in recorded if r.get("path") != artifact]
-        recorded.append({"path": artifact, "sha": art_sha})
+    for a in arts:
+        p, sha = str(Path(a).resolve()), fingerprint(Path(a))
+        recorded = [r for r in recorded if r.get("path") != p]
+        recorded.append({"path": p, "sha": sha})
     state["gates"][target] = {
         "result": result, "at": now(), "note": args.note or "",
         "artifact": artifact, "artifact_sha": art_sha,
         "artifacts": recorded,
+        # 来源随门禁一起记：事后要答得出"这次放行基于哪一次执行"。
+        "provenance": provenance,
     }
     # 基线在 SURVEY 钉住，之后 IMPLEMENT / VERIFY 都用它做回归裁决。
     if result == "pass" and target == "SURVEY" and args.test_log:
@@ -524,10 +917,21 @@ def cmd_gate(args) -> int:
         state["current_log"] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}
     if result == "pass":
         state["attempts"][target] = 0
+        # 过了就清零：预算是「连续」，不是累计。跨修复累计会让长任务在第 6 次
+        # 正常迭代时莫名转人工。
+        (state.get("deny") or {}).pop(target, None)
         log(state, "gate_pass", note=args.note or "")
         save(state)
         nxt = FORWARD.get(target)
-        print(f"[OK] {target} 门禁通过" + (f"；下一步: loopctl.py enter {nxt}" if nxt else ""))
+        done = ", ".join(sorted({Path(a["path"]).name for a in recorded}))
+        still = missing_artifacts(target, state["gates"][target])
+        print(f"[OK] {target} 门禁通过" + (f"（已裁决 {done}）" if done else ""))
+        if still:
+            # 不装成"可以走了"：还剩几份没裁决就直说，并给出一次就能补齐的命令。
+            print(f"[PENDING] 还差 {', '.join(still)} 才允许 enter {nxt}：")
+            print(f"          {gate_hint(target)}")
+        elif nxt:
+            print(f"[OK] 下一步: loopctl.py enter {nxt}")
         return 0
 
     attempts = state["attempts"].get(target, 0) + 1
@@ -535,18 +939,7 @@ def cmd_gate(args) -> int:
     log(state, "gate_fail", attempt=attempts, note=args.note or "")
     if attempts >= MAX_ATTEMPTS:
         state["state"] = "BLOCKED"
-        state["escalation"] = {
-            "question": f"{target} 连续 {attempts} 次未通过门禁：{args.note or '原因未记录'}",
-            "options": [
-                {"label": "A", "text": "继续在本层修（需给出新假设）", "action": "stay"},
-                {"label": "B", "text": f"回退到上一层（{BACK_LAYER.get(target, '上层')}）修正规格/设计",
-                 "action": "rework"},
-                {"label": "C", "text": "人工接手", "action": "handoff"},
-            ],
-            "recommend": "A",
-            "state": target,
-            "at": now(),
-        }
+        state["escalation"] = _escalation(target, attempts, args.note or "")
         log(state, "blocked", attempts=attempts)
         print(f"[BLOCKED] {target} 连续 {attempts} 次失败 → 已升级，等待人工回答")
         print(f"          用 loopctl.py escalate / answer 记录决策")
@@ -576,33 +969,42 @@ def cmd_next(args) -> int:
     if current == "DONE":
         print("[DONE] 已收敛；如需新需求，运行 init 另建 feature")
         return 0
-    if current == "TRIAGE":
-        # TRIAGE 没有前向状态，唯一出口是定向回退；
-        # 这里若沿用 FORWARD.get(current, "DONE") 会输出一条 enter 必然拒绝的指令。
-        print("[TRIAGE] 先归因，再定向回退到出问题的那一层：")
-        print("       loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '根因与归桶结论'")
-        return 1
     stale = gate_stale(state)
     if stale:
         print(f"[STALE] {current} 的放行已失效：{stale}")
-        print(f"        重跑门禁后重新记录: loopctl.py gate {current} pass --artifact <产物路径>")
+        print(f"        产物改动后必须重跑门禁: {gate_hint(current)}")
         return 1
     gate = gate_of(state)
     if gate and gate["result"] == "pass":
+        # 门禁 pass 只代表"已裁决的那几份过了"。本阶段还有产物没裁决时，
+        # 说"下一步 enter"就是在指挥一次必然被拒的推进——换会话读到这句的 AI 会照做。
+        still = missing_artifacts(current, gate)
+        if still:
+            print(f"[PENDING] {current} 已裁决的产物通过了，但还差 {', '.join(still)}，enter 会被拒：")
+            print(f"          {gate_hint(current)}")
+            return 0
         nxt = FORWARD.get(current, "DONE")
         print(f"[NEXT] 门禁已通过 → loopctl.py enter {nxt}")
+        return 0
+    if gate and gate["result"] == "fail" and current == "VERIFY":
+        # 验证没过不是死路：定向回退比在原地硬改更省一轮，而且归因写在 --reason 里，
+        # 事后答得出"为什么退到这一层"。这原本由一个只做归因、不产工件、没有门禁的
+        # TRIAGE 状态承担——一个从不产出、从不裁决的状态不值得占一格。
+        print("[NEXT] VERIFY 已判失败：先归因，再定向回退到出问题的那一层")
+        print("       loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '根因与归桶结论'")
+        print(f"       定位不了就继续同层修: {gate_hint('VERIFY')}（连败超限会自动停下来问你）")
         return 0
     # 所有活跃状态（CHARTER / SPEC / SURVEY / DESIGN / IMPLEMENT / VERIFY）的裁决
     # 都由 gate 自己执行。人/AI 只需写出产物和日志，然后记一次门禁。
     # 早先「先运行 xxx.py，通过后 gate pass」的提示已不成立，也不该再出现。
     print(f"[NEXT] 当前 {current}：直接记门禁（gate 会自己跑裁决脚本）")
+    # 一条命令给全本阶段产物——gate_hint 从 GATE_REQUIRED_ARTIFACTS 生成。
+    # 这里不再补「另一份也要记一次」：1.3.0 起 --artifact 可重复，那一行会让 AI
+    # 多跑一次 gate，恰好抵消上一版修掉的东西。
     print(f"       {gate_hint(current)}")
-    if current == "DESIGN":
-        print(f"       DESIGN 由两份产物共同担保，另一份也要记一次："
-              f"loopctl.py gate DESIGN pass --artifact gwt.md")
-    if current == "VERIFY":
-        print(f"       VERIFY 由两份产物共同担保，另一份也要记一次："
-              f"loopctl.py gate VERIFY pass --artifact convergence.md --test-log current_tests.txt")
+    if len(GATE_REQUIRED_ARTIFACTS.get(current, [])) > 1:
+        print(f"       本阶段由 {' + '.join(GATE_REQUIRED_ARTIFACTS[current])} 共同担保，"
+              f"上面这条命令一次裁决全部")
     print("       失败时未通过项会直接打出来，按提示修产物而不是改期望")
     print(f"       失败后: loopctl.py gate {current} fail --note '失败原因'")
     return 0
@@ -737,6 +1139,7 @@ def cmd_answer(args) -> int:
         target = BACK_LAYER.get(origin, origin)
         state["state"] = target
         state["attempts"][target] = 0
+        (state.get("deny") or {}).pop(target, None)
         state["gates"].pop(target, None)
         state["escalation"] = None
         save(state)
@@ -747,6 +1150,7 @@ def cmd_answer(args) -> int:
     if action == "handoff":
         state["escalation"] = None
         state["attempts"][origin] = 0
+        (state.get("deny") or {}).pop(origin, None)
         save(state)
         print(f"[OK] 采纳「{choice}」→ 已标记人工接手；状态停在 BLOCKED，"
               f"由人直接改产物后重跑 gate")
@@ -754,6 +1158,7 @@ def cmd_answer(args) -> int:
 
     state["state"] = origin
     state["attempts"][origin] = 0
+    (state.get("deny") or {}).pop(origin, None)
     state["escalation"] = None
     save(state)
     print(f"[OK] 采纳「{choice}」→ 回到 {origin}"
@@ -773,7 +1178,7 @@ def cmd_amend(args) -> int:
     if not log_path.exists():
         log_path.write_text(
             "# L0 变更记录（append-only）\n\n"
-            "> 追加需求只写这里，不改 `L0/raw.md`。每条变更都必须重新过 SPEC 门禁。\n\n"
+            "> 追加需求只写这里，不改 `raw.md`（原文是不可改写的锚）。每条变更都必须重新过 SPEC 门禁。\n\n"
             "| 时间 | 新需求 | 来源/理由 |\n|---|---|---|\n",
             encoding="utf-8")
     safe_text = args.text.replace("|", "\\|").replace("\n", " ")
@@ -871,6 +1276,7 @@ def cmd_rework(args) -> int:
         return 1
     state["state"] = target
     state["attempts"][target] = 0
+    (state.get("deny") or {}).pop(target, None)
     state["gates"].pop(target, None)
     log(state, "rework", target=target, reason=args.reason)
     save(state)
@@ -879,13 +1285,19 @@ def cmd_rework(args) -> int:
 
 
 def cmd_reset(args) -> int:
-    state = load()
+    # reset 不验链：它正是"状态已经被改坏了"时唯一的合法出口。
+    state = load(verify=False)
+    problems, sealed = verify_chain(state)
     state["state"] = "CHARTER"
     state["attempts"] = {}
+    state["deny"] = {}
     state["gates"] = {}
     state["escalation"] = None
-    log(state, "reset")
+    log(state, "reset", broken_chain=bool(problems) or not sealed)
     save(state)
+    if problems:
+        print(f"[WARN] 重置前的状态校验失败（{len(problems)} 处）—— 历史已随 reset 重写，"
+              "这件事本身记在 reset 事件里")
     print("[OK] 状态已重置为 CHARTER（历史保留）")
     return 0
 
@@ -906,9 +1318,15 @@ def main() -> int:
 
     p = sub.add_parser("gate"); p.add_argument("state"); p.add_argument("result")
     p.add_argument("--note", default="")
-    p.add_argument("--artifact", default="", help="产物路径；记 pass 时必须给（CHARTER/IMPLEMENT 除外）")
+    p.add_argument("--artifact", action="append", metavar="PATH",
+                   help="产物路径，可重复；记 pass 时必须给（CHARTER/IMPLEMENT 除外）。"
+                        "本阶段有几份产物就传几次，缺一份 enter 会拒")
     p.add_argument("--test-log", default="",
                    help="SURVEY 记基线日志；IMPLEMENT/VERIFY 记当前日志（replay_gate 的输入）")
+    p.add_argument("--run-tests", action="store_true",
+                   help="先真跑一遍测试并产出带来源戳的日志（推荐；AGENTS.md 的 test-log 槽位）")
+    p.add_argument("--trust-log", action="store_true",
+                   help="显式降级：承认日志不是本机执行产生的（必须配 --note，会显示在 status）")
     p.set_defaults(func=cmd_gate)
 
     p = sub.add_parser("escalate", help="把决策做成选择题（不是开放题）")

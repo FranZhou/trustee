@@ -46,14 +46,14 @@
 
 | ID | 现象 | 修法 |
 |---|---|---|
-| F1 | 单个 `.py` 文件被判「未识别出任何已支持的平台信号」，建议「新增适配包」——误诊 | `detect_platform` 加源码后缀兜底信号 |
+| F1 | 单个 `.py` 文件被判「未识别出任何已支持的平台信号」，建议「新增适配包」——误诊 | 先加了源码后缀兜底；**v1.10 整个平台层已删**，这个洞连同它的补丁一起消失 |
 | F4 | 无 pytest 时 test 槽位直接死路；即便有 unittest 日志也没有解析器 | 回退 `python -m unittest discover -v`；`replay_gate` 加 unittest 解析器（第 9 种） |
 
 ## E. 重跑时才暴露的新问题（不在初版清单里）
 
 | 现象 | 性质 | 修法 |
 |---|---|---|
-| `enter TRIAGE` 在无 VERIFY 门禁时空指针崩溃；`enter` 对 TRIAGE 误查 evidence/convergence 齐全 | 新门禁语义引入的回归 | TRIAGE 豁免产物齐全检查，`(gate or {})` 防空 |
+| `enter TRIAGE` 在无 VERIFY 门禁时空指针崩溃；`enter` 对 TRIAGE 误查 evidence/convergence 齐全 | 新门禁语义引入的回归 | 当年给 TRIAGE 加豁免、`(gate or {})` 防空；**1.3.0 起 TRIAGE 整个删除**，归因改由 `rework --reason` 承担，这两处特判随之消失 |
 | `verify_evidence.py` 把诚实的「命中 4 处」报成「实际 1 / 42」 | 求值器自己换了一套口径再判文档造假：grep BRE `a\|b` 未归一化、`src tests` 只取第一个目录、`--include=*.py` 被忽略 | 从文档命令解析范围 / 后缀 / 交替写法，引擎计数与 shell 逐行一致 |
 | `mid` 的 `cov(L1→L2)=66.7%`：RS-03 没有设计单元承接 | 旧版 `rollup_coverage` 从不执行造成的隐形追溯缺口 | 补 `RS-03 → DS-01（补充）` 链接，复核 100% |
 | 三个工程的 reality-audit 勘察命中数与当前代码不符 | 回放时点差：SURVEY 快照 vs 实现后代码。真实 loop 里两者不会相遇 | append-only 重勘察记录，保留原始快照值；**未改门禁、未改期望** |

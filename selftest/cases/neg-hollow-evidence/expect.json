@@ -1,0 +1,30 @@
+{
+  "why": "1.2.0 的 check_evidence 是假门禁：它用 `\"test\" in evidence.lower()` 判断『必要检查段存在』（latest 里就含 test），全文任何一处出现 build/边界/残余风险 就算齐了。实测一份只有一行关键词、零证据的文档 exit 0 —— gate VERIFY pass 显示为绿，证据包却一个字都没有。1.3.0 起按二级标题判小节、按表格列判证据，占位符不算内容，点了名的日志必须真实存在",
+  "checks": [
+    {
+      "script": "check_evidence.py",
+      "args": [
+        "evidence.md",
+        "spec.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "缺少小节「逐条验收证据」"
+      ]
+    },
+    {
+      "script": "check_evidence.py",
+      "args": [
+        "thin.md",
+        "spec.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "没有实质内容",
+        "「证据」列是空的",
+        "引用的日志不存在",
+        "未勾选的门禁项"
+      ]
+    }
+  ]
+}

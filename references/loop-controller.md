@@ -24,20 +24,21 @@ Spec Kit / Kiro 这类 SDD 工具把流程拆得很清楚（constitution → spe
 ```
 CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
                                      ↑            │
-                                     │            ├─ fail → TRIAGE
-                                     └────────────┘        │
-                                              rework ──────┤
+                                     │            ├─ fail ─┐
+                                     └──────────────────┘ │
+                                        rework <目标> ────┘
                                                           ↓
-                                      BLOCKED ← 同层连续失败 3 次
+                                      BLOCKED ← 同层连续失败到上限
                                          │
                     人工选择题 → answer ─┼─ stay    → 回到原状态（预算清零）
                                         ├─ rework  → 回退到上一层（清空该层门禁）
                                         └─ handoff → 停在 BLOCKED，由人接管
 ```
 
-- `TRIAGE` 是验证失败的**唯一出口**：先归因，再决定回退到哪一层，不许在 VERIFY 里直接改代码。
-  从 VERIFY 进 TRIAGE **不要求** evidence/convergence 已放行——测试挂了恰是它们还不存在的时候，
-  在这里查产物齐全会把唯一的归因通道锁死。
+- 门禁 fail 之后的**唯一出口是 `rework <目标>`**：先归因（写进 `--reason`），再回到出问题的那一层，
+  不许在当前层直接改代码。从 VERIFY 回退**不要求** evidence/convergence 已放行——测试挂了恰是
+  它们还不存在的时候，在这里查产物齐全会把唯一的归因通道锁死。
+  归因不需要一个中间状态来装：`--reason` 就是归因记录，`history` 里可查。
 - `BLOCKED` 不是失败，是**交还控制权**：预算耗尽或越红线时进入，等人回答。
   每个选项都绑定一个 `action`，选"回退上层"就必须真的回退，选项文字不能只是装饰。
 - `DONE` 只能从 VERIFY 门禁通过后进入；`enter DONE` 不能跳过任何一层。
@@ -50,17 +51,18 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `status [--json]` | 当前状态、尝试次数、门禁结果、待答问题、已沉淀规则 |
 | `next` | **恢复入口**：输出下一步该跑什么，或卡在哪 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
-| `gate <STATE> pass\|fail [--artifact] [--test-log] [--note]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；fail 累计尝试，3 次进 BLOCKED |
+| `gate <STATE> pass\|fail [--artifact] [--test-log] [--run-tests] [--trust-log] [--note]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-tests` 先真跑测试并给日志盖来源戳；`--trust-log --note` 是显式降级。fail 累计尝试，连败超限进 BLOCKED |
 | `escalate "问题" --option "A\|做法（含代价）\|rework" [--recommend A]` | 登记选择题（不是开放题）；第三段 `action` = stay / rework / handoff |
 | `answer <字母\|序号> --rule "..."` | 记录人的选择并执行该选项绑定的动作，答案可沉淀为规则 |
-| `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 从 TRIAGE 定向回退，清空该层门禁 |
+| `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 门禁 fail 后定向回退，清空该层门禁；`--reason` 即归桶结论 |
 | `amend "新需求" [--reason ...]` | 把对话中追加的需求写进 `.trustee/CHARTER/change-log.md`，并强制回到 SPEC 重跑门禁 |
 | `rule "项目规范" [--scope commands] [--write]` | 项目/工具约定沉淀到 state；`--write` 同时写 AGENTS.md。不回退状态 |
 | `constrain "新约束" [--reason ...]` | 约束变化写入 `.trustee/CHARTER/constraints.md`，并回到 SPEC 重跑 |
 | `advice "执行建议" [--scope ...]` | loop 改进建议写入 `.trustee/feedback.md`，不改交付物、不回退 |
+| `reset` | 状态被改坏或要重来时的**唯一出口**：回到 CHARTER、清空门禁与尝试次数，并记一条 reset 事件（不验链，因为链正是坏的那部分） |
 | `reset` | 重来（历史保留） |
 
-工件路径按 `.trustee/<阶段>/` 组织，由 `scripts/paths.py` 统一解析；旧项目根目录文件继续可用。用户只需要看 `.trustee/README.md`。
+工件路径按 `.trustee/<阶段>/` 组织，由 `scripts/paths.py` 统一解析；旧项目根目录文件继续可用。用户只需要看 `.trustee/README.md`——它是 `state.json` 的视图，每次状态变更自动重写。
 
 选项写法：`--option "A|改契约：代价一|rework"` ——分隔符前只认**单个字母/数字**作编号，
 最后一段可写 `stay` / `rework` / `handoff` 绑定选后行为（省略即 `stay`）；
@@ -96,17 +98,16 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT
 |---|---|---|---|
 | CHARTER | — | `toolchain-probe.py --root .`（实测 test 槽位） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
 | SPEC | `check_spec` + `check_granularity`（spec.md） | — | `--artifact spec.md` |
-| SURVEY | `check_reality`（reality-audit.md） | — | 必须 `--test-log <基线日志>`，路径+指纹钉进 state |
+| SURVEY | `check_reality`（reality-audit.md） | — | 必须有基线日志（`--run-tests` 或带来源戳的 `--test-log`），路径+指纹钉进 state |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
-| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green` | 当前日志须由 `--test-log` 给出或落在 `current_tests.txt` |
+| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green` | 当前日志须由 `--run-tests` 产出、或带来源戳（`<日志>.meta.json`） |
 | VERIFY | `check_evidence`（evidence.md）、`check_convergence`（convergence.md） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | `evidence.md` **和** `convergence.md` 都要记 pass |
-| TRIAGE | 不设门禁 | 出口是 `rework` | —— |
 
 `--require-green` 的含义是"**现在全绿**"而不只是"旧的全部还绿"：新增用例挂着红灯不算实现完成。
 `replay_gate` 的 `--allow-changed` 清单由 `loopctl` 每次从 `gwt.md` 的
 `基线变更：<case> — 理由/决策人/依据` 读出，不接受命令行临时豁免，也不接受基线里不存在的用例。
 
-`gate` 记录的是**脚本 exit code 的结论**，不是 AI 的判断。没有跑脚本就 `gate pass`，等于伪造许可证——TRIAGE 归桶里单列一类"伪造门禁"。
+`gate` 记录的是**脚本 exit code 的结论**，不是 AI 的判断。没有跑脚本就 `gate pass`，等于伪造许可证——返工诊断里单列一类"伪造门禁"。
 
 **仅靠这句声明拦不住伪造**，所以它被做成了机制：SPEC / SURVEY / DESIGN / VERIFY 记 `pass` 时必须带 `--artifact <产物>`，且该文件必须存在；脚本记录它的 SHA-256 前 16 位。
 
@@ -116,6 +117,10 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT
 | `--artifact` 指向不存在的文件 | 拒绝——为不存在的产物放行是最隐蔽的伪造 |
 | `gate` 产物名没登记校验器 | 拒绝——未知产物不能获得放行 |
 | SURVEY 记 pass 没带 `--test-log` | 拒绝——基线是后面所有回归裁决的唯一输入 |
+| 日志旁边没有 `<日志>.meta.json`（1.3.0 起） | 拒绝——没有来源戳的日志无法证明来自一次真实执行，复制基线成当前即可通过 |
+| sidecar 的 `log_sha` 与日志不符 / 那次 `exit≠0` | 拒绝——日志在执行后被改过，或那次本来就没全绿 |
+| `--trust-log` 没配 `--note` | 拒绝——降级可以，但要留下可复查的理由，且会长期显示在 `status` |
+| 手改 `state.json`（1.3.0 起） | `status` 报「chain 校验失败」，`enter`/`gate`/`next` 一律拒绝，只能 `reset` |
 | `enter` 时该层多份产物只记了一份 | 拒绝，并逐份列出该跑的 `gate ... pass --artifact` |
 | IMPLEMENT/VERIFY 拿不到基线或当前日志 | 拒绝，并提示 `test-log` 槽位导出命令 |
 | 放行后产物又被修改 | `status` / `next` 标 `STALE`，`enter` 拒绝推进，要求重跑门禁 |
@@ -136,8 +141,8 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT
 | 反模式 | 后果 | 拦截 |
 |---|---|---|
 | 手改 `state.json` 跳过门禁 | 假收敛，证据链断裂 | 门禁记录含 `at`/`artifact`，审计可查 |
-| 失败后直接 `rework` 到上一层，不归因 | 同类返工反复出现 | `rework` 必须带 `--reason`，进 TRIAGE 统计 |
-| 无限重试同一假设 | 烧上下文、污染状态 | 3 次硬停进 BLOCKED |
+| 失败后直接 `rework` 到上一层，不归因 | 同类返工反复出现 | `rework` 必须带 `--reason`；归桶表见 `stages/VERIFY/rework-routing.md` |
+| 无限重试同一假设 | 烧上下文、污染状态 | 连败超限即停，进 BLOCKED |
 | `answer` 不沉淀规则 | 人工成本不下降 | 输出显式警告，metrics 统计无规则回答占比 |
 | 用 `reset` 掩盖失败 | 历史被稀释 | `reset` 保留 history，metrics 计入重置次数 |
 

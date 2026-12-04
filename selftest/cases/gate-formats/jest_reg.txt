@@ -1,0 +1,5 @@
+FAIL tests/billing.test.js
+  ✓ renewBasic (2 ms)
+  ✗ renewExpired (3 ms)
+
+Tests: 1 failed, 1 passed, 2 total

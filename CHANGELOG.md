@@ -3,6 +3,161 @@
 记录动机 → 改动 → 验证证据。版本号随合并提交递增：一次合并涨一个 minor，
 主干上不留中间版本号。格式参照 Keep a Changelog。
 
+## [1.3.0] — 2026-12-04
+
+### 动机
+
+拿 1.2.0 的实战反馈回放：一个真实项目要给人表加 `groupIds` 并按它收紧查询范围。
+当年七条痛点，这一轮恢复了五条，剩下两条正是最痛的——**人不知道看什么**、**追加对话进不来**。
+
+顺着这条线量下去，又抓到一批同类断点。它们的共同点不是「文件不存在」，而是
+**声称的机制与实际存在的东西不一致**，而 `check_release` 只查路径存在性：
+
+```
+state.json 是普通 JSON                  → SKILL.md 说「只有 loopctl 能改」，手写一份即可 enter DONE
+测试日志是 AI 交来的文本                → loopctl 从不执行测试，复制基线成当前即放行
+check_evidence 用 "test" in evidence    → latest 里就含 test，空证据包也能 gate VERIFY pass
+gate pass 被拦不给 --run-tests 计数      → 连败上限永不触发，「三次强制升级」在实践中是死的
+next 里手写「另一份也要记一次」          → 与 gate_hint 各存一份，改一处必漏一处
+agents_hook 注入的锚点                  → 指向已改名的小节，指空了三个版本
+ARTIFACT-MAP 自称「由 paths.py 生成」    → paths.py 只 print，从不写文件
+```
+
+### 改动
+
+**一、批准权不再建立在两份可写明文上**
+
+- **状态封印**：`history` 每条带 `prev` 哈希成链，可裁决字段（state/attempts/gates/
+  baseline_log/current_log/l0/escalation/rules/deny/charter）另做摘要存 `seal`。`load()` 每次校验，
+  手改即拒。`status` 是唯一不验链的命令——它要能说清"坏在哪"；`reset` 是唯一出口并把"链已坏"
+  记进事件。**边界写清楚**：它防顺手改，不防"读源码后重算"——后者需要密钥，会让 CI 与迁移一起变复杂。
+- **测试日志的来源戳**：新增 `runtests.py`，命令取自 `AGENTS.md` 的 `test-log` 槽位，
+  输出自己捕获，旁边写 `<日志>.meta.json`（cmd / exit / HEAD / 时间 / 日志 sha256）。
+  SURVEY / IMPLEMENT / VERIFY 记 pass 时日志必须有有效 sidecar（sha 对得上、那次 exit 0），
+  否则拒绝。确已在 CI 跑过的，`--trust-log --note "来源"` 显式降级，`status` 长期显示
+  「日志来源: 未经验证」——降级可以，静默不行。
+- **`gate --run-tests`**：一条命令跑测试 + 写日志 + 盖戳，推荐路径从"交一份自述"改成"让它自己跑"。
+
+**二、删除平台适配层**
+
+7 个适配包（32KB）+ `detect_platform.py` 识别表 + `toolchain-probe.py` 七个探测组。三层代价：
+①用户没提平台时会被套上一组默认命令，而那些命令来自别人的机器——错了不报错，只在 VERIFY
+变成"怎么跑都不对"；②加一个平台要改四处，成本转移给下一个人，于是长期只有最初那个平台实测过；
+③**识别对了 ≠ 命令能跑**，参数、scheme、设备名仍要人给，多一层"已识别"的假安全感反而让人以为
+不必再问。
+
+`toolchain-probe.py` 重写（566 → 330 行）：只读 `AGENTS.md` 五槽位并逐条真跑，没有契约时 exit 2
+并打出带三个必答问题的空模板。命令的正确来源只有项目自己：用户说的，或 AI 现场试出来的。
+附带 `runtests.py` 在 `test-log` 槽位缺失时退回 `test` 槽位——多数框架默认输出本就含逐条用例行。
+
+**三、两道假门禁变真裁决；`TRIAGE` 删除**
+
+- **`check_evidence.py` 曾是假门禁**。它用 `"test" in evidence.lower()` 判断「必要检查段存在」，
+  `latest` 里就含 test；`build`/`边界`/`残余风险` 全文出现过一次就算齐。实测一份只有一行关键词的
+  文档 exit 0——`gate VERIFY pass` 显示为绿，证据包里一个字都没有，比没有门禁更糟：`status` 说放行过了。
+  同时 `verify.md` 承诺它会「检查测试日志是否被引用」，代码里从未实现。
+  重写为按 `## ` 小节判、按表格列判：必需小节必须存在；占位符（`无`/`-`/`待补`/`{…}`）不算内容；
+  证据行的「结果」只接受 PASS/PARTIAL/FAIL（与 `rollup_coverage.py` 词表对齐）；「证据」列空即拒；
+  **点名的日志文件必须真实存在**。只有「失败样例」强制实质内容——「残余风险：无」是合法结论，
+  在那里也强制实质等于逼 AI 编造风险。
+- **「固定七步」是旧说法**：README、SKILL 与 `paths.STAGES` 已统一为六阶段。
+- **`TRIAGE` 删除**：它不产工件、不设门禁、唯一出口是 `rework`，却要占 4 处特判。
+  它想保证的事（"先归因再回退"）`rework --reason` 本来就能保证。判定表移到
+  `stages/VERIFY/rework-routing.md`——表要留，"归因需要单独一个状态"这个假设不留。
+
+**四、提示与真源同源**
+
+- `--artifact` 改为可重复，`gate_hint()` 从 `GATE_REQUIRED_ARTIFACTS` 生成完整命令。
+  此前 DESIGN/VERIFY 由两份产物共同担保，而提示只带第一份：
+  `next → gate DESIGN pass --artifact workorders.md → [OK] → enter IMPLEMENT → [DENY] 还缺 gwt.md`。
+  四步里两步是系统自己制造的；无人值守时这是每次经过 DESIGN/VERIFY 的固定返工，还会被读成"门禁不稳定"。
+- 删掉 `next` 里手写的「另一份也要记一次」与硬编码的 `--test-log current_tests.txt`（与 `gate_hint`
+  直接矛盾），以及内容与 `GATE_REQUIRED_ARTIFACTS` 重复的 `ARTIFACT_HINT`。
+- `gate` 放行但本阶段仍缺产物时打 `[PENDING]` 并给补齐命令——不再在"门禁通过"后面接一句会被拒的 `enter`。
+
+**五、人轨入口从快照改成视图**
+
+`loopctl.render_view()` + `save()` 挂钩：`init` / `gate` / `enter` / `answer` / `rework` / `amend`
+之后都会重写 `.trustee/README.md`。它在 kickoff 之后从来没有更新过，一直停在第一天。现在内容全部现算：
+阶段、门禁结论、两种失败计数、未裁决产物、下一步命令（走 `gate_hint`）、「我读到了什么」取自
+`state["charter"]`，工件清单只列**这个项目真实存在的**文件。kickoff 的 `build_report()` 随之删除——
+同一张表有两个作者，改一处必漏一处。
+
+视图的「下一步」分三态：门禁已过 → `enter X`；产物还没写 → 「先写 xx.md，然后 gate」；
+写了没裁决 → 「补齐未裁决的产物」。此前一律写 `gate X pass`，门禁已过时这句纯属误导。
+
+**六、失败预算真的会触发**
+
+`next` 指挥的是 `gate pass --run-tests`，而只有 `gate fail` 才 `attempts += 1`。于是真实行为是：
+改一点 → 被拦 → 再改 → 再被拦，**永远走不到 `gate fail`，三次上限永不触发**。全仓也没有一条用例
+端到端跑过升级路径，所以没人发现。
+
+- 新增 `record_deny()`：测试没过、日志无来源、裁决脚本不过三类拦截各记一次，计入 `state["deny"]`，
+  `SEALED_FIELDS` 一并加入。阈值 `MAX_DENY = 5`，不沿用 3：改代码 → 测试 → 再改是 TDD 的正常节奏；
+  5 次还没过基本可以断定在打转。第 2 次起打 `[STALL]` 并给 `rework` 命令——那是无人值守唯一
+  能自己用上的纠偏提示。到 5 次走与 `gate fail` 相同的 `BLOCKED` 路径，升级信息压成单行。
+- 用法错误（少 `--artifact`、阶段不支持 `--run-tests`）不计数：下一句就能改对，不该消耗预算。
+- `gate pass` 成功 / `enter` / `rework` / `answer` / `reset` 都清零。预算是「连续」不是累计，
+  跨修复累计会让长任务在第 6 次正常迭代时莫名转人工。SKILL.md 五处「跨返工累计不重置」同步改成
+  「记同层连续未通过，pass 即清零」。
+- `_escalation()` 从 `cmd_gate` 抽出，fail 与 deny 两条路径共用一份选项定义。
+- `status` 增列 `denied: n/5`：不显示的话，快到升级点时界面看起来一切正常。
+
+**七、护栏补上「证明没有」的能力**
+
+- **锚点检查**：任何 `X.md「小节」` 引用必须能在 X.md 里找到同名标题（允许前缀匹配）。
+  上线即抓出 `agents_hook.py` 指向不存在的「输入意图路由」。
+- **生成物一致性**：`ARTIFACT-MAP.md` 的表块（`<!-- table:begin/end -->`）必须与
+  `paths.index_table()` 逐行一致，并补上真正的生成器 `paths.py --write-artifact-map`。
+- **`file_contains` / `file_not_contains`**：只看 stdout 的用例发现不了"写出来的文件已经不对"。
+- **`not_contains`**：上一轮的漏洞正是只断言了 `gwt.md` 出现过，于是输出里多一行错命令也全绿。
+  `loopctl-multi-artifact` 现在同时钉住「不给重复命令」「不给 `--test-log`」。
+
+**八、D-DATA 从「出现关键词」改成「必须表态查询范围」**
+
+旧口径是 AC 里出现 读/查询/读取/过滤 之一即放行，于是「查询接口返回 `groupIds`」这种措辞原样通过——
+那正是当年漏掉过滤逻辑时的写法。现在要求写到查询范围一级，不受影响也要明写「不影响查询范围」；
+沉默不再算回答。
+
+**九、意图分流加了红线**
+
+任何改变交付物范围的话，没跑 `amend` 就继续写代码 = 这个需求在系统里从未存在
+（`change-log.md` 没有它、SPEC 没重跑、VERIFY 不为它备证），而所有门禁照样全绿。
+同一句也进了 `agents_hook` 注入块——那是唯一跨会话常驻的钩子。
+
+**十、SKILL.md 按「行为约束 vs 论证」重写**
+
+29,972 → 19,591 字符（−35%）。里面混着两类东西：给人评估 skill 用的论证（为什么叫受托人、
+与 SDD 的差别、三页"目的"）和给模型的行为约束。前者每次会话都付费、却从不改变行为；
+更糟的是还留着已删掉的「工具适配层」——**过期的行为指引比没有更危险**：模型会照做。
+判断标准只有一问：这句是给模型的约束，还是给人看的论证？前者留，后者去 README。
+
+### 验证
+
+```
+selftest.py        234 checks / 53 用例集 / 0 unexpected
+check_release.py   exit 0
+py_compile         全通过（20 个脚本）
+SKILL.md           29,972 → 19,591 字符
+```
+
+- 新增用例：`loopctl-multi-artifact`(13)、`loopctl-deny-budget`(11)、`loopctl-escalation`(10)、
+  `human-view`(5)、`neg-l1-field-only`(1)、`neg-state-tamper`、`neg-fabricated-log`、`layout-v3-log`、
+  `neg-hollow-evidence`、`contract-ok` / `contract-missing` / `contract-broken`、
+  `gate-formats` 补 xctest / swift-testing / cargo / junit / jest / tap 各一对 base/reg。
+- 反向验证（先红后绿，不是调期望）：`neg-state-tamper` 手改 state.json 后 `enter` exit 1 并指名
+  "被改过"；`neg-fabricated-log` 无 sidecar 的日志 exit 1，`--trust-log` 无 `--note` 也被拒；
+  `neg-hollow-evidence` 旧版 exit 0、新版 exit 1 并逐条指出缺哪四节；`loopctl-deny-budget` 五次拦截
+  → 升级 → 恢复，钉住计数、STALL 时机与升级文案单行化；`loopctl-escalation` 走 fail 三次 → BLOCKED
+  → 选择题 → `answer` 沉淀规则 → 回本层且预算归零，这条路径此前零覆盖。
+- 端到端实测（仓库外新项目）：产物仅 `.trustee/` 下 CHARTER 三件 + README + state.json，项目根零散落；
+  kickoff → gate → amend 全通；`runtests.py` 在真实 unittest 工程 exit 0、解析 2 个用例、写出 sidecar，
+  篡改日志后 sha 不符被拒。
+- 布局搬迁：v2 层号项目（`L0/L1/L2/L3` + `.ai-workflow/`）→ v3 六项全部正确，`L2`/`L3` 并入 `DESIGN/`，
+  `state.json` 收进 `.trustee/`。
+- `--help` 语义：10 个手写 argv 的脚本全部 exit 0 + 用法，无一返回门禁裁决。
+- 锚点检查上线即命中一处真实失效引用（`agents_hook.py`），修完才归零。
+
 ## [1.2.0] — 2026-12-04
 
 > 本节由三次连续迭代组成，按时间倒序排列。

@@ -30,7 +30,10 @@ LEGACY_DIR_OF = {
     "SURVEY": "SURVEY",
     "L2": "DESIGN",
     "L3": "DESIGN",
-    "L4": None,   # L4 按工件分流到 IMPLEMENT / VERIFY，交给 paths.STAGE_OF
+    # v2 的 L4/ 一个目录管两件事：diff-audit.md 属 IMPLEMENT，evidence/review/convergence
+    # 属 VERIFY。所以它的目标不能按目录名推，只能按工件自身查 paths.STAGE_OF——
+    # 1.2.0 的搬迁器把 L4 整目录跳过了，这些文件至今留在原地，而文档说"已搬迁"。
+    "L4": None,
 }
 
 
@@ -41,10 +44,9 @@ def collect(root: Path) -> list[tuple[Path, Path, str]]:
 
     for name in paths.STAGE_OF:
         new = paths.target(name, root)
-        # v2：.trustee/<层号>/<工件>
-        for legacy, stage in LEGACY_DIR_OF.items():
-            if stage is None:
-                continue
+        # v2：.trustee/<层号>/<工件>。目标一律取 paths.target()——L4 的分流也是它算的，
+        # 目录名只用来在报告里写"这东西原来住在哪一代"。
+        for legacy in LEGACY_DIR_OF:
             old = root / paths.TRUSTEE_DIR / legacy / name
             if old.is_file() and old != new:
                 moves.append((old, new, f"v2:{legacy}"))

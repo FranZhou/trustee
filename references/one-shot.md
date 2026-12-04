@@ -53,12 +53,12 @@ python3 "$TRUSTEE/scripts/kickoff.py" --from docs/requirements/renewal.md \
   --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
 
 # 2. 缺项 → exit 1，只列出真缺的几项与对应参数；齐备 → 生成三件产物
-#    .trustee/CHARTER/{charter.md,raw.md} + .trustee/state.json + .trustee/README.md
+#    .trustee/CHARTER/{charter.md,raw.md} + .trustee/state.json + .trustee/README.md（由 state 渲染）
 # 3. 把 .trustee/README.md 的第一节念给人听（"我读到了什么"），十秒确认
 # 4. 从状态机推进，逐层跑门禁
 python3 "$TRUSTEE/scripts/loopctl.py" next
 
-# 5. 每层门禁 fail → 归桶 → 自修 → 重跑，累计 3 次才升级
+# 5. 每层门禁 fail → 归桶 → 自修 → 重跑，连败到上限才升级
 # 6. VERIFY 全过后给收敛报告卡
 ```
 
@@ -94,7 +94,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" next
 |---|---|---|
 | 意图冲突 | 原文有互相矛盾的表述，两种理解都成立 | 冲突片段 + 两种理解的后果 |
 | 业务取舍 | 两个方案都合理，且影响产品可观察行为 | H2 卡片：A/B + 代价 + 推荐 |
-| 连败 3 次 | `loopctl.py` 的 attempts 达上限 | 失败条目 + 已试修复 + 根因假设 |
+| 连败超限 | `loopctl.py` 的 attempts 达上限 | 失败条目 + 已试修复 + 根因假设 |
 | 越授权红线 | 操作命中 charter 的红线清单 | 具体操作 + 影响范围 |
 
 **没有第五类。** "我想跟你确认一下"不是升级理由——需要确认的都能归到上面四类里；归不进去的，说明它本来就是 AI 该自己定的。
@@ -126,7 +126,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" next     # 下一条该跑的命令
 |---|---|---|
 | 输入 | 一句话 | 一句话 + 四题（缺了会问） |
 | 完成判定 | 模型自述 | 脚本门禁 + 三重闭合 |
-| 中途出错 | 自己再试，直到看起来对 | 归桶回写，3 次失败升级 |
+| 中途出错 | 自己再试，直到看起来对 | 归桶回写，连败到上限升级 |
 | 换会话 | 重来 | `status` 接上 |
 | 证据 | 聊天记录 | 可回译、可重放的文件 |
 

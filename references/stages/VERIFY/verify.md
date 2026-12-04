@@ -1,7 +1,7 @@
 # VERIFY 阶段：独立验证与证据包
 
 > 本文件平台无关。验证命令从 `references/command-contract.md` 的五个槽位取；
-> 平台专项（走查方式、UI 测试工具、AI 能力边界）一律见 `references/adapters/<platform>.md`。
+> 走查方式与 UI 测试工具属于项目自己的事，写进该项目的 `AGENTS.md`，不在本 skill 里。
 
 ## 核心目标
 
@@ -74,7 +74,7 @@ python3 scripts/check_convergence.py convergence.md
 python3 scripts/check_reality.py reality-audit.md gwt.md
 python3 scripts/replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt
 ```
-- `check_evidence.py` 检查：每条验收是否有证据、失败样例是否存在、测试日志是否被引用。
+- `check_evidence.py` 检查：四条必需小节是否真存在且非占位（逐条验收证据 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**按二级标题判小节，不按全文关键词**——旧版用全文子串判「必要检查段存在」，`latest` 里就含 test，等于放行任意文档。
 - `rollup_coverage.py` 从 L4 证据经 L3 验收契约、L2 实施设计逐层反推 L1/L0 完成度，列出覆盖缺口与兑现缺口；传 `reality-audit.md` 时追加**现状闭合度与回归缺口**。分母用上层节点总数，AI 自报证据权重为 0。
 - `check_convergence.py` 检查：未消解分叉、金丝雀召回率、A/B/C 三类审查齐全性、回写四要素、连续无信息增量的自洽空转。
 - `check_reality.py` 检查：基线可复现、勘察证据可复现、ADD 有搜索记录、MODIFY 有六层影响半径与 REG，并与 gwt.md 交叉校验。**只验格式**——事实核对交给 `verify_evidence.py`（SURVEY 阶段已跑，此处复核）。
@@ -93,6 +93,8 @@ python3 scripts/replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt
 任一失败则不放行。脚本成功静默、失败才输出。**证据强度登记规则**：自动化测试结果记 `auto`，人工走查记录记 `manual`，独立 reviewer 批准记 `review`，AI 自报记 `self`（权重为 0，不计入完成度）。**REG 回归不变式只接受 auto/review**——自报不能证明"没破坏既有功能"。登记时须写清关联的 AC-xx（REG 也用同一个 ID 空间），否则无法反推。
 
 **基线日志怎么来**：走 `test-log` 槽位——它负责把测试输出导出成逐 case 状态行。SURVEY 阶段跑一次存 `baseline_tests.txt`，VERIFY 阶段再跑一次存 `current_tests.txt`，两份交给 replay_gate。
+
+**用 `runtests.py` 跑，别手抄**：`loopctl.py gate SURVEY pass --run-tests` 会真执行一遍并写下 `<日志>.meta.json`（命令 / 退出码 / HEAD / 日志 sha256）。1.3.0 起，三个比测试日志的阶段都要求这份来源戳：**没有它，日志就只是"AI 交来的一纸自述"**——把基线复制成当前，闸门照样放行。确已在 CI 跑过的，用 `--trust-log --note "<来源>"` 显式降级，`status` 会长期显示「未经验证」。
 
 命令按固定顺序取，**不许跳级**：项目 `AGENTS.md` → 平台适配包 → `toolchain-probe.py` 实测 → 都没有才问人。测试命令是代码库事实（躺在 `Package.swift`/`pyproject.toml`/`package.json`/`go.mod` 里），不是人的意图；反复问等于把可探测的事变成人的负担。问过之后必须写回 `AGENTS.md`。契约细节见 `references/command-contract.md`。
 
@@ -122,7 +124,7 @@ VERIFY 发现问题，先判断根因在哪一层，再决定动作：
 
 ## 三振出局
 
-VERIFY 或 IMPLEMENT 连续失败 3 次即停。计数器跨返工累计，返工不重置。停下时向人报告：
+VERIFY 或 IMPLEMENT 连续失败到上限即停。计数器记同层连续未通过，门禁 pass 或重新进入该层即清零。停下时向人报告：
 1. 哪条验收标准没过
 2. 已尝试的修复列表
 3. 卡住的根因假设

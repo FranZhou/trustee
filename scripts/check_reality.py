@@ -23,6 +23,7 @@ try:
     from replay_gate import detect_cases as _detect_cases
 except Exception:  # 解析器不可用不应让 SURVEY 门禁整体失效
     _detect_cases = None
+import paths  # noqa: E402  — 裸文件名要按布局代际解析，不能只在文档旁边找
 
 BLANK = {"", "-", "—", "无", "N/A", "n/a", "tbd", "不适用"}
 # 『不适用』只有在给出理由时才成立：显式豁免 ≠ 留空
@@ -99,7 +100,15 @@ def main() -> int:
             else:
                 log_path = Path(m.group(1))
                 if not log_path.is_absolute():
-                    log_path = path.parent / log_path
+                    # 文档里写的是裸文件名：老项目在文档旁边，v3 布局在 .trustee/SURVEY/。
+                    # 只在文档旁边找，会把"按新布局写的项目"判成"基线不存在"——
+                    # 而人看到这句话会去补一份重复的日志文件，问题反而被掩盖。
+                    cand = path.parent / log_path
+                    if not cand.exists():
+                        alt = paths.resolve(log_path.name)
+                        if alt.exists():
+                            cand = alt
+                    log_path = cand
                 if not log_path.exists():
                     problems.append(f"基线日志 {m.group(1)} 不存在 — 声称的基线必须有文件，不能只在文档里写数字")
                 elif _detect_cases is not None:

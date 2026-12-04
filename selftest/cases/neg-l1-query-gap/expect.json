@@ -1,6 +1,6 @@
 {
-  "why": "新增字段最容易漏查询过滤；D-DATA 需求没写查询/读取路径时必须停在 SPEC，而不是等实现完才发现。",
+  "why": "新增字段最容易漏查询过滤：1.2.0 加 groupIds 时只做了迁移与接口模型，「查询接口返回该字段」这种措辞让旧口径（出现读/查询/读取之一即放行）原样放过。现在必须表态查询范围是否受影响——沉默不算回答。",
   "checks": [
-    {"script": "check_spec.py", "args": ["spec.md"], "exit": 1, "contains": ["查询/读取路径"]}
+    {"script": "check_spec.py", "args": ["spec.md"], "exit": 1, "contains": ["没说查询范围"]}
   ]
 }

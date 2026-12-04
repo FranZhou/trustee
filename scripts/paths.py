@@ -14,7 +14,7 @@
   LAYER_OF   工件 → 五层归属。这是**写入时的属性**，承载 ID 前缀、追溯矩阵、
              `check_granularity.py` 的层位错配判定。它不参与目录命名，因为
              层与阶段是多对多：DESIGN 一个阶段产 L2+L3 两层工件；CHARTER 是
-             横切契约；SURVEY 是与 L0 并列的第二只读锚；TRIAGE 不产工件。
+             横切契约；SURVEY 是与 L0 并列的第二只读锚。
              把层号硬塞成目录名，这三样就无处安放。
   GATE_OF    阶段 → 门禁脚本。用于 next/status 与 README 索引表，不再各处手抄。
 """
@@ -28,9 +28,9 @@ TRUSTEE_DIR = ".trustee"
 # 状态文件收进 .trustee/ 之后，机器状态与工件同根，不再另开 .trustee/。
 STATE_NAME = "state.json"
 
-# 阶段顺序 = loopctl 状态机的推进顺序；TRIAGE 是回流入口，不在主链上。
-STAGES = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "TRIAGE")
-MAIN_FLOW = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY")
+# 阶段顺序 = loopctl 状态机的推进顺序。每个阶段都产工件：返工不占一格，
+# 它是对已有阶段的一次重新进入（`rework <目标>`），不产生新的目录或状态。
+STAGES = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY")
 
 # ── 目录命名的唯一依据：工件 → 阶段目录 ────────────────────────────
 STAGE_OF = {
@@ -49,7 +49,9 @@ STAGE_OF = {
     # SURVEY：AS-IS 事实锚（不属于 L0–L4，故层号体系下它本无家可归）
     "reality-audit.md": "SURVEY",
     "baseline_tests.txt": "SURVEY",
-    "current_tests.txt": "SURVEY",
+    # 当前日志是"改动之后"的产物，属 VERIFY；1.2.0 曾把它也记在 SURVEY，
+    # 于是同一个阶段目录里同时躺着基线与当前两份互斥的日志。
+    "current_tests.txt": "VERIFY",
     # DESIGN：一个阶段产两层工件——L2 实施设计 + L3 验收契约
     "workorders.md": "DESIGN",
     "gwt.md": "DESIGN",
@@ -88,13 +90,12 @@ LAYER_OF = {
 
 # ── 阶段 → 门禁（单一来源，供 next/status/README 索引复用） ─────────
 GATE_OF = {
-    "CHARTER": ["detect_platform.py", "toolchain-probe.py"],
+    "CHARTER": ["toolchain-probe.py"],
     "SPEC": ["check_spec.py", "check_granularity.py", "check_l0.py"],
     "SURVEY": ["check_reality.py", "verify_evidence.py"],
     "DESIGN": ["check_units.py", "check_granularity.py"],
     "IMPLEMENT": ["replay_gate.py"],
     "VERIFY": ["check_evidence.py", "rollup_coverage.py", "check_convergence.py", "replay_gate.py"],
-    "TRIAGE": [],
 }
 
 # v2 布局的层号目录（已随 SKILL.md 发布过，必须继续可读、可迁移）
@@ -186,17 +187,25 @@ def layout_report(root: Path | None = None) -> dict:
 
 
 def ensure_layout(root: Path | None = None) -> None:
+    """建出会装东西的阶段目录。
+
+    空目录在 git 里根本不成立，却会让人以为"这一层有东西没写"；
+    它还会让 `layout_report()` 把空项目误判成某个代际。
+    """
     root = root or Path.cwd()
+    stages = {s for s in STAGE_OF.values()}
     for stage in STAGES:
-        (root / TRUSTEE_DIR / stage).mkdir(parents=True, exist_ok=True)
+        if stage in stages:
+            (root / TRUSTEE_DIR / stage).mkdir(parents=True, exist_ok=True)
 
 
 def index_table() -> str:
     """渲染「阶段 × 层 × 工件 × 门禁」总表。
 
     存在的理由：层号不再出现在目录名里，但层的归属必须一眼可查——否则"按阶段
-    找文档"的收益要以"查不到这份文档属于哪一层"为代价。这张表同时写进
-    `.trustee/README.md` 与 references/ARTIFACT-MAP.md，两处同源，不会漂移。
+    找文档"的收益要以"查不到这份文档属于哪一层"为代价。本函数是唯一出处：
+    `--write-artifact-map` 把它写进 references/ARTIFACT-MAP.md 的标记块，
+    `check_release.py` 再逐行比对，手改会被门禁挡回。
     """
     lines = ["| 阶段 | 工件 | 层 | 门禁 |", "|---|---|---|---|"]
     by_stage: dict[str, list[str]] = {s: [] for s in STAGES}
@@ -205,9 +214,6 @@ def index_table() -> str:
     for stage in STAGES:
         arts = sorted(by_stage[stage])
         gates = " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—"
-        if not arts:
-            lines.append(f"| {stage} | （不产工件，只回流） | — | {gates} |")
-            continue
         for i, art in enumerate(arts):
             lines.append(
                 f"| {stage if i == 0 else ''} | `{art}` | {LAYER_OF.get(art, '—')} | {gates if i == 0 else ''} |"
@@ -215,5 +221,42 @@ def index_table() -> str:
     return "\n".join(lines)
 
 
+TABLE_BEGIN = "<!-- table:begin"
+TABLE_END = "<!-- table:end -->"
+
+
+def write_artifact_map(doc: Path | None = None) -> tuple[bool, str]:
+    """把总表写回 references/ARTIFACT-MAP.md 的标记块里。
+
+    1.3.0 之前这份文档的开头写着「由 paths.py 直接生成，改了下一次会被覆盖」，
+    而 paths.py 只往 stdout 打印——**没有任何代码写过这个文件**。文件当时是对的
+    （靠人手工同步），但它靠的是人记得同步，那正是会漂的东西。
+    """
+    doc = doc or Path(__file__).resolve().parent.parent / "references" / "ARTIFACT-MAP.md"
+    if not doc.exists():
+        return False, f"找不到 {doc}"
+    text = doc.read_text(encoding="utf-8")
+    if TABLE_BEGIN not in text or TABLE_END not in text:
+        return False, f"{doc.name} 缺少 table:begin/end 标记，无法定位替换范围"
+    head = text[:text.index(TABLE_BEGIN)]
+    tail = text[text.index(TABLE_END):]
+    doc.write_text(head + TABLE_BEGIN + " 由 paths.py --write-artifact-map 生成 -->\n"
+                   + index_table() + "\n\n" + tail, encoding="utf-8")
+    return True, str(doc)
+
+
+def artifact_map_table(doc: Path | None = None) -> str:
+    """读出文档里现存的表块，供自检逐行比对。"""
+    doc = doc or Path(__file__).resolve().parent.parent / "references" / "ARTIFACT-MAP.md"
+    text = doc.read_text(encoding="utf-8")
+    body = text.split(TABLE_BEGIN, 1)[1].split("-->", 1)[1]
+    return body.split(TABLE_END, 1)[0].strip()
+
+
 if __name__ == "__main__":
+    import sys
+    if "--write-artifact-map" in sys.argv:
+        ok, where = write_artifact_map()
+        print(f"{'[OK] 已写入' if ok else '[ERROR]'} {where}")
+        sys.exit(0 if ok else 1)
     print(index_table())

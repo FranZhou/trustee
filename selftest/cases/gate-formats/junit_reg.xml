@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="billing" tests="2">
+  <testcase name="renewBasic" classname="BillingCoreTests"/>
+  <testcase name="renewExpired" classname="BillingCoreTests">
+    <failure message="expected 100 got 30">AssertionError</failure>
+  </testcase>
+</testsuite>

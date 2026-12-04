@@ -1,35 +1,153 @@
 {
-  "why": "批准权闸门必须跨测试框架工作：只认 XCTest 时，非 Apple 项目会被永久否决（闸门退化成路障），且认不出格式时绝不能静默放行",
+  "why": "批准权闸门必须跨测试框架工作：只认 XCTest 时，非 Apple 项目会被永久否决（闸门退化成路障），且认不出格式时绝不能静默放行。九个解析器都要有一对 base/reg 夹具——最该被保护的 xctest 恰好是唯一实证载体的日志格式，1.2.0 时它零用例",
   "checks": [
     {
       "script": "replay_gate.py",
-      "args": ["pytest_base.txt", "pytest_cur.txt"],
+      "args": [
+        "pytest_base.txt",
+        "pytest_cur.txt"
+      ],
       "exit": 1,
-      "contains": ["否决", "test_sub"]
+      "contains": [
+        "否决",
+        "test_sub"
+      ]
     },
     {
       "script": "replay_gate.py",
-      "args": ["pytest_base.txt", "pytest_base.txt"],
+      "args": [
+        "pytest_base.txt",
+        "pytest_base.txt"
+      ],
       "exit": 0,
-      "contains": ["通过"]
+      "contains": [
+        "通过"
+      ]
     },
     {
       "script": "replay_gate.py",
-      "args": ["go_base.txt", "go_cur.txt"],
+      "args": [
+        "go_base.txt",
+        "go_cur.txt"
+      ],
       "exit": 1,
-      "contains": ["否决", "TestSub"]
+      "contains": [
+        "否决",
+        "TestSub"
+      ]
     },
     {
       "script": "replay_gate.py",
-      "args": ["custom_base.txt", "custom_cur.txt", "--pattern", "case=(?P<name>\\w+) result=(?P<status>\\w+)"],
+      "args": [
+        "custom_base.txt",
+        "custom_cur.txt",
+        "--pattern",
+        "case=(?P<name>\\w+) result=(?P<status>\\w+)"
+      ],
       "exit": 1,
-      "contains": ["否决", "beta"]
+      "contains": [
+        "否决",
+        "beta"
+      ]
     },
     {
       "script": "replay_gate.py",
-      "args": ["pytest_base.txt", "junk.txt"],
+      "args": [
+        "pytest_base.txt",
+        "junk.txt"
+      ],
       "exit": 2,
-      "contains": ["未解析到任何 test case"]
+      "contains": [
+        "未解析到任何 test case"
+      ]
+    },
+    {
+      "script": "replay_gate.py",
+      "args": [
+        "xctest_base.txt",
+        "xctest_base.txt",
+        "--format",
+        "xctest"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "replay_gate.py",
+      "args": [
+        "xctest_base.txt",
+        "xctest_reg.txt",
+        "--format",
+        "xctest"
+      ],
+      "exit": 1,
+      "contains": []
+    },
+    {
+      "script": "replay_gate.py",
+      "args": [
+        "swift_base.txt",
+        "swift_reg.txt",
+        "--format",
+        "swift-testing"
+      ],
+      "exit": 1,
+      "contains": []
+    },
+    {
+      "script": "replay_gate.py",
+      "args": [
+        "cargo_base.txt",
+        "cargo_reg.txt",
+        "--format",
+        "cargo"
+      ],
+      "exit": 1,
+      "contains": []
+    },
+    {
+      "script": "replay_gate.py",
+      "args": [
+        "junit_base.xml",
+        "junit_base.xml",
+        "--format",
+        "junit"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "replay_gate.py",
+      "args": [
+        "junit_base.xml",
+        "junit_reg.xml",
+        "--format",
+        "junit"
+      ],
+      "exit": 1,
+      "contains": []
+    },
+    {
+      "script": "replay_gate.py",
+      "args": [
+        "jest_base.txt",
+        "jest_reg.txt",
+        "--format",
+        "jest"
+      ],
+      "exit": 1,
+      "contains": []
+    },
+    {
+      "script": "replay_gate.py",
+      "args": [
+        "tap_base.txt",
+        "tap_reg.txt",
+        "--format",
+        "tap"
+      ],
+      "exit": 1,
+      "contains": []
     }
   ]
 }

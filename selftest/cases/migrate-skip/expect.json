@@ -1,0 +1,7 @@
+{
+  "why": "搬迁器是唯一会移动/覆盖用户文件的脚本。目标已存在时必须跳过：覆盖一份别人的设计文档，比少搬一份严重得多",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/migrate-skip/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["不覆盖"]}
+  ]
+}
