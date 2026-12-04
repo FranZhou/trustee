@@ -25,7 +25,8 @@ BLANK = {"", "-", "—", "无", "N/A", "tbd"}
 # 维度旧名 → 正式名（迁移期双读）
 DIM_ALIAS = {"VISUAL": "VISUAL", "DESIGN": "VISUAL", "DATA": "DATA",
              "DOMAIN": "DOMAIN", "LOGIC": "DOMAIN",
-             "INTERACTION": "INTERACTION", "UI": "INTERACTION"}
+             "INTERACTION": "INTERACTION", "UI": "INTERACTION",
+             "INTERFACE": "INTERFACE"}
 
 
 def find_cycles(graph: dict[str, list[str]]) -> list[list[str]]:
@@ -107,7 +108,10 @@ def main() -> int:
     name = path.name.lower()
 
     is_gwt = "gwt" in name
-    pattern = (r"^#{2,3}\s+((?:AC|G)-\d+[a-z]?).*$" if is_gwt
+    # REG-xx（回归不变式）必须单独成块。漏掉它，REG 段会并进前一个 AC 块：
+    # 该 AC 会凭空继承 REG 的维度标签与字段（误报），而 REG 自己的必填项
+    # （变更项 / 证据强度要求）从不被逐条校验（漏报），且多个 REG 只有一个能被检查到。
+    pattern = (r"^#{2,3}\s+((?:AC|G|REG)-\d+[a-z]?).*$" if is_gwt
                else r"^#{2,3}\s+((?:DS|W|U|T)-\d+).*$")
     blocks = parse_units(text, pattern)
     if not blocks:
@@ -132,14 +136,15 @@ def main() -> int:
             if "证据钩子" not in body:
                 problems.append(f"{uid} 未写证据钩子 — VERIFY 阶段无法绑定证据")
             # 变更维度标签：合法值（正式名 + 旧名）× 证据兼容
-            raw_dims = re.findall(r"D-(VISUAL|DATA|DOMAIN|INTERACTION|DESIGN|LOGIC|UI)", body)
+            raw_dims = re.findall(r"D-(VISUAL|DATA|DOMAIN|INTERACTION|INTERFACE|DESIGN|LOGIC|UI)", body)
             dims = {DIM_ALIAS[d] for d in raw_dims}
             m_dim = re.search(r"维度[：:]\s*(.+)", body)
             if m_dim and not raw_dims:
                 bad = re.findall(r"D-[A-Z]+", m_dim.group(1))
                 if bad:
                     problems.append(
-                        f"{uid} 维度标签非法: {', '.join(bad)} — 必须是 D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION")
+                        f"{uid} 维度标签非法: {', '.join(bad)} — "
+                        "必须是 D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION/D-INTERFACE")
             if dims & {"VISUAL", "INTERACTION"}:
                 visual_evidence = any(k in body for k in
                                       ["走查", "snapshot", "快照", "截图", "UI 测试", "XCUITest", "review"])
@@ -155,6 +160,16 @@ def main() -> int:
                     problems.append(f"{uid} 回归不变式缺变更项（C-xx）— 无法追溯到影响半径")
                 if not re.search(r"证据强度要求[：:]\s*(auto|review)", body):
                     problems.append(f"{uid} 回归不变式证据强度必须是 auto/review — self 不能证明无回归")
+                # 基线变更登记：规格与基线真的冲突时，唯一合法出口。
+                # 这里只校验"写法带理由"，不允许留空或多行模糊；
+                # 具体是哪几条由 loopctl 读出后传给 replay_gate --allow-changed。
+                for m in re.finditer(r"基线变更[：:]\s*(.+)", body):
+                    line = m.group(1).strip()
+                    if not re.match(r"[\w.:/\-]+\s*[—\-：:]\s*.{6,}", line):
+                        problems.append(
+                            f"{uid} 基线变更登记格式不对（{line}）— 必须是"
+                            "『用例名 — 为什么按新规则应当改变（决策人/依据）』，"
+                            "没有理由的豁免会在一次复述中变成永久漏洞")
         else:
             # L2 实施设计：parent + 关系 + 规模 + 依赖 + 改动边界 + 验收指针
             if not re.search(r"parent[：:]\s*(?:RS|N|R)-\d+", body):
@@ -175,7 +190,7 @@ def main() -> int:
                 problems.append(f"{uid} 未写接口契约 — AI 实现时会自行设计")
             if "验收契约指针" not in body:
                 problems.append(f"{uid} 未指向验收契约 — 设计单元无法被验证；应只列 AC-xx ID")
-            elif not re.search(r"(?:AC|G)-\d+[a-z]?", body.split("验收契约指针")[-1]):
+            elif not re.search(r"(?:REG|AC|G)-\d+[a-z]?", body.split("验收契约指针")[-1]):
                 problems.append(f"{uid} 验收契约指针为空 — 每个设计单元至少配一条验收契约")
             # 设计单元的现状来源：五层格式（带『现状勘察』段）必须有 C-xx，
             # 否则设计是凭记忆写的。旧格式无该段时不判，避免存量文档全量误报。
@@ -200,7 +215,7 @@ def main() -> int:
         tp = Path(sys.argv[2])
         if tp.exists():
             tr = tp.read_text(encoding="utf-8")
-            tr_ids = set(re.findall(r"\b(?:AC|DS|G|W|U|T)-\d+[a-z]?\b", tr))
+            tr_ids = set(re.findall(r"\b(?:REG|AC|DS|G|W|U|T)-\d+[a-z]?\b", tr))
             for uid, _ in blocks:
                 if uid not in tr_ids:
                     problems.append(f"{uid} 未出现在追溯矩阵中 — 完成度反推会漏算")
@@ -219,4 +234,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    from cli import guard_help  # --help 不当作输入文件去裁决，见 cli.py
+    guard_help(__doc__)
     sys.exit(main())

@@ -1,0 +1,17 @@
+{
+  "why": "RQ 必须指向真实原文片段；锚点写了不存在的句子时，规格再漂亮也不能放行——防的是 AI 自己编一条「原文依据」。",
+  "checks": [
+    {
+      "script": "check_l0.py",
+      "args": [
+        "traceability.md",
+        "--source",
+        "docs/requirements/scheduling.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "原文片段找不到"
+      ]
+    }
+  ]
+}

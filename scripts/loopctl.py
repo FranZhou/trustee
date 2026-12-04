@@ -26,20 +26,31 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
 
-STATE_FILE = Path(".ai-workflow") / "state.json"
-
 # 脚本装在哪、项目根在哪是两件事：安装后脚本在 <技能根>/scripts/，而 cwd 是用户项目。
 # 输出里写 "python3 scripts/x.py"，用户会在自己项目里找一个不存在的文件。
 SCRIPTS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS_DIR))
+import paths  # noqa: E402
+
+# 状态文件与工件同根（.trustee/state.json），不再有第二个 .trustee/。
+# 路径一律向 paths.py 取；要换项目根用 set_root()，不要从外部裸改本常量。
+STATE_FILE = paths.state_file()
 
 
-def resolve_paths(text: str) -> str:
-    """把输出里的 `python3 scripts/` 换成真实脚本目录。"""
-    return text.replace("python3 scripts/", f"python3 {SCRIPTS_DIR}/")
+def set_root(root) -> None:
+    """状态路径跟随项目根（kickoff --root 用）。"""
+    global STATE_FILE
+    STATE_FILE = paths.state_file(Path(root))
+
+
+def state_path() -> Path:
+    return STATE_FILE
 
 STATES = ["CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "TRIAGE", "DONE", "BLOCKED"]
 FORWARD = {
@@ -65,18 +76,27 @@ ARTIFACT_HINT = {
     "DESIGN": "workorders.md gwt.md",
     "VERIFY": "evidence.md convergence.md",
 }
-GATE_CMD = {
-    "CHARTER": "python3 scripts/toolchain-probe.py",
-    "SPEC": "python3 scripts/check_spec.py spec.md",
-    "SURVEY": "python3 scripts/check_reality.py reality-audit.md && "
-              "python3 scripts/verify_evidence.py reality-audit.md <项目根> --test-log <基线日志>",
-    "DESIGN": "python3 scripts/check_units.py workorders.md && python3 scripts/check_units.py gwt.md",
-    "IMPLEMENT": "构建 + 测试全绿 + diff 审计（无越界/夹带）",
-    "VERIFY": "python3 scripts/check_evidence.py evidence.md spec.md && "
-              "python3 scripts/rollup_coverage.py traceability.md reality-audit.md && "
-              "python3 scripts/check_convergence.py convergence.md && "
-              "python3 scripts/replay_gate.py <基线测试日志> <当前测试日志>",
+# 每个状态由哪些产物共同担保。enter 时逐份核对，缺一份就拒绝推进。
+GATE_REQUIRED_ARTIFACTS = {
+    "SPEC": ["spec.md"],
+    "SURVEY": ["reality-audit.md"],
+    "DESIGN": ["workorders.md", "gwt.md"],
+    "VERIFY": ["evidence.md", "convergence.md"],
 }
+def gate_hint(state: str) -> str:
+    """给出「记这次门禁」的确切命令。
+
+    1.2.0 之前这里给的是 `python3 scripts/xxx.py`——那时 gate 只是登记处，
+    人得先手跑一遍再"报告通过"。现在 gate 自己跑裁决脚本，再叫人先跑一遍
+    就是误导：跑两次、且第二次的结论仍以脚本为准。
+    """
+    art = f" --artifact {paths.display(ARTIFACT_HINT[state].split()[0])}" if state in DOC_STATES else ""
+    log = ""
+    if state == "SURVEY":
+        log = " --test-log baseline_tests.txt"
+    elif state in ("IMPLEMENT", "VERIFY"):
+        log = " --test-log current_tests.txt"
+    return f"loopctl.py gate {state} pass{art}{log}"
 
 
 def now() -> str:
@@ -85,7 +105,7 @@ def now() -> str:
 
 def load() -> dict:
     if not STATE_FILE.exists():
-        sys.exit("[ERROR] 未找到 .ai-workflow/state.json — 先运行 loopctl.py init <feature>")
+        sys.exit("[ERROR] 未找到 .trustee/state.json — 先运行 loopctl.py init <feature>")
     return json.loads(STATE_FILE.read_text(encoding="utf-8"))
 
 
@@ -117,14 +137,20 @@ def gate_stale(state: dict, name: str | None = None) -> str:
     gate = gate_of(state, name)
     if not gate or gate.get("result") != "pass":
         return ""
-    art, sha = gate.get("artifact") or "", gate.get("artifact_sha") or ""
-    if not art or not sha:
-        return ""
-    p = Path(art)
-    if not p.exists():
-        return f"产物已不存在: {art}"
-    if fingerprint(p) != sha:
-        return f"产物在放行后被修改: {art}（放行时 {sha}，现在 {fingerprint(p)}）"
+    # 一个状态可能绑定多份产物（DESIGN 同时管 workorders.md 与 gwt.md）。
+    # 只记最后一份会让先前那份在放行后被随意改动——旧绿灯继续为它背书。
+    recorded = gate.get("artifacts") or []
+    if not recorded and gate.get("artifact"):
+        recorded = [{"path": gate["artifact"], "sha": gate.get("artifact_sha", "")}]
+    for item in recorded:
+        art, sha = item.get("path") or "", item.get("sha") or ""
+        if not art or not sha:
+            continue
+        p = Path(art)
+        if not p.exists():
+            return f"产物已不存在: {art}"
+        if fingerprint(p) != sha:
+            return f"产物在放行后被修改: {art}（放行时 {sha}，现在 {fingerprint(p)}）"
     return ""
 
 
@@ -144,7 +170,8 @@ def cmd_init(args) -> int:
     }
     log(state, "init", feature=args.feature)
     save(state)
-    print(f"[OK] 初始化 {args.feature} → CHARTER；下一步：{resolve_paths(GATE_CMD['CHARTER'])}")
+    print(f"[OK] 初始化 {args.feature} → CHARTER；下一步：{gate_hint('CHARTER')}"
+          "（gate 会自己跑工具链探针）")
     return 0
 
 
@@ -161,8 +188,9 @@ def cmd_status(args) -> int:
     line = f"gate    : {gate['result'] if gate else '未运行'}"
     if gate and gate.get("note"):
         line += f"  ({gate['note']})"
-    if gate and gate.get("artifact"):
-        line += f"\n          artifact: {gate['artifact']} @{gate.get('artifact_sha', '')}"
+    arts = (gate.get("artifacts") or []) if gate else []
+    for item in arts:
+        line += f"\n          artifact: {item['path']} @{item['sha']}"
     print(line)
     stale = gate_stale(state)
     if stale:
@@ -170,8 +198,11 @@ def cmd_status(args) -> int:
     if state.get("escalation"):
         esc = state["escalation"]
         print(f"escalate: {esc['question']}")
-        for i, opt in enumerate(esc["options"], 1):
-            print(f"  [{i}] {opt}")
+        for i, opt in enumerate(esc["options"]):
+            if isinstance(opt, dict):
+                print(f"  [{opt['label']}] {opt['text']}")
+            else:                                   # 旧 state 兼容
+                print(f"  [{_label(i)}] {opt}")
     if state.get("rules"):
         print(f"rules   : {len(state['rules'])} 条已沉淀")
     return 0
@@ -196,7 +227,23 @@ def cmd_enter(args) -> int:
     gate = gate_of(state)
     # TRIAGE 是验证失败的出口，不要求 VERIFY 门禁通过
     if target != "TRIAGE" and (not gate or gate["result"] != "pass"):
-        print(f"[DENY] {current} 门禁尚未通过，不能进入 {target}；先运行: {resolve_paths(GATE_CMD.get(current, ''))}")
+        print(f"[DENY] {current} 门禁尚未通过，不能进入 {target}；先记门禁: {gate_hint(current)}")
+        print("       gate 会自己跑裁决脚本，不需要先手跑一遍再报告通过。")
+        return 1
+    # 一个状态可能由多份产物共同担保（DESIGN 要 workorders+gwt，VERIFY 要 evidence+convergence）。
+    # 只记了一份就放行，等于让另一半从没被裁决过。
+    # 两条豁免必须留着：
+    #   · TRIAGE 是"验证没通过"的出口，此时 evidence/convergence 恰恰还不存在，
+    #     在这里要求产物齐全，等于把唯一的归因通道锁死；
+    #   · gate 可能是 None（VERIFY 尚未记录任何放行），直接 gate.get() 会崩，
+    #     而且崩在"测试挂了、想进归因"这个最需要它的时刻。
+    need = GATE_REQUIRED_ARTIFACTS.get(current, []) if target == FORWARD.get(current) else []
+    have = {Path(a["path"]).name for a in ((gate or {}).get("artifacts") or [])}
+    missing = [n for n in need if n not in have]
+    if missing:
+        print(f"[DENY] {current} 还缺门禁记录: {', '.join(missing)}")
+        for n in missing:
+            print(f"        loopctl.py gate {current} pass --artifact {n}")
         return 1
     stale = gate_stale(state)
     if stale:
@@ -210,6 +257,201 @@ def cmd_enter(args) -> int:
     save(state)
     print(f"[OK] 进入 {target}")
     return 0
+
+
+# 每个产物由哪个脚本裁决。记 pass 时**必须实际执行**，不能只验文件存在——
+# 否则 gate 变成了"AI 说它跑过了"的登记处，正是本 skill 要消灭的那种自证。
+# 值 = (必需文件, [命令 argv...])；命令的 cwd 是当前工作目录（项目根）。
+ARTIFACT_CHECKS = {
+    "spec.md": (
+        ["spec.md"],
+        [["check_spec.py", "spec.md"], ["check_granularity.py", "spec.md"]],
+    ),
+    "reality-audit.md": (
+        ["reality-audit.md"],
+        [["check_reality.py", "reality-audit.md"]],
+    ),
+    "workorders.md": (
+        ["workorders.md", "traceability.md"],
+        [["check_units.py", "workorders.md", "traceability.md"],
+         ["check_granularity.py", "workorders.md"]],
+    ),
+    "gwt.md": (
+        ["gwt.md", "traceability.md"],
+        [["check_units.py", "gwt.md", "traceability.md"],
+         ["check_granularity.py", "gwt.md"]],
+    ),
+    "evidence.md": (
+        ["evidence.md", "spec.md"],
+        [["check_evidence.py", "evidence.md", "spec.md"]],
+    ),
+    "convergence.md": (
+        ["convergence.md"],
+        [["check_convergence.py", "convergence.md"]],
+    ),
+}
+
+
+def run_artifact_checks(ap: Path) -> list[str]:
+    """跑产物对应的校验器。返回阻塞原因列表（空 = 全部通过）。"""
+    spec = ARTIFACT_CHECKS.get(ap.name)
+    if not spec:
+        return [f"没有为 {ap.name} 登记校验器 —— 未知产物不能获得放行"
+                f"（已登记: {', '.join(sorted(ARTIFACT_CHECKS))}）"]
+    required, cmds = spec
+    reasons = []
+    for name in required:
+        if not paths.resolve(name).exists():
+            reasons.append(f"缺少 {paths.display(name)} —— {ap.name} 的裁决依赖它，不能单独放行")
+    if reasons:
+        return reasons
+    # 校验器的参数也要走统一解析：新布局在 .trustee/<阶段>/，旧项目仍在根目录。
+    resolved_cmds = [
+        [argv[0], *[paths.display(a) if a in paths.ARTIFACT_NAMES else a for a in argv[1:]]]
+        for argv in cmds
+    ]
+    return run_scripts(resolved_cmds)
+
+
+def run_scripts(cmds: list) -> list[str]:
+    """逐个跑裁决脚本；任一 exit≠0 即记为阻塞原因。"""
+    reasons = []
+    for argv in cmds:
+        script = SCRIPTS_DIR / argv[0]
+        if not script.exists():
+            reasons.append(f"校验器不存在: {script} —— 缺了裁决者的放行没有意义")
+            continue
+        proc = subprocess.run([sys.executable, str(script), *argv[1:]],
+                              capture_output=True, text=True)
+        if proc.returncode != 0:
+            body = (proc.stdout + proc.stderr).strip()
+            reasons.append(f"{argv[0]} exit {proc.returncode}:\n" +
+                           "\n".join("        " + ln for ln in body.splitlines()[:12]))
+    return reasons
+
+
+# 每个状态除了产物自检之外，还必须在**项目真实状态**上过一遍。
+# 只验产物的话，VERIFY 可以在"测试全红"的代码上放行——那正是 1.2.0 之前的老洞。
+def registered_baseline_changes() -> list[str]:
+    """从 gwt.md 的 REG 块里读出「按新规则应当改变」的基线用例。
+
+    豁免必须写在验收契约里，不能在命令行临时给：写在文档里，review 时看得见，
+    事后也答得出"是哪条规则让它变的"。
+    """
+    gwt = paths.resolve("gwt.md")
+    if not gwt.exists():
+        return []
+    text = gwt.read_text(encoding="utf-8", errors="ignore")
+    return [m.group(1) for m in
+            re.finditer(r"基线变更[：:]\s*([\w.:/\-]+)\s*[—\-：:]\s*.{6,}", text)]
+
+
+def check_l0_anchor(state: dict) -> list[str]:
+    """L0 原文被改过吗？指纹来自 kickoff，纯 inline 需求无文件可比时跳过。"""
+    l0 = state.get("l0") or {}
+    src = l0.get("path") or ""
+    want = l0.get("sha256") or ""
+    if not want or not src or not Path(src).is_file():
+        return []
+    actual = hashlib.sha256(Path(src).read_bytes()).hexdigest()
+    if actual != want:
+        return [f"L0 原文已变更: {src}\n"
+                f"        登记指纹 {want[:16]}…，当前 {actual[:16]}…\n"
+                "        L0 是只读锚：要么改回原文，要么在 charter.md 的变更记录里"
+                "登记这次变更并重跑 kickoff，不能直接继续。"]
+    return []
+
+
+def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
+    reasons: list[str] = []
+
+    if target in ("CHARTER", "SPEC"):
+        reasons.extend(check_l0_anchor(state))
+
+    if target == "SPEC":
+        # L0→L1 的裁决不能等到 VERIFY：那时分母来自 AI 自己写的矩阵。
+        if not paths.resolve("traceability.md").exists():
+            reasons.append("缺少 traceability.md — L0→L1 原子化与承接没有裁决对象；"
+                           "SPEC 阶段必须产出 L0 清单、解释契约与链接表")
+        else:
+            cmd = ["check_l0.py", paths.display("traceability.md")]
+            src = (state.get("l0") or {}).get("path") or ""
+            if src and Path(src).is_file():
+                cmd += ["--source", src]
+            if paths.resolve("spec.md").exists():
+                cmd += ["--spec", paths.display("spec.md")]
+            reasons.extend(run_scripts([cmd]))
+
+    if target == "CHARTER":
+        # 启动门禁的问题只有一个：现在能不能自动验收。探针自己会实测 test 槽位。
+        probe = SCRIPTS_DIR / "toolchain-probe.py"
+        if not probe.exists():
+            return [f"探针不存在: {probe} —— CHARTER 门禁没有裁决者"]
+        proc = subprocess.run([sys.executable, str(probe), "--root", "."],
+                              capture_output=True, text=True)
+        body = (proc.stdout + proc.stderr).strip()
+        if proc.returncode == 2:
+            # 空项目（无任何工程文件/源文件）。立项阶段放行，但把话说到位：
+            # 后面 SURVEY 硬性要求 --test-log，那时必须已经有能跑的测试。
+            print("[WARN] 当前目录没有可识别的工程，按绿地项目处理：")
+            for ln in body.splitlines()[:3]:
+                print("       " + ln)
+            print("       请在 SURVEY 之前建立可自动执行的 test，否则 SURVEY 门禁会拒绝登记基线。")
+        elif proc.returncode != 0:
+            reasons.append("工具链探针未通过（test 槽位不可自动化）：\n" +
+                           "\n".join("        " + ln for ln in body.splitlines()[-14:]) +
+                           "\n        先补齐测试工具链（装 pytest / 建 venv / 确认测试脚本），"
+                           "再重跑 CHARTER。没有可自动执行的 test，VERIFY 只能退回问人。")
+
+    if target == "SURVEY":
+        # 事实回译必须在 SURVEY 就做：reality-audit.md 里"调用方 1 处 / 基线 128 passed"
+        # 这类声称如果等到 VERIFY 才核对，中间 DESIGN/IMPLEMENT 全部建在假现状上。
+        # 基线日志此刻刚由 --test-log 给出，正好是核对"声称的 case 数"的输入。
+        if paths.resolve("reality-audit.md").exists():
+            cmd = ["verify_evidence.py", paths.display("reality-audit.md"), "."]
+            if test_log:
+                cmd += ["--test-log", test_log]
+            reasons.extend(run_scripts([cmd]))
+
+    if target in ("IMPLEMENT", "VERIFY"):
+        base = (state.get("baseline_log") or {}).get("path") or ""
+        if not base:
+            reasons.append("没有基线日志可用 —— 回归裁决无从执行。\n"
+                           "        先重跑 SURVEY 门禁并登记基线：\n"
+                           "        loopctl.py gate SURVEY pass --artifact reality-audit.md "
+                           "--test-log baseline_tests.txt")
+        else:
+            cur = test_log or (state.get("current_log") or {}).get("path") or "current_tests.txt"
+            if not Path(base).exists():
+                reasons.append(f"基线日志不存在: {base}")
+            elif not Path(cur).exists():
+                reasons.append(f"当前测试日志不存在: {cur} —— 先跑 test-log 槽位导出\n"
+                               f"        loopctl.py gate {target} pass --test-log <当前日志>")
+            else:
+                # --require-green：验收的标准是「现在全绿」，
+                # 只比「旧的全部还绿」会放行"新增用例挂红灯"的实现。
+                cmd = ["replay_gate.py", base, cur, "--require-green"]
+                changed = registered_baseline_changes()
+                if changed:
+                    cmd += ["--allow-changed", ",".join(dict.fromkeys(changed))]
+                reasons.extend(run_scripts([cmd]))
+
+    if target == "VERIFY":
+        # 完成度反推与证据核验都属 VERIFY 的裁决范围，不再只写在文档里。
+        if paths.resolve("traceability.md").exists():
+            cmds = [["rollup_coverage.py", paths.display("traceability.md")]]
+            if paths.resolve("reality-audit.md").exists():
+                cmds[0].append(paths.display("reality-audit.md"))
+            reasons.extend(run_scripts(cmds))
+        else:
+            reasons.append("缺少 traceability.md —— 完成度无法反推")
+        if paths.resolve("reality-audit.md").exists():
+            base = (state.get("baseline_log") or {}).get("path")
+            cmds = [["verify_evidence.py", paths.display("reality-audit.md"), "."]]
+            if base:
+                cmds[0] += ["--test-log", base]
+            reasons.extend(run_scripts(cmds))
+    return reasons
 
 
 def cmd_gate(args) -> int:
@@ -242,10 +484,44 @@ def cmd_gate(args) -> int:
         print(f"        通过后应为: loopctl.py gate {target} pass --artifact {ARTIFACT_HINT[target].split()[0]}")
         return 1
 
-    state.setdefault("gates", {})[target] = {
+    if result == "pass" and target == "SURVEY" and not args.test_log:
+        print("[ERROR] SURVEY 记 pass 必须带 --test-log <基线日志>")
+        print("        基线是后面所有回归裁决的唯一输入。不在这里钉住，"
+              "IMPLEMENT/VERIFY 就无从证明『原本通过的还在』。")
+        print("        例: loopctl.py gate SURVEY pass --artifact reality-audit.md "
+              "--test-log baseline_tests.txt")
+        return 1
+
+    # 记 pass 之前先真的跑裁决脚本。跳过这一步，gate 就只是"AI 说它跑过了"的登记处。
+    if result == "pass":
+        blocking = []
+        if artifact:
+            blocking += run_artifact_checks(Path(artifact))
+        blocking += run_state_checks(target, state, args.test_log or "")
+        if blocking:
+            print(f"[DENY] {target} 不能放行：产物未通过裁决脚本")
+            for i, reason in enumerate(blocking, 1):
+                print(f"  {i}. {reason}")
+            print("        门禁不接受『我看过了』；只接受脚本 exit 0。")
+            return 1
+
+    prev = state.setdefault("gates", {}).get(target) or {}
+    recorded = list(prev.get("artifacts") or []) if prev.get("result") == "pass" else []
+    if artifact:
+        recorded = [r for r in recorded if r.get("path") != artifact]
+        recorded.append({"path": artifact, "sha": art_sha})
+    state["gates"][target] = {
         "result": result, "at": now(), "note": args.note or "",
         "artifact": artifact, "artifact_sha": art_sha,
+        "artifacts": recorded,
     }
+    # 基线在 SURVEY 钉住，之后 IMPLEMENT / VERIFY 都用它做回归裁决。
+    if result == "pass" and target == "SURVEY" and args.test_log:
+        tp = Path(args.test_log)
+        state["baseline_log"] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}
+    if result == "pass" and target in ("IMPLEMENT", "VERIFY") and args.test_log:
+        tp = Path(args.test_log)
+        state["current_log"] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}
     if result == "pass":
         state["attempts"][target] = 0
         log(state, "gate_pass", note=args.note or "")
@@ -261,8 +537,13 @@ def cmd_gate(args) -> int:
         state["state"] = "BLOCKED"
         state["escalation"] = {
             "question": f"{target} 连续 {attempts} 次未通过门禁：{args.note or '原因未记录'}",
-            "options": ["继续在本层修（需给出新假设）", "回退到上层修正规格", "人工接手"],
-            "recommend": 1,
+            "options": [
+                {"label": "A", "text": "继续在本层修（需给出新假设）", "action": "stay"},
+                {"label": "B", "text": f"回退到上一层（{BACK_LAYER.get(target, '上层')}）修正规格/设计",
+                 "action": "rework"},
+                {"label": "C", "text": "人工接手", "action": "handoff"},
+            ],
+            "recommend": "A",
             "state": target,
             "at": now(),
         }
@@ -281,9 +562,16 @@ def cmd_next(args) -> int:
     if current == "BLOCKED":
         esc = state.get("escalation") or {}
         print("[BLOCKED] 等待人工决策：" + esc.get("question", "未记录问题"))
+        # 选项是 dict（label/text/action）。直接打印 dict 会让人看到
+        # {'label':'A','text':...} 这种原始结构，编号还和显示的字母对不上。
         for i, opt in enumerate(esc.get("options", []), 1):
-            print(f"  [{i}] {opt}")
-        print("回答后运行: loopctl.py answer <序号>")
+            if isinstance(opt, dict):
+                mark = " ←推荐" if opt.get("label") == esc.get("recommend") else ""
+                print(f"  [{i}] {opt.get('label', _label(i - 1))}. {opt.get('text', '')}"
+                      f"（选后：{_ACTION_HINT.get(opt.get('action', 'stay'), '留在本层')}）{mark}")
+            else:
+                print(f"  [{i}] {opt}")
+        print("回答后运行: loopctl.py answer <字母或序号>，例如 loopctl.py answer A")
         return 1
     if current == "DONE":
         print("[DONE] 已收敛；如需新需求，运行 init 另建 feature")
@@ -304,12 +592,55 @@ def cmd_next(args) -> int:
         nxt = FORWARD.get(current, "DONE")
         print(f"[NEXT] 门禁已通过 → loopctl.py enter {nxt}")
         return 0
-    print(f"[NEXT] 当前 {current}：运行门禁")
-    print(f"       {resolve_paths(GATE_CMD.get(current, '按 references/execution-flows.md 执行'))}")
-    hint = f" --artifact {ARTIFACT_HINT[current].split()[0]}" if current in DOC_STATES else ""
-    print(f"       通过后: loopctl.py gate {current} pass{hint}")
+    # 所有活跃状态（CHARTER / SPEC / SURVEY / DESIGN / IMPLEMENT / VERIFY）的裁决
+    # 都由 gate 自己执行。人/AI 只需写出产物和日志，然后记一次门禁。
+    # 早先「先运行 xxx.py，通过后 gate pass」的提示已不成立，也不该再出现。
+    print(f"[NEXT] 当前 {current}：直接记门禁（gate 会自己跑裁决脚本）")
+    print(f"       {gate_hint(current)}")
+    if current == "DESIGN":
+        print(f"       DESIGN 由两份产物共同担保，另一份也要记一次："
+              f"loopctl.py gate DESIGN pass --artifact gwt.md")
+    if current == "VERIFY":
+        print(f"       VERIFY 由两份产物共同担保，另一份也要记一次："
+              f"loopctl.py gate VERIFY pass --artifact convergence.md --test-log current_tests.txt")
+    print("       失败时未通过项会直接打出来，按提示修产物而不是改期望")
     print(f"       失败后: loopctl.py gate {current} fail --note '失败原因'")
     return 0
+
+
+def _label(i: int) -> str:
+    """选项字母：A/B/C…。文档与人轨卡片都用字母，CLI 也必须认字母。"""
+    return chr(ord("A") + i) if i < 26 else str(i + 1)
+
+
+_ACTION_HINT = {"stay": "留在本层再试", "rework": "回退上一层", "handoff": "人工接手"}
+
+
+def _parse_options(raw: list[str]) -> list[dict]:
+    """选项形如 `A|计入封顶：实付更高|rework`。第三段是动作，可省（默认 stay）。
+
+    action 决定"选它之后状态机干什么"——选项不能只是装饰。
+    """
+    out = []
+    for i, item in enumerate(raw or []):
+        parts = item.split("|")
+        head = parts[0].strip()
+        # 只有"单个字母/单个数字"才算用户显式给的编号；
+        # 「改|代价一」这种中文短标签是说明文字，不是编号——若当成 label，
+        # 界面上就会冒出 A/B 之外的另一套编号，answer 也得猜。
+        if len(parts) >= 2 and re.fullmatch(r"[A-Za-z]|\d{1,2}", head):
+            label = head.upper()
+            body = parts[1:]
+        else:
+            label = _label(i)
+            body = parts
+        action = "stay"
+        text = "|".join(body).strip()
+        if len(body) >= 2 and body[-1].strip().lower() in _ACTION_HINT:
+            action = body[-1].strip().lower()
+            text = "|".join(body[:-1]).strip()
+        out.append({"label": label, "text": text, "action": action})
+    return out
 
 
 def cmd_escalate(args) -> int:
@@ -320,18 +651,62 @@ def cmd_escalate(args) -> int:
     if origin == "BLOCKED" and state.get("escalation"):
         origin = state["escalation"].get("state", "BLOCKED")
     state["state"] = "BLOCKED"
-    options = args.option or ["继续修复", "回退上层", "人工接手"]
+    options = _parse_options(args.option)
+    if not options:
+        options = _parse_options([
+            "A|继续在本层修（需给出新假设）",
+            "B|回退到上一层修正（规格/设计）",
+            "C|人工接手",
+        ])
+        options[1]["action"] = "rework"
+        options[2]["action"] = "handoff"
+    rec = args.recommend
+    if rec:
+        # 旧实现静默接受 `--recommend 0`（越界还错用 0-based），
+        # 界面上却显示推荐箭头指向一个不存在的选项。
+        idx = _resolve_choice(rec, options)
+        if idx is None:
+            shown = "  ".join(f"{o['label']}/{i + 1}" for i, o in enumerate(options))
+            print(f"[ERROR] --recommend「{rec}」不是任何一个选项；可用：{shown}")
+            return 1
+        rec = options[idx]["label"]
     state["escalation"] = {
         "question": args.question,
         "options": options,
-        "recommend": args.recommend,
+        "recommend": rec,
         "state": origin,
         "at": now(),
     }
     log(state, "escalate", question=args.question)
     save(state)
     print(f"[BLOCKED] 已登记问题：{args.question}")
+    for i, opt in enumerate(options, 1):
+        mark = " ←推荐" if opt["label"] == rec else ""
+        print(f"  [{i}] {opt['label']}. {opt['text']}"
+              f"（选后：{_ACTION_HINT[opt['action']]}）{mark}")
     return 0
+
+
+def _resolve_choice(raw: str, options: list[dict]) -> int | None:
+    """接受字母（A/a）或序号（1-based）。两种都认，才不会再出现『界面显示 A，输入 A 就崩』。"""
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    for i, opt in enumerate(options):
+        if raw.upper() == opt["label"].upper():
+            return i
+    if raw.isdigit():
+        n = int(raw)
+        if 1 <= n <= len(options):
+            return n - 1
+        if 0 == n and len(options) >= 1:      # 兼容旧的 0-based 习惯，但明确提示
+            print("[提示] 选项从 1 开始计数；本次按 0 => A 处理，请用字母避免歧义。")
+            return 0
+    return None
+
+
+BACK_LAYER = {"SPEC": "CHARTER", "SURVEY": "SPEC", "DESIGN": "SURVEY",
+              "IMPLEMENT": "DESIGN", "VERIFY": "IMPLEMENT"}
 
 
 def cmd_answer(args) -> int:
@@ -340,20 +715,148 @@ def cmd_answer(args) -> int:
         print("[ERROR] 当前没有待回答的升级事项")
         return 1
     esc = state["escalation"]
-    if not 1 <= args.choice <= len(esc["options"]):
-        print(f"[ERROR] 选项序号超出范围 1..{len(esc['options'])}")
+    options = esc.get("options") or []
+    idx = _resolve_choice(args.choice, options)
+    if idx is None:
+        shown = "  ".join(f"{o['label']}/{i + 1}" for i, o in enumerate(options))
+        print(f"[ERROR] 认不出选项「{args.choice}」；可用：{shown}")
+        print("        字母和序号都行，例如 loopctl.py answer A")
         return 1
-    choice = esc["options"][args.choice - 1]
+    opt = options[idx]
+    choice = f"{opt['label']}|{opt['text']}"
     if args.rule:
         state["rules"].append({"at": now(), "question": esc["question"],
                                "choice": choice, "rule": args.rule})
     log(state, "answer", choice=choice, rule=args.rule or "")
-    state["state"] = esc.get("state", "SPEC")
-    state["attempts"][state["state"]] = 0
+    origin = esc.get("state", "SPEC")
+    action = opt.get("action") or "stay"
+
+    if action == "rework":
+        # 人选的是"回退上层"，就必须真的回退。原实现所有选项都恢复原状态，
+        # 于是"回退"变成了"原地再试一次"——那句话等于装饰。
+        target = BACK_LAYER.get(origin, origin)
+        state["state"] = target
+        state["attempts"][target] = 0
+        state["gates"].pop(target, None)
+        state["escalation"] = None
+        save(state)
+        print(f"[OK] 采纳「{choice}」→ 返工到 {target}（{origin} 的上一层）；"
+              f"修正后重跑该层门禁" + ("；规则已沉淀" if args.rule else ""))
+        return 0
+
+    if action == "handoff":
+        state["escalation"] = None
+        state["attempts"][origin] = 0
+        save(state)
+        print(f"[OK] 采纳「{choice}」→ 已标记人工接手；状态停在 BLOCKED，"
+              f"由人直接改产物后重跑 gate")
+        return 0
+
+    state["state"] = origin
+    state["attempts"][origin] = 0
     state["escalation"] = None
     save(state)
-    print(f"[OK] 采纳「{choice}」→ 回到 {state['state']}"
+    print(f"[OK] 采纳「{choice}」→ 回到 {origin}"
           + ("；规则已沉淀" if args.rule else "；注意：未沉淀规则，同类问题会再问一次"))
+    return 0
+
+
+def cmd_amend(args) -> int:
+    """追加需求：必须落进 L0 变更记录，并把状态拉回 SPEC 重跑门禁。
+
+    用户在对话里补一句需求却没进工件，是上下文丢失的典型形态。
+    入口forcing 写盘，不依赖 AI 记得"顺手写一下"。
+    """
+    state = load()
+    paths.ensure_layout()
+    log_path = paths.target("change-log.md")
+    if not log_path.exists():
+        log_path.write_text(
+            "# L0 变更记录（append-only）\n\n"
+            "> 追加需求只写这里，不改 `L0/raw.md`。每条变更都必须重新过 SPEC 门禁。\n\n"
+            "| 时间 | 新需求 | 来源/理由 |\n|---|---|---|\n",
+            encoding="utf-8")
+    safe_text = args.text.replace("|", "\\|").replace("\n", " ")
+    safe_reason = (args.reason or "对话中追加").replace("|", "\\|").replace("\n", " ")
+    with log_path.open("a", encoding="utf-8") as fh:
+        fh.write(f"| {now()} | {safe_text} | {safe_reason} |\n")
+    log(state, "amend", text=args.text, reason=args.reason)
+    state["state"] = "SPEC"
+    state["gates"] = {}
+    state["attempts"]["SPEC"] = 0
+    state["escalation"] = None
+    log(state, "rework", target="SPEC", reason="追加需求后重跑 L0→L1")
+    save(state)
+    print(f"[OK] 追加需求已写入 {log_path.relative_to(Path.cwd())}")
+    print("[OK] 状态回到 SPEC；请更新 L1/L2 工件并重跑门禁，不要在 DONE 上继续写代码")
+    return 0
+
+
+def cmd_rule(args) -> int:
+    """把人当场给的约束沉淀下来：状态里一份，AGENTS.md 里一份（可选）。"""
+    state = load()
+    entry = {"at": now(), "text": args.text, "scope": args.scope or "general"}
+    state.setdefault("rules", []).append(entry)
+    log(state, "rule", **entry)
+    if args.write:
+        agents = Path("AGENTS.md")
+        section = "## 追加约束（append-only）"
+        if agents.exists():
+            text = agents.read_text(encoding="utf-8")
+        else:
+            text = "# AGENTS\n"
+        line = f"- {entry['at']} [{entry['scope']}] {entry['text']}"
+        if section in text:
+            text = text.rstrip() + "\n" + line + "\n"
+        else:
+            text = text.rstrip() + f"\n\n{section}\n\n{line}\n"
+        agents.write_text(text, encoding="utf-8")
+    save(state)
+    print(f"[OK] 约束已沉淀（scope={entry['scope']}）"
+          + ("；已写入 AGENTS.md" if args.write else "；仅存 state，建议加 --write"))
+    return 0
+
+
+def cmd_constrain(args) -> int:
+    """约束变化：写到 L0 约束台账，并回到 SPEC 重跑。"""
+    state = load()
+    paths.ensure_layout()
+    log_path = paths.target("constraints.md")
+    if not log_path.exists():
+        log_path.write_text(
+            "# L0 约束变更记录（append-only）\n\n"
+            "> 改变「什么不可协商」时写这里；它不是新需求，也不是执行建议。\n\n"
+            "| 时间 | 新约束 | 理由/来源 |\n|---|---|---|\n",
+            encoding="utf-8")
+    safe = (lambda s: (s or "对话中补充").replace("|", "\\|").replace("\n", " "))
+    with log_path.open("a", encoding="utf-8") as fh:
+        fh.write(f"| {now()} | {safe(args.text)} | {safe(args.reason)} |\n")
+    log(state, "constrain", text=args.text, reason=args.reason)
+    state["state"] = "SPEC"
+    state["gates"] = {}
+    state["attempts"]["SPEC"] = 0
+    state["escalation"] = None
+    log(state, "rework", target="SPEC", reason="约束变化后重跑 L0→L1")
+    save(state)
+    print(f"[OK] 约束已写入 {log_path.relative_to(Path.cwd())}")
+    print("[OK] 状态回到 SPEC；请更新 L1 的 CON 登记并重跑门禁")
+    return 0
+
+
+def cmd_advice(args) -> int:
+    """执行建议：只记录，不改需求/约束，也不回退状态。"""
+    state = load()
+    paths.ensure_layout()
+    log_path = paths.trustee_file("feedback.md")
+    if not log_path.exists():
+        log_path.write_text("# 执行建议（append-only）\n\n"
+                            "> 改进 loop 本身，不修改交付物内容。\n\n", encoding="utf-8")
+    with log_path.open("a", encoding="utf-8") as fh:
+        fh.write(f"- {now()} [{args.scope or 'general'}] "
+                 f"{args.text.replace(chr(10), ' ')}\n")
+    log(state, "advice", text=args.text, scope=args.scope or "general")
+    save(state)
+    print(f"[OK] 执行建议已记录到 {log_path.relative_to(Path.cwd())}；状态不变")
     return 0
 
 
@@ -402,15 +905,45 @@ def main() -> int:
     p = sub.add_parser("enter"); p.add_argument("state"); p.set_defaults(func=cmd_enter)
 
     p = sub.add_parser("gate"); p.add_argument("state"); p.add_argument("result")
-    p.add_argument("--note", default=""); p.add_argument("--artifact", default="")
+    p.add_argument("--note", default="")
+    p.add_argument("--artifact", default="", help="产物路径；记 pass 时必须给（CHARTER/IMPLEMENT 除外）")
+    p.add_argument("--test-log", default="",
+                   help="SURVEY 记基线日志；IMPLEMENT/VERIFY 记当前日志（replay_gate 的输入）")
     p.set_defaults(func=cmd_gate)
 
-    p = sub.add_parser("escalate"); p.add_argument("question")
-    p.add_argument("--option", action="append"); p.add_argument("--recommend", type=int, default=1)
+    p = sub.add_parser("escalate", help="把决策做成选择题（不是开放题）")
+    p.add_argument("question")
+    p.add_argument("--option", action="append",
+                   help='选项，形如 "A|计入封顶：实付更高|stay"；'
+                        '第三段 action 可省，值为 stay/rework/handoff。字母与序号都会被 answer 接受')
+    p.add_argument("--recommend", default="", help="推荐项（字母或序号，必须是选项之一）")
     p.set_defaults(func=cmd_escalate)
 
-    p = sub.add_parser("answer"); p.add_argument("choice", type=int)
-    p.add_argument("--rule", default=""); p.set_defaults(func=cmd_answer)
+    p = sub.add_parser("answer", help="回答升级问题；choice 用字母（A）或序号（1）")
+    p.add_argument("choice")
+    p.add_argument("--rule", default="", help="把这次判断沉淀成规则，同类问题不再问")
+    p.set_defaults(func=cmd_answer)
+
+    p = sub.add_parser("amend", help="追加需求：写入 L0 变更记录并回到 SPEC 重跑")
+    p.add_argument("text")
+    p.add_argument("--reason", default="", help="来源/理由")
+    p.set_defaults(func=cmd_amend)
+
+    p = sub.add_parser("rule", help="沉淀人给的约束（如「用 Xcodebuild MCP，不用 xcodebuild CLI」）")
+    p.add_argument("text")
+    p.add_argument("--scope", default="general", help="范围，如 commands / domain")
+    p.add_argument("--write", action="store_true", help="同时追加到 AGENTS.md")
+    p.set_defaults(func=cmd_rule)
+
+    p = sub.add_parser("constrain", help="约束变化：写 L0 约束台账并回到 SPEC")
+    p.add_argument("text")
+    p.add_argument("--reason", default="", help="来源/理由")
+    p.set_defaults(func=cmd_constrain)
+
+    p = sub.add_parser("advice", help="执行建议：只记录到 .trustee/feedback.md，不改状态")
+    p.add_argument("text")
+    p.add_argument("--scope", default="general", help="如 loop / verify / docs")
+    p.set_defaults(func=cmd_advice)
 
     p = sub.add_parser("rework"); p.add_argument("target"); p.add_argument("--reason", required=True)
     p.set_defaults(func=cmd_rework)

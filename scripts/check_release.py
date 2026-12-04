@@ -13,12 +13,18 @@
   3. SKILL.md frontmatter：name 与目录名一致；description ≤ 500 字符，
      且含技能名与 ≥3 个口语场景词（决定用户的话能不能命中）
   4. 名字跨文件一致：SKILL.md / install.sh / README 标题三处不得互不相同
+  5. 数字跨文件一致：SKILL 版本号 = README 徽章版本号 = CHANGELOG 最新条目；
+     README 的 checks 徽章 = selftest/cases/*/expect.json 的 checks 总数。
+     这两个数字每次发布都会变，却是纯手写——用例涨到 130 条、首页还挂着
+     "89 checks"，就是本 skill 自己定义的"声明存在，机制缺失"。
 
 退出码: 0 = 可发布；1 = 有阻塞项
 """
 
 from __future__ import annotations
 import argparse
+import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -112,6 +118,139 @@ def main() -> int:
         first_line = readme.read_text(encoding="utf-8").splitlines()[0].strip()
         if not first_line.startswith(f"# {SKILL_NAME}"):
             problems.append(f"README 标题是『{first_line}』，应以『# {SKILL_NAME}』开头")
+
+    # 5. 手写数字的一致性。徽章与 CHANGELOG 都是人写的，人一忙就会滞后；
+    #    把「算得出来的数」改成「从工件读出来的数」，才不会再出现
+    #    "89 checks" 挂在已经跑 130 条用例的首页上。
+    version = ""
+    if skill.exists():
+        version = frontmatter(skill.read_text(encoding="utf-8")).get("version", "")
+    if not version:
+        problems.append("SKILL.md frontmatter 缺 version — 版本号是唯一基准，其余各处都向它对齐")
+    if readme.exists():
+        badge_version = re.search(r"version-([0-9]+\.[0-9]+\.[0-9]+)-",
+                                  readme.read_text(encoding="utf-8"))
+        if not badge_version:
+            problems.append("README 缺 version 徽章 — 首页显示的版本将无法与 SKILL.md 对齐")
+        elif version and badge_version.group(1) != version:
+            problems.append(
+                f"README 徽章版本 {badge_version.group(1)} ≠ SKILL.md 版本 {version} — "
+                "用户按徽章找 CHANGELOG 会翻到错误的一段")
+    changelog = root / "CHANGELOG.md"
+    if changelog.exists() and version and f"## [{version}]" not in changelog.read_text(encoding="utf-8"):
+        problems.append(f"CHANGELOG.md 没有 [{version}] 条目 — 版本升了但没写动机/改动/证据")
+
+    # install.sh 的版本也向 SKILL.md 对齐。这里原先只校验 install.sh 的 SKILL_NAME，
+    # 于是 1.2.0 发版时 install.sh 还写着上一版，而 CI 全绿——安装器会向用户报出
+    # 一个错误的版本组合。这正是本 skill 最反对的那类问题：声称与事实不一致，
+    # 且没有任何机器裁决者拦它。
+    if install.exists() and version:
+        ivtxt = install.read_text(encoding="utf-8")
+        mver = re.search(r'^VERSION="([^"]*)"', ivtxt, re.M)
+        if not mver:
+            problems.append('install.sh 没有 VERSION="..." — 安装器打印的版本无法与 SKILL.md 对齐')
+        elif mver.group(1) != version:
+            problems.append(
+                f"install.sh 的 VERSION 是『{mver.group(1)}』，SKILL.md 是『{version}』 — "
+                "升版本时这两处必须同步；安装器报旧版本会让人按旧行为预期新版本")
+
+    cases_dir = root / "selftest" / "cases"
+    if cases_dir.is_dir():
+        total = 0
+        for f in sorted(cases_dir.glob("*/expect.json")):
+            try:
+                total += len(json.loads(f.read_text(encoding="utf-8")).get("checks", []))
+            except (ValueError, OSError) as ex:
+                problems.append(f"{f.name} 无法读取: {ex}")
+        if readme.exists():
+            m = re.search(r"gates-(\d+)%20checks", readme.read_text(encoding="utf-8"))
+            if not m:
+                problems.append("README 缺 gates-<N>%20checks 徽章 — 自测规模无法核对")
+            elif int(m.group(1)) != total:
+                problems.append(
+                    f"README 徽章写 {m.group(1)} checks，expect.json 实际 {total} 条 — "
+                    "用例增减后必须同步，否则首页数字是假的")
+            readme_text = readme.read_text(encoding="utf-8")
+            mm = re.search(r"^(\d+) checks, 0 unexpected", readme_text, re.M)
+            if mm and int(mm.group(1)) != total:
+                problems.append(
+                    f"README 正文写 {mm.group(1)} checks，expect.json 实际 {total} 条 — "
+                    "示例输出是复制粘贴来的，最容易忘改")
+
+            # SKILL.md 里的用例数以前无人校验，于是首页徽章早已是 154，SKILL.md 还写着
+            # "89 条用例 / 25 个用例集"——按本 skill 自己的分类，这就是 F12：声明存在、
+            # 机制缺失。README 有裁决者而 SKILL.md 没有，等于只给客人修门锁。
+            if skill.exists():
+                skill_text = skill.read_text(encoding="utf-8")
+                sm = re.search(r"(\d+) 条(?:检查|用例)\s*/\s*(\d+) 个用例集", skill_text)
+                if sm:
+                    if int(sm.group(1)) != total:
+                        problems.append(
+                            f"SKILL.md 写 {sm.group(1)} 条检查，expect.json 实际 {total} 条 — "
+                            "用例增减后 SKILL.md 也要同步")
+                    n_cases = len(list(cases_dir.glob("*/expect.json")))
+                    if int(sm.group(2)) != n_cases:
+                        problems.append(
+                            f"SKILL.md 写 {sm.group(2)} 个用例集，实际 {n_cases} 个 — 同上")
+
+    # 6. references 索引完整性：任何一篇 references 文档都必须在 SKILL.md 里被索引。
+    #    孤儿文档比缺失文档更危险——它内容正确、位置正确，只是永远不会被加载，
+    #    于是它的知识等于不存在，而且没有任何东西会报警。本仓库就发生过一次：
+    #    重写布局节时顺带删掉了对 harness-survey.md 的唯一引用，它当场变成孤儿。
+    refs_dir = root / "references"
+    if refs_dir.is_dir() and skill.exists():
+        skill_text = skill.read_text(encoding="utf-8")
+        for md in sorted(refs_dir.rglob("*.md")):
+            if md.name not in skill_text:
+                problems.append(
+                    f"{md.relative_to(root)} 未被 SKILL.md 索引 — "
+                    "它永远不会被加载，等于不存在；新增文档要同时进索引表")
+
+    # 7. 文档里引用的仓库内路径必须真实存在。
+    #    这条的写法完全由一次真实误报史决定——手写审计脚本报了 7 处"失效引用"，
+    #    其中 5 处是审计工具自己的错。所以先列明**不算失效**的合法情形，再检查：
+    #      · CHANGELOG：历史条目记录当时存在、后来删掉的文件，是保真不是 bug
+    #      · 通配符 / 尖括号 / 花括号 / 省略号：模式或占位符，不是具体路径
+    #      · 隐藏文件（assets/vale/.vale.ini）：Python 的 glob 默认不匹配点开头
+    #        文件，用 glob 判断会把它误判成不存在——这里必须用 os.path.exists
+    #      · 扩展名前缀重叠（cases.json vs cases.jsonl）：正则会贪婪吃到 cases.json
+    #        就停下，于是"引用"了一个根本不存在的名字——用 (?![A-Za-z0-9]) 收口
+    #      · 刻意示例路径：见 DOC_PATH_EXEMPT，豁免必须显式带理由，不靠模糊放过
+    DOC_PATH_EXEMPT = {
+        # SKILL.md 用它泛指"scripts 目录下的任意脚本"，不是对某个脚本的引用
+        "scripts/x.py",
+    }
+    doc_pat = re.compile(
+        r"((?:references/|assets/|scripts/|selftest/|(?:references/)?stages/)"
+        r"[A-Za-z0-9_\-./]*[A-Za-z0-9_\-]"
+        r"\.(?:md|py|txt|json|jsonl|sh|ini|yml|toml|cfg))(?![A-Za-z0-9])")
+    skip_files = {"CHANGELOG.md"}
+    if True:
+        for md in sorted(root.rglob("*.md")):
+            rel = md.relative_to(root).as_posix()
+            # 排除条件必须对"根相对路径"成立：rel 形如 selftest/cases/x/SKILL.md，
+            # 开头没有前导斜杠，所以不能用 "/selftest/cases/" in rel —— 那样永远
+            # 匹配不到，负向用例里故意造的失效引用会被当成真缺陷报出来。
+            if rel in skip_files or rel.startswith("selftest/cases/") or ".git/" in rel:
+                continue
+            try:
+                text = md.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            for m in set(doc_pat.findall(text)):
+                if m in DOC_PATH_EXEMPT or any(ch in m for ch in "*<>{}…"):
+                    continue
+                # 解析基准有三个：仓库根、引用它的那个文件所在目录（references 内部
+                # 常用相对写法）、以及 references/（文档里写 `stages/SPEC/spec.md` 时，
+                # 真身在 references/stages/ 下）。宁可多一个基准也不要误报——
+                # 误报会让人学会忽略这条门禁，那比没有门禁更糟。
+                candidates = [root / m, md.parent / m]
+                if m.startswith("stages/"):
+                    candidates.append(root / "references" / m)
+                if not any(os.path.exists(c) for c in candidates):
+                    problems.append(
+                        f"{rel} 引用了不存在的路径 {m} — 文档指向一个空位置，"
+                        "按它操作的人会走进 404")
 
     if not problems:
         return 0

@@ -1,0 +1,13 @@
+test_contains_inclusive_bounds (tests.test_core.TestInterval.test_contains_inclusive_bounds) ... ok
+test_interval_rejects_inverted_bounds (tests.test_core.TestInterval.test_interval_rejects_inverted_bounds) ... ok
+test_merge_empty (tests.test_merge.TestMerge.test_merge_empty) ... ok
+test_merge_gap_stays_split (tests.test_merge.TestMerge.test_merge_gap_stays_split) ... ok
+test_merge_nested (tests.test_merge.TestMerge.test_merge_nested) ... ok
+test_merge_same_start (tests.test_merge.TestMerge.test_merge_same_start) ... ok
+test_merge_touching (tests.test_merge.TestMerge.test_merge_touching) ... ok
+test_merge_unsorted_input (tests.test_merge.TestMerge.test_merge_unsorted_input) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.000s
+
+OK

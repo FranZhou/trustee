@@ -1,0 +1,2 @@
+SKILL_NAME="trustee"
+VERSION="9.9.9"

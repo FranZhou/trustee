@@ -1,0 +1,10 @@
+{
+  "why": "回译核对必须和文档里那条搜索命令用同一套口径。grep BRE 的 `a\\|b` 没被归一化、命令里的 `src tests` 只认了 `src`、`--include=*.js` 被忽略，都会让一份诚实的勘察文档被判成『声称 4 实际 1 / 42』——校验器自己换了一套算法再判别人造假。这组 examples 锁住：同一份代码在『限定后缀』与『不限定后缀』两种口径下各自的正确数字都必须放行，夸大与归零必须各被拦下。",
+  "isolate": true,
+  "checks": [
+    {"script": "verify_evidence.py", "args": ["reality-audit.md", "."], "exit": 0, "contains": []},
+    {"script": "verify_evidence.py", "args": ["reality-audit-noinclude.md", "."], "exit": 0, "contains": []},
+    {"script": "verify_evidence.py", "args": ["reality-audit-lie.md", "."], "exit": 1, "contains": ["差异超 3 倍", "核对口径"]},
+    {"script": "verify_evidence.py", "args": ["reality-audit-zero.md", "."], "exit": 1, "contains": ["勘察失实"]}
+  ]
+}

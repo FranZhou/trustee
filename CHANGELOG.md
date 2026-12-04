@@ -3,6 +3,176 @@
 记录动机 → 改动 → 验证证据。版本号随合并提交递增：一次合并涨一个 minor，
 主干上不留中间版本号。格式参照 Keep a Changelog。
 
+## [1.2.0] — 2026-12-04
+
+> 本节由三次连续迭代组成，按时间倒序排列。
+
+### 产物收进 .trustee/ 单根，目录按阶段命名
+
+#### 动机
+
+方法论层不动，本轮全在处理**表达层**的四类债：① 一次运行的产物散在三处（`.trustee/`、
+`.ai-workflow/`、项目根的 `intake.md`），其中 `.ai-workflow/` 的引用比 `.trustee/` 更广
+（14 个文件 vs 9 个），而 `paths.py` 只管后者；② 目录同时用层号与阶段名两套命名，
+`L3/` 一直没有归属；③ 非平台文档里到处是 iOS/Swift 痕迹，模板尤其严重——用户一复制
+`reality-audit.template.md` 就被引向 Swift 写法；④ 三个可复现的真 bug。
+
+诊断阶段确认了根因：`kickoff.py` 用 `loopctl.STATE_FILE = ...` 直接覆写模块常量，
+而 `paths.py` 的 `STAGE_OF` 登记了 `intake.md` 却在写入时被绕过——**同一个文件有两个
+合法的家**，这就是"乱"的成因，不是目录不够细。
+
+#### 改动
+
+- **产物单根**：全部输出只落 `.trustee/`（含 `state.json` 与 `intake.md`），项目根零散落。
+  `paths.py` 成为唯一权威；`loopctl.py` 新增 `set_root()` 取代外部裸改常量。
+- **布局 v3 + 双代回退**：目录改按**阶段**命名，与 `loopctl` 状态名逐字一致；读取按
+  v3 阶段目录 → v2 层号目录 → v1 项目根回退（v2 已随 SKILL.md 发布过，不能假装不存在）。
+  `migrate_layout.py` 重写为三代搬迁器，目标已存在一律跳过不覆盖。
+- **层号降级为工件属性**：`paths.py` 拆出 `STAGE_OF` / `LAYER_OF` / `GATE_OF` 三张表，
+  新增 `references/ARTIFACT-MAP.md`（由 `python3 scripts/paths.py` 生成，与代码同源）
+  承载「阶段 × 层 × 门禁」。理由：DESIGN 一个阶段产 L2+L3，CHARTER 横切，SURVEY 是
+  与 L0 并列的第二只读锚，TRIAGE 不产工件——层与阶段多对多，硬凑成一套必丢信息。
+- **`.gitignore` 交还给项目**：启动器不写用户的 `.gitignore`，只提示「产物都在
+  `.trustee/`，进不进版本库由你决定」。理由：把 spec / traceability 当团队资产的项目要提交，
+  只想留本地的项目要忽略——两种都合理，而往别人项目的契约文件里加一行属于未被声明的
+  副作用。曾实现过"幂等追加 + `--no-gitignore` 撤销"，评审后按此删除。
+- **去平台固化**：模板与阶段文档的示例值改为占位格式 + 多平台并列（字段名、R1–R6 层名、
+  表格结构一律不动，以免门禁解析失败）；`harness-discipline.md` 的 iOS 载体细节与本机能
+  力矩阵移入 `e2e-validation-findings.md` 新增的「载体轮实证档案」，并标明它与本轮
+  三工程轮是**两次不同实证**；正文只留换平台仍成立的结论加指针。尺度上有区分：
+  `128 passed 实为 3`、`11 台可用设备`、`head 截断致误判` 这些数字与教训本身平台无关，
+  留在正文；搬走的是 Swift 文件名、构建参数、Xcode 路径、设备型号与本机快照矩阵。
+- **三个真 bug**：① `install.sh` 版本停在上一版而 CI 全绿——根因是 `check_release.py`
+  对 install.sh 只校验 `SKILL_NAME` 未校验 `VERSION`，且注释写着"其余两处"（实为三处），
+  现已补校验并纠正该注释；② 手写 argv 的门禁脚本把 `--help` 当输入文件去裁决
+  （`check_granularity.py --help` 返回 exit 1 的"层位错配"、`toolchain-probe.py --help`
+  真跑探针并把仓库识别成 android），新增 `scripts/cli.py` 统一短路，usage 取自脚本自身
+  docstring；③ 卸载只验"有没有 SKILL.md"，`--target` 指错即可整目录 `rm -rf`，
+  现改为校验 `_user_meta.json` 的 name，降级验 SKILL.md frontmatter 的 name。
+- **向后兼容**：裸工件名（`kickoff.py intake.md`，SKILL.md/README 与存量项目都在这么写）
+  交给 `paths.resolve()` 解析；旧布局项目读取不失联。仓库 `.gitignore` 给
+  `!selftest/**/.trustee/` 开口，根治"用例夹具靠已追踪侥幸存活"。
+
+#### 验证证据
+
+- `python3 scripts/selftest.py` → **154 checks, 0 unexpected**；`check_release.py` → exit 0；
+  `install.sh --dry-run` 正常；20 个脚本 `py_compile` 通过，`sh -n install.sh` 通过。
+- 端到端（仓库外新项目）：产物仅 `.trustee/CHARTER/{charter,raw,intake}.md` +
+  `.trustee/README.md` + `.trustee/state.json`，项目根只剩 `docs/ src/ tests/`；
+  `gate CHARTER` → `next` 正常推进；旧写法 `kickoff.py intake.md --dry-run` 仍可用。
+- 布局搬迁实测：v2 层号项目（`L0/L1/L2/L3` + `.ai-workflow/`）→ v3 六项全部正确，
+  `L2`/`L3` 并入 `DESIGN/`，`state.json` 收进 `.trustee/`。
+- 反向验证（不靠"改期望变绿"）：故意把 `install.sh` 改回上一版 → `check_release` exit 1
+  并指名两处版本；恢复 → exit 0。构造含 SKILL.md 但 name 非 trustee 的目录（带与不带
+  元数据两种）→ 卸载均拒绝且目录仍存在；真实安装的 trustee 卸载正常。
+- `--help` 语义：10 个手写 argv 的脚本全部改为 exit 0 + 用法，无一返回门禁裁决。
+- 回归过程中的真实破坏面：换布局首轮 **75 项偏差** → 定位到单一根因（`STATE_FILE` 定义
+  早于 `import paths`）→ 修正后 1 项 → 该残留实为向后兼容缺陷而非用例错误，按兼容修法则全绿。
+
+### 三难度 E2E 跑出 19 个问题，门禁补齐裁决者
+
+#### 动机
+
+上一轮的绿灯来自一套自测夹具。用三个难度工程（单文件 Python / src 布局 Python /
+Node ESM）从 kickoff 走到 DONE，再用一个 PDF 笔试题与一个 iOS Clean Architecture
+项目复核，收集到 19 个问题。核心结论：**上一版只证明了「gate 会跑一次校验器」，
+没证明「每道门禁都有裁决者」；L0→L1 是唯一没有机器裁决者的交接。**
+
+#### 改动
+
+- **门禁补齐裁决者**：CHARTER 实测工具链探针；SURVEY 跑 `verify_evidence` 事实回译；
+  IMPLEMENT/VERIFY 跑 `replay_gate --require-green`；VERIFY 再跑 `rollup_coverage`。
+  DESIGN/VERIFY 的双产物必须逐份裁决，`enter` 逐份核对；`gate_hint` 取代过时提示。
+- **探针真跑**：smoke test 实跑 test 槽位；`[BLOCKED]` 必 exit 1；空项目 exit 2；
+  优先 `node_modules/.bin`；ESM 自动加 flag；无 pytest 回退 unittest（第 9 种解析器）。
+- **平台与维度**：源码后缀兜底识别单文件工程；Java/Android 分离；新增 `D-INTERFACE`
+  让 CLI/API 不再被 UI 维度词表绑架。
+- **裁决口径**：删除硬编码 55%；区分「跑挂了」与「被删除/改名/未执行」；
+  基线 N 口径写死为「可执行且已通过」；断言被改松列为已知盲点；
+  `verify_evidence` 的 grep 口径与文档命令逐行一致。
+- **人机接口**：选项带 action；`answer` 同吃字母与序号；rework 真回退；
+  `next/status` 不再打印原始 dict。
+- **L0→L1 保真闸门**：`kickoff` 写入 L0 原文 sha256；`check_l0.py` 在 SPEC 门禁裁决
+  原文锚点、覆盖率、解释契约与数字/否定词漂移；`loopctl.py amend` 把对话中追加的需求
+  写进 L0 变更记录并回到 SPEC；`check_spec` 对 D-DATA 强制查询/读取路径，
+  未决项用 `[NEEDS CONFIRMATION]` 阻断升级；`check_reality` 对新增字段强制查询路径勘察。
+- **文档布局与减负**：工件移入 `.trustee/L0`、`L1`、`SURVEY`、`L2`、`L3`、`L4`；
+  `scripts/paths.py` 统一解析、旧根目录文件继续可用；`loopctl.py rule --write`
+  把项目命令约束（如「用 Xcodebuild MCP，不用 xcodebuild CLI」）沉淀到 AGENTS.md；
+  阶段参考见 `references/harness-survey.md`，只借机制不引平台。
+- **启动与输入路由**：提供 `/trustee` slash、`按 trustee 跑` 自然语言、`kickoff --from`
+  三种入口；skill 包自身保持标准结构，项目产物才进 `.trustee/`。追加输入按语义分成
+  需求变化 / 约束变化 / 项目规范 / 执行建议，分别进 `amend` / `constrain` / `rule` /
+  `advice`，禁止关键词硬匹配；拿不准就问人。
+- **references 分组**：阶段专属文档移入 `references/stages/<阶段>/`（CHARTER / SURVEY / L1 / L2 / L4 / TRIAGE），跨阶段文档留根目录；SKILL 清单写明分组规则，避免同一份文档复制多份。
+- **发布自检**：`check_release.py` 核对版本、徽章与自测计数；本轮抓到多次手写计数错误。
+
+#### 验证证据
+
+- `selftest.py` → **154 checks, 0 unexpected**（上一轮为 89）；新增声明式用例、消融验证、
+  追加需求/规则沉淀与 D-DATA 负向夹具。
+- `check_release.py --root .` → exit 0；版本保持 1.2.0（本 worktree 只算一次改动）。
+- 三个难度工程重跑：easy 12 / mid 14 / hard 15 passed，均 CHARTER→DONE。
+- PDF 笔试题项目（animal-snapshot）：10 条 unittest 全绿，CLI 样例逐字一致。
+- iOS Clean Architecture 图片选择器：8 条测试全绿，`xcodebuild` 构建成功；
+  用 trustee 从 kickoff 走到 DONE，四层覆盖 100%。
+- 完整问题清单见 `references/e2e-validation-findings.md`；harness 调研见
+  `references/harness-survey.md`。
+
+### 拿真工程跑一遍，门禁还是自证的
+
+#### 动机：拿真工程跑一遍，门禁还是自证的
+
+1.1.0 之后做了一次真实能力验收：装到本机客户端，建一个有真实测试的 Python 小工程，
+从 `kickoff` 一路走到 `DONE`。过程中挖出三个问题，第一个又推翻了核心命题。
+
+**`gate pass` 仍然只验"文件存在 + 指纹"，不跑裁决脚本。** 于是这份东西被顺利放行：
+
+```
+$ printf '垃圾内容，什么都不是\n' > spec.md
+$ loopctl.py gate SPEC pass --artifact spec.md
+[OK] SPEC 门禁通过
+$ check_spec.py spec.md          # exit 1，四个必填项全缺
+```
+
+1.1.0 把"一句话记 pass"补上了指纹，但只证明了"这个文件版本被登记过"，
+没证明"它通过过任何检查"。更糟的是**自己的回归套件在编码这个洞**：
+`loopctl-flow` 用例里的 `spec.md` 只有三行占位文本，却被当作 SPEC 放行样本，
+78 条绿灯齐亮。这属于"测试在保护 bug"。
+
+第二个：Python 探针只查 PATH 上的裸 `pytest`。而 Python 项目最常见的布局是把依赖
+装在 `.venv` 里——于是最常见的布局上探针报 `test 槽位不可用`，VERIFY 退回问人，
+正好是本 skill 承诺不做的事。
+
+第三个：隔离测试会把上一次失败留在用例目录里的 `.ai-workflow` 一起复制进去，
+导致"干净机器通过、脏机器失败"。
+
+#### Fixed
+
+- **`gate pass` 自己跑裁决脚本**：登记 6 类产物 → 校验器（`spec.md → check_spec + check_granularity`、
+  `reality-audit.md → check_reality`、`workorders.md`/`gwt.md → check_units + check_granularity`、
+  `evidence.md → check_evidence`、`convergence.md → check_convergence`）。
+  任一 exit≠0 即拒绝，并把失败项原样打出；依赖的伴随文件缺失也拒绝；**未登记校验器的产物名一律拒绝**。
+- **探针识别项目内解释器**：按 `.venv` → `venv` → `env` → `uv.lock` → `poetry.lock` → `pdm.lock` → 系统解释器
+  的顺序探测，来源写进 `source`（如 `adapter:python/项目内虚拟环境`），"未安装 pytest"的提示会说明探测到了哪个解释器。
+- **`selftest` 隔离排除 `.ai-workflow`**：否则脏目录的残留状态会被当成被测对象的初始条件。
+
+#### Changed
+
+- `next` 对文档类产物不再让人先跑一遍校验器再"报告通过"——直接说 `gate` 会自己跑。
+  两处指令互相矛盾时，AI 会挑省事的那条。
+- `loopctl-flow` / `loopctl-stale` 两份夹具换成了**真能过自己门禁**的文档；
+  此前用三行占位文本，等于用垃圾样本证明门禁有效。
+- 新增 `neg-gate-garbage` 用例（4 checks）：拿通不过 `check_spec` 的 spec.md 记 pass 必须被拒。
+
+#### Evidence
+
+- 真实工程端到端：`kickoff --from` → CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE 全通
+- 金丝雀召回 3/3：在代码副本注入「相接判据 `<=` 改 `<`」「删掉排序」「被包含段覆盖外层终点」，
+  分别被 `test_merge_touching` / `test_merge_unsorted_input` / `test_merge_nested` 抓到
+- 对抗扫描：空文件 / 纯空白 / 只有标题 / 纯散文 喂 7 道门禁，全部拦截（无一静默放行）
+- `selftest` 89 checks 0 unexpected，连跑两次一致；`check_release` exit 0
+
 ## [1.1.0] — 2026-12-02
 
 > 本节由六次连续迭代组成，它们同日发生、从未单独发布，按时间倒序排列。

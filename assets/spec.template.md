@@ -26,7 +26,7 @@
 
 | ID | 约束（不可协商项） | 来源 | 可判定方式 | 被哪些 RS 引用 |
 |---|---|---|---|---|
-| CON-01 | 最低支持 iOS 15 | 产品要求 | 构建配置 + API 可用性检查 | RS-01 |
+| CON-01 | 必须兼容的最低运行环境（如 iOS 15 / Node 18 / Python 3.9 / JDK 17，按项目实际填） | 产品要求 | 构建配置 + API 可用性检查 | RS-01 |
 | CON-02 | 冷启动 p95 < 800ms | 性能预算单 | Instruments 实测 | RS-03 |
 | CON-03 | 断网可完成续费全流程 | 业务规则 | 断网走查 + 集成测试 | RS-01 |
 
@@ -37,7 +37,7 @@
 | 需求 ID | 维度 | 证据类型 | 自动化/手工 |
 |---|---|---|---|
 | RS-01 | D-DOMAIN | 单元测试 | 自动 |
-| RS-02 | D-DATA | 迁移测试 + 存量兼容 | 自动 + review |
+| RS-02 | D-DATA | 迁移测试 + 存量兼容 + 查询路径核对 | 自动 + review |
 
 > 维度 = D-VISUAL / D-DATA / D-DOMAIN / D-INTERACTION（可多选）；契约变更加 `X-INTERFACE`，质量属性加 `X-NFR`。各维度强制 AC 见 `references/change-dimensions.md`；多维度拆不了按最高风险（D-DATA > D-DOMAIN > D-INTERACTION > D-VISUAL）验收。
 
@@ -74,7 +74,7 @@
 |---|---|---|---|
 | {消解不了的歧义} | A: {...} / B: {...}（推荐 B） | {已答} | {已回写 RS-0x} |
 
-> 未消解的歧义在正文打 `[NEEDS CLARIFICATION: {问题}]`；G1 前必须全部清空，`check_spec.py` 会拦截残留标记。
+> 未消解的歧义打 `[NEEDS CLARIFICATION: {问题}]`；影响面/查询路径需要人拍板时打 `[NEEDS CONFIRMATION: {问题}]` 并用 `loopctl.py escalate` 升级。两种标记 G1 前都必须清空，`check_spec.py` 会拦截残留。
 
 ## 验收映射表
 

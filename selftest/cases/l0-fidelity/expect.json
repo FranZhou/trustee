@@ -1,0 +1,6 @@
+{
+  "why": "借 promptfoo 的声明式用例形态把 L0→L1 的保真判定锁成 examples：数字漂移、否定词反转、孤儿承接必须被判失败，正常样例必须放行。断言求值仍由 stdlib 脚本完成，不引入 AI 自报。",
+  "checks": [
+    {"script": "check_l0.py", "args": ["--cases", "cases.jsonl"], "exit": 0, "contains": ["6 条声明式用例全部符合期望", "number_match: 原文数字在 RS 中找不到", "polarity: 否定词被改成了肯定", "no_orphan: 承接链接缺失"]}
+  ]
+}

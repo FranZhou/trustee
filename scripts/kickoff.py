@@ -9,7 +9,7 @@
 它做四件事，顺序不可交换:
   1. 解析 intake 条件表（由 AI 填，不是由人填）
   2. 判定必答项是否齐备；缺项时只输出「要问什么」，不生成任何文件
-  3. 齐备时生成 charter.md + .ai-workflow/state.json + kickoff-report.md
+  3. 齐备时生成 .trustee/CHARTER/charter.md + .trustee/state.json + .trustee/README.md
   4. 打印下一步命令，让 agent 直接从 loopctl.py next 开始
 
 --from 是给人用的最短入口：只给需求原文路径，条件表由脚本生成。
@@ -25,13 +25,16 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
+import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import loopctl  # noqa: E402
+import paths  # noqa: E402
 
 # 必答项：代码库读不出来，只能由人给。缺一个就停。
 REQUIRED = {
@@ -59,6 +62,7 @@ OPTIONAL_DEFAULTS = {
     "约束": "无显式约束；兼容性以现有测试基线为准",
     "已知现状": "SURVEY 全量勘察",
     "授权红线": "删/迁移数据、改数据库 schema、加第三方依赖、改 CI、发版、改公开 API",
+    "命令约束": "无特定命令限制；以 CHARTER 的实测命令契约为准",
 }
 
 # 段标题别名：不同人生成的条件表措辞不同，但语义只有这八项。
@@ -72,6 +76,7 @@ FIELD_ALIASES = {
     "约束": ("约束", "constraints"),
     "已知现状": ("已知现状", "现状", "current-state"),
     "授权红线": ("授权红线", "红线", "redlines"),
+    "命令约束": ("命令约束", "命令限制", "工具约束", "command-policy", "commands"),
 }
 
 PLACEHOLDER_RE = re.compile(r"^(\{.*\}|[.…]+|TBD|TODO|待定|待补)\s*$", re.I | re.S)
@@ -193,6 +198,13 @@ L0 一经确认即只读。后续任何一层发现需求本身要改，都必�
 
 越过上述任一红线前，必须先升级为人工作选择题；不得以"为了通过门禁"为理由绕过。
 
+## 命令与工具约束
+
+{fields.get('命令约束', '').strip() or OPTIONAL_DEFAULTS['命令约束']}
+
+> 项目若要求用特定 MCP / 工具而不是命令行（例如「不要用 xcodebuild CLI，用 Xcodebuild MCP」），
+> 必须写在这里。后续追加约束用 `loopctl.py rule "..." --write`，不允许只停留在对话里。
+
 ## 约束登记
 
 | ID | 约束 | 类别 | 验证方式 | 关联需求 |
@@ -239,6 +251,7 @@ def build_report(feature: str, fields: dict, source: str, source_text: str,
 | 约束 | {f'{con_n} 条 → CON-01…CON-{con_n:02d}' if con_n else '0 条（未登记）'} |
 | 已知现状 | {cell(fields.get('已知现状', ''), OPTIONAL_DEFAULTS['已知现状'])} |
 | 授权红线 | {cell(fields.get('授权红线', ''), OPTIONAL_DEFAULTS['授权红线'])} |
+| 命令约束 | {cell(fields.get('命令约束', ''), OPTIONAL_DEFAULTS['命令约束'])} |
 
 **上表若有一处理解错，现在纠正最便宜**：改 `intake.md`，重跑 `kickoff.py --force`。
 等到 DESIGN 阶段才发现理解错，返工代价是现在的十倍。
@@ -287,6 +300,23 @@ def _rel_to(path: Path, root: Path) -> str:
         return str(path)
 
 
+def _is_unfilled_skeleton(path: Path) -> bool:
+    """这份 intake.md 是否仍是 kickoff 自己写的空骨架：四个必答段落全空。
+
+    只认带生成标记的文件；人手写的 intake 一律视为"有内容"。
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if "由 `scripts/kickoff.py --from` 生成" not in text:
+        return False
+    # 「需求原文」由 --from 自动填入路径，不算人填的内容；
+    # 其余三项只要有一项非空，就说明有人动过，不能再覆盖。
+    return all(not is_filled(read_field(text, name))
+               for name in REQUIRED if name != "需求原文")
+
+
 def render_intake(feature: str, doc_ref: str, values: dict) -> str:
     """生成标准条件表。缺的项留空——空着能被门禁发现，写占位符反而会被当已填。"""
     def one(title: str, body: str) -> str:
@@ -309,6 +339,7 @@ def render_intake(feature: str, doc_ref: str, values: dict) -> str:
         many("约束", values.get("约束", [])),
         one("已知现状", values.get("已知现状", "")),
         one("授权红线", values.get("授权红线", "")),
+        one("命令约束", values.get("命令约束", "")),
     ]
     return "\n".join(parts)
 
@@ -325,9 +356,10 @@ def main() -> int:
     ap.add_argument("--constraint", action="append", default=[], help="--from 用：约束，可重复")
     ap.add_argument("--current", default="", help="--from 用：已知现状（可留空）")
     ap.add_argument("--redline", default="", help="--from 用：授权红线（留空取默认）")
-    ap.add_argument("--intake-out", default="", help="--from 生成的条件表路径，默认 <root>/intake.md")
+    ap.add_argument("--command-policy", default="", help="--from 用：命令/工具约束，如「用 Xcodebuild MCP，不用 xcodebuild CLI」")
+    ap.add_argument("--intake-out", default="", help="--from 生成的条件表路径，默认 .trustee/CHARTER/intake.md")
     ap.add_argument("--feature", default="", help="功能名；默认取 intake 的 H1 或文件名")
-    ap.add_argument("--root", default=".", help="项目根（生成 .ai-workflow/ 的位置）")
+    ap.add_argument("--root", default=".", help="项目根（生成 .trustee/ 的位置）")
     ap.add_argument("--force", action="store_true", help="覆盖已有 state.json / intake.md")
     ap.add_argument("--dry-run", action="store_true", help="只判定与预览，不落盘")
     args = ap.parse_args()
@@ -353,12 +385,19 @@ def main() -> int:
             "目标": args.goal, "不做清单": args.not_do, "验收口径": args.accept,
             "范围边界": args.scope, "约束": args.constraint,
             "已知现状": args.current, "授权红线": args.redline,
+            "命令约束": args.command_policy,
         })
-        intake_path = Path(args.intake_out).expanduser() if args.intake_out else root / "intake.md"
+        intake_path = Path(args.intake_out).expanduser() if args.intake_out else paths.target("intake.md", root)
         if intake_path.exists() and not args.force:
-            print(f"[ERROR] {intake_path} 已存在。加 --force 覆盖，或直接编辑它后按 intake 路径运行——\n"
-                  f"        别让两次启动各写一份条件表，两份一定对不上。", file=sys.stderr)
-            return 2
+            # 上一次 --from 只写了空骨架（因为缺必答项），这次补齐参数重跑：
+            # 覆盖自己刚生成的骨架是正常的两步操作，不该被自己的产物挡住。
+            # 但已经有人往里填过内容就必须拦——那才叫"两份条件表对不上"。
+            if _is_unfilled_skeleton(intake_path):
+                print(f"[INFO] 覆盖上次生成的空条件表: {intake_path}")
+            else:
+                print(f"[ERROR] {intake_path} 已存在且已有内容。加 --force 覆盖，或直接编辑它后按 intake 路径运行——\n"
+                      f"        别让两次启动各写一份条件表，两份一定对不上。", file=sys.stderr)
+                return 2
         if not args.dry_run:
             intake_path.parent.mkdir(parents=True, exist_ok=True)
             intake_path.write_text(text, encoding="utf-8")
@@ -370,8 +409,15 @@ def main() -> int:
                   file=sys.stderr)
             return 2
         intake_path = Path(args.intake).expanduser()
+        if not intake_path.exists() and intake_path.name in paths.ARTIFACT_NAMES:
+            # 兼容旧写法：SKILL.md / README 与存量项目都还在写 `kickoff.py intake.md`，
+            # 新布局里它在 .trustee/CHARTER/。裸文件名一律交给 paths 解析，
+            # 位置变了但命令不用改——否则升级一次布局就教坏一次用户。
+            intake_path = paths.resolve(intake_path.name, root)
         if not intake_path.exists():
-            print(f"[ERROR] intake 不存在: {intake_path}", file=sys.stderr)
+            print(f"[ERROR] intake 不存在: {intake_path}\n"
+                  f"        新布局下它的位置是 {paths.display('intake.md', root)}",
+                  file=sys.stderr)
             return 2
         text = intake_path.read_text(encoding="utf-8")
         h1 = re.search(r"^#\s*INTAKE\s*[—\-]+\s*(.+?)\s*$", text, re.M)
@@ -421,6 +467,17 @@ def main() -> int:
         return 1
 
     source, source_text = resolve_source(fields["需求原文"], intake_path.parent, root)
+    paths.ensure_layout(root)
+    # L0 只读锚是一份项目内副本 + 机器指纹。原文可能在项目外，或后来被改写；
+    # 没有副本就无法回答"判断是基于哪一版原文"。
+    raw_path = paths.target("raw.md", root)
+    raw_path.write_text(source_text, encoding="utf-8")
+    l0_anchor = {
+        "path": str(raw_path.resolve()),
+        "origin": source,
+        "sha256": hashlib.sha256(raw_path.read_bytes()).hexdigest(),
+        "bytes": len(raw_path.read_bytes()),
+    }
 
     charter = build_charter(feature, fields, source, source_text)
     try:
@@ -431,18 +488,25 @@ def main() -> int:
 
     if args.dry_run:
         print(f"[DRY-RUN] {feature}：必答项齐备，将生成 3 个文件")
-        print(f"  {root / 'charter.md'}")
-        print(f"  {root / '.ai-workflow' / 'state.json'}")
-        print(f"  {root / 'kickoff-report.md'}")
+        print(f"  {paths.target('charter.md', root)}")
+        print(f"  {paths.state_file(root)}")
+        print(f"  {root / '.trustee' / 'README.md'}")
         return 0
 
-    loopctl.STATE_FILE = root / ".ai-workflow" / "state.json"
+    loopctl.set_root(root)
     if loopctl.STATE_FILE.exists() and not args.force:
         print(f"[SKIP] {loopctl.STATE_FILE} 已存在；确需重建加 --force（会丢掉已有的失败计数与历史）")
         return 1
 
-    (root / "charter.md").write_text(charter, encoding="utf-8")
-    (root / "kickoff-report.md").write_text(report, encoding="utf-8")
+    paths.target("charter.md", root).write_text(charter, encoding="utf-8")
+    (root / ".trustee" / "README.md").write_text(report, encoding="utf-8")
+
+    # 不碰用户的 .gitignore。
+    # 一次运行的产物都在 .trustee/ 里，但「它该不该进版本库」是项目的决定：有人把
+    # spec / traceability 当团队资产提交，有人只想留本地。我们只告知存在这个选择，
+    # 不替它改契约文件——悄悄往别人的 .gitignore 写一行，本身就是未被声明的副作用。
+    print(f"  [提示] 本次产物都在 {paths.TRUSTEE_DIR}/。是否进版本库由你决定："
+          f"要留在本地就自行在 .gitignore 加一行 \"{paths.TRUSTEE_DIR}/\"（本工具不会替你改）")
 
     state = {
         "version": 1,
@@ -454,17 +518,18 @@ def main() -> int:
         "rules": [],
         "history": [],
         "intake": str(intake_path.resolve()),
+        "l0": l0_anchor,
     }
     loopctl.log(state, "init", feature=feature, source="kickoff")
     loopctl.save(state)
 
     print(f"[OK] {feature} → CHARTER")
-    print(f"  charter.md          {root / 'charter.md'}")
-    print(f"  kickoff-report.md   {root / 'kickoff-report.md'}")
+    print(f"  charter.md          {paths.target('charter.md', root)}")
+    print(f"  人轨入口            {root / '.trustee' / 'README.md'}")
     print(f"  state.json          {loopctl.STATE_FILE}")
     scripts_dir = Path(__file__).resolve().parent
     print(f"\n下一步：python3 {scripts_dir / 'loopctl.py'} next")
-    print(f"启动门禁：{loopctl.resolve_paths(loopctl.GATE_CMD['CHARTER'])}")
+    print(f"启动门禁：{loopctl.gate_hint('CHARTER')}（gate 会自己跑工具链探针）")
     return 0
 
 

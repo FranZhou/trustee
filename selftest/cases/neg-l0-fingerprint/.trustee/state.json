@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "feature": "l0-fingerprint",
+  "state": "SPEC",
+  "attempts": {},
+  "gates": {},
+  "escalation": null,
+  "rules": [],
+  "history": [],
+  "l0": {
+    "path": "docs/requirements/scheduling.md",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "bytes": 1
+  }
+}

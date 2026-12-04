@@ -26,6 +26,7 @@ Swift/Xcode。后果是：换一个平台，矩阵几乎全是 UNAVAILABLE，AI 
 from __future__ import annotations
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -35,17 +36,45 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 XCODE_DEV = "/Applications/Xcode.app/Contents/Developer"
 SLOT_ORDER = ["build", "test", "test-log", "lint", "coverage"]
+# 是否实测 test 槽位。关掉（--no-smoke）只在超大测试套件上作为逃生口，
+# 关掉后 AVAILABLE 只代表「命令拼得出来」，不代表跑得通——必须自知。
+SMOKE = True
+SMOKE_TIMEOUT = 180
 
 
-def run(cmd: list, env: dict = None, timeout: int = 25):
+def run(cmd: list, env: dict = None, timeout: int = 25, cwd=None):
     e = dict(os.environ)
     if env:
         e.update(env)
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=e)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                           env=e, cwd=str(cwd) if cwd else None)
         return r.returncode, (r.stdout + r.stderr).strip()
     except (OSError, subprocess.TimeoutExpired) as ex:
         return 1, str(ex)
+
+
+def smoke_test(cmd: str, root: Path, timeout: int) -> tuple[bool, str, int]:
+    """真的把 test 命令跑一次。产出逐 case 结果才算 AVAILABLE。
+
+    只看「依赖里有没有 jest」就标 AVAILABLE 是假绿：命令可能因语法/配置/
+    缺少运行参数直接失败，而契约是 VERIFY 唯一的命令来源，写错了就退回问人。
+    """
+    if not cmd:
+        return False, "无命令", 0
+    rc, out = run(["/bin/sh", "-c", cmd], timeout=timeout, cwd=root)
+    try:
+        from replay_gate import detect_cases
+        cases, fmt = detect_cases(out, "auto", None)
+    except Exception:
+        cases, fmt = {}, "auto"
+    if cases:
+        return True, f"已实测：{len(cases)} 个 case（{fmt}）", len(cases)
+    zero = re.search(r"(Ran 0 tests|NO TESTS RAN|no tests ran|collected 0 items|0 total)", out)
+    if rc == 0 or zero:
+        return True, "已实测：运行成功但当前没有用例（新项目/尚未写测试）", 0
+    head = " | ".join((out or "").strip().splitlines()[:2])
+    return False, f"实测失败：{head[:200]}", 0
 
 
 def has(binary: str) -> bool:
@@ -109,11 +138,37 @@ def slots_ios(root: Path) -> dict:
     return out
 
 
+def py_runner(root: Path) -> tuple[str, str]:
+    """返回 (解释器命令, 来源说明)。
+
+    Python 的"解释器"不是全局事实，是项目事实：绝大多数项目把依赖装在
+    .venv 里，PATH 上的裸 pytest 根本不存在。只查 PATH 会让探针在
+    最常见的布局上误报 UNAVAILABLE，于是 VERIFY 退回问人——正是本 skill
+    承诺不做的事。按确定性别序探测，每一步都是"文件/工具真的存在"。
+    """
+    for rel in (".venv/bin/python", "venv/bin/python", "env/bin/python"):
+        cand = root / rel
+        if cand.exists():
+            return f"./{rel}", "项目内虚拟环境"
+    if (root / "uv.lock").exists() and has("uv"):
+        return "uv run python", "uv 项目"
+    if (root / "poetry.lock").exists() and has("poetry"):
+        return "poetry run python", "poetry 项目"
+    if (root / "pdm.lock").exists() and has("pdm"):
+        return "pdm run python", "pdm 项目"
+    if has("python3"):
+        return "python3", "系统解释器"
+    if has("python"):
+        return "python", "系统解释器"
+    return "", ""
+
+
 def slots_python(root: Path) -> dict:
     out = {}
-    py = "python3" if has("python3") else ("python" if has("python") else "")
+    py, src = py_runner(root)
+    source = f"adapter:python/{src}" if py else "adapter:python"
     out["build"] = (slot(f"{py} -m compileall -q .", "AVAILABLE",
-                         note="语法级校验，不是类型检查", source="adapter:python")
+                         note="语法级校验，不是类型检查", source=source)
                     if py else slot("", "UNAVAILABLE"))
     if py and (root / "manage.py").exists():
         test_cmd = f"{py} manage.py test -v 2"
@@ -121,35 +176,61 @@ def slots_python(root: Path) -> dict:
         test_cmd = f"{py} -m pytest -v"
     else:
         test_cmd = ""
-    pytest_ok = py and run([py, "-m", "pytest", "--version"])[0] == 0
-    out["test"] = (slot(test_cmd, "AVAILABLE", source="adapter:python") if pytest_ok
-                   else slot("", "UNAVAILABLE", note="未安装 pytest；先 pip install pytest"))
+    pytest_ok = bool(py) and run([*py.split(), "-m", "pytest", "--version"], cwd=root)[0] == 0
+    # pytest 缺席不等于「没有测试可跑」：标准库 unittest 永远可用，是零依赖项目的天然基线。
+    # 少了这条回退，最简单的 Python 工程会在 CHARTER 直接死掉（test 槽位不可用）。
+    unittest_ok = bool(py) and run([*py.split(), "-m", "unittest", "--help"], cwd=root)[0] == 0
+    if not pytest_ok and unittest_ok:
+        test_cmd = f"{py} -m unittest discover -v"
+        runner_note = "标准库 unittest（未安装 pytest）；replay_gate 可解析"
+        runner_src = f"{source}/stdlib-unittest"
+    else:
+        runner_note = "pytest -v 逐 case 行，replay_gate 可解析"
+        runner_src = source
+    test_ok = pytest_ok or unittest_ok
+    smoke_ok, smoke_note, _n = (smoke_test(test_cmd, root, SMOKE_TIMEOUT)
+                                if test_ok and SMOKE else (True, "", 0))
+    out["test"] = (slot(test_cmd, "AVAILABLE", note=smoke_note, source=runner_src)
+                   if test_ok and smoke_ok
+                   else slot(test_cmd, "UNAVAILABLE", note=smoke_note or
+                             f"既无 pytest 也无可用 unittest（探测到 {src or '无解释器'}）",
+                             source=runner_src) if test_cmd else
+                   slot("", "UNAVAILABLE", note="无 Python 解释器"))
     out["test-log"] = (slot(f"{test_cmd} 2>&1 | tee baseline_tests.txt", "AVAILABLE",
-                            note="pytest -v 逐 case 行，replay_gate 可解析", source="adapter:python")
-                       if pytest_ok else slot("", "UNAVAILABLE"))
+                            note=runner_note, source=runner_src)
+                       if test_ok else slot("", "UNAVAILABLE"))
     lint = ""
     if has("ruff"):
         lint = "ruff check ."
-    elif py and run([py, "-m", "flake8", "--version"])[0] == 0:
+    elif py and run([*py.split(), "-m", "flake8", "--version"], cwd=root)[0] == 0:
         lint = f"{py} -m flake8"
-    out["lint"] = (slot(lint, "AVAILABLE", source="adapter:python") if lint
+    out["lint"] = (slot(lint, "AVAILABLE", source=source) if lint
                    else slot("", "UNAVAILABLE", note="未安装 ruff/flake8"))
     out["coverage"] = (slot(f"{py} -m pytest --cov --cov-report=term-missing", "AVAILABLE",
-                            source="adapter:python")
-                       if pytest_ok and run([py, "-c", "import pytest_cov"])[0] == 0
+                            source=source)
+                       if pytest_ok and run([*py.split(), "-c", "import pytest_cov"], cwd=root)[0] == 0
                        else slot("", "UNAVAILABLE", note="未安装 pytest-cov"))
     return out
+
+
+def local_bin(root: Path, name: str) -> str:
+    """优先项目内 node_modules/.bin：全局二进制与项目依赖版本可能对不上。"""
+    p = root / "node_modules" / ".bin" / name
+    if p.exists():
+        return str(p)
+    return shutil.which(name) or ""
 
 
 def slots_web(root: Path) -> dict:
     out = {}
     pkg = root / "package.json"
-    scripts, deps = {}, {}
+    scripts, deps, is_esm = {}, {}, False
     if pkg.exists():
         try:
             data = json.loads(pkg.read_text(encoding="utf-8"))
             scripts = data.get("scripts") or {}
             deps = {**(data.get("devDependencies") or {}), **(data.get("dependencies") or {})}
+            is_esm = data.get("type") == "module"
         except (ValueError, OSError):
             pass
 
@@ -162,25 +243,49 @@ def slots_web(root: Path) -> dict:
     if not has(pm):
         return {s: slot("", "UNAVAILABLE", note=f"未找到包管理器 {pm}") for s in SLOT_ORDER}
 
-    runner = None
-    if "vitest" in deps:
-        runner = f"{pm} exec vitest run --reporter=verbose"
-    elif "jest" in deps:
-        runner = f"{pm} exec jest --verbose"
+    # ESM 工程必须带 --experimental-vm-modules，否则 jest 一个用例都不执行就报
+    # "Cannot use import statement outside a module"。这个参数不写进命令，契约就是错的。
+    env_prefix = ""
+    if is_esm:
+        env_prefix = "NODE_OPTIONS=--experimental-vm-modules "
 
-    out["build"] = (slot(f"{pm} run build", "AVAILABLE", source="adapter:web-js")
+    runner = ""
+    if "vitest" in deps and local_bin(root, "vitest"):
+        runner = f"{env_prefix}{local_bin(root, 'vitest')} run --reporter=verbose"
+    elif "jest" in deps and local_bin(root, "jest"):
+        runner = f"{env_prefix}{local_bin(root, 'jest')} --verbose"
+    elif "test" in scripts:
+        runner = f"{pm} test"
+
+    out["build"] = (slot(f"{pm} run build", "AVAILABLE", source="adapter:web-js",
+                         note="脚本存在，未实测（构建耗时不可控）")
                     if "build" in scripts else slot("", "UNAVAILABLE", note="package.json 无 build 脚本"))
-    test_cmd = runner or (f"{pm} test -- --verbose" if "test" in scripts else "")
-    out["test"] = (slot(test_cmd, "AVAILABLE", source="adapter:web-js") if test_cmd
-                   else slot("", "UNAVAILABLE", note="无测试脚本与已知 runner"))
-    out["test-log"] = (slot(f"{test_cmd} 2>&1 | tee baseline_tests.txt", "AVAILABLE",
+
+    smoke_ok, smoke_note = (True, "")
+    if runner and SMOKE:
+        smoke_ok, smoke_note, _n = smoke_test(runner, root, SMOKE_TIMEOUT)
+    out["test"] = (slot(runner, "AVAILABLE", note=smoke_note, source="adapter:web-js")
+                   if runner and smoke_ok
+                   else slot(runner or "", "UNAVAILABLE",
+                             note=smoke_note or "无测试脚本与已知 runner", source="adapter:web-js"))
+    out["test-log"] = (slot(f"{runner} 2>&1 | tee baseline_tests.txt", "AVAILABLE",
                             note="jest/vitest 的 ✓/✗ 行，replay_gate 可解析", source="adapter:web-js")
-                       if test_cmd else slot("", "UNAVAILABLE"))
-    lint = f"{pm} run lint" if "lint" in scripts else ("npx eslint ." if has("npx") else "")
-    out["lint"] = (slot(lint, "AVAILABLE", source="adapter:web-js") if lint
-                   else slot("", "UNAVAILABLE", note="无 lint 脚本"))
-    out["coverage"] = (slot(f"{pm} test -- --coverage", "AVAILABLE", source="adapter:web-js")
-                       if test_cmd and "test" in scripts else slot("", "UNAVAILABLE"))
+                       if runner and smoke_ok else slot("", "UNAVAILABLE"))
+
+    # lint 只认项目内真装了的 eslint/oxlint：npx 会在缺包时去联网抓一个，等于假装配好了
+    lint = ""
+    if "lint" in scripts:
+        lint = f"{pm} run lint"
+    elif local_bin(root, "eslint"):
+        lint = f"{local_bin(root, 'eslint')} ."
+    elif local_bin(root, "oxlint"):
+        lint = f"{local_bin(root, 'oxlint')} ."
+    out["lint"] = (slot(lint, "AVAILABLE", source="adapter:web-js",
+                        note="未实测" if lint == f"{pm} run lint" else "")
+                   if lint else slot("", "UNAVAILABLE", note="无 lint 脚本，且未安装 eslint/oxlint"))
+    out["coverage"] = (slot(f"{runner} --coverage", "AVAILABLE", source="adapter:web-js",
+                            note="未实测")
+                       if runner and smoke_ok else slot("", "UNAVAILABLE"))
     return out
 
 
@@ -356,21 +461,37 @@ def main() -> int:
             forced = argv[i + 1]
     as_json = "--json" in argv
     emit = "--emit-agents" in argv
+    global SMOKE, SMOKE_TIMEOUT
+    if "--no-smoke" in argv:
+        SMOKE = False
+    if "--timeout" in argv:
+        i = argv.index("--timeout")
+        if i + 1 < len(argv):
+            try:
+                SMOKE_TIMEOUT = max(5, int(argv[i + 1]))
+            except ValueError:
+                pass
 
     platform, ready, hits = resolve_platform(root, forced)
 
     if platform is None:
+        # 退出码 2 = "没有可探测的工程"，与 1 = "探测到了但 test 槽位坏了" 分开。
+        # 绿地项目在 CHARTER 阶段本来就一个源文件都没有，把这种情况判成失败，
+        # 等于要求用户先写空壳再立项——CHARTER 应当放行并警告，
+        # 真正的硬门槛放在 SURVEY（必须交得出 --test-log 基线）。
         msg = {
             "error": "无法识别平台，无法生成命令契约",
             "root": str(root),
-            "next": "按 references/platform-adapter.md 新增适配包；不要猜一个最像的平台",
+            "next": ("空项目可以立项，但必须在 SURVEY 之前补上可自动执行的 test；"
+                     "若这**不是**空项目，则按 references/platform-adapter.md 新增适配包，"
+                     "不要猜一个最像的平台"),
         }
         if as_json:
             print(json.dumps(msg, ensure_ascii=False, indent=2))
         else:
-            print(f"[ERROR] {msg['error']}（{root}）")
-            print(f"        {msg['next']}")
-        return 1
+            print(f"[WARN] {msg['error']}（{root}）")
+            print(f"       {msg['next']}")
+        return 2
 
     builder = SLOT_BUILDERS.get(platform)
     if builder is None:
@@ -434,8 +555,12 @@ def main() -> int:
         if r.get("command"):
             print(f"      命令: {r['command']}")
     print("\n提示：本契约是本机快照，换机器/换工具链版本须重跑。")
-    return 0
+    # 退出码必须反映事实：打了 [BLOCKED] 还 exit 0，等于告诉调用方"一切正常"。
+    # CHARTER 门禁正是靠这个退出码判断"能不能开始验收"。
+    return 1 if missing_test else 0
 
 
 if __name__ == "__main__":
+    from cli import guard_help  # --help 不当作输入文件去裁决，见 cli.py
+    guard_help(__doc__)
     sys.exit(main())

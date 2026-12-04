@@ -1,0 +1,8 @@
+{
+  "why": "「旧的没坏」不等于「现在能用」。不带 --require-green 时，一个新增用例挂红灯的实现会被放行（这本身就是这条夹具要钉住的对照）；IMPLEMENT/VERIFY 门禁必须带上它，标准是测试全绿。",
+  "isolate": true,
+  "checks": [
+    {"script": "replay_gate.py", "args": ["baseline_tests.txt", "current_tests.txt"], "exit": 0, "contains": ["无回归", "新增 case 失败"]},
+    {"script": "replay_gate.py", "args": ["baseline_tests.txt", "current_tests.txt", "--require-green"], "exit": 1, "contains": ["当前仍有 1 个失败用例", "测试全绿"]}
+  ]
+}

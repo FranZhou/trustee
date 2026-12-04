@@ -108,11 +108,20 @@ def main() -> int:
                     if not cases_found:
                         problems.append(
                             f"基线日志 {m.group(1)} 解析不出任何 case — 需要逐 case 状态行"
-                            "（八种格式见 replay_gate.py，或用 --pattern 自定义）")
-                    elif m.group(2) and int(m.group(2)) != len(cases_found):
-                        problems.append(
-                            f"基线日志 case 数与声称不符：文档写 {m.group(2)} 个，"
-                            f"日志实际 {len(cases_found)} 个（格式 {fmt}）")
+                            "（九种格式见 replay_gate.py，或用 --pattern 自定义）")
+                    elif m.group(2):
+                        # 口径必须写死，否则用户会拿框架自己的汇总数字来对（jest 的
+                        # "8 total" 含 skipped 与 todo），对不上就以为是门禁算错了，
+                        # 然后去改文档里的数字凑上——正是"改期望而不是改产物"。
+                        n_claimed = int(m.group(2))
+                        n_pass = sum(1 for v in cases_found.values() if v == "PASS")
+                        if n_claimed != n_pass:
+                            other = len(cases_found) - n_pass
+                            problems.append(
+                                f"基线日志 case 数与声称不符：文档写 {n_claimed} 个，"
+                                f"日志里通过的只有 {n_pass} 个（解析到 {len(cases_found)} 条，"
+                                f"另有 {other} 条跳过/待办/失败不计入；格式 {fmt}）。"
+                                "N 的口径是『可执行且已通过』，不是测试框架的 total。")
 
     # ---- 变更项 ----
     cases = parse_cases(text)
@@ -157,6 +166,14 @@ def main() -> int:
             search = field(body, "搜索记录")
             if is_blank(search) or len(search) < 12 or not any(h in search for h in CMD_HINTS):
                 problems.append(f"{cid} 标为新增但没有搜索记录 — 疑似静默重复实现")
+            # 新增字段/模型最典型的漏项是「写了存储与接口，忘了查询过滤」。
+            # 对这类变更强制交出查询路径勘察，缺了就停在 SURVEY，不靠人记得问。
+            if re.search(r"字段|数据模型|迁移|查询|过滤|权限范围", body):
+                query_path = field(body, "查询路径")
+                if is_blank(query_path) or len(query_path) < 12:
+                    problems.append(
+                        f"{cid} 新增涉及字段/查询但缺『查询路径』勘察 — "
+                        "必须写清哪些查询/读取点受影响，若不确定则升级给人确认")
         else:  # MODIFY
             radius = section(body, "影响半径") or body
             for layer in RADIUS_LAYERS:
@@ -230,4 +247,6 @@ def gwt_regs_body(text: str, rid: str) -> str:
 
 
 if __name__ == "__main__":
+    from cli import guard_help  # --help 不当作输入文件去裁决，见 cli.py
+    guard_help(__doc__)
     sys.exit(main())

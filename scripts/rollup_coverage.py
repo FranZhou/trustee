@@ -34,6 +34,8 @@ STRENGTH_WEIGHT = {"auto": 1.0, "manual": 0.8, "review": 0.7, "self": 0.0}
 # 若要求 1.0，等于逼用户把 review 谎报成 auto。而 PARTIAL+auto（0.5）与 self（0）
 # 仍判未达标：前者没做完，后者是自报。门槛用"能否作为放行依据"，不用"满分"。
 PASS_FLOOR = 0.7
+# 评审状态词表：approved/reviewed 都算定稿；draft/proposed/rejected 不算。
+RATIFIED_STATUS = {"approved", "reviewed"}
 
 # ID 语法：BASE[@VER]，BASE 形如 RS-01 / AC-01a / REG-01 / RQ-01 / EV-01；
 # 单字母前缀（旧格式 O-/N-/W-/G-/E-）同样接受，保证旧文档不被判空。
@@ -367,7 +369,7 @@ def main() -> int:
     # ---- transitive defect：上游未定稿，下游证据不得计入 ----
     # 旧格式的 L1 表没有「评审」列，此时无评审信息可用，不能据此判未定稿（否则全量误判）。
     has_review_col = any("评审" in r for r in l1)
-    ratified = {parse_id(r.get("ID", ""))[0]: (r.get("评审", "").strip().lower() == "reviewed")
+    ratified = {parse_id(r.get("ID", ""))[0]: (r.get("评审", "").strip().lower() in RATIFIED_STATUS)
                 for r in l1 if r.get("ID")}
     if not has_review_col:
         ratified = {k: True for k in ratified}
@@ -398,7 +400,7 @@ def main() -> int:
     completion["L1"] = completion["L2"] * cov12
     completion["L0"] = completion["L1"] * cov01
 
-    unsigned = sorted(r["ID"] for r in l1 if r.get("评审", "").lower() != "reviewed")
+    unsigned = sorted(r["ID"] for r in l1 if r.get("评审", "").strip().lower() not in RATIFIED_STATUS)
 
     # ---- 报告 ----
     print("=" * 60)
@@ -494,4 +496,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    from cli import guard_help  # --help 不当作输入文件去裁决，见 cli.py
+    guard_help(__doc__)
     sys.exit(main())

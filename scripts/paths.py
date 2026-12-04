@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""trustee 工件路径解析：所有输出只有一个家 —— 项目根的 `.trustee/`。
+
+为什么只有这一个模块能定义路径：
+  - 布局改过一次就失联一次。v1 全堆项目根、v2 按层号分目录、v3 按阶段分目录，
+    每代都有存量项目；读写路径若散在 19 个脚本里，改一次就要对 19 处，漏一处
+    就是静默失联（门禁读不到 = 门禁放行）。因此这里是唯一权威。
+  - 检索轴与写入轴不是一回事，因此两张表并存，但只有一张参与目录命名（见下）。
+
+三张表，各司其职（不要互相推断）：
+  STAGE_OF   工件 → 阶段目录。这是**目录命名的唯一依据**，回答"我现在这个阶段
+             该读写哪个文件"。阶段名与 `loopctl.py` 的合法状态名逐字一致，
+             所以 `enter DESIGN` 与 `.trustee/DESIGN/` 天然对得上，零映射成本。
+  LAYER_OF   工件 → 五层归属。这是**写入时的属性**，承载 ID 前缀、追溯矩阵、
+             `check_granularity.py` 的层位错配判定。它不参与目录命名，因为
+             层与阶段是多对多：DESIGN 一个阶段产 L2+L3 两层工件；CHARTER 是
+             横切契约；SURVEY 是与 L0 并列的第二只读锚；TRIAGE 不产工件。
+             把层号硬塞成目录名，这三样就无处安放。
+  GATE_OF    阶段 → 门禁脚本。用于 next/status 与 README 索引表，不再各处手抄。
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+TRUSTEE_DIR = ".trustee"
+
+# 状态文件收进 .trustee/ 之后，机器状态与工件同根，不再另开 .trustee/。
+STATE_NAME = "state.json"
+
+# 阶段顺序 = loopctl 状态机的推进顺序；TRIAGE 是回流入口，不在主链上。
+STAGES = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "TRIAGE")
+MAIN_FLOW = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY")
+
+# ── 目录命名的唯一依据：工件 → 阶段目录 ────────────────────────────
+STAGE_OF = {
+    # CHARTER：横切契约与原文锚（L0 的工件落在这里，因为产出/维护它们的动作在 CHARTER）
+    "intake.md": "CHARTER",
+    "raw.md": "CHARTER",
+    "charter.md": "CHARTER",
+    "change-log.md": "CHARTER",
+    "constraints.md": "CHARTER",
+    # SPEC：L1 需求规格 + 追溯矩阵 + 人轨卡片
+    "spec.md": "SPEC",
+    "traceability.md": "SPEC",
+    "requirements-checklist.md": "SPEC",
+    "human-cards.md": "SPEC",
+    "convergence-spec.md": "SPEC",
+    # SURVEY：AS-IS 事实锚（不属于 L0–L4，故层号体系下它本无家可归）
+    "reality-audit.md": "SURVEY",
+    "baseline_tests.txt": "SURVEY",
+    "current_tests.txt": "SURVEY",
+    # DESIGN：一个阶段产两层工件——L2 实施设计 + L3 验收契约
+    "workorders.md": "DESIGN",
+    "gwt.md": "DESIGN",
+    # IMPLEMENT：L4 代码侧
+    "diff-audit.md": "IMPLEMENT",
+    # VERIFY：L4 证据侧
+    "evidence.md": "VERIFY",
+    "review.md": "VERIFY",
+    "convergence.md": "VERIFY",
+}
+
+ARTIFACT_NAMES = tuple(STAGE_OF)
+
+# ── 写入轴：工件 → 五层归属（不参与目录命名，但必须可查） ──────────
+LAYER_OF = {
+    "intake.md": "L0",
+    "raw.md": "L0",
+    "charter.md": "横切",
+    "change-log.md": "L0",
+    "constraints.md": "横切",
+    "spec.md": "L1",
+    "traceability.md": "L1→L4",
+    "requirements-checklist.md": "L1",
+    "human-cards.md": "人轨",
+    "convergence-spec.md": "L1",
+    "reality-audit.md": "AS-IS",
+    "baseline_tests.txt": "AS-IS",
+    "current_tests.txt": "AS-IS",
+    "workorders.md": "L2",
+    "gwt.md": "L3",
+    "diff-audit.md": "L4",
+    "evidence.md": "L4",
+    "review.md": "L4",
+    "convergence.md": "L4",
+}
+
+# ── 阶段 → 门禁（单一来源，供 next/status/README 索引复用） ─────────
+GATE_OF = {
+    "CHARTER": ["detect_platform.py", "toolchain-probe.py"],
+    "SPEC": ["check_spec.py", "check_granularity.py", "check_l0.py"],
+    "SURVEY": ["check_reality.py", "verify_evidence.py"],
+    "DESIGN": ["check_units.py", "check_granularity.py"],
+    "IMPLEMENT": ["replay_gate.py"],
+    "VERIFY": ["check_evidence.py", "rollup_coverage.py", "check_convergence.py", "replay_gate.py"],
+    "TRIAGE": [],
+}
+
+# v2 布局的层号目录（已随 SKILL.md 发布过，必须继续可读、可迁移）
+_LEGACY_LAYER_DIRS = ("L0", "L1", "SURVEY", "L2", "L3", "L4")
+
+
+def stage_for(name: str) -> str | None:
+    """工件属于哪个阶段（目录命名的依据）。"""
+    return STAGE_OF.get(Path(name).name)
+
+
+def layer_for(name: str) -> str | None:
+    """工件属于哪一层（写入属性：ID 前缀、追溯、粒度门禁的依据）。"""
+    return LAYER_OF.get(Path(name).name)
+
+
+def stage_dir(stage: str, root: Path | None = None) -> Path:
+    return (root or Path.cwd()) / TRUSTEE_DIR / stage
+
+
+def state_file(root: Path | None = None) -> Path:
+    """机器状态。与工件同根，不再有第二个 .trustee/。"""
+    return (root or Path.cwd()) / TRUSTEE_DIR / STATE_NAME
+
+
+def target(name: str, root: Path | None = None) -> Path:
+    """当前布局下该工件应该写到哪里（写入永远只写这一个路径）。"""
+    root = root or Path.cwd()
+    stage = stage_for(name)
+    if stage:
+        return root / TRUSTEE_DIR / stage / Path(name).name
+    return root / TRUSTEE_DIR / Path(name).name
+
+
+def _legacy_candidates(p: Path, root: Path) -> list[Path]:
+    """回退候选：v2 层号目录 → v1 项目根。顺序即优先级。"""
+    out: list[Path] = []
+    for d in _LEGACY_LAYER_DIRS:
+        out.append(root / TRUSTEE_DIR / d / p.name)
+    out.append(root / p)          # v1：全部堆在项目根
+    out.append(root / ".ai-workflow" / p.name)  # v1/v2 的状态文件旧位置
+    return out
+
+
+def resolve(name: str | Path, root: Path | None = None) -> Path:
+    """读取入口：v3 阶段布局优先，回退 v2 层号布局，再回退 v1 项目根。
+
+    写入方一律用 target()；只有读取方用 resolve()，因此"新布局优先"是确定的，
+    不会因为在旧位置改了一份就静默改变 loop 的输入。
+    """
+    root = root or Path.cwd()
+    p = Path(name)
+    if p.is_absolute():
+        return p
+    new = target(p.name, root)
+    if new.exists():
+        return new
+    for cand in _legacy_candidates(p, root):
+        if cand.exists():
+            return cand
+    # 都不存在：按新布局报出路径，让门禁错误指向"应该写在哪"
+    return new
+
+
+def display(name: str, root: Path | None = None) -> str:
+    """给用户看的路径：优先实际存在的那个。"""
+    root = root or Path.cwd()
+    p = resolve(name, root)
+    try:
+        return str(p.relative_to(root))
+    except ValueError:
+        return str(p)
+
+
+def trustee_file(name: str, root: Path | None = None) -> Path:
+    """不属于任何阶段的 `.trustee/` 顶层文件（如 README.md、feedback.md）。"""
+    root = root or Path.cwd()
+    return root / TRUSTEE_DIR / name
+
+
+def layout_report(root: Path | None = None) -> dict:
+    """自检用：当前项目实际躺在哪一代布局上。"""
+    root = root or Path.cwd()
+    v3 = any((root / TRUSTEE_DIR / s / n).exists() for s in STAGES for n in ARTIFACT_NAMES)
+    v2 = any((root / TRUSTEE_DIR / d / n).exists() for d in _LEGACY_LAYER_DIRS for n in ARTIFACT_NAMES)
+    v1 = any((root / n).exists() for n in ARTIFACT_NAMES)
+    gen = "v3" if v3 else ("v2" if v2 else ("v1" if v1 else "empty"))
+    return {"generation": gen, "v3": v3, "v2": v2, "v1": v1}
+
+
+def ensure_layout(root: Path | None = None) -> None:
+    root = root or Path.cwd()
+    for stage in STAGES:
+        (root / TRUSTEE_DIR / stage).mkdir(parents=True, exist_ok=True)
+
+
+def index_table() -> str:
+    """渲染「阶段 × 层 × 工件 × 门禁」总表。
+
+    存在的理由：层号不再出现在目录名里，但层的归属必须一眼可查——否则"按阶段
+    找文档"的收益要以"查不到这份文档属于哪一层"为代价。这张表同时写进
+    `.trustee/README.md` 与 references/ARTIFACT-MAP.md，两处同源，不会漂移。
+    """
+    lines = ["| 阶段 | 工件 | 层 | 门禁 |", "|---|---|---|---|"]
+    by_stage: dict[str, list[str]] = {s: [] for s in STAGES}
+    for art, stage in STAGE_OF.items():
+        by_stage[stage].append(art)
+    for stage in STAGES:
+        arts = sorted(by_stage[stage])
+        gates = " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—"
+        if not arts:
+            lines.append(f"| {stage} | （不产工件，只回流） | — | {gates} |")
+            continue
+        for i, art in enumerate(arts):
+            lines.append(
+                f"| {stage if i == 0 else ''} | `{art}` | {LAYER_OF.get(art, '—')} | {gates if i == 0 else ''} |"
+            )
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    print(index_table())

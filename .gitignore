@@ -1,10 +1,20 @@
 __pycache__/
 *.py[cod]
-.ai-workflow/
 .tools/
 .DS_Store
 .build/
 DerivedData/
+
+# trustee 在一次运行里的全部产物只落在 .trustee/（含 state.json），默认属于本地：
+# 是否提交给团队共享由项目自己决定（删掉下面这行即可）。
+.trustee/
+
+# 自检夹具例外：neg-l0-fingerprint 要用一份「指纹不匹配」的 state.json 当输入，
+# 它是用例本身而不是运行产物，必须进仓库——否则该用例在新克隆上静默消失。
+!selftest/**/.trustee/
+
+# 旧布局（v1/v2）的运行残留，不应进仓库
+.ai-workflow/
 
 # 自检用例里 kickoff 会生成这三样；它们是运行产物，不是用例本身
 selftest/cases/*/charter.md

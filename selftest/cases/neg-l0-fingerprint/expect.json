@@ -1,0 +1,7 @@
+{
+  "why": "L0 只读锚必须有机器指纹：原文被偷改后若仍能记 SPEC 放行，整个五层会建在被改写的意图上，事后无法回答判断基于哪一版原文。",
+  "isolate": false,
+  "checks": [
+    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"], "exit": 1, "contains": ["L0 原文已变更", "只读锚"]}
+  ]
+}

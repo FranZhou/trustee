@@ -16,7 +16,7 @@ references/adapters/  ← 平台相关：每个平台一个适配包（已实现
 
 一个适配包必须回答以下全部问题，缺一项即不可用：
 
-| 字段 | 说明 | iOS 适配包中的落点 |
+| 字段 | 说明 | 落点示例（下表以 `ios.md` 为样例，它是唯一经本机实测的包；其余包结构相同） |
 |---|---|---|
 | **识别信号** | 什么样的项目特征触发本适配包 | `*.xcodeproj` / `Package.swift` / `*.xcworkspace` / `*.swift` |
 | **能力探测** | 本平台必须先探测什么（跑 `toolchain-probe.py`） | xcodebuild/DEVELOPER_DIR、SPM 沙箱、模拟器 runtime、rg 有无 |

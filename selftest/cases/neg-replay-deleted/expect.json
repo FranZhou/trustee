@@ -1,0 +1,7 @@
+{
+  "why": "把基线用例删掉/改名后跑出全绿，是最廉价的一次假过关。消失的用例必须与跑挂的用例区分开报：两者的修法完全不同（一个要恢复用例，一个要修实现）。",
+  "isolate": true,
+  "checks": [
+    {"script": "replay_gate.py", "args": ["baseline_tests.txt", "current_tests.txt"], "exit": 1, "contains": ["被删除、改名或未执行", "1/3"]}
+  ]
+}

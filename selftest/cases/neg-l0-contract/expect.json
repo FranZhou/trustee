@@ -1,0 +1,17 @@
+{
+  "why": "解释契约的 evaluator 裁决必须真的做出（agreed/approved）；generator 自己写 draft 不能算裁决，否则又回到自报。",
+  "checks": [
+    {
+      "script": "check_l0.py",
+      "args": [
+        "traceability.md",
+        "--source",
+        "docs/requirements/scheduling.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "解释契约未裁决"
+      ]
+    }
+  ]
+}

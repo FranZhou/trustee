@@ -1,0 +1,11 @@
+{
+  "why": "mock harness 必须做消融：一次移除一个检查，看对应坏产物是否真的被放行。若移除后仍拦得住，说明该检查不是 load-bearing，只是装饰；若移除后原脚本也受影响，说明夹具污染了仓库。",
+  "isolate": true,
+  "checks": [
+    {"script": "check_l0.py", "args": ["bad_anchor.md", "--source", "docs/requirements/scheduling.md"], "exit": 1, "contains": ["原文片段找不到"]},
+    {"script": "check_l0.py", "args": ["bad_contract.md", "--source", "docs/requirements/scheduling.md"], "exit": 1, "contains": ["解释契约未裁决"]},
+    {"script": "check_l0.py", "args": ["bad_coverage.md", "--source", "docs/requirements/scheduling.md"], "exit": 1, "contains": ["无 L1 承接"]},
+    {"script": "selftest/cases/l0-ablation/ablate.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["[ABLATION] bad_anchor.md 通过", "[ABLATION] bad_contract.md 通过", "[ABLATION] bad_coverage.md 通过"]},
+    {"script": "check_l0.py", "args": ["bad_anchor.md", "--source", "docs/requirements/scheduling.md"], "exit": 1, "contains": ["原文片段找不到"]}
+  ]
+}

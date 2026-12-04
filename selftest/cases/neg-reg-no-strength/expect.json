@@ -1,0 +1,7 @@
+{
+  "why": "REG-xx 必须单独成块被逐条校验。若解析正则漏掉 REG，它会被并进前一个 AC 块：那个 AC 凭空继承回归维度的字段（误报），而 REG 自己的『变更项』与『证据强度要求』从不被检查（漏报），多个 REG 时只有一个能被看到——两条错一起发生，且都不会报错。",
+  "isolate": true,
+  "checks": [
+    {"script": "check_units.py", "args": ["gwt.md", "traceability.md"], "exit": 1, "contains": ["REG-01 回归不变式缺变更项", "REG-01 回归不变式证据强度"]}
+  ]
+}

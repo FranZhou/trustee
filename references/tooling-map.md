@@ -71,8 +71,8 @@ Vale 的 `existence` 规则**默认对 token 加词边界断言**。中文没有
 
 ```
 正文：系统应当尽量快。
-```swift
-// 这里尽量不用强制解包
+```python
+# 这里尽量不做二次校验
 ```
 | CON-01 | 响应应当及时 | 待定 |
 行内代码 `尽量` 也不该算正文。
@@ -149,7 +149,7 @@ OpenFastTrace（OFT）是 Java 写的需求追溯套件，2026-08 发布 4.7.0�
 
 **为什么不直接换掉**：
 1. 工件格式要大改（`type~name~rev` + `Covers:` 列表），现有 `traceability.md` 与模板全部重写；
-2. OFT 是 JVM 工具，iOS 项目引入 Java 运行时+构建集成的成本不低；
+2. OFT 是 JVM 工具：非 JVM 技术栈（iOS / Go / Node / Rust 等）要为它引入 JVM 运行时与构建集成，成本不低；
 3. 我们还需要 OFT 没有的层位检查（`check_granularity`）与自证防护（`verify_evidence` / `replay_gate`），换掉反而要拼两套。
 
 **决策**：轻量/单人项目继续用 `rollup_coverage.py`；**多人协作、需要交付审计或进入受监管行业的项目，直接整接 OFT**，我们只保留层位与自证两道自建闸门。已在 `toolchain-probe.py` 加入探测，装了就在 AGENTS.md 里登记。

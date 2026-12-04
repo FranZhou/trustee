@@ -48,7 +48,7 @@ IMPLEMENT 产代码
 | 范围 | diff 只落在 workorders.md 声明的改动边界内 | IMPLEMENT 范围纪律 |
 | 意图对应 | 每个改动能指回一条 GWT 的 parent ID | L2 解释/补充 |
 | 无夹带 | 无顺手重构、无调试代码、无无关格式化 | IMPLEMENT |
-| 约定符合 | 命名、错误处理、SwiftUI 写法符合 CHARTER | CHARTER Gotchas |
+| 约定符合 | 命名、错误处理、UI 写法符合 CHARTER 登记的约定 | CHARTER Gotchas |
 | 测试同步 | 有对应测试，且失败样例存在 | IMPLEMENT |
 | 新规则检测 | 出现 GWT 里没有的行为 → 标 `[新增]` 触发回写 | L1/L2 回写 |
 
@@ -159,7 +159,7 @@ IMPLEMENT 产代码
 4. **升级请求**：必须是选择题（失败条目 + 已试修复 + 根因假设 + 2–3 选项及代价 + 推荐项），人 10 秒能答。
 5. **沉淀**：人答完后立即写回 CHARTER 术语表 / 架构决策 / Gotchas / 通用边界清单，让同类问题不再问第二次。
 
-- **输出**：更新后的 `.ai-workflow/state.json`（当前状态、失败计数、回写记录、升级与沉淀记录）。
+- **输出**：更新后的 `.trustee/state.json`（当前状态、失败计数、回写记录、升级与沉淀记录）。
 - **门禁**：`check_convergence.py` 三组判据全过 + 无连续空转。
 - **循环上限**：单轮 3 次自动收敛；累计 3 次三振出局。
 

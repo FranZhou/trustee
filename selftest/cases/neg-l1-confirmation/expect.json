@@ -1,0 +1,6 @@
+{
+  "why": "影响面不确定时，[NEEDS CONFIRMATION] 必须阻断并升级给人，不能让 AI 自己填空。",
+  "checks": [
+    {"script": "check_spec.py", "args": ["spec.md"], "exit": 1, "contains": ["[NEEDS CONFIRMATION]"]}
+  ]
+}

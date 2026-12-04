@@ -1,0 +1,6 @@
+{"id":"L0-01","source":"折扣不得超过 30%","rs":"折扣总额封顶 30%","assertions":{"number_match":true},"expect":"pass"}
+{"id":"L0-02","source":"折扣不得超过 30%","rs":"折扣总额封顶 300%","assertions":{"number_match":true},"expect":"fail"}
+{"id":"L0-03","source":"重复回调不得叠加","rs":"重复回调不得叠加","assertions":{"polarity":true},"expect":"pass"}
+{"id":"L0-04","source":"重复回调不得叠加","rs":"重复回调可以叠加","assertions":{"polarity":true},"expect":"fail"}
+{"id":"L0-05","source":"输出排序后的快照","rs":"输出排序后的快照","assertions":{"no_orphan":true},"linked":false,"expect":"fail"}
+{"id":"L0-06","source":"无数字的规则","rs":"另一段文字","assertions":{"number_match":true},"expect":"pass"}

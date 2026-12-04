@@ -37,6 +37,7 @@ VAGUE_TERMS = [
 ]
 
 ACCEPTANCE_MARKERS = ["Given ", "When ", "While ", "The ", "- [RS-", "- [R-"]
+CONFIRMATION_RE = re.compile(r"\[NEEDS CONFIRMATION[^\]]*\]", re.I)
 EVIDENCE_MARKER = "证据"
 # 正式名 + 旧名兼容（旧名见 references/naming-system.md 迁移表）
 # 各维度的强制关键词：AC 正文必须出现其一
@@ -46,6 +47,10 @@ DIMENSION_REQUIRED = {
     "D-DESIGN": ["标注", "色值", "间距", "字号", "设计稿", "走查"],
     "D-INTERACTION": ["加载", "空", "失败", "成功", "四态", "导航", "键盘"],
     "D-UI": ["加载", "空", "失败", "成功", "四态", "导航", "键盘"],
+    # 程序化接口（CLI / HTTP / 库 API）：交互态同样是"加载/空/失败/成功"，
+    # 但它的形态是退出码、stderr、状态码，不是页面。两者证据强度也不同：
+    # 界面要人看，接口可由机器断言。混在一个维度里，CLI 项目只能伪造走查。
+    "D-INTERFACE": ["退出码", "stderr", "状态码", "响应", "返回码", "参数"],
     "D-DOMAIN": [],   # 领域规则无强制关键词，失败路径由边界检查覆盖
     "D-LOGIC": [],
 }
@@ -169,10 +174,10 @@ def main() -> int:
                     problems.append(f"{rid} 未写明验收证据")
 
                 # 维度标签检查（正式名 + 旧名兼容）
-                dims = re.findall(r"D-(?:VISUAL|DATA|DOMAIN|INTERACTION|DESIGN|LOGIC|UI)", segment)
+                dims = re.findall(r"D-(?:VISUAL|DATA|DOMAIN|INTERACTION|INTERFACE|DESIGN|LOGIC|UI)", segment)
                 if not dims:
                     problems.append(f"{rid} 缺少变更维度标签"
-                                    "（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION）")
+                                    "（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION/D-INTERFACE）")
                 else:
                     for d in set(dims):
                         req = DIMENSION_REQUIRED[d]
@@ -180,6 +185,13 @@ def main() -> int:
                             problems.append(
                                 f"{rid} 标了 {d} 但缺少该维度的强制 AC 内容"
                                 f"（需出现 {'/'.join(req)} 之一）")
+                    # 数据类改动最容易漏「查询/读取路径」：加了字段却没改过滤逻辑。
+                    if "D-DATA" in dims and not any(
+                            k in segment for k in ["读", "查询", "读取", "访问路径", "过滤"]):
+                        problems.append(
+                            f"{rid} 标了 D-DATA 但没写查询/读取路径 — "
+                            "新增字段必须回答「谁读它、过滤条件是否受影响」；"
+                            "不确定就写 [NEEDS CONFIRMATION: 查询路径] 并升级给人")
 
                 # 横切标签 X-NFR：质量属性必须量化
                 if "X-NFR" in segment and not QUANTIFIED.search(segment):
@@ -221,13 +233,17 @@ def main() -> int:
     if open_marks:
         problems.append(f"存在 {len(open_marks)} 个未消解的 [NEEDS CLARIFICATION] — "
                         "澄清回合未完成，G1 不放行")
+    confirm_marks = CONFIRMATION_RE.findall(prose)
+    if confirm_marks:
+        problems.append(f"存在 {len(confirm_marks)} 个未消解的 [NEEDS CONFIRMATION] — "
+                        "影响面或查询路径需要人来拍板，禁止自行填空")
 
     # 8. 维度合法性（正文出现非法维度写法）
     bad_dims = re.findall(
-        r"D-(?!VISUAL\b|DATA\b|DOMAIN\b|INTERACTION\b|DESIGN\b|LOGIC\b|UI\b)[A-Z]{3,}", prose)
+        r"D-(?!VISUAL\b|DATA\b|DOMAIN\b|INTERACTION\b|INTERFACE\b|DESIGN\b|LOGIC\b|UI\b)[A-Z]{3,}", prose)
     if bad_dims:
         problems.append(f"存在非法维度标签: {', '.join(sorted(set(bad_dims)))} — "
-                        "必须是 D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION 之一")
+                        "必须是 D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION/D-INTERFACE 之一")
 
     # 9. 设计约束登记（CON-xx）：定义与引用双向一致
     #    旧文档无 CON 时不检查，保证兼容。
@@ -268,4 +284,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    from cli import guard_help  # --help 不当作输入文件去裁决，见 cli.py
+    guard_help(__doc__)
     sys.exit(main())

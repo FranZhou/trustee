@@ -20,7 +20,7 @@
 | `lint` | 静态检查 / 格式约束 | 可降级，登记为 `manual` 缺口 |
 | `coverage` | 行/分支覆盖率 | 可缺省；缺省时完成度只用追溯反推，不报覆盖率 |
 
-`test-log` 是唯一不可缺省的槽位。它必须产出一个能被 `replay_gate.py` 解析的文件——即包含 `用例名 + PASS/FAIL` 的逐行记录。已经支持 `xctest` / `swift-testing` / `pytest` / `go` / `cargo` / `junit` / `jest` / `tap` 八种格式，认不出时用 `--pattern` 给自定义正则。
+`test-log` 是唯一不可缺省的槽位。它必须产出一个能被 `replay_gate.py` 解析的文件——即包含 `用例名 + PASS/FAIL` 的逐行记录。已经支持 `xctest` / `swift-testing` / `pytest` / `go` / `cargo` / `junit` / `jest` / `unittest` / `tap` 九种格式，认不出时用 `--pattern` 给自定义正则。基线日志里 N 的口径见 `codebase-reality.md`：**只数"可执行且已通过"的用例**，不是框架打印的 `total`（jest 的 `8 total` 含 skipped / todo，门禁只认 6）。
 
 **不要**用"测试全绿"的汇总行代替逐 case 日志。汇总行只能证明"总数对得上"，证明不了"原本通过的那条还在"。`replay_gate` 的核心判据是逐 case 对比，没有逐 case 就没有闸门。
 
@@ -54,6 +54,29 @@ python3 "$TRUSTEE/scripts/toolchain-probe.py" --root . --emit-agents   # 输出�
 | `UNAVAILABLE` | 本机确实没有 | 该槽位降级：`test` 缺失则整个 loop 升级；`lint`/`coverage` 缺失则登记为证据缺口，不允许伪装成通过 |
 
 `DEGRADED` 最容易被写坏：把命令写进契约却漏掉那个必需参数，AI 之后每次跑都失败，再"重试三次升级"，看起来像环境问题，实际是契约写漏了一个 flag。
+
+**`AVAILABLE` 必须是实测出来的，不是"名字存在"。** 探针会对 `test` 槽位做一次 smoke test：真跑这条命令，
+再用 `replay_gate` 的解析器数出用例；跑不通或解析不出用例就不能标 AVAILABLE。
+查依赖名（"package.json 里有 jest"）或 `--help` 成功都不算——前者会放过 0 用例的命令
+（`npm exec jest --verbose` 在 ESM 工程里会直接报 `Cannot use import statement outside a module`），
+后者只证明二进制存在。lint 只认项目里真装的工具（`node_modules/.bin`），
+不用会自动联网的 `npx`。`--no-smoke` 只在明确知道自己在做什么时用于诊断，不用于生成契约。
+
+**退出码是给机器读的，不是给人看的**：
+
+| 退出码 | 含义 | CHARTER 门禁的动作 |
+|---|---|---|
+| `0` | 平台已识别，test 槽位实测可跑且能解析出用例（或空项目尚无用例） | 放行 |
+| `1` | 平台已识别，但 test 槽位不可用（打印 `[BLOCKED]`） | 拒绝放行，先补齐测试工具链 |
+| `2` | 目录里没有任何可识别的工程信号（绿地空项目） | 放行并警告；硬门槛后移到 SURVEY——那里必须交得出 `--test-log` 基线 |
+
+把 `[BLOCKED]` 配 `exit 0` 等于告诉调用方"一切正常"；把空项目判成 `exit 1` 则等于要求用户
+先写一个空壳才能立项。两者都会让最开头的门禁说谎。
+
+**零依赖项目不该因为没有安装某个测试框架就走不下去**：Python 项目没装 pytest 时探针回退到
+`python -m unittest discover -v`，`replay_gate` 用 `unittest` 解析器读它的逐 case 行。
+平台识别也不只认工程文件——单文件 `.py` 脚本没有 `pyproject.toml` 时，源码后缀本身是信号，
+不能反过来建议用户"去给一个已支持的平台新增适配包"。
 
 ## 平台专项一律进适配包
 

@@ -1,0 +1,136 @@
+{
+  "why": "四类输入意图必须分别落盘：需求 amend 回 SPEC、约束 constrain 回 SPEC、项目规范 rule 写 AGENTS.md、执行建议 advice 只记录不回退。禁止关键词硬匹配。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "loopctl.py",
+      "args": [
+        "init",
+        "amend-rule"
+      ],
+      "exit": 0,
+      "contains": [
+        "初始化"
+      ]
+    },
+    {
+      "script": "check_l0.py",
+      "args": [
+        "traceability.md",
+        "--source",
+        "docs/requirements/scheduling.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "缺 L0 变更记录"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "CHARTER",
+        "pass"
+      ],
+      "exit": 0,
+      "contains": [
+        "门禁通过"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "enter",
+        "SPEC"
+      ],
+      "exit": 0,
+      "contains": [
+        "进入 SPEC"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "amend",
+        "追加同一人的相接判定",
+        "--reason",
+        "对话中补充"
+      ],
+      "exit": 0,
+      "contains": [
+        "回到 SPEC"
+      ]
+    },
+    {
+      "script": "check_l0.py",
+      "args": [
+        "traceability.md",
+        "--source",
+        "docs/requirements/scheduling.md"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "status"
+      ],
+      "exit": 0,
+      "contains": [
+        "state   : SPEC"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "rule",
+        "不要用 xcodebuild CLI，用 Xcodebuild MCP",
+        "--scope",
+        "commands",
+        "--write"
+      ],
+      "exit": 0,
+      "contains": [
+        "AGENTS.md"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "constrain",
+        "groupIds 至少包含用户自身 groupId",
+        "--reason",
+        "用户补充约束"
+      ],
+      "exit": 0,
+      "contains": [
+        "回到 SPEC"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "advice",
+        "VERIFY 前先跑回放再写证据",
+        "--scope",
+        "verify"
+      ],
+      "exit": 0,
+      "contains": [
+        "feedback.md",
+        "状态不变"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "status"
+      ],
+      "exit": 0,
+      "contains": [
+        "state   : SPEC"
+      ]
+    }
+  ]
+}
