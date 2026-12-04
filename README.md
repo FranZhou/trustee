@@ -208,8 +208,8 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter SURVEY
   VERIFY/                 # evidence.md · review.md · convergence.md
 ```
 
-项目根不会多出任何工件；`.trustee/` 默认被写进项目 `.gitignore`（留在本地），
-要作为团队资产提交就删掉那一行。旧布局（项目根平铺 / `.trustee/L0..L4/`）仍可读，
+项目根不会多出任何工件。**本 skill 不改你的 `.gitignore`**——`.trustee/` 进不进版本库
+由你决定：要留在本地就自行加一行 `.trustee/`。旧布局（项目根平铺 / `.trustee/L0..L4/`）仍可读，
 搬迁用 `python3 "$TRUSTEE/scripts/migrate_layout.py" --dry-run` 先看再执行。
 
 ## 验证

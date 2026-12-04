@@ -192,6 +192,19 @@ def main() -> int:
                         problems.append(
                             f"SKILL.md 写 {sm.group(2)} 个用例集，实际 {n_cases} 个 — 同上")
 
+    # 6. references 索引完整性：任何一篇 references 文档都必须在 SKILL.md 里被索引。
+    #    孤儿文档比缺失文档更危险——它内容正确、位置正确，只是永远不会被加载，
+    #    于是它的知识等于不存在，而且没有任何东西会报警。本仓库就发生过一次：
+    #    重写布局节时顺带删掉了对 harness-survey.md 的唯一引用，它当场变成孤儿。
+    refs_dir = root / "references"
+    if refs_dir.is_dir() and skill.exists():
+        skill_text = skill.read_text(encoding="utf-8")
+        for md in sorted(refs_dir.rglob("*.md")):
+            if md.name not in skill_text:
+                problems.append(
+                    f"{md.relative_to(root)} 未被 SKILL.md 索引 — "
+                    "它永远不会被加载，等于不存在；新增文档要同时进索引表")
+
     if not problems:
         return 0
     print(f"[RELEASE CHECK FAILED] {len(problems)} 项需修复:")

@@ -147,8 +147,11 @@ AI 收到后固定六步：
 
 **只有一个写入位置**：路径一律由 `scripts/paths.py` 给出，脚本不许自己拼路径；
 读取按 v3 阶段目录 → v2 层号目录 → v1 项目根 回退，所以升级布局不会让存量项目失联。
-默认 `.trustee/` 整目录被写进项目 `.gitignore`（留在本地）；要作为团队资产提交，
-删掉那一行即可——是否提交由项目自己决定，本 skill 不替它选。
+
+**`.gitignore` 由你改，不由本 skill 改。** 一次运行的产物都在 `.trustee/`，但它该不该进
+版本库是项目的决定：有人把 `spec.md` / `traceability.md` 当团队资产提交，有人只想留本地。
+启动器只告知存在这个选择，不动你的契约文件——悄悄往别人的 `.gitignore` 写一行，
+本身就是未被声明的副作用。要留在本地，自行加一行 `.trustee/` 即可。
 
 
 **必答项只有四个**，恰好等于代码库里读不出来的东西：需求原文、目标、不做清单、验收口径。其余四项（范围边界 / 约束 / 已知现状 / 授权红线）都有保守默认值，因为都能由 SURVEY 勘察推出来。这就是"一句话"能成立的原因——**不是把门禁调松，而是把人该答的题压缩到代码说不出来的那四件**。
@@ -352,38 +355,49 @@ python3 scripts/selftest.py        # 154 条检查 / 41 个用例集，正向必
 
 **references/**（按需加载，不要一次全读）
 
-分组规则：**只在单个阶段加载**的文档进 `stages/<阶段>/`，目录名取七个阶段之一（`CHARTER` / `SPEC` / `SURVEY` / `DESIGN` / `IMPLEMENT` / `VERIFY` / `TRIAGE`，与 `loopctl.py` 的状态名、`.trustee/` 下的输出目录**三者逐字一致**）；**跨阶段会被多次引用**的留在根目录。某文档属于哪个阶段、哪一层、归哪个门禁裁决，一律查 `ARTIFACT-MAP.md`，不靠目录名猜。禁止在 stages 里复制根目录文档，路径以 SKILL 本清单为准。
-- `one-shot.md`：**入口协议**。一句话的四个成分、AI 的固定七步、必答项为什么只有四个、人被问的四类边界、换会话怎么用 `status` 接上、三种跑不动的情况（需求没想清/无可执行基线/跨团队契约变更）。第一次用本 skill 时读这一篇就够。
-- `naming-system.md`：**术语与职责的唯一权威**。五层正式名/英文对标/ID 前缀、每层 owns/does-not-own、层间交接契约、四维命名与边界裁决、横切标签、旧名迁移表。任何命名冲突以本文件为准。
-- `granularity-ladder.md`：**为什么必须逐层下沉、下沉到多细**。SDD 的 spec/plan 粒度上限（服务人的决策，不服务机器执行）、四类不确定性各 7 项必答清单（28 项＝AI 会自己发明的东西的全集）、下沉不足与过度下沉的判别话术、五级能力（读懂/执行/验收/完善/loop）的层归属、DoR 就绪判据、合法跳层条件。**觉得"这层写完了但其实还没法执行"时读。**
-- `tooling-map.md`：**成熟工具采纳地图**。规则内容与判定机制用现成的（Vale / INCOSE GfWR 42 条 / OpenFastTrace / Muter），工件结构与层间契约为 AI 场景特有、必须自建；逐阶段采纳级别（采纳/包裹/借鉴/不采纳）、四个重点工具的详细评估与限制（含 Vale 对中文分词的真实边界）、OFT 比我们强在哪（`predated`/`outdated` 版本失效检测）、以及明确"什么时候不要用现成的"。**决定某项检查该自建还是接现成工具时读。**
-- `harness-discipline.md`：**先读这个**。为什么"结论可信"靠 harness 不靠模型——实证暴露的三个洞（门禁只验格式、工具链隐性边界、回写缺批准权）、五条纪律（提案/批准分离、评结果不评路径、pass^k、状态外置、指针供给）、本机工具能力矩阵。想让 loop 的结论站得住时读。
-- `layer-model.md`：为什么 GWT 不能当拆解/设计文档，五层模型（L0 干系人需求→L1 需求规格→L2 实施设计→L3 验收契约→L4 实现证据）的职责划分、ID 体系、变更频率差异。
+分组规则：**只在单个阶段加载**的文档进 `stages/<阶段>/`，目录名取七个阶段之一（`CHARTER` / `SPEC` / `SURVEY` / `DESIGN` / `IMPLEMENT` / `VERIFY` / `TRIAGE`，与 `loopctl.py` 的状态名、`.trustee/` 下的输出目录**三者逐字一致**）；**跨阶段会被多次引用**的留在根目录。禁止在 stages 里复制根目录文档。
 
-**跨阶段（根目录，任何阶段都可能加载）：**
+下面两张表就是索引：**第二列回答「什么时候加载」**。某工件属于哪个阶段、哪一层、归哪个门禁裁决，查 `ARTIFACT-MAP.md`，不靠目录名猜。
 
-- `change-dimensions.md`：**SPEC 必读**。四变更维度（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION）的分类信号、分维度 AC 模板、组合拆条规则、与 SURVEY 的交叉印证。
-- `platform-adapter.md` + `adapters/`：**平台适配层**。适配包八项契约、新增平台步骤。已实现七个包：`ios.md` / `android.md` / `java.md` / `web-js.md` / `python.md` / `go.md` / `rust.md`（iOS 为本机实测，其余六包标注"首次使用须用探针校准"——**未实测的命令必须自曝，不能伪装成实测过**）。Java 与 Android 共用 Gradle，靠 `AndroidManifest.xml` 分流。
-- `command-contract.md`：**验收命令的唯一来源规范**。五个槽位定义、取值顺序（AGENTS.md → 适配包 → 探针 → 升级）、为什么测试命令不该问人、`test-log` 为何不可缺省。**VERIFY 不知道该跑什么时读。**
-- `methodology-map.md`：**长期维护必读**。每层对标的业内方法论（SDD/EARS/BDD/C4/ADR/测试金字塔/变异测试）与演进方向、采纳原则。
-- `document-architecture.md`：人轨/机轨双轨分工、每层是上层的解释与补充（解释/补充/新增标记）、新增必须回写、三张人轨卡片何时生成。
-- `execution-flows.md`：**操作手册**。五流程（自主 diff / AI review / 验证 / 回写 / 重新 loop）的输入、输出、门禁、失败路径与人轨刷新时机。不知道"现在该做什么"时查这里。
-- `understanding-fidelity.md`：**最难也最关键**。共谋式收敛陷阱、三视角交叉比对、对抗式三路审查、金丝雀元验证、信息增量门槛、回写纪律、收敛判据。想知道"怎么提升理解准确度与 review 准确度"时先读。
-- `autonomous-loop.md`：**目标形态**。自检左移、自动收敛循环、异常升级（选择题）、规则沉淀飞轮、自动化程度自检表。想减少人工介入时先读。
-- `loop-controller.md`：**持久化**。状态外置、门禁裁决、三次失败升级、跨会话续跑、反模式与收敛度量。loop 断线或换会话时读。
-- `layered-traceability.md`：**骨架**。五层双向追溯、完成度反推公式、覆盖/兑现双缺口。对"完成度"有疑问时读。
-- `state-machine.md`：各状态进入/退出条件、角色职责、转换规则。推进流程或卡住时读。
-- `metrics.md`：五维评分与返工分桶统计，用于证明流程确实改善。需要评估效果时读。
+### 跨阶段文档（`references/` 根目录，任何阶段都可能加载）
 
-**阶段专属（`references/stages/`，只在该阶段加载）：**
+| 文档 | 什么时候加载 | 管什么 |
+|---|---|---|
+| `ARTIFACT-MAP.md` | 想知道某文档/工件属于哪个阶段、哪一层、归哪个门禁 | 「阶段 × 层 × 工件 × 门禁」总表，由 `python3 scripts/paths.py` 生成，与代码同源不漂移 |
+| `one-shot.md` | **第一次用本 skill 时只读这篇** | 入口协议：四个成分、AI 的固定七步、必答项为何只有四个、人被问的四类边界、换会话怎么用 `status` 接上、三种跑不动的情况 |
+| `naming-system.md` | **出现命名或 ID 前缀分歧时以它为准**（唯一权威） | 五层正式名与英文对标、ID 前缀、每层 owns / does-not-own、层间交接契约、四维命名与边界裁决、旧名迁移表 |
+| `granularity-ladder.md` | 觉得「这层写完了但其实还没法执行」时 | 为什么必须逐层下沉、四类不确定性各 7 项必答（28 项＝AI 会自己发明的东西全集）、下沉不足与过度的判别话术、DoR 就绪判据、合法跳层条件 |
+| `layer-model.md` | 争论「L2 与 L3 各写什么」「GWT 里该不该有设计」时 | 为什么 GWT 不能当拆解/设计文档；五层职责划分、ID 体系、变更频率差异 |
+| `document-architecture.md` | 拿不准某内容该进机轨还是人轨卡片时 | 双轨分工、下层是上层的解释/补充/新增、新增必须回写、三张人轨卡何时生成 |
+| `change-dimensions.md` | **写 SPEC 前给需求打维度标签时必读** | 四维度（D-VISUAL / D-DATA / D-DOMAIN / D-INTERACTION）分类信号、分维度 AC 模板、组合拆条规则、与 SURVEY 的交叉印证 |
+| `command-contract.md` | **VERIFY 不知道该跑什么命令时读** | 五个槽位定义、取值顺序（AGENTS.md → 适配包 → 探针 → 升级）、为何测试命令不该问人、`test-log` 为何不可缺省 |
+| `execution-flows.md` | **不知道「现在该做什么」时查这里** | 五流程（自主 diff / AI review / 验证 / 回写 / 重新 loop）的输入、输出、门禁、失败路径与人轨刷新时机 |
+| `state-machine.md` | 推进流程或卡住时 | 各状态进入/退出条件、角色职责、转换规则 |
+| `loop-controller.md` | loop 断线或换会话时 | 状态外置、门禁裁决、三次失败升级、跨会话续跑、反模式与收敛度量 |
+| `layered-traceability.md` | 对「完成度」这个数字有疑问时 | 五层双向追溯、完成度反推公式、覆盖缺口与兑现缺口 |
+| `understanding-fidelity.md` | **想提升理解与 review 准确度时先读**（最难也最关键） | 共谋式收敛陷阱、三视角交叉比对、对抗式三路审查、金丝雀元验证、信息增量门槛、回写纪律、收敛判据 |
+| `autonomous-loop.md` | 想减少人工介入时先读 | 自检左移、自动收敛循环、异常升级（选择题）、规则沉淀飞轮、自动化程度自检表 |
+| `harness-discipline.md` | **想让 loop 的结论站得住时先读这个** | 「结论可信」靠 harness 不靠模型：实证暴露的三个洞、五条纪律（提案/批准分离、评结果不评路径、pass^k、状态外置、指针供给）。实证细节在档案里，本文只留跨平台结论 |
+| `e2e-validation-findings.md` | 质疑「门禁结论哪来的」，或**新增门禁前想知道踩过什么坑** | 两轮实证的原始记录：A–E 是 v1.8.0 三工程（Python/Node）问题归桶，文末附录是 v1.5 iOS/Swift 载体轮。**结论可跨平台复用，命令与版本只属于各自载体** |
+| `harness-survey.md` | **动手造新机制前先翻一眼**，避免重新发明轮子 | 一轮外部调研的**存档**（2026-12-03）：评测回归 / 编排状态 / 追溯三类轮子哪些能借、Anthropic 的一手 harness 经验、一张带状态的落地清单。**与 `tooling-map.md` 的分工**：选型结论查 `tooling-map.md`，调研出处查本文——两者都容易被当成工具选型文档 |
+| `tooling-map.md` | **决定某项检查该自建还是接现成工具时读** | 成熟工具采纳地图（Vale / INCOSE GfWR 42 条 / OpenFastTrace / Muter）：逐阶段采纳级别、四个重点工具的评估与限制（含 Vale 对中文分词的真实边界）、OFT 强在哪（`predated`/`outdated`）、什么时候别用现成的 |
+| `methodology-map.md` | **长期维护必读** | 每层对标的业内方法论（SDD/EARS/BDD/C4/ADR/测试金字塔/变异测试）、演进方向、采纳原则 |
+| `metrics.md` | 需要证明流程确实改善了时 | 五维评分与返工分桶统计 |
+| `platform-adapter.md` | **新增平台适配包时读** | 适配包八项契约字段与新增步骤；表内落点以 `ios.md` 为样例（唯一经本机实测的包），其余六包结构相同、均标注首次使用须探针校准 |
 
-- `stages/SURVEY/codebase-reality.md`：**SURVEY 必读**。第二只读锚（代码现状）、SURVEY 五步法、变更三分法、六层影响半径、REG 回归不变式、三重完成判据。想知道"AI 凭什么说完成了"时读。
-- `stages/CHARTER/contract.md`：AGENTS.md 写法原则（平台无关）——平台专项一律从适配包加载。建立或修订常驻契约时读。
-- `stages/SPEC/spec.md`：**AC-centric SDD 澄清阶段**。用户故事 + EARS 验收标准写法、澄清回合（clarify loop）、[NEEDS CLARIFICATION] 机制、维度标签、验收映射。进入 SPEC 时读。
-- `stages/DESIGN/design.md`：DESIGN 阶段的调研方法、澄清问题、测试分层原则（具体结构见 workorder/gwt 模板）。进入 DESIGN 时读。
-- `stages/IMPLEMENT/implement.md`：L4 代码侧的 TDD 闭环、范围纪律、证据片段。进入 IMPLEMENT 时读。
-- `stages/VERIFY/verify.md`：独立验证流程、证据强度分级、三振出局细节。进入 VERIFY 时读。
-- `stages/TRIAGE/triage.md`：返工归桶判定流程、隐性约束沉淀方法。收到返工意见时读。
+### 阶段专属文档（`references/stages/<阶段>/`，只在该阶段加载）
+
+| 阶段目录 | 文档 | 什么时候加载 | 管什么 |
+|---|---|---|---|
+| `CHARTER/` | `contract.md` | 建立或修订常驻契约时 | `AGENTS.md` 写法原则（平台无关）——平台专项一律从适配包加载 |
+| `SPEC/` | `spec.md` | 进入 SPEC 时 | AC-centric SDD 澄清：用户故事 + EARS 验收标准、澄清回合、`[NEEDS CLARIFICATION]` 机制、维度标签、验收映射 |
+| `SURVEY/` | `codebase-reality.md` | **进入 SURVEY 时必读** | 第二只读锚（代码现状）、SURVEY 五步法、变更三分法、六层影响半径、`REG-xx` 回归不变式、三重完成判据。想知道「AI 凭什么说完成了」读它 |
+| `DESIGN/` | `design.md` | 进入 DESIGN 时 | 调研方法、澄清问题、测试分层原则；具体结构见 `workorder.template.md` / `gwt.template.md`（本阶段产 L2 与 L3 两层工件） |
+| `IMPLEMENT/` | `implement.md` | 进入 IMPLEMENT 时 | L4 代码侧的 TDD 闭环、范围纪律、证据片段 |
+| `VERIFY/` | `verify.md` | 进入 VERIFY 时 | 独立验证流程、证据强度分级、三振出局细节 |
+| `TRIAGE/` | `triage.md` | 收到返工意见时 | 返工归桶判定流程、隐性约束沉淀方法 |
+
+**适配包（`references/adapters/`，七个）**：`ios.md` / `android.md` / `java.md` / `web-js.md` / `python.md` / `go.md` / `rust.md`。**由 `detect_platform.py` 选定，不要手选**——它只报告真实存在的包，检测到但没实现时明确失败。七包结构统一为八项小节（识别信号 / 能力探测 / 命令契约 / 证据强度映射 / 隐性耦合清单 / AI 能力边界 / SURVEY 勘察映射 / 测试策略约定），换一个包不用重学期结构。Java 与 Android 共用 Gradle，靠 `AndroidManifest.xml` 分流；**未实测的命令必须自曝，不能伪装成实测过**。
 
 **assets/**（模板，复制后填写；填好的完整样例见 `selftest/cases/golden/`，可直接复制改造）
 - `intake.template.md`：**条件表**（一句话启动的唯一输入）。八字段，四个必答（原文/目标/不做清单/验收口径）。**这张表默认由 AI 填**，人只在必答项填不出来时补——人看到的是"三个问题"而不是"一张空表"。
@@ -412,6 +426,7 @@ python3 scripts/selftest.py        # 154 条检查 / 41 个用例集，正向必
 - `verify_evidence.py reality-audit.md <项目根> [--test-log <测试日志>] [--mutation-report <mutation.json>]`：**SURVEY 事实门禁**——把文档声称的事实回译到真实代码库核对：文件是否存在、行号是否有效、搜索命中数是否属实、可见性声明（internal/public）是否自洽、基线数字是否等于真实测试日志。实证中抓出全部 5 项造假（幻觉文件/命中数/可见性/基线数字），诚实文档静默放行。**这是防"格式完美但事实造假"的关键**。传 `--mutation-report`（Muter 输出）时追加第五项：涉及文件存在存活变异体 → 说明测试对实现变更不敏感（改实现测试仍绿），该文件的"无回归"结论不可信，auto 证据须降级 review。
 - `check_units.py <workorders.md|gwt.md> [traceability.md]`：按文件名自动识别——设计单元查 parent/规模/依赖/改动边界/验收契约指针/C-xx 引用，并校验依赖引用存在且无环；验收契约查 Given-When-Then/parent/类型/失败样例/REG 强度。传 traceability 时校验关系标记与"新增"的回写来源。
 - `check_granularity.py <doc...>`：**层位错配门禁**——不查字段齐备（那是 check_spec/check_units 的事），只查"沉过头"或"没沉够"：L1 出现类名/方法签名/文件路径/DDL → 需求被方案绑架；L2 出现 待定/TBD/根据实际情况 → 结构不确定性残留（L3 会写不出可测判据）；L3 出现"功能正常/符合预期"、断言代码、无阈值质量属性 → 判据不可判定；需求质量清单出现"验证/测试"开头的实现式条目或非问句条目 → 清单退化成测试用例。按文件名＋内容特征自动识别层，定位到条目与行号。
+
 - `check_evidence.py evidence.md spec.md`：检查 L4 证据包完整性——每条验收是否有证据、失败样例、测试日志引用。
 
 - `rollup_coverage.py traceability.md [reality-audit.md]`：**三重闭合反推**——从 L4 证据经 L3 验收契约、L2 实施设计逐层推到 L1/L0，输出覆盖缺口、孤儿节点（反向追溯）与兑现缺口；传 reality-audit 时追加现状闭合度与回归缺口清单。分母用上层总数，AI 自报权重为 0；兼容旧四层格式。**同时做版本失效与矩阵缺陷判定**：`predated`（需求升到 `@2` 但链接仍指 `@1`）不计覆盖、`outdated`（证据针对旧版验收）不计分、`duplicate`（同 ID 同版本重复定义）、`unwanted`（表内 parent 与链接表不一致，挂错上层）、`transitive defect`（上游需求未 reviewed，下游证据不算完成）。这五项堵的是"改过之后还绿"——追溯矩阵最容易骗人的失效模式。

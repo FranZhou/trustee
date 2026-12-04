@@ -27,8 +27,10 @@
   新增 `references/ARTIFACT-MAP.md`（由 `python3 scripts/paths.py` 生成，与代码同源）
   承载「阶段 × 层 × 门禁」。理由：DESIGN 一个阶段产 L2+L3，CHARTER 横切，SURVEY 是
   与 L0 并列的第二只读锚，TRIAGE 不产工件——层与阶段多对多，硬凑成一套必丢信息。
-- **`.trustee/` 默认留在本地**：`kickoff.py` 幂等往项目 `.gitignore` 追加忽略项并说明
-  如何撤销；是否作为团队资产提交由项目自己决定。新增 `--no-gitignore`。
+- **`.gitignore` 交还给项目**：启动器不写用户的 `.gitignore`，只提示「产物都在
+  `.trustee/`，进不进版本库由你决定」。理由：把 spec / traceability 当团队资产的项目要提交，
+  只想留本地的项目要忽略——两种都合理，而往别人项目的契约文件里加一行属于未被声明的
+  副作用。曾实现过"幂等追加 + `--no-gitignore` 撤销"，评审后按此删除。
 - **去平台固化**：模板与阶段文档的示例值改为占位格式 + 多平台并列（字段名、R1–R6 层名、
   表格结构一律不动，以免门禁解析失败）；`harness-discipline.md` 的 iOS 载体细节与本机能
   力矩阵移入 `e2e-validation-findings.md` 新增的「载体轮实证档案」，并标明它与 v1.8.0

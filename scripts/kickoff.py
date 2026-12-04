@@ -361,8 +361,6 @@ def main() -> int:
     ap.add_argument("--feature", default="", help="功能名；默认取 intake 的 H1 或文件名")
     ap.add_argument("--root", default=".", help="项目根（生成 .trustee/ 的位置）")
     ap.add_argument("--force", action="store_true", help="覆盖已有 state.json / intake.md")
-    ap.add_argument("--no-gitignore", action="store_true",
-                    help="不往项目 .gitignore 追加忽略项（默认会追加，让 .trustee/ 留在本地）")
     ap.add_argument("--dry-run", action="store_true", help="只判定与预览，不落盘")
     args = ap.parse_args()
 
@@ -503,17 +501,12 @@ def main() -> int:
     paths.target("charter.md", root).write_text(charter, encoding="utf-8")
     (root / ".trustee" / "README.md").write_text(report, encoding="utf-8")
 
-    # 全部产物只落在 .trustee/ 一个目录。默认让它留在本地：是否作为团队资产提交，
-    # 由项目自己决定（删掉那一行即可）。幂等——已有该条时不重复追加。
-    if not args.no_gitignore:
-        gi = root / ".gitignore"
-        entry = f"{paths.TRUSTEE_DIR}/"
-        cur = gi.read_text(encoding="utf-8") if gi.exists() else ""
-        if entry not in cur.split():
-            with gi.open("a", encoding="utf-8") as fh:
-                fh.write(("\n" if cur and not cur.endswith("\n") else "")
-                         + f"\n# trustee 运行产物（默认留在本地；要团队共享就删掉这一行）\n{entry}\n")
-            print(f"  [.gitignore] 幂等追加 {entry} —— 想提交给团队共享就删掉这一行")
+    # 不碰用户的 .gitignore。
+    # 一次运行的产物都在 .trustee/ 里，但「它该不该进版本库」是项目的决定：有人把
+    # spec / traceability 当团队资产提交，有人只想留本地。我们只告知存在这个选择，
+    # 不替它改契约文件——悄悄往别人的 .gitignore 写一行，本身就是未被声明的副作用。
+    print(f"  [提示] 本次产物都在 {paths.TRUSTEE_DIR}/。是否进版本库由你决定："
+          f"要留在本地就自行在 .gitignore 加一行 \"{paths.TRUSTEE_DIR}/\"（本工具不会替你改）")
 
     state = {
         "version": 1,

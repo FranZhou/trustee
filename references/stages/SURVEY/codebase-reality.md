@@ -100,7 +100,7 @@ SURVEY 产出 `reality-audit.md`，它与 `traceability.md` 平行维护——�
 | **构建边界** | target/module 边界、可见性修饰、依赖方向 | 模块外调用方编译失败 |
 | 现有测试 | 覆盖该路径的测试文件与用例 | 改坏了没人发现 |
 
-工具纪律：符号级用 LSP 的 find-references（比 grep 准，能处理重载与协议分派）；字符串资源、UserDefaults key、通知名这类用全文搜索。**两种都要留命中清单**，不写"我搜过了"。
+工具纪律：符号级用 LSP 的 find-references（比 grep 准，能处理重载与协议分派）；字符串资源、偏好与配置 key（UserDefaults / SharedPreferences / localStorage）、通知或事件名这类用全文搜索。**两种都要留命中清单**，不写"我搜过了"。
 
 #### Step 3 — 差距矩阵与变更三分法
 
