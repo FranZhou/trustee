@@ -1,6 +1,6 @@
 # trustee
 
-**把整件事托付给 AI，前提是它能交账。**
+**把整件事交给 AI，前提是它能交账。**
 
 ![selftest](https://img.shields.io/badge/gates-278%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.13.0-blue)
 
