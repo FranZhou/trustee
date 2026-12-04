@@ -51,6 +51,10 @@
       "contains": [
         "--artifact workorders.md",
         "--artifact gwt.md"
+      ],
+      "not_contains": [
+        "另一份也要记一次",
+        "--test-log"
       ]
     },
     {

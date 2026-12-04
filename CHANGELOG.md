@@ -2,6 +2,76 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.10.2] — 2026-12-04
+
+### 动机
+
+SKILL.md 五处写着「同层连败 3 次强制升级，禁止无限自愈」。实测下来这条只对
+`gate fail` 成立——而那正是 AI 最少用的一条命令：
+
+```
+$ gate IMPLEMENT pass --run-tests        # 测试没过
+[DENY] 测试没通过（exit 2）
+$ status → attempts: 1/3                 # 不动，再跑三次还是 1/3
+```
+
+`next` 指挥的就是这句 `gate pass`。于是真实行为是：改一点 → 被拦 → 再改 → 再被拦，
+**永远走不到 `gate fail`，三次上限永远不触发**。承诺的硬停止条件在实践中是死的，
+而且没人发现，因为全仓没有一条用例端到端跑过升级路径。
+
+同一次排查还发现 1.10.1 只修了一半：`gate_hint` 已改成从
+`GATE_REQUIRED_ARTIFACTS` 生成，但 `next` 里还留着一段手写提示
+
+```
+DESIGN 由两份产物共同担保，另一份也要记一次：gate DESIGN pass --artifact gwt.md
+```
+
+它会指挥 AI 多跑一次 gate，恰好抵消上一版修掉的东西。VERIFY 那行更硬编码了
+`--test-log current_tests.txt`，与 `gate_hint` 给的 `--run-tests` 直接矛盾。
+
+### 改动
+
+**失败预算覆盖 pass 被拦下的路径**
+
+- 新增 `record_deny()`：测试没过、日志无来源、裁决脚本不过这三类拦截各记一次，
+  计入 `state["deny"]`；`SEALED_FIELDS` 一并加入，手改它同样会断链。
+- 阈值 `MAX_DENY = 5`，不沿用 `MAX_ATTEMPTS = 3`：改代码 → 测试 → 再改是 TDD 的
+  正常节奏，3 次远不够；5 次还没过基本可以断定在打转而不是在逼近答案。
+- 第 2 次起打 `[STALL]` 并给 `rework` 命令——这是无人值守唯一能自己用上的纠偏提示。
+- 到 5 次走与 `gate fail` 相同的 `BLOCKED` 路径。升级信息压成单行：裁决器的多行
+  失败原因顺着 escalation 流进 status，会把「一句话说清要人定什么」撑成一段日志。
+- 用法错误（少 `--artifact`、阶段不支持 `--run-tests`）不计数——那是调用方式错，
+  下一句就能改对，不该消耗预算。
+- `gate pass` 成功 / `enter` / `rework` / `answer` / `reset` 都清零：预算是「连续」
+  不是累计，跨修复累计会让长任务在第 6 次正常迭代时莫名转人工。
+- `_escalation()` 从 `cmd_gate` 抽出，fail 与 deny 两条路径共用同一份选项定义。
+- `status` 增列 `denied: n/5`：不显示的话，快到升级点时界面看起来一切正常。
+
+**提示语与真源同源**
+
+- 删除 `next` 里「另一份也要记一次」两段，改为在产物多于一份时说明「上面这条
+  命令一次裁决全部」；`--test-log current_tests.txt` 一并删除。
+- `next` 与 `enter` 的 STALE 提示、SURVEY 缺日志提示、IMPLEMENT/VERIFY 缺当前日志
+  提示，全部改走 `gate_hint()`。这些地方原先各抄一份命令，改一次真源要改五处。
+
+**护栏补上「证明没有」的能力**
+
+- `selftest` 新增 `not_contains` 断言。1.10.1 的漏洞正是只断言了 `gwt.md` 出现过，
+  于是输出里多一行错命令也全绿。`loopctl-multi-artifact` 现在同时钉住
+  「不给重复命令」「不给 `--test-log`」。
+- 新增 `loopctl-deny-budget`（11 条）：五次拦截 → 升级 → 恢复，钉住计数、STALL
+  时机与升级文案的单行化。
+- 新增 `loopctl-escalation`（10 条）：fail 三次 → BLOCKED → 选择题 → `answer`
+  沉淀规则 → 回到本层且预算归零。这条路径此前没有任何端到端覆盖。
+
+### 验证
+
+```
+selftest.py        228 checks / 51 用例集 / 0 unexpected（+21，新增 2 个用例集）
+check_release.py   exit 0
+py_compile         全通过
+```
+
 ## [1.10.1] — 2026-12-04
 
 ### 动机

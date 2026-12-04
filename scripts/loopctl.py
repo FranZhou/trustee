@@ -65,6 +65,13 @@ FORWARD = {
 REWORK_SOURCES = {"VERIFY", "IMPLEMENT", "DESIGN", "SURVEY", "SPEC"}
 REWORK_TARGETS = {"SPEC", "SURVEY", "DESIGN", "IMPLEMENT"}
 MAX_ATTEMPTS = 3
+# 「pass 被拦下」也计入同一套失败预算，否则三次上限在最常见的路径上是死的：
+# next 指挥的是 `gate X pass --run-tests`，测试不过只会打一行 [DENY]，state 一个
+# 字节都不动。AI 于是可以「改一点再试」无限循环——正是 skill 承诺禁止的自愈。
+#
+# 阈值比 MAX_ATTEMPTS 高：改代码→测试→再改是 TDD 的正常节奏，3 次远不够。
+# 5 次还没过基本可以断定是原地打转，而不是在逼近答案。
+MAX_DENY = 5
 
 # 这些状态的产物是"可以被悄悄改动的文档"。记 pass 时必须指到具体文件并留下指纹，
 # 否则事后无法回答：这次放行是关于哪一版 spec 的？
@@ -159,7 +166,7 @@ def sha256_file(path: Path) -> str:
 #   2. 汇总所有可裁决字段的摘要做 seal，改 gates/attempts 而不追加事件就会对不上。
 # 它防的是"顺手改"，不是"读完源码再重算"——后者需要密钥，会让 CI 与迁移都变复杂，
 # 不在本版范围。文档里明说这个边界，不假装它是密码学保证。
-SEALED_FIELDS = ("version", "feature", "state", "attempts", "gates",
+SEALED_FIELDS = ("version", "feature", "state", "attempts", "deny", "gates",
                  "escalation", "rules", "l0", "baseline_log", "current_log")
 
 
@@ -278,6 +285,7 @@ def cmd_init(args) -> int:
         "feature": args.feature,
         "state": "CHARTER",
         "attempts": {},
+        "deny": {},
         "gates": {},
         "escalation": None,
         "rules": [],
@@ -301,6 +309,11 @@ def cmd_status(args) -> int:
     print(f"feature : {state['feature']}")
     print(f"state   : {state['state']}")
     print(f"attempts: {attempts}/{MAX_ATTEMPTS}")
+    # pass 被拦下的次数单独列：它和 attempts 一样是"连败"，只是发现者是门禁而不是 AI。
+    # 不显示的话，status 会看起来一片正常，而实际上已经快到升级点了。
+    denied = (state.get("deny") or {}).get(state["state"], 0)
+    if denied:
+        print(f"denied  : {denied}/{MAX_DENY}（记 pass 被门禁拦下的次数）")
     line = f"gate    : {gate['result'] if gate else '未运行'}"
     if gate and gate.get("note"):
         line += f"  ({gate['note']})"
@@ -377,11 +390,11 @@ def cmd_enter(args) -> int:
     stale = gate_stale(state)
     if stale:
         print(f"[DENY] {current} 的放行已失效：{stale}")
-        print(f"        产物改动后必须重跑门禁并重新记录: "
-              f"loopctl.py gate {current} pass --artifact <产物路径>")
+        print(f"        产物改动后必须重跑门禁并重新记录: {gate_hint(current)}")
         return 1
     state["state"] = target
     state["attempts"][target] = 0
+    (state.get("deny") or {}).pop(target, None)
     log(state, "enter", target=target)
     save(state)
     print(f"[OK] 进入 {target}")
@@ -548,15 +561,14 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
         if not base:
             reasons.append("没有基线日志可用 —— 回归裁决无从执行。\n"
                            "        先重跑 SURVEY 门禁并登记基线：\n"
-                           "        loopctl.py gate SURVEY pass --artifact reality-audit.md "
-                           "--test-log baseline_tests.txt")
+                           f"        {gate_hint('SURVEY')}")
         else:
             cur = test_log or (state.get("current_log") or {}).get("path") or "current_tests.txt"
             if not Path(base).exists():
                 reasons.append(f"基线日志不存在: {base}")
             elif not Path(cur).exists():
                 reasons.append(f"当前测试日志不存在: {cur} —— 先跑 test-log 槽位导出\n"
-                               f"        loopctl.py gate {target} pass --test-log <当前日志>")
+                               f"        {gate_hint(target)}")
             else:
                 # --require-green：验收的标准是「现在全绿」，
                 # 只比「旧的全部还绿」会放行"新增用例挂红灯"的实现。
@@ -582,6 +594,53 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
                 cmds[0] += ["--test-log", base]
             reasons.extend(run_scripts(cmds))
     return reasons
+
+
+def _escalation(target: str, n: int, note: str) -> dict:
+    return {
+        "question": f"{target} 连续 {n} 次未通过门禁：{note or '原因未记录'}",
+        "options": [
+            {"label": "A", "text": "继续在本层修（需给出新假设）", "action": "stay"},
+            {"label": "B", "text": f"回退到上一层（{BACK_LAYER.get(target, '上层')}）修正规格/设计",
+             "action": "rework"},
+            {"label": "C", "text": "人工接手", "action": "handoff"},
+        ],
+        "recommend": "A",
+        "state": target,
+        "at": now(),
+    }
+
+
+def record_deny(state: dict, target: str, reason: str) -> None:
+    """内容不合格的拦截也计入失败预算。
+
+    与 gate fail 的差别只是「谁先发现问题」：fail 是 AI 主动承认，deny 是门禁当场
+    逮到。无人值守时后者才是常态，所以它必须同样能触发升级——否则「连败三次强制
+    转人工」只对本来就愿意认输的 AI 生效，而那恰好是最不需要这条护栏的情形。
+
+    用法错误（少了 --artifact、阶段不支持 --run-tests）不计数：那是调用方式错，
+    报错后下一句就能改对，不该消耗预算。
+    """
+    # 裁决器的失败原因是多行文本；压成一行再记，否则它会顺着 escalation 流进
+    # status 和选择题里，把「一句话说清要人定什么」撑成一段日志。
+    reason = " ".join(str(reason).split())[:160]
+    n = state.setdefault("deny", {}).get(target, 0) + 1
+    state["deny"][target] = n
+    log(state, "gate_deny", target=target, attempt=n, reason=reason)
+    if n < MAX_DENY:
+        save(state)
+        if n >= MAX_ATTEMPTS - 1:
+            # 从这里开始给「换个层试」的建议：同一层第 4 次失败，多半是根因不在这里。
+            print(f"[STALL] {target} 已连续 {n} 次被拦下。若根因在上一层，rework 比原地再试省一轮：")
+            print("        loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> "
+                  "--reason '根因与归桶结论'")
+        return
+    state["state"] = "BLOCKED"
+    state["escalation"] = _escalation(target, n, reason)
+    log(state, "blocked", target=target, attempts=n)
+    save(state)
+    print(f"[BLOCKED] {target} 连续 {n} 次被门禁拦下 → 已升级，等待人工回答")
+    print("          现在需要的是一个新假设，而不是又一次重跑：loopctl.py answer <A|B|C>")
 
 
 def cmd_gate(args) -> int:
@@ -643,6 +702,7 @@ def cmd_gate(args) -> int:
         if proc.returncode != 0:
             print(f"[DENY] 测试没通过（exit {proc.returncode}）— 日志留下了，但它不能作为放行依据")
             print("        先把失败修掉；测试没过就记 pass，等于让闸门自己骗自己。")
+            record_deny(state, target, f"测试 exit {proc.returncode}")
             return 1
         args.test_log = out
 
@@ -651,7 +711,7 @@ def cmd_gate(args) -> int:
         print("        基线是后面所有回归裁决的唯一输入。不在这里钉住，"
               "IMPLEMENT/VERIFY 就无从证明『原本通过的还在』。")
         print("        一条命令同时跑测试与写日志（推荐）: "
-              "loopctl.py gate SURVEY pass --artifact reality-audit.md --run-tests")
+              f"{gate_hint('SURVEY')}")
         return 1
 
     # 日志来源：1.9.1 起，比测试日志的三个阶段记 pass 必须能证明日志来自真实执行。
@@ -670,6 +730,7 @@ def cmd_gate(args) -> int:
                 print(f"[DENY] {target} 不能放行：{args.test_log} 没有可信来源")
                 for p in probs:
                     print(f"  - {p}")
+                record_deny(state, target, "测试日志无可信来源")
                 return 1
             meta = json.loads(Path(str(Path(args.test_log)) + META_SUFFIX).read_text(encoding="utf-8"))
             provenance = {"verified": True, "cmd": meta.get("cmd", ""),
@@ -690,6 +751,7 @@ def cmd_gate(args) -> int:
             for i, reason in enumerate(blocking, 1):
                 print(f"  {i}. {reason}")
             print("        门禁不接受『我看过了』；只接受脚本 exit 0。")
+            record_deny(state, target, blocking[0])
             return 1
 
     prev = state.setdefault("gates", {}).get(target) or {}
@@ -714,6 +776,9 @@ def cmd_gate(args) -> int:
         state["current_log"] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}
     if result == "pass":
         state["attempts"][target] = 0
+        # 过了就清零：预算是「连续」，不是累计。跨修复累计会让长任务在第 6 次
+        # 正常迭代时莫名转人工。
+        (state.get("deny") or {}).pop(target, None)
         log(state, "gate_pass", note=args.note or "")
         save(state)
         nxt = FORWARD.get(target)
@@ -733,18 +798,7 @@ def cmd_gate(args) -> int:
     log(state, "gate_fail", attempt=attempts, note=args.note or "")
     if attempts >= MAX_ATTEMPTS:
         state["state"] = "BLOCKED"
-        state["escalation"] = {
-            "question": f"{target} 连续 {attempts} 次未通过门禁：{args.note or '原因未记录'}",
-            "options": [
-                {"label": "A", "text": "继续在本层修（需给出新假设）", "action": "stay"},
-                {"label": "B", "text": f"回退到上一层（{BACK_LAYER.get(target, '上层')}）修正规格/设计",
-                 "action": "rework"},
-                {"label": "C", "text": "人工接手", "action": "handoff"},
-            ],
-            "recommend": "A",
-            "state": target,
-            "at": now(),
-        }
+        state["escalation"] = _escalation(target, attempts, args.note or "")
         log(state, "blocked", attempts=attempts)
         print(f"[BLOCKED] {target} 连续 {attempts} 次失败 → 已升级，等待人工回答")
         print(f"          用 loopctl.py escalate / answer 记录决策")
@@ -777,7 +831,7 @@ def cmd_next(args) -> int:
     stale = gate_stale(state)
     if stale:
         print(f"[STALE] {current} 的放行已失效：{stale}")
-        print(f"        重跑门禁后重新记录: loopctl.py gate {current} pass --artifact <产物路径>")
+        print(f"        产物改动后必须重跑门禁: {gate_hint(current)}")
         return 1
     gate = gate_of(state)
     if gate and gate["result"] == "pass":
@@ -803,13 +857,13 @@ def cmd_next(args) -> int:
     # 都由 gate 自己执行。人/AI 只需写出产物和日志，然后记一次门禁。
     # 早先「先运行 xxx.py，通过后 gate pass」的提示已不成立，也不该再出现。
     print(f"[NEXT] 当前 {current}：直接记门禁（gate 会自己跑裁决脚本）")
+    # 一条命令给全本阶段产物——gate_hint 从 GATE_REQUIRED_ARTIFACTS 生成。
+    # 这里不再补「另一份也要记一次」：1.10.1 起 --artifact 可重复，那一行会让 AI
+    # 多跑一次 gate，恰好抵消上一版修掉的东西。
     print(f"       {gate_hint(current)}")
-    if current == "DESIGN":
-        print(f"       DESIGN 由两份产物共同担保，另一份也要记一次："
-              f"loopctl.py gate DESIGN pass --artifact gwt.md")
-    if current == "VERIFY":
-        print(f"       VERIFY 由两份产物共同担保，另一份也要记一次："
-              f"loopctl.py gate VERIFY pass --artifact convergence.md --test-log current_tests.txt")
+    if len(GATE_REQUIRED_ARTIFACTS.get(current, [])) > 1:
+        print(f"       本阶段由 {' + '.join(GATE_REQUIRED_ARTIFACTS[current])} 共同担保，"
+              f"上面这条命令一次裁决全部")
     print("       失败时未通过项会直接打出来，按提示修产物而不是改期望")
     print(f"       失败后: loopctl.py gate {current} fail --note '失败原因'")
     return 0
@@ -944,6 +998,7 @@ def cmd_answer(args) -> int:
         target = BACK_LAYER.get(origin, origin)
         state["state"] = target
         state["attempts"][target] = 0
+        (state.get("deny") or {}).pop(target, None)
         state["gates"].pop(target, None)
         state["escalation"] = None
         save(state)
@@ -954,6 +1009,7 @@ def cmd_answer(args) -> int:
     if action == "handoff":
         state["escalation"] = None
         state["attempts"][origin] = 0
+        (state.get("deny") or {}).pop(origin, None)
         save(state)
         print(f"[OK] 采纳「{choice}」→ 已标记人工接手；状态停在 BLOCKED，"
               f"由人直接改产物后重跑 gate")
@@ -961,6 +1017,7 @@ def cmd_answer(args) -> int:
 
     state["state"] = origin
     state["attempts"][origin] = 0
+    (state.get("deny") or {}).pop(origin, None)
     state["escalation"] = None
     save(state)
     print(f"[OK] 采纳「{choice}」→ 回到 {origin}"
@@ -1078,6 +1135,7 @@ def cmd_rework(args) -> int:
         return 1
     state["state"] = target
     state["attempts"][target] = 0
+    (state.get("deny") or {}).pop(target, None)
     state["gates"].pop(target, None)
     log(state, "rework", target=target, reason=args.reason)
     save(state)
@@ -1091,6 +1149,7 @@ def cmd_reset(args) -> int:
     problems, sealed = verify_chain(state)
     state["state"] = "CHARTER"
     state["attempts"] = {}
+    state["deny"] = {}
     state["gates"] = {}
     state["escalation"] = None
     log(state, "reset", broken_chain=bool(problems) or not sealed)

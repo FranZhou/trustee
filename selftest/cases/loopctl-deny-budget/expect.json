@@ -1,0 +1,75 @@
+{
+  "why": "pass 被门禁拦下原先什么都不记：next 指挥的是 `gate X pass`，测试不过/裁决不过只打一行 DENY，state 一个字节都不动，于是 AI 可以『改一点再试』无限循环——SKILL 承诺的『连败三次强制转人工』只对主动认输的 AI 生效，而那恰好是最不需要它的情形。本用例钉住：DENY 计入预算、逼近上限时给 rework 建议、到上限真的升级成 BLOCKED，并且升级信息是一句话而不是一整段日志",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "loopctl.py",
+      "args": ["init", "deny"],
+      "exit": 0,
+      "contains": ["初始化"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "CHARTER", "pass"],
+      "exit": 0,
+      "contains": ["门禁通过"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "SPEC"],
+      "exit": 0,
+      "contains": ["进入 SPEC"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"],
+      "exit": 1,
+      "contains": ["DENY", "check_spec.py"],
+      "not_contains": ["STALL", "BLOCKED"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"],
+      "exit": 1,
+      "contains": ["STALL", "rework", "根因在上一层"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"],
+      "exit": 1,
+      "contains": ["STALL", "已连续 3 次"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"],
+      "exit": 1,
+      "contains": ["STALL", "已连续 4 次"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"],
+      "exit": 1,
+      "contains": ["BLOCKED", "连续 5 次被门禁拦下"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["status"],
+      "exit": 0,
+      "contains": ["state   : BLOCKED", "escalate: SPEC 连续 5 次"],
+      "not_contains": ["\n        [SPEC CHECK FAILED]"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["answer", "A"],
+      "exit": 0,
+      "contains": ["回到 SPEC"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["status"],
+      "exit": 0,
+      "contains": ["state   : SPEC", "attempts: 0/3"],
+      "not_contains": ["denied  :", "escalate:"]
+    }
+  ]
+}

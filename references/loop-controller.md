@@ -28,7 +28,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
                                      └──────────────────┘ │
                                         rework <目标> ────┘
                                                           ↓
-                                      BLOCKED ← 同层连续失败 3 次
+                                      BLOCKED ← 同层连续失败到上限
                                          │
                     人工选择题 → answer ─┼─ stay    → 回到原状态（预算清零）
                                         ├─ rework  → 回退到上一层（清空该层门禁）
@@ -51,7 +51,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `status [--json]` | 当前状态、尝试次数、门禁结果、待答问题、已沉淀规则 |
 | `next` | **恢复入口**：输出下一步该跑什么，或卡在哪 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
-| `gate <STATE> pass\|fail [--artifact] [--test-log] [--run-tests] [--trust-log] [--note]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-tests` 先真跑测试并给日志盖来源戳；`--trust-log --note` 是显式降级。fail 累计尝试，3 次进 BLOCKED |
+| `gate <STATE> pass\|fail [--artifact] [--test-log] [--run-tests] [--trust-log] [--note]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-tests` 先真跑测试并给日志盖来源戳；`--trust-log --note` 是显式降级。fail 累计尝试，连败超限进 BLOCKED |
 | `escalate "问题" --option "A\|做法（含代价）\|rework" [--recommend A]` | 登记选择题（不是开放题）；第三段 `action` = stay / rework / handoff |
 | `answer <字母\|序号> --rule "..."` | 记录人的选择并执行该选项绑定的动作，答案可沉淀为规则 |
 | `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 门禁 fail 后定向回退，清空该层门禁；`--reason` 即归桶结论 |
@@ -142,7 +142,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT
 |---|---|---|
 | 手改 `state.json` 跳过门禁 | 假收敛，证据链断裂 | 门禁记录含 `at`/`artifact`，审计可查 |
 | 失败后直接 `rework` 到上一层，不归因 | 同类返工反复出现 | `rework` 必须带 `--reason`；归桶表见 `stages/VERIFY/rework-routing.md` |
-| 无限重试同一假设 | 烧上下文、污染状态 | 3 次硬停进 BLOCKED |
+| 无限重试同一假设 | 烧上下文、污染状态 | 连败超限即停，进 BLOCKED |
 | `answer` 不沉淀规则 | 人工成本不下降 | 输出显式警告，metrics 统计无规则回答占比 |
 | 用 `reset` 掩盖失败 | 历史被稀释 | `reset` 保留 history，metrics 计入重置次数 |
 

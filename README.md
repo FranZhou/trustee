@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-207%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.10.1-blue)
+![selftest](https://img.shields.io/badge/gates-228%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.10.2-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -111,7 +111,7 @@ python3 "$TRUSTEE/scripts/kickoff.py" --from docs/requirements/renewal.md \
 
 缺项时 **exit 1**：不生成 charter / state / 报告，只列"缺什么、为什么必答、其余项默认是什么"。齐备时才落盘。
 
-报告第三节会写明它什么时候打断你——只有四类：**意图冲突、业务取舍、连败 3 次、越授权红线**。没有第五类；"我想跟你确认一下"不是升级理由。
+报告第三节会写明它什么时候打断你——只有四类：**意图冲突、业务取舍、连败超限、越授权红线**。没有第五类；"我想跟你确认一下"不是升级理由。
 
 协议全文、断点续跑、三种跑不动的情况：`references/one-shot.md`。
 
@@ -229,7 +229,7 @@ kickoff-from            kickoff.py --from req.md                 1     PASS(拦�
 contract-broken         toolchain-probe.py --root .               1     PASS(拦截)
 neg-predated            rollup_coverage.py traceability.md       1     PASS(拦截)
 ------------------------------------------------------------------
-207 checks, 0 unexpected
+228 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截；**误报与漏报都算失败，不许"调低期望让它变绿"**。会写文件的用例（`kickoff*`）在临时副本里跑，所以重复执行结果一致。
@@ -256,7 +256,7 @@ references/               # 方法论正文，按需加载
   stages/                 # 6 个阶段目录：目录名 = loopctl 状态名 = .trustee/ 输出目录名
 assets/                   # 12 个可复制模板 + Vale 中文规则集
 scripts/                  # 21 个脚本：门禁 + 状态机 + 启动器 + 自检（纯标准库）
-selftest/                 # 门禁自身的回归矩阵（49 个用例集 / 207 条检查）
+selftest/                 # 门禁自身的回归矩阵（51 个用例集 / 228 条检查）
 ```
 
 目录命名只有一根轴：**阶段**。层号（L0–L4）不再出现在目录名里，它作为工件属性记在
