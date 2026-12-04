@@ -7,7 +7,10 @@
   python3 loopctl.py next
   python3 loopctl.py enter <STATE>
   python3 loopctl.py gate <STATE> pass|fail [--note TEXT] [--artifact PATH]
-  python3 loopctl.py escalate "问题" --option "做法A|代价" --option "做法B|代价" [--recommend 1]
+  python3 loopctl.py escalate "问题" --reversible --option "做法A|代价" [--default A] [--window 4h]
+  python3 loopctl.py escalate "问题" --one-way --option "做法A|代价" --option "做法B|代价" [--recommend 1]
+  python3 loopctl.py veto <Q-01> --choose B [--reason "..."]      # 推翻可逆项的默认值
+  python3 loopctl.py confirm <Q-01>                                 # 提前确认，不等窗口
   python3 loopctl.py answer <序号> [--rule "沉淀规则"]
   python3 loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason TEXT
   python3 loopctl.py reset
@@ -29,7 +32,7 @@ import json
 import re
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 # 脚本装在哪、项目根在哪是两件事：安装后脚本在 <技能根>/scripts/，而 cwd 是用户项目。
@@ -72,6 +75,11 @@ MAX_ATTEMPTS = 3
 # 阈值比 MAX_ATTEMPTS 高：改代码→测试→再改是 TDD 的正常节奏，3 次远不够。
 # 5 次还没过基本可以断定是原地打转，而不是在逼近答案。
 MAX_DENY = 5
+
+# 「要不要问人」的判据不是「AI 有多不确定」，而是「改错了收不收得回来」。
+# 可回滚的决策由 AI 定默认值继续跑，人只在窗口内反对时才介入——没人反对不等于
+# 没人知道：决定留在 state 与人轨视图里，交付时一并列出。人不在也不该卡死。
+VETO_WINDOW_H = 24
 
 # 这些状态的产物是"可以被悄悄改动的文档"。记 pass 时必须指到具体文件并留下指纹，
 # 否则事后无法回答：这次放行是关于哪一版 spec 的？
@@ -180,6 +188,27 @@ def render_view(state: dict) -> str:
         f"| 下一步 | {nxt} |",
     ]
 
+    # 可逆决策不打断人，但必须看得见：这一块就是「否决窗口」在人轨上的入口。
+    pend = open_pendings(state)
+    if pend:
+        pend_block = [
+            "## 一·五、在等你否决的默认值（不阻塞）",
+            "",
+            "| ID | 问题 | 当前默认 | 否决截止 |",
+            "|---|---|---|---|",
+        ]
+        for p in pend:
+            pend_block.append(
+                f"| {p['id']} | {p['question']} | {_opt_text(p, p['default'])} | {p['deadline']} |")
+        pend_block += [
+            "",
+            "超时自动采纳默认值。要改：`loopctl.py veto <ID> --choose <字母>` —— "
+            "会回到提出它的那一层重做，该层及之后的门禁全部作废。",
+            "",
+        ]
+    else:
+        pend_block = []
+
     charter = state.get("charter") or {}
     if charter:
         blocks = [
@@ -218,18 +247,22 @@ def render_view(state: dict) -> str:
         "|---|---|",
         *rows,
         "",
+        *pend_block,
         *blocks,
         "",
-        "## 三、什么时候会打断你",
+        "## 三、什么时候会打断你，什么时候只记一笔",
         "",
         "| 触发 | 你会看到 | 你要做的 |",
         "|---|---|---|",
+        "| 不可逆取舍：迁移 / 对外契约 / 删数据 / 计费 / 法务口径 | 选项 A/B + 各自代价 + 推荐项 | 拍板选一个 |",
         "| 意图冲突：原文里有互相矛盾的表述 | 冲突片段 + 两种理解的后果 | 二选一或改写原文 |",
-        "| 业务取舍：两个方案都合理，影响产品行为 | 选项 A/B + 各自代价 + 推荐项 | 拍板选一个 |",
         f"| 同层连败（gate fail {MAX_ATTEMPTS} 次，或记 pass 被拦 {MAX_DENY} 次） | 失败条目 + 已试修复 + 根因假设 | 判方向，别让它继续瞎试 |",
         "| 触及授权红线 | 具体操作 + 影响范围 | 授权或否决 |",
         "",
         "除此之外不来找你。**没有「请确认一下」这种空转确认**——需要确认的只有上面四类。",
+        "",
+        "**可回滚的取舍不进这张表**：AI 定默认值直接往下走，只留一次否决窗口（见上）。"
+        "默认值不是暗箱——它记在 `state.json` 里，交付时逐条列给你，推翻一次回到它那一层重做。",
         "",
         "## 四、工件在哪",
         "",
@@ -251,6 +284,84 @@ def write_view(state: dict) -> None:
 
 def now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+# ── 可逆决策：默认值 + 否决窗口 ────────────────────────────────────
+# 记录形状（state["pendings"] 里的一项）：
+#   {id, question, options, default, state, at, window_h, deadline, status, how,
+#    resolved_at, chosen?, note?}
+# status: open → adopted（超时或交付）/ confirmed（人提前确认）/ vetoed（人推翻）
+
+def parse_window(text: str | None) -> float:
+    """`--window 4h` / `30m` / `3d` / `0`。裸数字按小时。"""
+    if not text:
+        return VETO_WINDOW_H
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([hmd]?)\s*", text)
+    if not m:
+        raise ValueError(f"看不懂的窗口「{text}」；写 30m / 4h / 3d / 0")
+    return float(m.group(1)) * {"": 1.0, "h": 1.0, "m": 1 / 60, "d": 24.0}[m.group(2)]
+
+
+def _pending_by_id(state: dict, pid: str) -> dict | None:
+    for p in state.get("pendings") or []:
+        if p.get("id", "").upper() == (pid or "").upper():
+            return p
+    return None
+
+
+def _opt_of(pending: dict, label: str) -> dict | None:
+    for o in pending.get("options") or []:
+        if o.get("label", "").upper() == (label or "").upper():
+            return o
+    return None
+
+
+def _opt_text(pending: dict, label: str) -> str:
+    o = _opt_of(pending, label)
+    return f"{label}. {o['text']}" if o else label
+
+
+def open_pendings(state: dict) -> list[dict]:
+    return [p for p in (state.get("pendings") or []) if p.get("status") == "open"]
+
+
+def _next_pending_id(state: dict) -> str:
+    nums = [int(p["id"][2:]) for p in state.get("pendings") or []
+            if re.fullmatch(r"Q-\d+", p.get("id", ""))]
+    return f"Q-{max(nums) + 1 if nums else 1:02d}"
+
+
+def resolve_expired(state: dict) -> list[dict]:
+    """窗口过了就采纳默认值。这是「超时自动通过」的判定点——不做后台任务，
+    任何一个子命令进来时结算，所以进程退出、换会话、隔天继续都不会留下死等。"""
+    out = []
+    for p in open_pendings(state):
+        try:
+            due = datetime.fromisoformat(p["deadline"])
+        except (KeyError, ValueError):
+            continue
+        if datetime.now().astimezone() >= due:
+            p["status"], p["how"] = "adopted", "timeout"
+            p["resolved_at"] = now()
+            log(state, "veto-expired", id=p["id"], adopted=p["default"])
+            out.append(p)
+    return out
+
+
+def sweep(state: dict) -> list[dict]:
+    done = resolve_expired(state)
+    for p in done:
+        print(f"[EXPIRED] {p['id']} 的否决窗口已过 → 按默认「{_opt_text(p, p['default'])}」继续；"
+              f"要改: loopctl.py veto {p['id']} --choose <字母>")
+    return done
+
+
+def load_loop() -> dict:
+    """状态机子命令的统一入口：读完顺手结算过期的否决窗口。"""
+    state = load()
+    if sweep(state):
+        save(state)
+    return state
 
 
 def load(verify: bool = True) -> dict:
@@ -310,7 +421,7 @@ def sha256_file(path: Path) -> str:
 # 它防的是"顺手改"，不是"读完源码再重算"——后者需要密钥，会让 CI 与迁移都变复杂，
 # 不在本版范围。文档里明说这个边界，不假装它是密码学保证。
 SEALED_FIELDS = ("version", "feature", "state", "attempts", "deny", "gates",
-                 "escalation", "rules", "l0", "baseline_log", "current_log")
+                 "escalation", "pendings", "rules", "l0", "baseline_log", "current_log")
 
 
 def _canon(obj) -> str:
@@ -444,6 +555,10 @@ def cmd_init(args) -> int:
 def cmd_status(args) -> int:
     # status 用不验链的方式读：状态被改坏时，它恰恰是唯一还能说清"坏在哪"的命令。
     state = load(verify=False)
+    chain_problems, _ = verify_chain(state)
+    if not args.json and not chain_problems and sweep(state):
+        # 只有链是好的才落盘结算：链坏了还 save 会把「被改过」这件事顺手修好。
+        save(state)
     if args.json:
         print(json.dumps(state, ensure_ascii=False, indent=2))
         return 0
@@ -485,6 +600,14 @@ def cmd_status(args) -> int:
         print("chain   : 未封印（1.10.0 之前的文件；下次写入时建立基线）")
     else:
         print(f"chain   : 完好（{len(state.get('history') or [])} 条事件，head {state['head'][:8]}）")
+    pend = state.get("pendings") or []
+    if pend:
+        openp = [p for p in pend if p.get("status") == "open"]
+        settled = len(pend) - len(openp)
+        tail = f"（另有 {settled} 项已结算）" if settled else ""
+        print(f"pendings: {len(openp)} 项待否决{tail}")
+        for p in openp:
+            print(f"  [{p['id']}] {p['question']} → 默认 {p['default']}，截止 {p['deadline']}")
     if state.get("escalation"):
         esc = state["escalation"]
         print(f"escalate: {esc['question']}")
@@ -499,7 +622,7 @@ def cmd_status(args) -> int:
 
 
 def cmd_enter(args) -> int:
-    state = load()
+    state = load_loop()
     target = args.state.upper()
     if target not in STATES:
         print(f"[ERROR] 未知状态 {target}；合法值: {', '.join(STATES)}")
@@ -539,8 +662,21 @@ def cmd_enter(args) -> int:
     state["attempts"][target] = 0
     (state.get("deny") or {}).pop(target, None)
     log(state, "enter", target=target)
+    # 交付是窗口的终点：还没到期的默认值在这里一并结算，不能带着「待否决」出门。
+    # 短跑（十几分钟就跑完）永远到不了 24 小时，所以这个点必须结算；
+    # 结算不等于悄悄生效——下面把每一条都打出来，人看报告时能逐条推翻。
+    landed = open_pendings(state)
+    for p in landed:
+        p["status"], p["how"] = "adopted", "enter-done"
+        p["resolved_at"] = now()
+        log(state, "veto-adopted", id=p["id"], adopted=p["default"], how="enter-done")
     save(state)
     print(f"[OK] 进入 {target}")
+    if landed:
+        print(f"[NOTE] {len(landed)} 项可逆决策按默认值落地（否决窗口未到，交付时一并列出）：")
+        for p in landed:
+            print(f"       {p['id']} {p['question']} → {_opt_text(p, p['default'])}")
+        print("       要改: loopctl.py veto <ID> --choose <字母>（会回到提出它的那一层重做）")
     return 0
 
 
@@ -956,8 +1092,12 @@ def cmd_gate(args) -> int:
 
 
 def cmd_next(args) -> int:
-    state = load()
+    state = load_loop()
     current = state["state"]
+    pend = open_pendings(state)
+    if pend and current != "BLOCKED":
+        print(f"[VETO] {len(pend)} 项可逆决策正按默认值推进（{', '.join(p['id'] for p in pend)}）；"
+              f"要改: loopctl.py veto {pend[0]['id']} --choose <字母>")
     if current == "BLOCKED":
         esc = state.get("escalation") or {}
         print("[BLOCKED] 等待人工决策：" + esc.get("question", "未记录问题"))
@@ -1052,14 +1192,71 @@ def _parse_options(raw: list[str]) -> list[dict]:
 
 
 def cmd_escalate(args) -> int:
-    state = load()
+    state = load_loop()
     # 先抓住"从哪一层升上来的"。原实现先把自己改成 BLOCKED 再读 state["state"]，
     # 于是 answer 之后回到 BLOCKED —— 人答完选择题，状态机却原地死锁。
     origin = state["state"]
     if origin == "BLOCKED" and state.get("escalation"):
         origin = state["escalation"].get("state", "BLOCKED")
-    state["state"] = "BLOCKED"
+    if not (args.reversible or args.one_way):
+        # 不给默认路径：两种错法代价不对称，必须让 AI 当场表态。
+        # 可逆的当不可逆问 → 人被打断到不再看；不可逆的当可逆自己定 → 没人批准过。
+        print("[ERROR] 这个决策回滚得回去吗？先回答，再登记：")
+        print("        --reversible  可回滚：定默认值继续跑，窗口内可推翻（不阻塞）")
+        print("        --one-way     不可回滚：迁移 / 对外契约 / 删数据 / 计费 / 法务口径，停下等人")
+        return 1
+
     options = _parse_options(args.option)
+
+    if args.reversible:
+        if not options:
+            print("[ERROR] --reversible 至少要给一个 --option：没有候选的「决定」是结论，直接写进产物即可")
+            return 1
+        want = args.default or args.recommend
+        idx = 0
+        if want:
+            picked = _resolve_choice(want, options)
+            if picked is None:
+                shown = "  ".join(f"{o['label']}/{i + 1}" for i, o in enumerate(options))
+                print(f"[ERROR] 默认项「{want}」不是任何一个选项；可用：{shown}")
+                return 1
+            idx = picked
+        try:
+            hours = parse_window(args.window)
+        except ValueError as exc:
+            print(f"[ERROR] {exc}")
+            return 1
+        pid = _next_pending_id(state)
+        deadline = (datetime.now().astimezone()
+                    + timedelta(hours=hours)).isoformat(timespec="seconds")
+        state.setdefault("pendings", []).append({
+            "id": pid,
+            "question": args.question,
+            "options": options,
+            "default": options[idx]["label"],
+            "state": origin,
+            "at": now(),
+            "window_h": hours,
+            "deadline": deadline,
+            "status": "open",
+            "how": None,
+            "resolved_at": None,
+        })
+        log(state, "escalate-reversible", id=pid, question=args.question,
+            default=options[idx]["label"])
+        save(state)
+        if hours <= 0:
+            shown_window = "立即生效（只留痕，不等人）"
+        else:
+            span = f"{hours:g}h" if hours >= 1 else f"{hours * 60:g}min"
+            shown_window = f"窗口到 {deadline}（{span}）"
+        print(f"[PENDING] {pid} 已登记，不阻塞：按默认「{options[idx]['label']}. "
+              f"{options[idx]['text']}」继续")
+        print(f"          {shown_window}；超时自动采纳默认值")
+        print(f"          要改: loopctl.py veto {pid} --choose <字母>（回到 {origin} 重做）")
+        return 0
+
+    # ── 不可逆：停下来等人 ──
     if not options:
         options = _parse_options([
             "A|继续在本层修（需给出新假设）",
@@ -1078,20 +1275,79 @@ def cmd_escalate(args) -> int:
             print(f"[ERROR] --recommend「{rec}」不是任何一个选项；可用：{shown}")
             return 1
         rec = options[idx]["label"]
+    state["state"] = "BLOCKED"
     state["escalation"] = {
         "question": args.question,
         "options": options,
         "recommend": rec,
         "state": origin,
         "at": now(),
+        "reversible": False,
     }
     log(state, "escalate", question=args.question)
     save(state)
-    print(f"[BLOCKED] 已登记问题：{args.question}")
+    print(f"[BLOCKED] 已登记不可逆决策：{args.question}")
     for i, opt in enumerate(options, 1):
         mark = " ←推荐" if opt["label"] == rec else ""
         print(f"  [{i}] {opt['label']}. {opt['text']}"
               f"（选后：{_ACTION_HINT[opt['action']]}）{mark}")
+    return 0
+
+
+def cmd_veto(args) -> int:
+    state = load_loop()
+    p = _pending_by_id(state, args.id)
+    if not p:
+        print(f"[ERROR] 没有「{args.id}」这个待否决项；loopctl.py status 看清单")
+        return 1
+    if p.get("status") == "vetoed":
+        print(f"[ERROR] {p['id']} 已经被推翻过了，等它重做即可")
+        return 1
+    idx = _resolve_choice(args.choose, p.get("options") or [])
+    if idx is None:
+        shown = "  ".join(f"{o['label']}/{i + 1}" for i, o in enumerate(p.get("options") or []))
+        print(f"[ERROR] 认不出选项「{args.choose}」；可用：{shown}")
+        return 1
+    chosen = p["options"][idx]
+    target = p.get("state", "SPEC")
+    if chosen.get("action") == "rework":
+        target = BACK_LAYER.get(target, target)
+    # 默认值已经被下游用过：只改回状态不够，还要清掉该层及之后的门禁，
+    # 否则回到 SPEC 后旧的 pass 仍然有效，等于没有真的重做。
+    start = STATES.index(target) if target in STATES else 0
+    for st in STATES[start:]:
+        state["gates"].pop(st, None)
+        state.setdefault("attempts", {})[st] = 0
+        state.setdefault("deny", {}).pop(st, None)
+    p["status"], p["how"] = "vetoed", "human"
+    p["resolved_at"], p["chosen"] = now(), chosen["label"]
+    p["note"] = args.reason or ""
+    state["state"] = target
+    log(state, "veto", id=p["id"], choice=chosen["label"],
+        reason=args.reason or "", target=target)
+    save(state)
+    print(f"[OK] 已推翻 {p['id']} → 按「{chosen['label']}. {chosen['text']}」重做 {target}")
+    print(f"     {target} 及之后的门禁已清空：默认值曾被下游使用，旧 pass 不再作数")
+    return 0
+
+
+def cmd_confirm(args) -> int:
+    state = load_loop()
+    p = _pending_by_id(state, args.id)
+    if not p:
+        print(f"[ERROR] 没有「{args.id}」这个待否决项；loopctl.py status 看清单")
+        return 1
+    if p.get("status") == "vetoed":
+        print(f"[ERROR] {p['id']} 已被推翻，不能再确认；如需改回用 veto 选另一个选项")
+        return 1
+    if p.get("status") == "confirmed":
+        print(f"[OK] {p['id']} 已是确认状态，无需重复")
+        return 0
+    p["status"], p["how"] = "confirmed", "human"
+    p["resolved_at"], p["note"] = now(), args.note or ""
+    log(state, "veto-confirmed", id=p["id"], choice=p["default"])
+    save(state)
+    print(f"[OK] {p['id']} 已确认：按「{_opt_text(p, p['default'])}」继续")
     return 0
 
 
@@ -1343,13 +1599,32 @@ def main() -> int:
                    help="显式降级：承认日志不是本机执行产生的（必须配 --note，会显示在 status）")
     p.set_defaults(func=cmd_gate)
 
-    p = sub.add_parser("escalate", help="把决策做成选择题（不是开放题）")
+    p = sub.add_parser("escalate", help="登记决策：可逆的给默认值继续跑，不可逆的停下等人")
     p.add_argument("question")
     p.add_argument("--option", action="append",
                    help='选项，形如 "A|计入封顶：实付更高|stay"；'
                         '第三段 action 可省，值为 stay/rework/handoff。字母与序号都会被 answer 接受')
     p.add_argument("--recommend", default="", help="推荐项（字母或序号，必须是选项之一）")
+    p.add_argument("--reversible", action="store_true",
+                   help="可回滚：不阻塞，默认值先生效，窗口内可推翻")
+    p.add_argument("--one-way", dest="one_way", action="store_true",
+                   help="不可回滚（迁移/对外契约/删数据/计费/法务）：停下来等人")
+    p.add_argument("--default", default="",
+                   help="可逆项采纳的默认选项，缺省取 --recommend 或第一个选项")
+    p.add_argument("--window", default=None,
+                   help="否决窗口，如 30m / 4h / 3d；默认 24h，0 表示立即生效")
     p.set_defaults(func=cmd_escalate)
+
+    p = sub.add_parser("veto", help="推翻可逆决策的默认值，回到提出它的那一层重做")
+    p.add_argument("id")
+    p.add_argument("--choose", required=True, help="改成哪个选项（字母或序号）")
+    p.add_argument("--reason", default="", help="为什么推翻；会记进 history")
+    p.set_defaults(func=cmd_veto)
+
+    p = sub.add_parser("confirm", help="确认可逆决策的默认值，提前关闭窗口")
+    p.add_argument("id")
+    p.add_argument("--note", default="")
+    p.set_defaults(func=cmd_confirm)
 
     p = sub.add_parser("answer", help="回答升级问题；choice 用字母（A）或序号（1）")
     p.add_argument("choice")

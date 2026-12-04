@@ -28,12 +28,15 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
                                      └──────────────────┘ │
                                         rework <目标> ────┘
                                                           ↓
-                                      BLOCKED ← 同层连续失败到上限
+                                      BLOCKED ← 同层连续失败到上限 / 不可逆取舍
                                          │
                     人工选择题 → answer ─┼─ stay    → 回到原状态（预算清零）
                                         ├─ rework  → 回退到上一层（清空该层门禁）
                                         └─ handoff → 停在 BLOCKED，由人接管
 ```
+
+另一条不进 BLOCKED 的路：**可逆取舍**登记成 `pendings` 的一项，带着默认值继续跑。
+`veto <ID> --choose B` 或窗口到期二选一，前者回退到提出它的那一层。
 
 - 门禁 fail 之后的**唯一出口是 `rework <目标>`**：先归因（写进 `--reason`），再回到出问题的那一层，
   不许在当前层直接改代码。从 VERIFY 回退**不要求** evidence/convergence 已放行——测试挂了恰是
@@ -52,8 +55,11 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `next` | **恢复入口**：输出下一步该跑什么，或卡在哪 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
 | `gate <STATE> pass\|fail [--artifact] [--test-log] [--run-tests] [--trust-log] [--note]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-tests` 先真跑测试并给日志盖来源戳；`--trust-log --note` 是显式降级。fail 累计尝试，连败超限进 BLOCKED |
-| `escalate "问题" --option "A\|做法（含代价）\|rework" [--recommend A]` | 登记选择题（不是开放题）；第三段 `action` = stay / rework / handoff |
-| `answer <字母\|序号> --rule "..."` | 记录人的选择并执行该选项绑定的动作，答案可沉淀为规则 |
+| `escalate "问题" --one-way --option "A\|做法（含代价）\|rework" [--recommend A]` | 不可逆取舍：进 `BLOCKED` 停下等人。第三段 `action` = stay / rework / handoff |
+| `escalate "问题" --reversible --option "A\|默认做法" [--default A] [--window 4h]` | 可逆取舍：登记默认值后**继续跑**，窗口内可推翻，超时自动采纳。`--reversible` / `--one-way` 必填，没有默认路径 |
+| `veto <Q-01> --choose B [--reason ...]` | 推翻可逆取舍的默认值：回到提出它的那一层，该层及之后的门禁全部作废（默认值已被下游用过） |
+| `confirm <Q-01> [--note ...]` | 提前确认默认值，关掉窗口；不阻塞、不改状态 |
+| `answer <字母\|序号> --rule "..."` | 回答 `BLOCKED` 的选择题并执行该选项绑定的动作，答案可沉淀为规则 |
 | `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 门禁 fail 后定向回退，清空该层门禁；`--reason` 即归桶结论 |
 | `amend "新需求" [--reason ...]` | 把对话中追加的需求写进 `.trustee/CHARTER/change-log.md`，并强制回到 SPEC 重跑门禁 |
 | `rule "项目规范" [--scope commands] [--write]` | 项目/工具约定沉淀到 state；`--write` 同时写 AGENTS.md。不回退状态 |
@@ -131,10 +137,20 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT
 
 自动化边界由"能否被脚本确定性判定"划：
 
-- **可自动**：格式、覆盖、模糊词、依赖环、回归、完成度反推、证据强度
-- **必须人**：L0 内部矛盾、业务取舍、不可逆的高风险决策（删数据/改协议）、预算耗尽的 BLOCKED、连续低金丝雀召回的机制失效
+判据不是「AI 有多不确定」，而是**改错了收不收得回来**：
 
-人的介入形式固定为选择题：`问题 + 已尝试 + 根因假设 + 2–3 选项及代价 + 推荐项`。回答必须带 `--rule`，否则同类问题会再问一次——这是人工成本单调下降的唯一机制。
+|  | 有锚 / 能回滚 | 无锚 / 不可回滚 |
+|---|---|---|
+| **处置** | AI 定默认值直接做，记一次否决窗口 | `BLOCKED`，停下等人 |
+| **典型** | 排序口径、空值归类、字段命名、错误码选择 | 数据迁移、对外契约、删数据、计费、法务口径 |
+
+- **可自动**：格式、覆盖、模糊词、依赖环、回归、完成度反推、证据强度、一切可回滚的取舍
+- **必须人**：不可逆的高风险决策（删数据/改协议/计费口径）、L0 内部矛盾、预算耗尽的 BLOCKED、连续低金丝雀召回的机制失效
+
+为什么不是「不确定就问」：可逆的当不可逆问，人会被打断到不再看；不可逆的当可逆自己定，就没人批准过。
+两种错法代价不对称，所以 `escalate` 必须当场表态，没有默认路径。
+
+人的介入形式固定为选择题：`问题 + 已尝试 + 根因假设 + 2–3 选项及代价 + 推荐项`。回答必须带 `--rule`，否则同类问题会再问一次——这是人工成本单调下降的唯一机制。可逆项的默认值也要在交付时逐条列出，理由相同：没人反对不等于没人知道。
 
 ## 反模式
 
