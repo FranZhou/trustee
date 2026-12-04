@@ -24,6 +24,7 @@
 from __future__ import annotations
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -204,6 +205,52 @@ def main() -> int:
                 problems.append(
                     f"{md.relative_to(root)} 未被 SKILL.md 索引 — "
                     "它永远不会被加载，等于不存在；新增文档要同时进索引表")
+
+    # 7. 文档里引用的仓库内路径必须真实存在。
+    #    这条的写法完全由一次真实误报史决定——手写审计脚本报了 7 处"失效引用"，
+    #    其中 5 处是审计工具自己的错。所以先列明**不算失效**的合法情形，再检查：
+    #      · CHANGELOG：历史条目记录当时存在、后来删掉的文件，是保真不是 bug
+    #      · 通配符 / 尖括号 / 花括号 / 省略号：模式或占位符，不是具体路径
+    #      · 隐藏文件（assets/vale/.vale.ini）：Python 的 glob 默认不匹配点开头
+    #        文件，用 glob 判断会把它误判成不存在——这里必须用 os.path.exists
+    #      · 扩展名前缀重叠（cases.json vs cases.jsonl）：正则会贪婪吃到 cases.json
+    #        就停下，于是"引用"了一个根本不存在的名字——用 (?![A-Za-z0-9]) 收口
+    #      · 刻意示例路径：见 DOC_PATH_EXEMPT，豁免必须显式带理由，不靠模糊放过
+    DOC_PATH_EXEMPT = {
+        # SKILL.md 用它泛指"scripts 目录下的任意脚本"，不是对某个脚本的引用
+        "scripts/x.py",
+    }
+    doc_pat = re.compile(
+        r"((?:references/|assets/|scripts/|selftest/|(?:references/)?stages/)"
+        r"[A-Za-z0-9_\-./]*[A-Za-z0-9_\-]"
+        r"\.(?:md|py|txt|json|jsonl|sh|ini|yml|toml|cfg))(?![A-Za-z0-9])")
+    skip_files = {"CHANGELOG.md"}
+    if True:
+        for md in sorted(root.rglob("*.md")):
+            rel = md.relative_to(root).as_posix()
+            # 排除条件必须对"根相对路径"成立：rel 形如 selftest/cases/x/SKILL.md，
+            # 开头没有前导斜杠，所以不能用 "/selftest/cases/" in rel —— 那样永远
+            # 匹配不到，负向用例里故意造的失效引用会被当成真缺陷报出来。
+            if rel in skip_files or rel.startswith("selftest/cases/") or ".git/" in rel:
+                continue
+            try:
+                text = md.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            for m in set(doc_pat.findall(text)):
+                if m in DOC_PATH_EXEMPT or any(ch in m for ch in "*<>{}…"):
+                    continue
+                # 解析基准有三个：仓库根、引用它的那个文件所在目录（references 内部
+                # 常用相对写法）、以及 references/（文档里写 `stages/SPEC/spec.md` 时，
+                # 真身在 references/stages/ 下）。宁可多一个基准也不要误报——
+                # 误报会让人学会忽略这条门禁，那比没有门禁更糟。
+                candidates = [root / m, md.parent / m]
+                if m.startswith("stages/"):
+                    candidates.append(root / "references" / m)
+                if not any(os.path.exists(c) for c in candidates):
+                    problems.append(
+                        f"{rel} 引用了不存在的路径 {m} — 文档指向一个空位置，"
+                        "按它操作的人会走进 404")
 
     if not problems:
         return 0

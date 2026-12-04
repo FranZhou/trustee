@@ -272,7 +272,7 @@ python3 scripts/loopctl.py enter IMPLEMENT  # 只有门禁 pass 才允许推进
 一个永远返回 0 的门禁比没有门禁更危险——它让人更放心，实际什么都没查。所以门禁本身也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 154 条检查 / 41 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 155 条检查 / 42 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
