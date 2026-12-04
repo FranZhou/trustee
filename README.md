@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-236%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.11.0-blue)
+![selftest](https://img.shields.io/badge/gates-241%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.12.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -162,7 +162,7 @@ L4 实现证据   EV   代码 + 测试 + 可复核记录    ← 不能改判据�
 | 阶段 | 产出物 | 模板 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|---|
 | **CHARTER** | `AGENTS.md` + `charter.md` | `AGENTS.template.md`（charter 由 `kickoff.py` 生成） | `toolchain-probe.py`（实测 test 槽位，含 smoke test） |
-| **SPEC** | `spec.md` + `traceability.md` + `convergence-spec.md` + H1 卡 | `spec` / `traceability` / `convergence` / `human-cards` | `check_spec.py` + `check_granularity.py` + `check_l0.py`（需 `--artifact spec.md`） |
+| **SPEC** | `spec.md`（含枝干清单 BR）+ `traceability.md` + `convergence-spec.md` + H1 卡 | `spec` / `traceability` / `convergence` / `human-cards` | `check_spec.py`（含枝干来源与触发覆盖）+ `check_granularity.py` + `check_l0.py`（需 `--artifact spec.md`） |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `reality-audit.template.md` | `check_reality.py` + `verify_evidence.py`（**必须** `--artifact` + `--test-log <基线日志>`） |
 | **DESIGN** | `workorders.md` + `gwt.md` + `traceability.md` + H2 卡 | `workorder` / `gwt` / `traceability` / `human-cards` | 两份产物各跑 `check_units.py` + `check_granularity.py`，**缺一份 `enter` 即拒** |
 | **IMPLEMENT** | 代码 + 测试 + `diff-audit.md` | 无固定模板（按 `references/stages/IMPLEMENT/implement.md`） | 失败测试先行 + build/test 全绿 + diff 在界内 + `replay_gate.py --require-green` |
@@ -229,7 +229,7 @@ kickoff-from            kickoff.py --from req.md                 1     PASS(拦�
 contract-broken         toolchain-probe.py --root .               1     PASS(拦截)
 neg-predated            rollup_coverage.py traceability.md       1     PASS(拦截)
 ------------------------------------------------------------------
-236 checks, 0 unexpected
+241 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截；**误报与漏报都算失败，不许"调低期望让它变绿"**。会写文件的用例（`kickoff*`）在临时副本里跑，所以重复执行结果一致。
@@ -256,7 +256,7 @@ references/               # 方法论正文，按需加载
   stages/                 # 6 个阶段目录：目录名 = loopctl 状态名 = .trustee/ 输出目录名
 assets/                   # 13 个可复制模板 + Vale 中文规则集
 scripts/                  # 22 个脚本：门禁 + 状态机 + 启动器 + 自检（纯标准库）
-selftest/                 # 门禁自身的回归矩阵（55 个用例集 / 236 条检查）
+selftest/                 # 门禁自身的回归矩阵（57 个用例集 / 241 条检查）
 ```
 
 目录命名只有一根轴：**阶段**。层号（L0–L4）不再出现在目录名里，它作为工件属性记在

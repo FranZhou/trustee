@@ -6,8 +6,7 @@
       "args": [
         "backcheck.md",
         "traceability.md",
-        "--source",
-        "raw.md"
+        "spec.md"
       ],
       "exit": 0
     }

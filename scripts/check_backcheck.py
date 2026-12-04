@@ -121,7 +121,65 @@ def pointer_problems(uid: str, line: str) -> list[str]:
     return problems
 
 
-def check(backcheck: Path, traceability: Path, source: Path | None) -> list[str]:
+ASSUME_VERDICTS = {"确认", "推翻"}
+
+
+def assumption_problems(spec_path: Path | None, text: str) -> list[str]:
+    """spec 里 status=assumed 的枝干必须在交付前被真实世界碰一次。
+
+    默认值是 AI 自己拿的主意：它可回滚，所以允许它先往下走——但**不许它就这样交付**。
+    不核对就 DONE，等于把猜测当需求；而这类猜测在文本上与真实发现完全同形，
+    事后无法分辨，只能在出口强制收敛。
+    """
+    if spec_path is None:
+        return ["必须传入 spec.md 路径 — assumed 枝干的收敛以它为分母；"
+                "不传就无法证明默认值是否被核过"]
+    if not spec_path.exists():
+        return [f"找不到 {spec_path} — 假设收敛的分母来自 spec 的枝干清单"]
+
+    from check_spec import branch_section, parse_md_table
+
+    chunk = branch_section(spec_path.read_text(encoding="utf-8"))
+    _header, rows = parse_md_table(chunk)
+    assumed = [(r.get("ID") or "").strip("` ") for r in rows
+               if (r.get("状态") or "").strip("` ") == "assumed"]
+    assumed = [b for b in assumed if b]
+    if not assumed:
+        return []
+
+    section = re.search(r"^##\s*假设核对[^\n]*\n(.*?)(?=^##\s|\Z)", text,
+                        flags=re.M | re.S)
+    if not section:
+        return ["缺少「假设核对」小节 — spec 里有 "
+                f"{len(assumed)} 条 assumed 枝干（{'、'.join(assumed)}），"
+                "它们是 AI 自己定的默认值，交付前必须逐条确认或推翻"]
+    header, check_rows = parse_md_table(section.group(1))
+    if "枝干" not in header or "核对结论" not in header:
+        return ["「假设核对」表缺列 — 需要 | 枝干 | 原假设 | 核对结论 | 依据 |"]
+
+    got = {(r.get("枝干") or "").strip("` ") for r in check_rows}
+    problems: list[str] = []
+    for bid in assumed:
+        if bid not in got:
+            problems.append(f"{bid} 是 assumed 枝干但没有核对结论 — 默认值就这么交付了")
+    for bid in sorted(got - set(assumed)):
+        problems.append(f"假设核对里的 {bid} 不是 assumed 枝干 — 只核对假设，"
+                        "confirmed 的枝干不需要再碰")
+    for r in check_rows:
+        bid = (r.get("枝干") or "").strip("` ")
+        verdict = (r.get("核对结论") or "").strip("` ")
+        basis = (r.get("依据") or "").strip()
+        if bid in assumed and verdict not in ASSUME_VERDICTS:
+            problems.append(f"{bid} 的核对结论是『{verdict}』— 只接受 确认/推翻，"
+                            "不接受「大概」「应该」")
+        if bid in assumed and (is_none(basis) or len(basis) < 6):
+            problems.append(f"{bid} 的核对依据太短 — 写清用了什么数据/调用/谁的答复，"
+                            "否则「确认」只是换个字再猜一次")
+    return problems
+
+
+def check(backcheck: Path, traceability: Path, source: Path | None,
+          spec: Path | None = None) -> list[str]:
     problems: list[str] = []
     text = backcheck.read_text(encoding="utf-8")
 
@@ -196,6 +254,8 @@ def check(backcheck: Path, traceability: Path, source: Path | None) -> list[str]
             if field_of(conclusion, key) is None:
                 problems.append(f"「回看结论」缺『{key}：』一栏 — "
                                 "允许写无，但不能不回答")
+
+    problems += assumption_problems(spec, text)
     return problems
 
 
@@ -203,6 +263,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="交付前回看裁决")
     ap.add_argument("backcheck")
     ap.add_argument("traceability")
+    ap.add_argument("spec", nargs="?", default=None,
+                    help="spec.md，用于收敛 assumed 枝干（门禁会自动传入）")
     ap.add_argument("--source", default=None, help="需求原文路径（默认 .trustee/CHARTER/raw.md）")
     args = ap.parse_args()
 
@@ -214,7 +276,8 @@ def main() -> int:
         print(f"[ERROR] 追溯矩阵不存在: {tr} — 回看的分母来自它")
         return 2
 
-    problems = check(bc, tr, Path(args.source) if args.source else None)
+    problems = check(bc, tr, Path(args.source) if args.source else None,
+                     Path(args.spec) if args.spec else None)
     if not problems:
         return 0
     print(f"[BACKCHECK FAILED] {bc} — {len(problems)} 项需要修复:")

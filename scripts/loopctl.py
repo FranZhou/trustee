@@ -575,8 +575,8 @@ ARTIFACT_CHECKS = {
         [["check_convergence.py", "convergence.md"]],
     ),
     "backcheck.md": (
-        ["backcheck.md", "traceability.md", "raw.md"],
-        [["check_backcheck.py", "backcheck.md", "traceability.md"]],
+        ["backcheck.md", "traceability.md", "spec.md", "raw.md"],
+        [["check_backcheck.py", "backcheck.md", "traceability.md", "spec.md"]],
     ),
 }
 
@@ -1180,18 +1180,26 @@ def cmd_amend(args) -> int:
     """
     state = load()
     paths.ensure_layout()
+    # 观测必须可复现，否则它就只是另一种口吻的猜测。这条校验放在写盘之前：
+    # 允许落盘再报错，等于允许一条没有出处的"事实"先进入 L0。
+    if args.source == "observed" and len(args.evidence.strip()) < 6:
+        print("[ERROR] --source observed 必须带 --evidence <可复现的命令/数据查询/文件位置>\n"
+              "        「跑了一遍发现不对」不是观测，是叙述。给不出指针就先用 --source stated，\n"
+              "        它会被记成待确认，而不是既成事实。")
+        return 1
     log_path = paths.target("change-log.md")
     if not log_path.exists():
         log_path.write_text(
             "# L0 变更记录（append-only）\n\n"
             "> 追加需求只写这里，不改 `raw.md`（原文是不可改写的锚）。每条变更都必须重新过 SPEC 门禁。\n\n"
-            "| 时间 | 新需求 | 来源/理由 |\n|---|---|---|\n",
+            "| 时间 | 新需求 | 来源 | 证据/理由 |\n|---|---|---|---|\n",
             encoding="utf-8")
     safe_text = args.text.replace("|", "\\|").replace("\n", " ")
-    safe_reason = (args.reason or "对话中追加").replace("|", "\\|").replace("\n", " ")
+    detail = (args.evidence or args.reason or "对话中追加").replace("|", "\\|").replace("\n", " ")
     with log_path.open("a", encoding="utf-8") as fh:
-        fh.write(f"| {now()} | {safe_text} | {safe_reason} |\n")
-    log(state, "amend", text=args.text, reason=args.reason)
+        fh.write(f"| {now()} | {safe_text} | {args.source} | {detail} |\n")
+    log(state, "amend", text=args.text, reason=args.reason,
+        source=args.source, evidence=args.evidence)
     state["state"] = "SPEC"
     state["gates"] = {}
     state["attempts"]["SPEC"] = 0
@@ -1351,6 +1359,13 @@ def main() -> int:
     p = sub.add_parser("amend", help="追加需求：写入 L0 变更记录并回到 SPEC 重跑")
     p.add_argument("text")
     p.add_argument("--reason", default="", help="来源/理由")
+    # 一条新需求是新事实还是新想象，取决于它从哪来。跑真实数据/压测/既有行为
+    # 得到的是观测（observed），必须带可复现指针；其余是转述（stated）。
+    # 不分开，"实现后发现要补"这句话永远无法被核对——它两种意思都说得通。
+    p.add_argument("--source", choices=["stated", "observed"], default="stated",
+                   help="stated 人说/转述；observed 跑出来的事实（必须带 --evidence）")
+    p.add_argument("--evidence", default="",
+                   help="observed 时必填：可复现的命令、数据查询或文件位置")
     p.set_defaults(func=cmd_amend)
 
     p = sub.add_parser("rule", help="沉淀人给的约束（如「用 Xcodebuild MCP，不用 xcodebuild CLI」）")

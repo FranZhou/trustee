@@ -48,6 +48,45 @@ EVIDENCE_MARKER = "证据"
 # 那正是 groupIds 那次漏掉过滤逻辑时的措辞。
 READ_SCOPE_WORDS = ["过滤", "查询条件", "查询范围", "检索条件", "访问路径", "读取点",
                     "命中范围", "排序依据", "分页口径", "不影响查询"]
+
+# ---- 枝干（BR）：原文没写的条件分支必须有来源，否则无法与幻觉区分 ----
+# 判别不看 AI 自述的把握，只看两件可外部核查的事：
+#   来源（锚在原文 / 锚在现状 / 两处都没有）× 可逆性（判错了能不能低成本改回来）
+# 只有「无锚 × 不可逆」才允许停下等人；其余一律由 AI 自主决定，这是减少人工的唯一途径。
+BR_SOURCES = {"derived", "observed", "assumed", "escalated"}
+BR_REVERSIBILITY = {"reversible", "one-way"}
+BR_STATES = {"confirmed", "assumed", "rejected", "pending"}
+BR_COLS = ["ID", "适用 RS", "对象", "触发", "期望行为", "来源", "锚点", "可逆性", "状态"]
+BR_MAX_ROWS = 30
+TRIGGER_CLASSES = {
+    "空": ["为空", "空值", "null", "空列表", "不存在", "无值", "缺省", "没有值", "未填"],
+    "边界": ["边界", "极值", "上限", "下限", "最大", "最小", "超出", "超过", "刚好", "临界", "满"],
+    "重复": ["重复", "幂等", "再次", "二次", "重放", "多次"],
+    "并发": ["并发", "同时", "竞态", "并行"],
+    "超时": ["超时", "中断", "断网", "重试", "网络失败"],
+    "越权": ["越权", "权限", "无权", "跨组", "跨租户", "未授权", "其他用户", "他人", "别的账号"],
+    "失败": ["失败", "异常", "报错", "回滚", "降级", "错误码", "拒绝", "抛"],
+}
+# 各维度的必答异常面。不是"所有格都要填"，而是"这几格不许空着"——
+# 触发类由维度机械决定，不要求 AI 自己判断"这条需求适不适用"，那会退回用词判词的老路。
+MUST_TRIGGERS = {
+    "D-DATA": {"空", "越权"},
+    "D-DOMAIN": {"失败"},
+    "D-LOGIC": {"失败"},
+    "D-INTERACTION": {"空"},
+    "D-UI": {"空"},
+    "D-VISUAL": {"空"},
+    "D-DESIGN": {"空"},
+    "D-INTERFACE": {"失败"},
+}
+# 空断言：只有「成功/正常」而没有可观测结果。它无法区分对错，UT 全绿也证明不了交付达标。
+EMPTY_ASSERT = ["返回成功", "正常返回", "不报错", "功能正常", "符合预期", "工作正常",
+                "一切正常", "可用", "没有问题"]
+OBSERVABLE_ASSERT = ["状态码", "退出码", "403", "400", "401", "409", "422", "500", "为空",
+                     "不为空", "重试", "幂等", "降级", "回滚", "抛", "记录", "提示", "跳转",
+                     "重定向", "等于", "大于", "小于", "不超过", "不写入", "不返回", "只延长",
+                     "条数", "计数", "耗时", "p95", "毫秒", "秒内", "字段值", "日志", "拒绝"]
+
 # 正式名 + 旧名兼容（旧名见 references/naming-system.md 迁移表）
 # 各维度的强制关键词：AC 正文必须出现其一
 DIMENSION_REQUIRED = {
@@ -132,6 +171,96 @@ def strip_code(text: str) -> str:
     return text
 
 
+def branch_section(text: str) -> str:
+    m = re.search(r"^##\s*枝干清单[^\n]*\n(.*?)(?=^##\s|\Z)", text, flags=re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def parse_md_table(chunk: str) -> tuple[list[str], list[dict[str, str]]]:
+    """只吃以 | 开头的行；引用块（> |）里的说明表因此不会混进来。"""
+    header: list[str] = []
+    rows: list[dict[str, str]] = []
+    for raw in chunk.splitlines():
+        line = raw.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if all(re.fullmatch(r":?-{2,}:?", c) for c in cells):
+            continue
+        if not header:
+            header = cells
+            continue
+        rows.append({k: v for k, v in zip(header, cells)})
+    return header, rows
+
+
+def squash(text: str) -> str:
+    return re.sub(r"[\s，。；：、,.;:!?？！（）()「」『』`\"']", "", text or "")
+
+
+def check_br_rows(rows: list[dict[str, str]]) -> list[str]:
+    problems: list[str] = []
+    if len(rows) > BR_MAX_ROWS:
+        problems.append(f"枝干清单 {len(rows)} 条 > {BR_MAX_ROWS} — 枝干过密通常说明"
+                        "这条需求该拆 feature，而不是继续加分支")
+    seen: set[str] = set()
+    for i, r in enumerate(rows, 1):
+        bid = (r.get("ID") or "").strip().strip("`* ")
+        if not re.fullmatch(r"BR-\d{2,}", bid):
+            problems.append(f"枝干清单第 {i} 行 ID「{bid}」不合法 — 必须是 BR-01 形式，"
+                            "没有稳定 ID 就无法被 backcheck 引用、也无法标记收敛")
+            continue
+        if bid in seen:
+            problems.append(f"{bid} 重复出现 — 枝干 ID 不复用不重号")
+        seen.add(bid)
+        for col in ("适用 RS", "对象", "触发", "期望行为"):
+            if not (r.get(col) or "").strip():
+                problems.append(f"{bid} 的『{col}』为空 — 枝干必须说清作用在谁身上、什么条件下、"
+                                "产生什么可观测结果")
+
+        src = (r.get("来源") or "").strip().strip("`")
+        rev = (r.get("可逆性") or "").strip().strip("`")
+        state = (r.get("状态") or "").strip().strip("`")
+        anchor = r.get("锚点") or ""
+        if src not in BR_SOURCES:
+            problems.append(f"{bid} 来源「{src}」非法 — 只能是 derived/observed/assumed/escalated")
+        if rev not in BR_REVERSIBILITY:
+            problems.append(f"{bid} 可逆性「{rev}」非法 — 只能是 reversible/one-way")
+        if state not in BR_STATES:
+            problems.append(f"{bid} 状态「{state}」非法 — 只能是 confirmed/assumed/rejected/pending")
+
+        if src == "derived":
+            frag = re.search(r"原文[:：]\s*(.+)", anchor)
+            if not frag or len(re.sub(r"\s", "", frag.group(1))) < 6:
+                problems.append(f"{bid} 标 derived 但没写原文片段 — 补『原文：<逐字片段>』；"
+                                "指不出原句的推导，就不是推导")
+            elif squash(frag.group(1)) == squash(r.get("期望行为", "")):
+                problems.append(f"{bid} 的原文片段与期望行为一模一样 — 这是复述，不是枝干，"
+                                "它没有为需求增加任何条件或可观测行为")
+        elif src == "observed":
+            # 只允许引用 C-xx，不许把文件路径/类名写进 L1：那是 L2 的东西，
+            # check_granularity.py 会判层位错配。C-xx 在 reality-audit.md 里指向真实位置，
+            # 于是「现状继承」既锚得住，又不把方案泄漏到需求层。
+            if "现状" not in anchor or not re.search(r"C-\d{2,}", anchor):
+                problems.append(f"{bid} 标 observed 但没指到现状 — 补『现状：C-01』"
+                                "（C-xx 来自 reality-audit.md 的变更项，指向具体代码/数据）；"
+                                "指不到具体变更项，就说明它是记忆不是现状")
+        elif src == "assumed":
+            if "默认值" not in anchor or "反向代价" not in anchor:
+                problems.append(f"{bid} 标 assumed 但没写『默认值：… ｜ 反向代价：…』— "
+                                "不写反向代价的默认值，等于没意识到自己在猜")
+        elif src == "escalated":
+            if "问题" not in anchor:
+                problems.append(f"{bid} 标 escalated 但没写『问题：<问人的原话>』— "
+                                "升级必须留下到底问了什么，否则事后无法核对人答的是不是这个")
+
+        if rev == "one-way" and (src == "assumed" or state == "assumed"):
+            problems.append(
+                f"{bid} 是不可逆枝干（one-way）却由 AI 自定默认值 — 迁移、对外契约、删除、"
+                "计费、法务口径必须有人拍板：改 escalated 并升级，不许自己拿主意")
+    return problems
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print("用法: python3 check_spec.py <spec.md>")
@@ -162,8 +291,24 @@ def main() -> int:
             problems.append(f"发现模糊词: {', '.join(sorted(set(found)))} — "
                             "请量化或加入歧义狩猎记录")
 
-    # 2. 需求 ID 检查（正式前缀 RS-，兼容旧 R-）
-    ids = re.findall(r"(?:RS|R)-\d{2,}", text)
+    # 2. 枝干清单（BR）：来源 × 可逆性决定处置，触发类覆盖决定"想全没有"
+    br_chunk = branch_section(text)
+    br_rows: list[dict[str, str]] = []
+    if not br_chunk.strip():
+        problems.append(
+            "缺少『枝干清单（BR）』章节 — 原文没写的条件分支必须逐条登记来源，"
+            "否则无法区分「推导出来的需求」和「AI 编的假设」；两者在文本上完全同形")
+    else:
+        header, br_rows = parse_md_table(br_chunk)
+        missing_cols = [c for c in BR_COLS if c not in header]
+        if missing_cols:
+            problems.append("枝干清单缺列：" + "、".join(missing_cols) +
+                            " — 按 spec.template.md 的列名补齐")
+        else:
+            problems.extend(check_br_rows(br_rows))
+
+    # 3. 需求 ID 检查（正式前缀 RS-，兼容旧 R-）
+    ids = re.findall(r"(?<![A-Za-z])(?:RS|R)-\d{2,}", text)
     req_ids = set(ids)
     if not req_ids:
         problems.append("未发现任何 RS-<数字> 需求 ID")
@@ -207,7 +352,48 @@ def main() -> int:
                             "「不影响查询范围」。不确定就写 "
                             "[NEEDS CONFIRMATION: 查询范围] 并升级给人")
 
-                # 横切标签 X-NFR：质量属性必须量化
+                # 枝干覆盖：主路径之外的异常面是需求的一半。只写主路径的需求，
+                # UT 能全绿，交付照样不达标——因为分母里根本没有那些格子。
+                mine = [r for r in br_rows if rid in (r.get("适用 RS") or "")]
+                if not mine:
+                    problems.append(
+                        f"{rid} 没有任何枝干（BR）— 只有主路径的需求不算需求，"
+                        "至少补空值/失败/边界中的两类，并标清来源")
+                else:
+                    covered: set[str] = set()
+                    for r in mine:
+                        blob = (r.get("触发") or "")
+                        for cls, words in TRIGGER_CLASSES.items():
+                            if any(w in blob for w in words):
+                                covered.add(cls)
+                    need: set[str] = set()
+                    for d in set(dims):
+                        need |= MUST_TRIGGERS.get(d, set())
+                    if "X-NFR" in segment:
+                        need |= {"边界"}
+                    if len(covered) < 2:
+                        problems.append(
+                            f"{rid} 的枝干只覆盖 {len(covered)} 类触发 — 至少 2 类不同异常面"
+                            "（空/边界/重复/并发/超时/越权/失败），否则与「只有主路径」没有区别")
+                    missing = need - covered
+                    if missing:
+                        problems.append(
+                            f"{rid} 的枝干没覆盖 " + "、".join(sorted(missing)) +
+                            " 类异常（该维度必答）— 目前只有：" +
+                            ("、".join(sorted(covered)) or "无") +
+                            "。这类漏枝正是「UT 全绿也不代表交付达标」的入口")
+
+                # 空断言：只有「成功/正常」而没有可观测结果，等于没写验收。
+                for line in segment.splitlines():
+                    if not re.search(r"(AC|边界|When|If)\s*[:：]", line):
+                        continue
+                    weak = next((w for w in EMPTY_ASSERT if w in line), "")
+                    if weak and not any(w in line for w in OBSERVABLE_ASSERT):
+                        problems.append(
+                            f"{rid} 有一条验收标准只写到「{weak}」而无任何可观测结果 — "
+                            "状态码/字段值/条数/日志/异常都没有，这种断言无法区分对错")
+
+
                 if "X-NFR" in segment and not QUANTIFIED.search(segment):
                     problems.append(f"{rid} 标了 X-NFR 但无可量化阈值（数字+单位）— "
                                     "「快/稳定/省电」不可验收")
@@ -274,11 +460,11 @@ def main() -> int:
             for missing in sorted(con_defined - defined_ids):
                 problems.append(f"引用了未登记的约束 {missing} — 先补进约束登记表")
             # 定义了但没人引用（或引用列写了不存在的 RS）
-            rs_defined = set(re.findall(r"^###\s*((?:RS|R)-\d{2,})", text, re.M))
+            rs_defined = set(re.findall(r"^###\s*((?<![A-Za-z])(?:RS|R)-\d{2,})", text, re.M))
             for cid, row in con_rows:
                 cells = [c.strip() for c in row.strip().strip("|").split("|")]
                 refs = cells[-1] if cells else ""
-                ref_ids = set(re.findall(r"\b(?:RS|R)-\d{2,}\b", refs))
+                ref_ids = set(re.findall(r"\b(?<![A-Za-z])(?:RS|R)-\d{2,}\b", refs))
                 if not ref_ids:
                     problems.append(
                         f"{cid} 未被任何 RS 引用 — 约束是需求的一部分，"
@@ -288,8 +474,12 @@ def main() -> int:
                         problems.append(
                             f"{cid} 引用了不存在的需求 {rid} — 约束指向了未定义条目")
 
-    # 10. 规模纪律（见 SPEC_MAX_CHARS 的注释）
-    size = len(re.sub(r"\s", "", prose))
+    # 11. 规模纪律（见 SPEC_MAX_CHARS 的注释）
+    #     枝干清单是结构化条目，不是散文：它越长越说明需求被想清楚了，不该被字数惩罚。
+    #     膨胀风险由 BR_MAX_ROWS 单独兜住。
+    size_prose = re.sub(r"^##\s*枝干清单[^\n]*\n.*?(?=^##\s|\Z)", "", prose,
+                        flags=re.M | re.S)
+    size = len(re.sub(r"\s", "", size_prose))
     if size > SPEC_MAX_CHARS:
         problems.append(
             f"规格 {size} 字 > {SPEC_MAX_CHARS} — 规格越长，模型注意力越散、越容易自相矛盾。"

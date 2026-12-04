@@ -49,6 +49,15 @@
 - 证据：单元测试 test_merge_unsorted_input / test_merge_same_start
 - 受约束：CON-02
 
+## 枝干清单（BR）
+
+| ID | 适用 RS | 对象 | 触发 | 期望行为 | 来源 | 锚点 | 可逆性 | 状态 |
+|---|---|---|---|---|---|---|---|---|
+| BR-01 | RS-01 | 输入区间 | 为空（空列表 / 无值） | 返回空结果，不抛异常 | derived | 原文：输入为空时返回空结果 | reversible | confirmed |
+| BR-02 | RS-01 | 输入区间 | 时间跨度超出上限或端点校验失败 | 拒绝处理并抛出参数错误 | observed | 现状：C-02 区间合并能力缺失（需校验 start < end） | reversible | confirmed |
+| BR-03 | RS-02 | 输入区间 | 重复起点（起点相同） | 合并为一段，只输出一条 | derived | 原文：存在起点相同的两段合并为一段 | reversible | confirmed |
+| BR-04 | RS-02 | 排序结果 | 参数校验失败（字段缺失或类型错误） | 返回错误码 422，不输出部分结果 | observed | 现状：C-01 区间表示与闭区间语义（含参数类型校验） | reversible | confirmed |
+
 ## Open Questions
 
 | 问题 | 选项与代价 | 决定 | 回写位置 |

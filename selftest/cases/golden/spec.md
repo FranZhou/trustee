@@ -52,6 +52,16 @@
 - 证据：`swift test --filter MigrationTests` 的 test_legacy_expiry_read 与 test_migration_idempotent
 - 受约束：CON-02
 
+## 枝干清单（BR）
+
+| ID | 适用 RS | 对象 | 触发 | 期望行为 | 来源 | 锚点 | 可逆性 | 状态 |
+|---|---|---|---|---|---|---|---|---|
+| BR-01 | RS-01 | 支付回调 | 重复到达（二次/多次） | 只延长一次，第二次返回 200 且不写入有效期 | derived | 原文：重复回调不叠加 | reversible | confirmed |
+| BR-02 | RS-01 | 续费时间点 | 超出 7 天宽限期 | 从当前时间起算 30 天，返回 200 | derived | 原文：到期 7 天内续费顺延 30 天 | reversible | confirmed |
+| BR-03 | RS-01 | 支付回调 | 验签失败或金额异常 | 拒绝写入，返回 400 并记录拒绝日志 | observed | 现状：C-01 支付校验复用（含签名校验失败返回 400） | reversible | confirmed |
+| BR-04 | RS-02 | 到期时间字段 | 为空（null / 空值） | 迁移后保持为空，不写入默认到期日 | observed | 现状：C-03 到期时间字段类型调整（列未设 NOT NULL） | reversible | confirmed |
+| BR-05 | RS-02 | 到期时间 | 其他用户跨账号读取 | 返回 403，响应不含任何有效期字段 | observed | 现状：C-01 查询按 account_id 收口（AccountScope） | reversible | confirmed |
+
 ## Open Questions
 
 | 问题 | 选项与代价 | 决定 | 回写位置 |

@@ -148,7 +148,7 @@ def check(ev_path: Path, spec_path: Path) -> list[str]:
 
     res_col = col_of(header, "结果", "结论")
     ev_col = col_of(header, "证据", "验证", "方法")
-    id_row = re.compile(r"(?:RS|R)-\d{2,}")
+    id_row = re.compile(r"(?<![A-Za-z])(?:RS|R)-\d{2,}")
 
     for row in rows:
         rid_m = id_row.search(" ".join(v for k, v in row.items() if k != "_cols"))
@@ -169,8 +169,8 @@ def check(ev_path: Path, spec_path: Path) -> list[str]:
 
     # ---- 3. 覆盖：规格里的每条需求都要在证据包出现 ----
     if spec_path.exists():
-        spec_ids = set(re.findall(r"(?:RS|R)-\d{2,}", spec_path.read_text(encoding="utf-8")))
-        ev_ids = set(re.findall(r"(?:RS|R)-\d{2,}", evidence))
+        spec_ids = set(re.findall(r"(?<![A-Za-z])(?:RS|R)-\d{2,}", spec_path.read_text(encoding="utf-8")))
+        ev_ids = set(re.findall(r"(?<![A-Za-z])(?:RS|R)-\d{2,}", evidence))
         missing = sorted(spec_ids - ev_ids)
         if missing:
             problems.append(f"以下需求在证据包中无对应证据: {', '.join(missing)}")
