@@ -1,7 +1,7 @@
 # VERIFY 阶段：独立验证与证据包
 
 > 本文件平台无关。验证命令从 `references/command-contract.md` 的五个槽位取；
-> 平台专项（走查方式、UI 测试工具、AI 能力边界）一律见 `references/adapters/<platform>.md`。
+> 走查方式与 UI 测试工具属于项目自己的事，写进该项目的 `AGENTS.md`，不在本 skill 里。
 
 ## 核心目标
 
@@ -74,7 +74,7 @@ python3 scripts/check_convergence.py convergence.md
 python3 scripts/check_reality.py reality-audit.md gwt.md
 python3 scripts/replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt
 ```
-- `check_evidence.py` 检查：每条验收是否有证据、失败样例是否存在、测试日志是否被引用。
+- `check_evidence.py` 检查：四条必需小节是否真存在且非占位（逐条验收证据 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**按二级标题判小节，不按全文关键词**——旧版用全文子串判「必要检查段存在」，`latest` 里就含 test，等于放行任意文档。
 - `rollup_coverage.py` 从 L4 证据经 L3 验收契约、L2 实施设计逐层反推 L1/L0 完成度，列出覆盖缺口与兑现缺口；传 `reality-audit.md` 时追加**现状闭合度与回归缺口**。分母用上层节点总数，AI 自报证据权重为 0。
 - `check_convergence.py` 检查：未消解分叉、金丝雀召回率、A/B/C 三类审查齐全性、回写四要素、连续无信息增量的自洽空转。
 - `check_reality.py` 检查：基线可复现、勘察证据可复现、ADD 有搜索记录、MODIFY 有六层影响半径与 REG，并与 gwt.md 交叉校验。**只验格式**——事实核对交给 `verify_evidence.py`（SURVEY 阶段已跑，此处复核）。

@@ -1,48 +1,425 @@
 {
-  "why": "状态机的每一次放行都必须绑定到具体产物版本；TRIAGE 是归因层不是门禁层；人答完选择题必须按选项绑定的行为回到对应层，而不是死在 BLOCKED；缺一份产物不得放行",
+  "why": "状态机的每一次放行都必须绑定到具体产物版本；验证失败不是死路——enter 被拒后 next 必须直接指到 rework（1.10.0 起归因层不再单列一个状态）；人答完选择题必须按选项绑定的行为回到对应层，而不是死在 BLOCKED；缺一份产物不得放行",
   "isolate": true,
   "checks": [
-    {"script": "loopctl.py", "args": ["init", "flow"], "exit": 0, "contains": ["初始化"]},
-
-    {"script": "loopctl.py", "args": ["gate", "CHARTER", "pass"], "exit": 0, "contains": ["门禁通过"]},
-    {"script": "loopctl.py", "args": ["enter", "SPEC"], "exit": 0, "contains": ["进入 SPEC"]},
-
-    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass"], "exit": 1, "contains": ["必须带 --artifact"]},
-    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "missing.md"], "exit": 1, "contains": ["不存在"]},
-    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"], "exit": 0, "contains": ["门禁通过"]},
-    {"script": "loopctl.py", "args": ["enter", "SURVEY"], "exit": 0, "contains": ["进入 SURVEY"]},
-
-    {"script": "loopctl.py", "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md"], "exit": 1, "contains": ["必须带 --test-log"]},
-    {"script": "loopctl.py", "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md", "--test-log", "baseline_tests.txt"], "exit": 0, "contains": ["门禁通过"]},
-    {"script": "loopctl.py", "args": ["enter", "DESIGN"], "exit": 0, "contains": ["进入 DESIGN"]},
-
-    {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "workorders.md"], "exit": 0, "contains": ["门禁通过"]},
-    {"script": "loopctl.py", "args": ["enter", "IMPLEMENT"], "exit": 1, "contains": ["还缺门禁记录", "gwt.md"]},
-    {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "gwt.md"], "exit": 0, "contains": ["门禁通过"]},
-    {"script": "loopctl.py", "args": ["enter", "IMPLEMENT"], "exit": 0, "contains": ["进入 IMPLEMENT"]},
-
-    {"script": "loopctl.py", "args": ["gate", "IMPLEMENT", "pass", "--test-log", "current_tests.txt"], "exit": 0, "contains": ["门禁通过"]},
-    {"script": "loopctl.py", "args": ["enter", "VERIFY"], "exit": 0, "contains": ["进入 VERIFY"]},
-
-    {"script": "loopctl.py", "args": ["enter", "TRIAGE"], "exit": 0, "contains": ["进入 TRIAGE"]},
-    {"script": "loopctl.py", "args": ["next"], "exit": 1, "contains": ["rework"]},
-    {"script": "loopctl.py", "args": ["gate", "TRIAGE", "pass"], "exit": 1, "contains": ["TRIAGE 不设门禁"]},
-    {"script": "loopctl.py", "args": ["enter", "DONE"], "exit": 1, "contains": ["只能 rework"]},
-    {"script": "loopctl.py", "args": ["rework", "DESIGN", "--reason", "验收契约漏了失败路径"], "exit": 0, "contains": ["返工到 DESIGN"]},
-
-    {"script": "loopctl.py", "args": ["escalate", "改不改契约", "--option", "A|改契约：代价一", "--option", "B|不改：代价二"], "exit": 0, "contains": ["BLOCKED"]},
-    {"script": "loopctl.py", "args": ["next"], "exit": 1, "contains": ["A.", "留在本层再试"]},
-    {"script": "loopctl.py", "args": ["answer", "Z"], "exit": 1, "contains": ["认不出选项"]},
-    {"script": "loopctl.py", "args": ["answer", "B"], "exit": 0, "contains": ["回到 DESIGN"]},
-    {"script": "loopctl.py", "args": ["status"], "exit": 0, "contains": ["state   : DESIGN"]},
-
-    {"script": "loopctl.py", "args": ["escalate", "还改不改"], "exit": 0, "contains": ["BLOCKED"]},
-    {"script": "loopctl.py", "args": ["answer", "B"], "exit": 0, "contains": ["返工到 SURVEY"]},
-    {"script": "loopctl.py", "args": ["status"], "exit": 0, "contains": ["state   : SURVEY"]},
-
-    {"script": "loopctl.py", "args": ["escalate", "要不要动规格", "--option", "A|回退规格层|rework", "--option", "B|留在当前层|stay", "--recommend", "9"], "exit": 1, "contains": ["不是任何一个选项"]},
-    {"script": "loopctl.py", "args": ["escalate", "要不要动规格", "--option", "A|回退规格层|rework", "--option", "B|留在当前层|stay", "--recommend", "A"], "exit": 0, "contains": ["←推荐", "回退上一层"]},
-    {"script": "loopctl.py", "args": ["answer", "A"], "exit": 0, "contains": ["返工到 SPEC"]},
-    {"script": "loopctl.py", "args": ["status"], "exit": 0, "contains": ["state   : SPEC"]}
+    {
+      "script": "loopctl.py",
+      "args": [
+        "init",
+        "flow"
+      ],
+      "exit": 0,
+      "contains": [
+        "初始化"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "CHARTER",
+        "pass"
+      ],
+      "exit": 0,
+      "contains": [
+        "门禁通过"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "enter",
+        "SPEC"
+      ],
+      "exit": 0,
+      "contains": [
+        "进入 SPEC"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "SPEC",
+        "pass"
+      ],
+      "exit": 1,
+      "contains": [
+        "必须带 --artifact"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "SPEC",
+        "pass",
+        "--artifact",
+        "missing.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "不存在"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "SPEC",
+        "pass",
+        "--artifact",
+        "spec.md"
+      ],
+      "exit": 0,
+      "contains": [
+        "门禁通过"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "enter",
+        "SURVEY"
+      ],
+      "exit": 0,
+      "contains": [
+        "进入 SURVEY"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "SURVEY",
+        "pass",
+        "--artifact",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "必须带 --test-log"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "SURVEY",
+        "pass",
+        "--artifact",
+        "reality-audit.md",
+        "--test-log",
+        "baseline_tests.txt"
+      ],
+      "exit": 0,
+      "contains": [
+        "门禁通过"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "enter",
+        "DESIGN"
+      ],
+      "exit": 0,
+      "contains": [
+        "进入 DESIGN"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "DESIGN",
+        "pass",
+        "--artifact",
+        "workorders.md"
+      ],
+      "exit": 0,
+      "contains": [
+        "门禁通过"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "enter",
+        "IMPLEMENT"
+      ],
+      "exit": 1,
+      "contains": [
+        "还缺门禁记录",
+        "gwt.md"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "DESIGN",
+        "pass",
+        "--artifact",
+        "gwt.md"
+      ],
+      "exit": 0,
+      "contains": [
+        "门禁通过"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "enter",
+        "IMPLEMENT"
+      ],
+      "exit": 0,
+      "contains": [
+        "进入 IMPLEMENT"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "IMPLEMENT",
+        "pass",
+        "--test-log",
+        "current_tests.txt"
+      ],
+      "exit": 0,
+      "contains": [
+        "门禁通过"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "enter",
+        "VERIFY"
+      ],
+      "exit": 0,
+      "contains": [
+        "进入 VERIFY"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "enter",
+        "TRIAGE"
+      ],
+      "exit": 1,
+      "contains": [
+        "未知状态"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "enter",
+        "DONE"
+      ],
+      "exit": 1,
+      "contains": [
+        "门禁尚未通过"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "VERIFY",
+        "fail",
+        "--note",
+        "证据包缺失败样例"
+      ],
+      "exit": 0,
+      "contains": [
+        "第 1/3 次失败"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "next"
+      ],
+      "exit": 0,
+      "contains": [
+        "rework",
+        "归因"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "enter",
+        "DONE"
+      ],
+      "exit": 1,
+      "contains": [
+        "门禁尚未通过"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "rework",
+        "DESIGN",
+        "--reason",
+        "验收契约漏了失败路径"
+      ],
+      "exit": 0,
+      "contains": [
+        "返工到 DESIGN"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "escalate",
+        "改不改契约",
+        "--option",
+        "A|改契约：代价一",
+        "--option",
+        "B|不改：代价二"
+      ],
+      "exit": 0,
+      "contains": [
+        "BLOCKED"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "next"
+      ],
+      "exit": 1,
+      "contains": [
+        "A.",
+        "留在本层再试"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "answer",
+        "Z"
+      ],
+      "exit": 1,
+      "contains": [
+        "认不出选项"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "answer",
+        "B"
+      ],
+      "exit": 0,
+      "contains": [
+        "回到 DESIGN"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "status"
+      ],
+      "exit": 0,
+      "contains": [
+        "state   : DESIGN"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "escalate",
+        "还改不改"
+      ],
+      "exit": 0,
+      "contains": [
+        "BLOCKED"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "answer",
+        "B"
+      ],
+      "exit": 0,
+      "contains": [
+        "返工到 SURVEY"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "status"
+      ],
+      "exit": 0,
+      "contains": [
+        "state   : SURVEY"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "escalate",
+        "要不要动规格",
+        "--option",
+        "A|回退规格层|rework",
+        "--option",
+        "B|留在当前层|stay",
+        "--recommend",
+        "9"
+      ],
+      "exit": 1,
+      "contains": [
+        "不是任何一个选项"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "escalate",
+        "要不要动规格",
+        "--option",
+        "A|回退规格层|rework",
+        "--option",
+        "B|留在当前层|stay",
+        "--recommend",
+        "A"
+      ],
+      "exit": 0,
+      "contains": [
+        "←推荐",
+        "回退上一层"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "answer",
+        "A"
+      ],
+      "exit": 0,
+      "contains": [
+        "返工到 SPEC"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "status"
+      ],
+      "exit": 0,
+      "contains": [
+        "state   : SPEC"
+      ]
+    }
   ]
 }

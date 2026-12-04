@@ -176,6 +176,15 @@ def main() -> int:
                 problems.append(
                     f"README 正文写 {mm.group(1)} checks，expect.json 实际 {total} 条 — "
                     "示例输出是复制粘贴来的，最容易忘改")
+            # 目录树里的那句「N 个用例集 / N 条检查」：同一份数字的第三种写法，
+            # 前三处都有人管、只有它漂了（154 条时它还写着 154，改成 194 时没跟上）。
+            tm = re.search(r"（(\d+) 个用例集 / (\d+) 条检查）", readme_text)
+            if tm:
+                n_cases_now = len(list(cases_dir.glob("*/expect.json")))
+                if int(tm.group(1)) != n_cases_now or int(tm.group(2)) != total:
+                    problems.append(
+                        f"README 目录树写 {tm.group(1)} 个用例集 / {tm.group(2)} 条检查，"
+                        f"实际 {n_cases_now} / {total} — 同一份数字有四种写法，都要同步")
 
             # SKILL.md 里的用例数以前无人校验，于是首页徽章早已是 154，SKILL.md 还写着
             # "89 条用例 / 25 个用例集"——按本 skill 自己的分类，这就是 F12：声明存在、
@@ -193,7 +202,42 @@ def main() -> int:
                         problems.append(
                             f"SKILL.md 写 {sm.group(2)} 个用例集，实际 {n_cases} 个 — 同上")
 
-    # 6. references 索引完整性：任何一篇 references 文档都必须在 SKILL.md 里被索引。
+    # 6. 规模数字：脚本数、文档数、阶段目录数、gate 自动调用数。
+    #    这几处在 1.9.x 里连续漂了三次（脚本 20→21、用例 155→187→191→194、
+    #    阶段 7→6），每次都是人肉同步。数字写错不会让程序崩，只会让读者
+    #    按错误的心智模型估算成本——所以跟用例数一样必须有裁决者。
+    scripts_dir = root / "scripts"
+    if scripts_dir.is_dir():
+        n_scripts = len(list(scripts_dir.glob("*.py"))) + (1 if (root / "install.sh").exists() else 0)
+        try:
+            sys.path.insert(0, str(scripts_dir))
+            import paths as _paths
+            # gate 自动调用的裁决器 = 各阶段门禁脚本 ∪ {runtests.py}
+            gate_called = {g for gs in _paths.GATE_OF.values() for g in gs} | {"runtests.py"}
+        except Exception:
+            gate_called = set()
+        n_gate = len(gate_called)
+        n_docs = len(list((root / "references").rglob("*.md"))) if (root / "references").is_dir() else 0
+        stages_dir = root / "references" / "stages"
+        n_stages = len([d for d in stages_dir.iterdir() if d.is_dir()]) if stages_dir.is_dir() else 0
+
+        checks = [
+            (readme, r"(\d+) 个脚本", n_scripts, "README 的脚本数"),
+            (readme, r"(\d+) 个阶段目录", n_stages, "README 的阶段目录数"),
+            (skill, r"(\d+) 个脚本里你只手敲", n_scripts, "SKILL.md 的脚本数"),
+            (skill, r"其余 (\d+) 个是被 `gate` 自动调用", n_gate, "SKILL.md 的「gate 自动调用」数"),
+            (skill, r"(\d+) 篇文档里没有", n_docs, "SKILL.md 的文档数"),
+        ]
+        for path, pattern, actual, label in checks:
+            if not path.exists():
+                continue
+            m = re.search(pattern, path.read_text(encoding="utf-8"))
+            if m and int(m.group(1)) != actual:
+                problems.append(
+                    f"{label}写 {m.group(1)}，实际 {actual} — 增减后要同步，"
+                    "读者按错误的数量估算成本")
+
+    # 7. references 索引完整性：任何一篇 references 文档都必须在 SKILL.md 里被索引。
     #    孤儿文档比缺失文档更危险——它内容正确、位置正确，只是永远不会被加载，
     #    于是它的知识等于不存在，而且没有任何东西会报警。本仓库就发生过一次：
     #    重写布局节时顺带删掉了对 harness-survey.md 的唯一引用，它当场变成孤儿。
@@ -206,7 +250,7 @@ def main() -> int:
                     f"{md.relative_to(root)} 未被 SKILL.md 索引 — "
                     "它永远不会被加载，等于不存在；新增文档要同时进索引表")
 
-    # 7. 文档里引用的仓库内路径必须真实存在。
+    # 8. 文档里引用的仓库内路径必须真实存在。
     #    这条的写法完全由一次真实误报史决定——手写审计脚本报了 7 处"失效引用"，
     #    其中 5 处是审计工具自己的错。所以先列明**不算失效**的合法情形，再检查：
     #      · CHANGELOG：历史条目记录当时存在、后来删掉的文件，是保真不是 bug
@@ -252,20 +296,39 @@ def main() -> int:
                         f"{rel} 引用了不存在的路径 {m} — 文档指向一个空位置，"
                         "按它操作的人会走进 404")
 
-    # 8. CLI 与文档的命令清单必须覆盖同一组子命令。
+            # 8b. 裸脚本名（不带 scripts/ 前缀）同样要存在。
+            #     上面那条正则漏掉了所有"裸名字"引用：1.10.0 删掉 detect_platform.py 后，
+            #     README 的示例输出与两篇阶段文档仍在教人跑它，而门禁一声不吭——
+            #     因为 `detect_platform.py` 前面没有 `scripts/`，正则根本没匹配。
+            #     只认 trustee 自己的脚本命名，避免把示例项目的 test_foo.py 当成缺失。
+            for name in set(re.findall(
+                    r"\b((?:check|detect)_[a-z0-9_]+|replay_gate|rollup_coverage|toolchain-probe|"
+                    r"kickoff|loopctl|selftest|runtests|migrate_layout|agents_hook|paths|cli)\.py\b",
+                    text)):
+                if not (scripts_dir / (name + ".py")).exists():
+                    problems.append(
+                        f"{rel} 提到 {name}，但 scripts/ 下没有这个文件 — "
+                        "删脚本时必须清理所有教人跑它的地方")
+
+    # 9. CLI 与文档的命令清单必须覆盖同一组子命令。
     #    SKILL.md 曾手抄一份 `init|next|status|gate|enter|rework|answer|amend|rule`，
     #    漏了 escalate 与 reset——按文档找命令的人会以为它们不存在，而"手抄一份清单"
     #    这个动作本身就是漂移源。argparse 是唯一权威，从代码读，不从文档读。
     loopctl = root / "scripts" / "loopctl.py"
-    if loopctl.exists() and skill.exists():
+    if loopctl.exists():
         subs = sorted(set(re.findall(r'add_parser\(\s*"([a-z][a-z\-]*)"',
                                      loopctl.read_text(encoding="utf-8"))))
-        skill_text = skill.read_text(encoding="utf-8")
-        missing = [s for s in subs if s not in skill_text]
-        if missing:
-            problems.append(
-                f"loopctl 的子命令 {', '.join(missing)} 没出现在 SKILL.md — "
-                "命令清单漏项等于告诉用户它不存在；改命令时同步更新 SKILL.md")
+        # SKILL.md 是速查表，loop-controller.md 是完整命令表——两处都必须能查到
+        # 每个子命令。只校验其中一处，等于允许另一处悄悄漏项。
+        for doc in (skill, root / "references" / "loop-controller.md"):
+            if not doc.exists():
+                continue
+            doc_text = doc.read_text(encoding="utf-8")
+            missing = [s for s in subs if s not in doc_text]
+            if missing:
+                problems.append(
+                    f"loopctl 的子命令 {', '.join(missing)} 没出现在 {doc.name} — "
+                    "命令清单漏项等于告诉用户它不存在；改命令时同步更新命令表")
 
     if not problems:
         return 0

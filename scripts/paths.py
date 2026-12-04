@@ -14,7 +14,7 @@
   LAYER_OF   工件 → 五层归属。这是**写入时的属性**，承载 ID 前缀、追溯矩阵、
              `check_granularity.py` 的层位错配判定。它不参与目录命名，因为
              层与阶段是多对多：DESIGN 一个阶段产 L2+L3 两层工件；CHARTER 是
-             横切契约；SURVEY 是与 L0 并列的第二只读锚；TRIAGE 不产工件。
+             横切契约；SURVEY 是与 L0 并列的第二只读锚。
              把层号硬塞成目录名，这三样就无处安放。
   GATE_OF    阶段 → 门禁脚本。用于 next/status 与 README 索引表，不再各处手抄。
 """
@@ -28,9 +28,9 @@ TRUSTEE_DIR = ".trustee"
 # 状态文件收进 .trustee/ 之后，机器状态与工件同根，不再另开 .trustee/。
 STATE_NAME = "state.json"
 
-# 阶段顺序 = loopctl 状态机的推进顺序；TRIAGE 是回流入口，不在主链上。
-STAGES = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "TRIAGE")
-MAIN_FLOW = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY")
+# 阶段顺序 = loopctl 状态机的推进顺序。每个阶段都产工件：返工不占一格，
+# 它是对已有阶段的一次重新进入（`rework <目标>`），不产生新的目录或状态。
+STAGES = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY")
 
 # ── 目录命名的唯一依据：工件 → 阶段目录 ────────────────────────────
 STAGE_OF = {
@@ -96,7 +96,6 @@ GATE_OF = {
     "DESIGN": ["check_units.py", "check_granularity.py"],
     "IMPLEMENT": ["replay_gate.py"],
     "VERIFY": ["check_evidence.py", "rollup_coverage.py", "check_convergence.py", "replay_gate.py"],
-    "TRIAGE": [],
 }
 
 # v2 布局的层号目录（已随 SKILL.md 发布过，必须继续可读、可迁移）
@@ -188,7 +187,7 @@ def layout_report(root: Path | None = None) -> dict:
 
 
 def ensure_layout(root: Path | None = None) -> None:
-    """建出会装东西的阶段目录。TRIAGE 不产工件，不建空壳。
+    """建出会装东西的阶段目录。
 
     空目录在 git 里根本不成立，却会让人以为"这一层有东西没写"；
     它还会让 `layout_report()` 把空项目误判成某个代际。
@@ -214,9 +213,6 @@ def index_table() -> str:
     for stage in STAGES:
         arts = sorted(by_stage[stage])
         gates = " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—"
-        if not arts:
-            lines.append(f"| {stage} | （不产工件，只回流） | — | {gates} |")
-            continue
         for i, art in enumerate(arts):
             lines.append(
                 f"| {stage if i == 0 else ''} | `{art}` | {LAYER_OF.get(art, '—')} | {gates if i == 0 else ''} |"

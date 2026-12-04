@@ -136,13 +136,14 @@ AI 收到后固定六步：
   VERIFY/            ← evidence.md、review.md、convergence.md、current_tests.txt
 ```
 
-TRIAGE 不产工件，因此**不建目录**——空目录在 git 里不成立，还会让人以为「这一层有东西没写」。
-它是归因状态，出口只有 `rework`。基线日志归 SURVEY、当前日志归 VERIFY：两份日志是不同阶段的产物，
+每个阶段都产工件，因此每个阶段都有目录；**没有「不产工件的阶段」**。返工不是阶段，
+它是对已有阶段的一次重新进入（`rework <目标>`），不建目录、不占状态。
+基线日志归 SURVEY、当前日志归 VERIFY：两份日志是不同阶段的产物，
 1.9.0 曾把当前日志也记在 SURVEY，于是同一个目录里躺着两份互斥的日志。
 
 **目录名为什么是阶段名而不是层号**：层与阶段是多对多——DESIGN 一个阶段产 L2+L3
-两层工件，CHARTER 是横切契约，SURVEY 是与 L0 并列的第二只读锚，TRIAGE 不产工件；
-把层号当目录名，这四样就无处安放（历史上 `L3/` 一直没有归属就是这个原因）。
+两层工件，CHARTER 是横切契约，SURVEY 是与 L0 并列的第二只读锚；
+把层号当目录名，这三样就无处安放（历史上 `L3/` 一直没有归属就是这个原因）。
 目录名与 `loopctl.py` 的状态名**逐字一致**，所以 `enter DESIGN` 与 `.trustee/DESIGN/`
 天然对得上，零映射成本。层的归属没有消失，它降级为工件的属性，由
 `references/ARTIFACT-MAP.md`（与 `scripts/paths.py` 同源生成）承载：ID 前缀、追溯矩阵、
@@ -269,7 +270,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 | 状态封印 | 只有 `loopctl.py` 能改状态：history 带 `prev` 哈希成链、可裁决字段另有摘要。手改会让 `status` 报「校验失败」并拒绝推进（1.9.1 起） |
 | 推进许可 | 当前层门禁 `pass` 才允许 `enter` 下一层；跳过即拒绝 |
 | 失败预算 | 同层连续 fail 3 次 → `BLOCKED`，强制人工选择题，禁止无限自愈 |
-| 返工定向 | VERIFY 失败只能进 `TRIAGE`，再由 `rework` 指明回退层并记录原因，不许在 VERIFY 里直接改代码 |
+| 返工定向 | 门禁 fail 后只能 `rework <目标> --reason '<归桶结论>'`，不许在当前层直接改代码；归因即 `--reason`，不另设中间状态 |
 | 断点续跑 | 任何新会话先跑 `next`，不需要复述历史 |
 | 规则沉淀 | `answer --rule` 把人的选择写成规则；不带 `--rule` 会显式警告 |
 
@@ -280,12 +281,12 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 一个永远返回 0 的门禁比没有门禁更危险——它让人更放心，实际什么都没查。所以门禁本身也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 191 条检查 / 47 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 194 条检查 / 48 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
 |---|---|---|
-| `selftest/cases/golden/` | 填好的完整工件，八个脚本须全部 exit 0 | 门禁在误报，会训练用户绕过门禁 |
+| `selftest/cases/golden/` | 填好的完整工件，所有裁决器须全部 exit 0 | 门禁在误报，会训练用户绕过门禁 |
 | `selftest/cases/neg-*` | 每类缺陷的最小反例，须被指定脚本拦截 | 门禁在漏报，绿灯不再可信 |
 | `selftest/cases/release` \| `legacy-format` | 发布物齐备、旧格式仍可读 | 升级破坏了存量项目 |
 
@@ -364,7 +365,7 @@ python3 scripts/selftest.py        # 191 条检查 / 47 个用例集，正向必
 
 **references/**（按需加载，不要一次全读）
 
-分组规则：**只在单个阶段加载**的文档进 `stages/<阶段>/`，目录名取七个阶段之一（`CHARTER` / `SPEC` / `SURVEY` / `DESIGN` / `IMPLEMENT` / `VERIFY` / `TRIAGE`，与 `loopctl.py` 的状态名、`.trustee/` 下的输出目录**三者逐字一致**）；**跨阶段会被多次引用**的留在根目录。禁止在 stages 里复制根目录文档。
+分组规则：**只在单个阶段加载**的文档进 `stages/<阶段>/`，目录名取六个阶段之一（`CHARTER` / `SPEC` / `SURVEY` / `DESIGN` / `IMPLEMENT` / `VERIFY`，与 `loopctl.py` 的状态名、`.trustee/` 下的输出目录**三者逐字一致**）；**跨阶段会被多次引用**的留在根目录。禁止在 stages 里复制根目录文档。
 
 下面两张表就是索引：**第二列回答「什么时候加载」**。某工件属于哪个阶段、哪一层、归哪个门禁裁决，查 `ARTIFACT-MAP.md`，不靠目录名猜。
 
@@ -377,10 +378,9 @@ python3 scripts/selftest.py        # 191 条检查 / 47 个用例集，正向必
 | SURVEY | `stages/SURVEY/codebase-reality.md` | `layered-traceability.md`（质疑完成度）、`harness-discipline.md`（结论站不住） | `check_reality` `verify_evidence` |
 | DESIGN | `stages/DESIGN/design.md` | `granularity-ladder.md`、`document-architecture.md`（人轨卡片） | `check_units` `check_granularity` |
 | IMPLEMENT | `stages/IMPLEMENT/implement.md` | `execution-flows.md`（不知道现在该做什么） | `replay_gate` |
-| VERIFY | `stages/VERIFY/verify.md` | `understanding-fidelity.md`（review 准不准）、`metrics.md` | `check_evidence` `check_convergence` `rollup_coverage` |
-| TRIAGE | `state-machine.md` | `loop-controller.md`（断线/换会话） | 不设门禁，出口是 `rework` |
+| VERIFY | `stages/VERIFY/verify.md` | `stages/VERIFY/rework-routing.md`（判了 fail，要决定退回哪一层）、`understanding-fidelity.md`（review 准不准）、`metrics.md` | `check_evidence` `check_convergence` `rollup_coverage` |
 
-**28 篇文档里没有"通读"这件事**：7 篇阶段文档各管一段流程，21 篇根文档是被问题触发的（"L2 和 L3
+**27 篇文档里没有"通读"这件事**：6 个阶段各有一篇主文档（VERIFY 另加一篇归桶表），20 篇根文档是被问题触发的（"L2 和 L3
 到底谁写什么"→ `layer-model.md`）。按这张表加载，
 一次会话实际读到的通常不超过 3 篇。
 
@@ -419,7 +419,6 @@ python3 scripts/selftest.py        # 191 条检查 / 47 个用例集，正向必
 | `DESIGN/` | `design.md` | 进入 DESIGN 时 | 调研方法、澄清问题、测试分层原则；具体结构见 `workorder.template.md` / `gwt.template.md`（本阶段产 L2 与 L3 两层工件） |
 | `IMPLEMENT/` | `implement.md` | 进入 IMPLEMENT 时 | L4 代码侧的 TDD 闭环、范围纪律、证据片段 |
 | `VERIFY/` | `verify.md` | 进入 VERIFY 时 | 独立验证流程、证据强度分级、三振出局细节 |
-| `TRIAGE/` | `triage.md` | 收到返工意见时 | 返工归桶判定流程、隐性约束沉淀方法 |
 
 **assets/**（模板，复制后填写；填好的完整样例见 `selftest/cases/golden/`，可直接复制改造）
 - `intake.template.md`：**条件表**（一句话启动的唯一输入）。八字段，四个必答（原文/目标/不做清单/验收口径）。**这张表默认由 AI 填**，人只在必答项填不出来时补——人看到的是"三个问题"而不是"一张空表"。
@@ -434,7 +433,7 @@ python3 scripts/selftest.py        # 191 条检查 / 47 个用例集，正向必
 
 **scripts/**（确定性检查，交给脚本而非 LLM）
 
-**21 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 13 个是被 `gate` 自动调用的裁决器——写产物的时候不需要记得它们，门禁失败时它自己会报出是哪一条没过。
+**21 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 12 个是被 `gate` 自动调用的裁决器——写产物的时候不需要记得它们，门禁失败时它自己会报出是哪一条没过。剩下 5 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `migrate_layout.py` / `agents_hook.py`），不直接调用。
 
 > 命令里的 `scripts/` 指**技能根**下的脚本目录，不是项目目录。仓库内跑 `python3 scripts/x.py`；安装后展开为 `python3 "$TRUSTEE/scripts/x.py"`（`TRUSTEE=$(install.sh --where)`，即技能根）。两者的 cwd 不同，混用会得到 `No such file or directory`。
 - `kickoff.py intake.md [--feature 名] [--root .] [--force] [--dry-run]`：**一句话启动**——解析条件表，判定必答项是否齐备；缺项时 exit 1 且**不生成任何文件**，只输出"要问什么 + 其余项的默认值"；齐备时生成 `charter.md` + `.trustee/state.json` + `kickoff-report.md`（给人看：我读到了什么 / 将自动做什么 / 何时打断你）。必答项恰好等于代码库读不出来的四件事，其余靠 SURVEY 勘察，所以人只需答四题。

@@ -11,7 +11,7 @@
 - `DESIGN` 一个阶段产两层工件——`workorders.md`(L2) 与 `gwt.md`(L3)
 - `CHARTER` 是横切契约，不属于 L0–L4 任何一层
 - `SURVEY` 产出的是与 L0 并列的第二只读锚（AS-IS 事实），不在五层之内
-- `TRIAGE` 不产工件，只把返工归桶送回各层
+- 返工不是阶段：`rework <目标>` 只是重新进入已有阶段，不产新工件、不建新目录
 
 因此目录只按**阶段**命名（与 `loopctl.py` 的状态名逐字一致，检索零映射成本），
 层的归属作为**工件属性**收录在本表。ID 前缀、追溯矩阵、`check_granularity.py`
@@ -40,7 +40,6 @@
 |  | `current_tests.txt` | AS-IS |  |
 |  | `evidence.md` | L4 |  |
 |  | `review.md` | L4 |  |
-| TRIAGE | （不产工件，只回流） | — | — |
 
 ## 布局代际与回退顺序
 

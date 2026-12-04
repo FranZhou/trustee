@@ -52,7 +52,7 @@ def set_root(root) -> None:
 def state_path() -> Path:
     return STATE_FILE
 
-STATES = ["CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "TRIAGE", "DONE", "BLOCKED"]
+STATES = ["CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "DONE", "BLOCKED"]
 FORWARD = {
     "CHARTER": "SPEC",
     "SPEC": "SURVEY",
@@ -62,7 +62,7 @@ FORWARD = {
     "VERIFY": "DONE",
 }
 # 只允许从这些状态回退（返工），且必须指明目标
-REWORK_SOURCES = {"VERIFY", "TRIAGE", "IMPLEMENT", "DESIGN", "SURVEY", "SPEC"}
+REWORK_SOURCES = {"VERIFY", "IMPLEMENT", "DESIGN", "SURVEY", "SPEC"}
 REWORK_TARGETS = {"SPEC", "SURVEY", "DESIGN", "IMPLEMENT"}
 MAX_ATTEMPTS = 3
 
@@ -340,28 +340,26 @@ def cmd_enter(args) -> int:
         print(f"[ERROR] 未知状态 {target}；合法值: {', '.join(STATES)}")
         return 1
     current = state["state"]
-    allowed = {FORWARD.get(current)} | ({"TRIAGE"} if current == "VERIFY" else set())
+    allowed = {FORWARD.get(current)}
     if target not in allowed:
         legal = sorted(x for x in allowed if x)
         print(f"[DENY] {current} → {target} 非法；允许: {', '.join(legal) if legal else '（无，本层只能 rework）'}")
-        if current == "TRIAGE":
-            print("       TRIAGE 只能定向回退: loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '归因'")
-        elif target in REWORK_TARGETS:
+        if target in REWORK_TARGETS:
             print("       返工请用: loopctl.py rework <目标> --reason ...")
         return 1
     gate = gate_of(state)
-    # TRIAGE 是验证失败的出口，不要求 VERIFY 门禁通过
-    if target != "TRIAGE" and (not gate or gate["result"] != "pass"):
+    if not gate or gate["result"] != "pass":
         print(f"[DENY] {current} 门禁尚未通过，不能进入 {target}；先记门禁: {gate_hint(current)}")
         print("       gate 会自己跑裁决脚本，不需要先手跑一遍再报告通过。")
+        if current == "VERIFY":
+            # 验证没过不是死路：定向回退比原地硬改更省一轮。归因写在 --reason 里，
+            # 所以不再需要一个只做归因、不产工件、也没有门禁的中间状态。
+            print("       已确认是某层的错: loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> "
+                  "--reason '根因与归桶结论'")
+            print("       还没定位: loopctl.py gate VERIFY fail --note '哪几项没过'（三次后转人工）")
         return 1
     # 一个状态可能由多份产物共同担保（DESIGN 要 workorders+gwt，VERIFY 要 evidence+convergence）。
     # 只记了一份就放行，等于让另一半从没被裁决过。
-    # 两条豁免必须留着：
-    #   · TRIAGE 是"验证没通过"的出口，此时 evidence/convergence 恰恰还不存在，
-    #     在这里要求产物齐全，等于把唯一的归因通道锁死；
-    #   · gate 可能是 None（VERIFY 尚未记录任何放行），直接 gate.get() 会崩，
-    #     而且崩在"测试挂了、想进归因"这个最需要它的时刻。
     need = GATE_REQUIRED_ARTIFACTS.get(current, []) if target == FORWARD.get(current) else []
     have = {Path(a["path"]).name for a in ((gate or {}).get("artifacts") or [])}
     missing = [n for n in need if n not in have]
@@ -586,10 +584,6 @@ def cmd_gate(args) -> int:
     if target != state["state"]:
         print(f"[ERROR] 当前状态是 {state['state']}，不能记录 {target} 的门禁")
         return 1
-    if target == "TRIAGE":
-        print("[ERROR] TRIAGE 不设门禁 — 它是归因分流层，出口是 rework 到具体某一层")
-        print("        用法: loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '归因结论'")
-        return 1
     result = args.result.lower()
     if result not in ("pass", "fail"):
         print("[ERROR] 门禁结果只能是 pass 或 fail")
@@ -760,12 +754,6 @@ def cmd_next(args) -> int:
     if current == "DONE":
         print("[DONE] 已收敛；如需新需求，运行 init 另建 feature")
         return 0
-    if current == "TRIAGE":
-        # TRIAGE 没有前向状态，唯一出口是定向回退；
-        # 这里若沿用 FORWARD.get(current, "DONE") 会输出一条 enter 必然拒绝的指令。
-        print("[TRIAGE] 先归因，再定向回退到出问题的那一层：")
-        print("       loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '根因与归桶结论'")
-        return 1
     stale = gate_stale(state)
     if stale:
         print(f"[STALE] {current} 的放行已失效：{stale}")
@@ -775,6 +763,14 @@ def cmd_next(args) -> int:
     if gate and gate["result"] == "pass":
         nxt = FORWARD.get(current, "DONE")
         print(f"[NEXT] 门禁已通过 → loopctl.py enter {nxt}")
+        return 0
+    if gate and gate["result"] == "fail" and current == "VERIFY":
+        # 验证没过不是死路：定向回退比在原地硬改更省一轮，而且归因写在 --reason 里，
+        # 事后答得出"为什么退到这一层"。这原本由一个只做归因、不产工件、没有门禁的
+        # TRIAGE 状态承担——一个从不产出、从不裁决的状态不值得占一格。
+        print("[NEXT] VERIFY 已判失败：先归因，再定向回退到出问题的那一层")
+        print("       loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '根因与归桶结论'")
+        print(f"       定位不了就继续同层修: {gate_hint('VERIFY')}（三次失败自动转人工）")
         return 0
     # 所有活跃状态（CHARTER / SPEC / SURVEY / DESIGN / IMPLEMENT / VERIFY）的裁决
     # 都由 gate 自己执行。人/AI 只需写出产物和日志，然后记一次门禁。

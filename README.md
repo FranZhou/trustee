@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-191%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.10.0-blue)
+![selftest](https://img.shields.io/badge/gates-194%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.10.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -226,10 +226,10 @@ gate-formats            replay_gate.py pytest_base.txt ...       1     PASS(拦�
 golden                  check_spec.py spec.md                    0     PASS(放行)
 ...
 kickoff-from            kickoff.py --from req.md                 1     PASS(拦截)
-platform-java           detect_platform.py .                     0     PASS(放行)
+contract-broken         toolchain-probe.py --root .               1     PASS(拦截)
 neg-predated            rollup_coverage.py traceability.md       1     PASS(拦截)
 ------------------------------------------------------------------
-191 checks, 0 unexpected
+194 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截；**误报与漏报都算失败，不许"调低期望让它变绿"**。会写文件的用例（`kickoff*`）在临时副本里跑，所以重复执行结果一致。
@@ -253,16 +253,15 @@ references/               # 方法论正文，按需加载
   granularity-ladder.md   # 为什么分层、沉到多细、28 项必答
   loop-controller.md      # 状态外置与断点续跑
   harness-discipline.md   # 凭什么相信门禁的结论
-  stages/                 # 7 个阶段目录：目录名 = loopctl 状态名 = .trustee/ 输出目录名
-  adapters/               # 七个平台适配包（唯一实测的是 ios）
+  stages/                 # 6 个阶段目录：目录名 = loopctl 状态名 = .trustee/ 输出目录名
 assets/                   # 12 个可复制模板 + Vale 中文规则集
 scripts/                  # 21 个脚本：门禁 + 状态机 + 启动器 + 自检（纯标准库）
-selftest/                 # 门禁自身的回归矩阵（41 个用例集 / 154 条检查）
+selftest/                 # 门禁自身的回归矩阵（48 个用例集 / 194 条检查）
 ```
 
 目录命名只有一根轴：**阶段**。层号（L0–L4）不再出现在目录名里，它作为工件属性记在
 `ARTIFACT-MAP.md`——因为 DESIGN 一个阶段产 L2+L3，CHARTER 横切，SURVEY 是与 L0 并列的
-第二只读锚，TRIAGE 不产工件，层与阶段本来就装不进同一套目录名。
+第二只读锚，层与阶段本来就装不进同一套目录名。
 
 
 ## 十条原则（摘要）
@@ -278,21 +277,27 @@ selftest/                 # 门禁自身的回归矩阵（41 个用例集 / 154 
 9. 文档声称的事实必须回译核对
 10. 提案权与批准权分离
 
-## 平台适配
+## 命令从哪来：问用户，或 AI 现场试
 
-方法论平台无关，构建命令与隐性耦合在适配包里。已实现七个：`ios` / `android` / `java` / `web-js` / `python` / `go` / `rust`。
+**这个 skill 不认任何平台。** 没有适配包、没有平台识别、没有默认命令表——1.10.0 起全部删除。
+理由是三条：别人机器上的命令套到你这里错了不报错，只在 VERIFY 阶段变成"怎么跑都不对"；
+每加一个平台要改四处，成本转移给下一个人；而**识别对了平台 ≠ 命令能跑**（参数、scheme、
+设备名、环境变量仍要人给）。多一层"已识别平台"的假安全感，反而让人以为不必再问。
 
-**iOS 为本机实测；其余六个的命令未在本机逐一验证**，首次使用请跑探针校准——适配包自己也是这么标注的，没有把"没实测"说成"实测过"。
-
-适配是自动的，人不需要回答"这是什么平台"：
+命令只有一个来源：这个项目自己怎么跑。
 
 ```
-detect_platform.py <项目根>          → 识别平台，只报真实存在的适配包
-toolchain-probe.py --root <项目根>   → 输出 build / test / test-log / lint / coverage 五槽位命令
-toolchain-probe.py --emit-agents     → 直接产出可粘贴进 AGENTS.md 的片段
+1. 问用户三件事：怎么构建 / 测试怎么跑（完整命令）/ 结果怎么看到逐条用例
+2. 用户不答 → 自己读 package.json·pyproject.toml·go.mod·Cargo.toml·pom.xml·*.xcodeproj 试出来
+3. 写进 AGENTS.md 的「命令契约」五槽位（build / test / test-log / lint / coverage）
+4. toolchain-probe.py --root .   → 逐条真跑一遍，跑不通就改到能跑
 ```
 
-`--platform` 只在脚本误判时用于覆盖。验收命令一律来自探测，不由人告知：测试命令躺在 `pom.xml` / `package.json` / `go.mod` 里，是代码库事实，不是人的意图。
+`test-log` 可以留空，此时 `runtests.py` 自动退回 `test` 槽位取命令——多数框架的默认输出
+本来就含逐条用例行，再逼人维护一个导出槽位是转嫁成本。
+
+`replay_gate.py` 支持九种测试日志格式（xctest / swift-testing / pytest / go / cargo / junit / jest / unittest / tap）。
+认不出格式时明确报错，**绝不静默放行**；反过来只认一种格式会把其他语言永久否决，闸门退化成路障。
 
 `replay_gate.py` 支持九种测试日志格式（xctest / swift-testing / pytest / go / cargo / junit / jest / tap），Java 与 Android 走 JUnit XML。认不出格式时明确报错，**绝不静默放行**。
 

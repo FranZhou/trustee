@@ -35,13 +35,51 @@
 - 用例：删 `platform-java` / `platform-java-android`；`toolchain-python-fallback` → `contract-missing`、
   `neg-toolchain-blocked` → `contract-broken`，新增 `contract-ok`（含 `test-log` 退回 `test` 的验证）。
 
+### 同一版里修的另外两件事
+
+**① `check_evidence.py` 曾是假门禁。** 它用 `"test" in evidence.lower()` 判断「必要检查段存在」——
+`latest` 里就含 test；`build`/`边界`/`残余风险` 只要全文出现过一次就算齐了。实测：
+
+```
+$ python3 check_evidence.py hollow.md spec.md
+exit=0      # 文档里只有一行关键词，零证据
+```
+
+于是 `gate VERIFY pass` 显示为绿，证据包可以一个字都没有——这比没有门禁更糟：`status` 说
+放行过了。同时 `verify.md` 承诺它会「检查测试日志是否被引用」，代码里从未实现（F12 又一例）。
+
+重写为按 `## ` 小节判、按表格列判：必需小节（逐条验收证据 / 失败样例 / 必要检查 / 残余风险）
+必须存在；占位符（`无`/`-`/`待补`/`{…}`）不算内容；证据行的「结果」只接受 PASS/PARTIAL/FAIL
+（与 `rollup_coverage.py` 的词表对齐，原来只认 PASS/FAIL，同一条证据会在两道门禁上得到相反结论）；
+「证据」列空即拒；**点名的日志文件必须真实存在**——落地了文档承诺却从未执行的那一条。
+只有「失败样例」强制实质内容，「残余风险：无」是合法结论：若那里也强制实质，等于逼 AI 编造风险。
+
+> 附带结论：上一版提议的「把 `check_evidence` 并入 `verify_evidence`」**不成立**。
+> 两者读不同产物（`evidence.md`+`spec.md` vs `reality-audit.md`+代码库），没有功能重叠；
+> 合并只会造出一个靠参数猜模式的脚本。真正的问题是它不是弱门禁，是假门禁。
+
+**② `TRIAGE` 删除。** 它不产工件、不设门禁、唯一出口是 `rework`——一个从不产出、从不裁决的
+状态要占 4 处特判（`enter` 允许集合、产物齐全豁免、`gate` 拒绝分支、`next` 单独分支），
+而它想保证的事（"先归因再回退"）`rework --reason` 本来就能保证。现在门禁 fail 之后
+`next` 直接指到 `rework <目标> --reason '<归桶结论>'`，归因写在 reason 里，`history` 可查。
+`stages/TRIAGE/triage.md`（归桶判定表）移到 `stages/VERIFY/rework-routing.md`——表要留，
+"归因需要单独一个状态"这个假设不留。
+
+附带：`paths.STAGES` 从 7 项降到 6 项、`GATE_OF` 少了空项、`index_table()` 里「不产工件的阶段」
+那条分支成为死代码一并删除；`MAIN_FLOW` 早已无引用，删除。
+
 ### 验证证据
 
-- `selftest.py` → **191 checks, 0 unexpected**；`check_release.py` → exit 0。
+- `selftest.py` → **194 checks / 48 用例集 / 0 unexpected**；`check_release.py` → exit 0。
 - 反向验证：`contract-broken` 在契约写了但 `./gradlew test` 跑不通时 exit 1 并打印 `[BLOCKED]`；
   `contract-missing` 无 `AGENTS.md` 时 exit 2 并列出三个必答问题，而非猜一个平台。
 - `check_release.py` 在删文件后立刻报出 5 处文档死链（`scripts/detect_platform.py` ×3、
   `references/platform-adapter.md` ×2），逐条修完才归零——路径门禁这次是真起了作用。
+- 反向验证（先红后绿）：`neg-hollow-evidence` 里那份"只有一行关键词"的文档，旧版 exit 0、
+  新版 exit 1 并逐条指出缺哪四个小节；端到端在 `VERIFY` 用它记 `pass` →
+  `[DENY] VERIFY 不能放行：产物未通过裁决脚本`，列出缺的四节。
+  `loopctl-flow` 中 `enter TRIAGE` 现在报「未知状态」，`enter DONE` 在 VERIFY 未过时被拒且
+  `next` 指到 `rework`。
 
 ## [1.9.1] — 2026-12-04
 
