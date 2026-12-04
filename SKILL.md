@@ -225,7 +225,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 252 条检查 / 58 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 273 条检查 / 59 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |

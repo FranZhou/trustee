@@ -25,9 +25,13 @@
   永远走不到 24 小时，不在这里结算就会带着「待否决」出门。
 - `.trustee/README.md` 新增「在等你否决的默认值」一节：ID、问题、当前默认、截止时间、推翻命令。
   「什么时候会打断你」改成两类：不可逆的停下等人，可逆的只记一笔。
-- **README 重写**：310 → 219 行，去掉重复段（`replay_gate` 认格式那段落了两遍）、
-  修正过期事实（`.trustee/` 目录树缺 `backcheck.md`、脚本数写成 22 实为 21），
+- **README 重写**：310 → 198 行。去掉重复段（`replay_gate` 认格式那段落了两遍）、
+  删掉指向同行的十条原则与横向对比段（原则的唯一权威在 `SKILL.md`，此处只摘要四条），
+  修正过期事实（`.trustee/` 目录树缺 `backcheck.md`、脚本数写成 21 实为 22），
   把「skill 得先被加载」压成一段附注而不是独立长章。
+- **修 `check_backcheck` 的分母重复**：`in_l0 = "L0" in line` 会把 `## 链接 L0→L1`、
+  `## L0→L1 解释契约` 也当成 L0 段，同一条 RQ 被收四遍，报错也重复四遍——
+  读的人看不出到底有几处真问题。改为「以 L0 开头且不是跨层链接」，并按序去重。
 
 ### 破坏性
 
@@ -36,10 +40,16 @@
 
 ### 验证
 
-`selftest` 252 checks / 58 用例集 / 0 unexpected；`check_release` exit 0。
+`selftest` 273 checks / 59 用例集 / 0 unexpected；`check_release` exit 0。
+
 新增 `loopctl-veto-window`（不表态被拒 / 可逆不阻塞 / `next` 继续推进 / 窗口 0 自动采纳 /
-veto 清空下游门禁 / 不可逆仍进 BLOCKED）。`enter DONE` 的结算用真实 `cmd_enter` 验证过：
-一条窗口未到期的 open 项，进入后状态变 `adopted(enter-done)`，`history` 里留 `veto-adopted`。
+veto 清空下游门禁 / 不可逆仍进 BLOCKED）。
+
+新增 `loopctl-enter-done`：**第一份跑到 `enter DONE` 的完整夹具**。此前全仓没有任何用例
+能走完六道门禁，交付那一刻的行为全靠人手验证。它从 `init` 一路走到 DONE，顺带钉住
+「VERIFY 少交一份产物不得放行」「门禁没过不得推进」「DONE 之后不得再记门禁」，
+并在最后断言可逆项落成 `status: adopted`、`state.json` 封印链完好。
+写它的过程中撞出上面那条分母重复——正是「缺一份端到端夹具」的代价。
 
 ## [1.12.0] — 2026-12-04
 

@@ -1,0 +1,46 @@
+# EVIDENCE — 排班区间合并
+
+- 关联规格：spec.md（G1 通过）
+- 验证者：独立 Verifier（新上下文，不看实现过程）
+- 验证环境：python3 / unittest
+- 生成时间：2026-12-04T21:00+08:00
+
+## 逐条验收证据
+
+| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+|---|---|---|---|---|
+| RS-01 | 相接与重叠合并为一段 | test_merge_touching / test_merge_nested 通过 | PASS | `python3 -m unittest tests.test_merge` |
+| RS-01 | 空档保持断开 | test_merge_gap_stays_split 通过 | PASS | `python3 -m unittest tests.test_merge` |
+| RS-01 | 空输入返回空结果而不报错 | test_merge_empty 通过 | PASS | `python3 -m unittest tests.test_merge` |
+| RS-02 | 乱序输入输出按起点升序 | test_merge_unsorted_input 通过 | PASS | `python3 -m unittest tests.test_merge` |
+| RS-02 | 起点相同的两段合并为一段 | test_merge_same_start 通过 | PASS | `python3 -m unittest tests.test_merge` |
+| RS-02 | 既有包含/重叠判定行为不变 | test_core.py 三条通过（见 current_tests.txt） | PASS | `python3 -m unittest tests.test_core` |
+
+## 失败样例验证
+
+- 样例 1：[0,5] 与 [6,9] 相隔 1 个单位 → 期望保持两段，实际两段（按预期）
+- 样例 2：空输入 → 期望空列表且不抛错，实际 []（按预期）
+- 样例 3：Interval(10, 5) → 期望 ValueError，实际抛错（按预期）
+
+## 必要检查
+
+- [x] build：PASS（`python3 -m compileall -q src`）
+- [x] test：9 passed, 0 failed（current_tests.txt，与基线 3 条相比无新增失败）
+- [x] lint/format：不适用（样例仓库未接 lint）
+
+## 边界与红线
+
+- [x] 未触碰受保护边界（无密钥、无生产配置、无 CI 改动）
+- [x] diff 与 workorders.md 声明的改动边界一致（src/intervals/core.py、src/intervals/__init__.py、tests/test_merge.py）
+
+## 残余风险
+
+- 跨天、跨周等日历规则不在本 feature 范围（见 spec 非目标），未做端到端验证
+- 输入规模只有个位数区间，未压测大列表下的排序开销
+
+## 门禁
+
+- [x] `check_evidence.py` 通过
+- [x] 每条验收有对应证据
+- [x] 无 P0/P1 未解决
+- [x] G3 放行：`loopctl.py gate VERIFY pass`（H3 卡片无人异议）

@@ -81,18 +81,25 @@ def field_of(body: list[str], name: str) -> str | None:
 
 
 def rq_ids_of(traceability: str) -> list[str]:
-    """从追溯矩阵的 L0 小节取 RQ 列表。分母在这里，漏看一条就少一条。"""
+    """从追溯矩阵的 L0 小节取 RQ 列表。分母在这里，漏看一条就少一条。
+
+    只认**以 L0 开头且不是跨层链接**的标题：`## 链接 L0→L1`、`## L0→L1 解释契约`
+    里也含「L0」，旧写法 `"L0" in line` 会把它们的 RQ 行再收一遍，于是
+    同一条 RQ 出现在分母里四次——报错也重复四遍，读的人根本看不出有几处真问题。
+    """
     out: list[str] = []
     in_l0 = False
     for line in traceability.splitlines():
         if line.startswith("## "):
-            in_l0 = "L0" in line
+            title = line[3:].strip()
+            in_l0 = title.startswith("L0") and "→" not in title and "->" not in title
             continue
         if in_l0:
             m = re.match(r"\|\s*(RQ-\d+)\b", line.strip())
             if m:
                 out.append(m.group(1))
-    return out
+    # 去重但保留顺序：同一个 RQ 写两行是笔误，不该变成两条分母。
+    return list(dict.fromkeys(out))
 
 
 def raw_anchor_problems(uid: str, anchor: str, raw_norm: str) -> list[str]:

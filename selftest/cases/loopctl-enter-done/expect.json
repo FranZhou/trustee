@@ -1,0 +1,133 @@
+{
+  "why": "从 init 一路走到 DONE：证明六道门禁串起来是通的，而不是每道单独能过。这条用例补的是全仓最大的空洞——之前没有任何用例跑到 enter DONE，交付那一刻的行为（可逆决策按默认值落地、状态封口、产物在最后一刻才算齐）全部靠人手验证。顺便钉住三件容易退化的事：VERIFY 少交一份产物不得放行、门禁没过不得推进、DONE 之后不得再记门禁。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "loopctl.py",
+      "args": ["init", "enter-done"],
+      "exit": 0,
+      "contains": ["初始化"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "CHARTER", "pass"],
+      "exit": 0,
+      "contains": ["按绿地项目处理", "CHARTER 门禁通过"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "SPEC"],
+      "exit": 0,
+      "contains": ["进入 SPEC"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"],
+      "exit": 0,
+      "contains": ["SPEC 门禁通过"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "SURVEY"],
+      "exit": 0,
+      "contains": ["进入 SURVEY"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md", "--test-log", "baseline_tests.txt"],
+      "exit": 0,
+      "contains": ["日志来源已验证", "SURVEY 门禁通过"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "DESIGN"],
+      "exit": 0,
+      "contains": ["进入 DESIGN"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "DESIGN", "pass", "--artifact", "workorders.md"],
+      "exit": 0,
+      "contains": ["还差 gwt.md"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "IMPLEMENT"],
+      "exit": 1,
+      "contains": ["还缺门禁记录: gwt.md"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "DESIGN", "pass", "--artifact", "gwt.md"],
+      "exit": 0,
+      "contains": ["DESIGN 门禁通过"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "IMPLEMENT"],
+      "exit": 0,
+      "contains": ["进入 IMPLEMENT"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "IMPLEMENT", "pass", "--test-log", "current_tests.txt"],
+      "exit": 0,
+      "contains": ["IMPLEMENT 门禁通过"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "VERIFY"],
+      "exit": 0,
+      "contains": ["进入 VERIFY"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "VERIFY", "pass", "--artifact", "evidence.md", "--artifact", "convergence.md", "--test-log", "current_tests.txt"],
+      "exit": 0,
+      "contains": ["还差 backcheck.md"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "DONE"],
+      "exit": 1,
+      "contains": ["还缺门禁记录: backcheck.md"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "VERIFY", "pass", "--artifact", "backcheck.md", "--test-log", "current_tests.txt"],
+      "exit": 0,
+      "contains": ["VERIFY 门禁通过（已裁决 backcheck.md, convergence.md, evidence.md）"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["escalate", "跨天班次显示成一段还是断开", "--reversible", "--option", "A|断开，按自然日切", "--option", "B|合并且跨天标注"],
+      "exit": 0,
+      "contains": ["[PENDING] Q-01", "不阻塞"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "DONE"],
+      "exit": 0,
+      "contains": ["进入 DONE", "可逆决策按默认值落地", "Q-01"],
+      "file_contains": ".trustee/state.json::\"status\": \"adopted\""
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["status"],
+      "exit": 0,
+      "contains": ["state   : DONE", "chain   : 完好", "已结算"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["next"],
+      "exit": 0,
+      "contains": ["[DONE] 已收敛"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "VERIFY", "pass", "--artifact", "evidence.md"],
+      "exit": 1,
+      "contains": ["当前状态是 DONE"]
+    }
+  ]
+}
