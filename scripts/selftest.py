@@ -86,7 +86,7 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
     want_exit = check.get("exit", 0)
     missing = [k for k in check.get("contains", []) if k not in output]
     # not_contains：护栏不能只证「有」，还要能证「没有」。
-    # 1.10.1 就是这样漏的——next 多打了一行过期的「另一份也要记一次」，而用例只
+    # 上一轮就是这样漏的——next 多打了一行过期的「另一份也要记一次」，而用例只
     # 断言 gwt.md 出现过，于是输出里多一条会指挥第二次 gate 的命令，检查依然全绿。
     banned = [k for k in check.get("not_contains", []) if k in output]
     if proc.returncode != want_exit:
@@ -96,7 +96,7 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
     if banned:
         return False, "出现了不该有的内容: " + ", ".join(banned), cmd
     # file_contains / file_not_contains：有些承诺不在 stdout 里，而在写出来的文件里。
-    # `.trustee/README.md` 就属于这类——1.10.2 之前它只在 kickoff 那一刻生成，之后
+    # `.trustee/README.md` 就属于这类——1.10.0 之前它只在 kickoff 那一刻生成，之后
     # 永远停在第一天，任何只看 stdout 的用例都不会发现「用户唯一会看的那页已经不
     # 描述当前状态了」。
     for key, want in (("file_contains", True), ("file_not_contains", False)):

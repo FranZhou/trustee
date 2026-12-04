@@ -228,7 +228,7 @@ TABLE_END = "<!-- table:end -->"
 def write_artifact_map(doc: Path | None = None) -> tuple[bool, str]:
     """把总表写回 references/ARTIFACT-MAP.md 的标记块里。
 
-    1.10.2 之前这份文档的开头写着「由 paths.py 直接生成，改了下一次会被覆盖」，
+    1.10.0 之前这份文档的开头写着「由 paths.py 直接生成，改了下一次会被覆盖」，
     而 paths.py 只往 stdout 打印——**没有任何代码写过这个文件**。文件当时是对的
     （靠人手工同步），但它靠的是人记得同步，那正是会漂的东西。
     """

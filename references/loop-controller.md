@@ -117,10 +117,10 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT
 | `--artifact` 指向不存在的文件 | 拒绝——为不存在的产物放行是最隐蔽的伪造 |
 | `gate` 产物名没登记校验器 | 拒绝——未知产物不能获得放行 |
 | SURVEY 记 pass 没带 `--test-log` | 拒绝——基线是后面所有回归裁决的唯一输入 |
-| 日志旁边没有 `<日志>.meta.json`（1.9.1 起） | 拒绝——没有来源戳的日志无法证明来自一次真实执行，复制基线成当前即可通过 |
+| 日志旁边没有 `<日志>.meta.json`（1.10.0 起） | 拒绝——没有来源戳的日志无法证明来自一次真实执行，复制基线成当前即可通过 |
 | sidecar 的 `log_sha` 与日志不符 / 那次 `exit≠0` | 拒绝——日志在执行后被改过，或那次本来就没全绿 |
 | `--trust-log` 没配 `--note` | 拒绝——降级可以，但要留下可复查的理由，且会长期显示在 `status` |
-| 手改 `state.json`（1.9.1 起） | `status` 报「chain 校验失败」，`enter`/`gate`/`next` 一律拒绝，只能 `reset` |
+| 手改 `state.json`（1.10.0 起） | `status` 报「chain 校验失败」，`enter`/`gate`/`next` 一律拒绝，只能 `reset` |
 | `enter` 时该层多份产物只记了一份 | 拒绝，并逐份列出该跑的 `gate ... pass --artifact` |
 | IMPLEMENT/VERIFY 拿不到基线或当前日志 | 拒绝，并提示 `test-log` 槽位导出命令 |
 | 放行后产物又被修改 | `status` / `next` 标 `STALE`，`enter` 拒绝推进，要求重跑门禁 |

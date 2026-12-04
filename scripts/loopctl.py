@@ -100,12 +100,12 @@ def gate_hint(state: str) -> str:
     人得先手跑一遍再"报告通过"。现在 gate 自己跑裁决脚本，再叫人先跑一遍
     就是误导：跑两次、且第二次的结论仍以脚本为准。
 
-    1.10.1 之前 `--artifact` 只能给一份，于是 DESIGN/VERIFY 的提示只带第一份：
+    1.10.0 之前 `--artifact` 只能给一份，于是 DESIGN/VERIFY 的提示只带第一份：
     照着做、enter 被拒、再补一份——无人值守时这是一次必然发生的空转。
     """
     arts = "".join(f" --artifact {paths.display(n)}" for n in GATE_REQUIRED_ARTIFACTS.get(state, []))
     # 比测试日志的三个阶段，提示直接给 --run-tests：它自己执行并写来源戳。
-    # 给 --test-log 是在教人交一份无法证明来源的文本，1.9.1 起不再这么提示。
+    # 给 --test-log 是在教人交一份无法证明来源的文本，1.10.0 起不再这么提示。
     log = " --run-tests" if state in PROVENANCE_STATES else ""
     return f"loopctl.py gate {state} pass{arts}{log}"
 
@@ -142,7 +142,7 @@ def existing_artifacts() -> list[str]:
 def render_view(state: dict) -> str:
     """把状态渲染成人看的一页。
 
-    1.10.2 之前这一页只在 kickoff 那一刻写一次，之后永远停在第一天：里面写着
+    1.10.0 之前这一页只在 kickoff 那一刻写一次，之后永远停在第一天：里面写着
     「累计 3 次失败升级」这种早已改掉的规则，而它恰好是文档承诺「用户只需要看」
     的唯一文件。快照会撒谎，视图不会——所以这里没有一行是手写的进度，全部从
     state 现算；门禁名从 paths.GATE_OF 来，阈值从本模块常量来。
@@ -159,7 +159,7 @@ def render_view(state: dict) -> str:
         nxt = DONE_HINT
     elif gate.get("result") == "pass" and not missing:
         # 门禁过了就该往前走。这里若还写 `gate ... pass`，读的人会再跑一遍门禁
-        # 而不是推进——正是 1.10.1 修过的那类"提示与状态不一致"。
+        # 而不是推进——正是本轮修掉的那类"提示与状态不一致"。
         nxt = f"`loopctl.py enter {FORWARD.get(cur, 'DONE')}`"
     elif missing:
         # 「还没写」和「写了没裁决」是两件事：前者要它去写，后者只要补记一次门禁。
@@ -264,7 +264,7 @@ def load(verify: bool = True) -> dict:
         print("[ERROR] 状态文件与自身记录不一致 —— 它在 loopctl 之外被改过：")
         for p in problems:
             print(f"        {p}")
-        print("        这正是『把 pass 写进 JSON 就能过闸门』的那条路，1.9.1 起封掉。")
+        print("        这正是『把 pass 写进 JSON 就能过闸门』的那条路，1.10.0 起封掉。")
         print("        确需重来：loopctl.py reset（历史会重写，但会留下 reset 事件）")
         sys.exit(1)
     return state
@@ -276,7 +276,7 @@ def save(state: dict) -> None:
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     # 人轨那一页跟着状态走。挂在 save 上而不是各个子命令里，是因为「忘了刷新」
-    # 这种事只要留一个入口就会发生——1.10.2 的 README 就停在 kickoff 那一刻。
+    # 这种事只要留一个入口就会发生——此前的 README 就停在 kickoff 那一刻。
     write_view(state)
 
 
@@ -337,7 +337,7 @@ def seal(state: dict) -> None:
 def verify_chain(state: dict) -> tuple[list[str], bool]:
     """返回 (问题清单, 是否已封印)。
 
-    没有 seal/head = 1.9.1 之前写的旧文件：只提示，不算失败，
+    没有 seal/head = 1.10.0 之前写的旧文件：只提示，不算失败，
     下次写入时自动建立基线（否则升级当天所有人都会被自己的旧状态拦住）。
     """
     if not state.get("seal") or not state.get("head"):
@@ -360,7 +360,7 @@ def verify_chain(state: dict) -> tuple[list[str], bool]:
 # ── 测试日志的来源 ───────────────────────────────────────────────────
 # 1.9.0 及之前，gate 收到的 --test-log 就是一个文本文件，没有任何东西证明它来自
 # 一次真实执行；把基线复制成当前就能过闸门（gate-formats 里那条用例本身就是证据）。
-# 1.9.1 起，这些阶段记 pass 必须有 sidecar（runtests.py 产出），否则只能显式降级。
+# 1.10.0 起，这些阶段记 pass 必须有 sidecar（runtests.py 产出），否则只能显式降级。
 PROVENANCE_STATES = ("SURVEY", "IMPLEMENT", "VERIFY")
 META_SUFFIX = ".meta.json"
 
@@ -480,7 +480,7 @@ def cmd_status(args) -> int:
             print(f"          {p}")
         print("          手改的 pass 不认；用 loopctl.py reset 重来")
     elif not sealed:
-        print("chain   : 未封印（1.9.1 之前的文件；下次写入时建立基线）")
+        print("chain   : 未封印（1.10.0 之前的文件；下次写入时建立基线）")
     else:
         print(f"chain   : 完好（{len(state.get('history') or [])} 条事件，head {state['head'][:8]}）")
     if state.get("escalation"):
@@ -796,13 +796,13 @@ def cmd_gate(args) -> int:
         return 1
 
     # 裸文件名也走统一解析：新布局在 .trustee/<阶段>/，旧项目仍在项目根。
-    # 1.9.1 之前这里直接用 Path(args.test_log)，于是"按文档写 baseline_tests.txt"
+    # 1.10.0 之前这里直接用 Path(args.test_log)，于是"按文档写 baseline_tests.txt"
     # 在 v3 布局下指向一个不存在的路径——门禁报"日志不存在"，而文件明明在 .trustee/ 里。
     if args.test_log:
         args.test_log = str(paths.resolve(args.test_log))
 
     # 一个阶段可能由多份产物共同担保（DESIGN = workorders + gwt，VERIFY = evidence +
-    # convergence）。1.10.1 起 --artifact 可重复，一次把本阶段所有产物都裁决掉：
+    # convergence）。1.10.0 起 --artifact 可重复，一次把本阶段所有产物都裁决掉：
     # 之前只收一份，提示也只给一份，照着做必然被 enter 拒一次再补一份。
     arts = [str(Path(a)) for a in (args.artifact or []) if a]
     for a in arts:
@@ -830,7 +830,7 @@ def cmd_gate(args) -> int:
                   " 这些阶段才拿测试日志做裁决")
             return 1
         name = "baseline_tests.txt" if target == "SURVEY" else "current_tests.txt"
-        # 落在该阶段目录里（产物单根）：1.9.1 之前 --run-tests 会把日志写到项目根，
+        # 落在该阶段目录里（产物单根）：1.10.0 之前 --run-tests 会把日志写到项目根，
         # 而 1.9.0 刚把"项目根零散落"定成原则。
         out = args.test_log or paths.display(name)
         runner = SCRIPTS_DIR / "runtests.py"
@@ -855,7 +855,7 @@ def cmd_gate(args) -> int:
               f"{gate_hint('SURVEY')}")
         return 1
 
-    # 日志来源：1.9.1 起，比测试日志的三个阶段记 pass 必须能证明日志来自真实执行。
+    # 日志来源：1.10.0 起，比测试日志的三个阶段记 pass 必须能证明日志来自真实执行。
     # 没有 sidecar 就是"AI 交来的一纸自述"——复制基线成当前即可通过闸门。
     if result == "pass" and target in PROVENANCE_STATES and args.test_log:
         if args.trust_log:
@@ -999,7 +999,7 @@ def cmd_next(args) -> int:
     # 早先「先运行 xxx.py，通过后 gate pass」的提示已不成立，也不该再出现。
     print(f"[NEXT] 当前 {current}：直接记门禁（gate 会自己跑裁决脚本）")
     # 一条命令给全本阶段产物——gate_hint 从 GATE_REQUIRED_ARTIFACTS 生成。
-    # 这里不再补「另一份也要记一次」：1.10.1 起 --artifact 可重复，那一行会让 AI
+    # 这里不再补「另一份也要记一次」：1.10.0 起 --artifact 可重复，那一行会让 AI
     # 多跑一次 gate，恰好抵消上一版修掉的东西。
     print(f"       {gate_hint(current)}")
     if len(GATE_REQUIRED_ARTIFACTS.get(current, [])) > 1:

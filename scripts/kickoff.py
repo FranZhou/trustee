@@ -228,7 +228,7 @@ L0 一经确认即只读。后续任何一层发现需求本身要改，都必�
 def charter_summary(fields: dict, source: str, source_text: str) -> dict:
     """把「我读到了什么」压成几行，交给 loopctl 渲染成人轨那一页。
 
-    1.10.2 之前这里有一份独立的 build_report()，自己抄了一张阶段表。于是
+    1.10.0 之前这里有一份独立的 build_report()，自己抄了一张阶段表。于是
     `.trustee/README.md`——文档承诺「用户只需要看」的唯一文件——里面写着
     早已改掉的失败预算规则，而且只在 kickoff 那一刻写一次。现在只有一个
     渲染器（loopctl.render_view），它的每个数字都从 state 现算。

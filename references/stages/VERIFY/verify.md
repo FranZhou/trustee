@@ -94,7 +94,7 @@ python3 scripts/replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt
 
 **基线日志怎么来**：走 `test-log` 槽位——它负责把测试输出导出成逐 case 状态行。SURVEY 阶段跑一次存 `baseline_tests.txt`，VERIFY 阶段再跑一次存 `current_tests.txt`，两份交给 replay_gate。
 
-**用 `runtests.py` 跑，别手抄**：`loopctl.py gate SURVEY pass --run-tests` 会真执行一遍并写下 `<日志>.meta.json`（命令 / 退出码 / HEAD / 日志 sha256）。1.9.1 起，三个比测试日志的阶段都要求这份来源戳：**没有它，日志就只是"AI 交来的一纸自述"**——把基线复制成当前，闸门照样放行。确已在 CI 跑过的，用 `--trust-log --note "<来源>"` 显式降级，`status` 会长期显示「未经验证」。
+**用 `runtests.py` 跑，别手抄**：`loopctl.py gate SURVEY pass --run-tests` 会真执行一遍并写下 `<日志>.meta.json`（命令 / 退出码 / HEAD / 日志 sha256）。1.10.0 起，三个比测试日志的阶段都要求这份来源戳：**没有它，日志就只是"AI 交来的一纸自述"**——把基线复制成当前，闸门照样放行。确已在 CI 跑过的，用 `--trust-log --note "<来源>"` 显式降级，`status` 会长期显示「未经验证」。
 
 命令按固定顺序取，**不许跳级**：项目 `AGENTS.md` → 平台适配包 → `toolchain-probe.py` 实测 → 都没有才问人。测试命令是代码库事实（躺在 `Package.swift`/`pyproject.toml`/`package.json`/`go.mod` 里），不是人的意图；反复问等于把可探测的事变成人的负担。问过之后必须写回 `AGENTS.md`。契约细节见 `references/command-contract.md`。
 
