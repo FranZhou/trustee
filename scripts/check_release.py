@@ -125,7 +125,7 @@ def main() -> int:
     if skill.exists():
         version = frontmatter(skill.read_text(encoding="utf-8")).get("version", "")
     if not version:
-        problems.append("SKILL.md frontmatter 缺 version — 版本号是唯一基准，其余两处都向它对齐")
+        problems.append("SKILL.md frontmatter 缺 version — 版本号是唯一基准，其余各处都向它对齐")
     if readme.exists():
         badge_version = re.search(r"version-([0-9]+\.[0-9]+\.[0-9]+)-",
                                   readme.read_text(encoding="utf-8"))
@@ -138,6 +138,20 @@ def main() -> int:
     changelog = root / "CHANGELOG.md"
     if changelog.exists() and version and f"## [{version}]" not in changelog.read_text(encoding="utf-8"):
         problems.append(f"CHANGELOG.md 没有 [{version}] 条目 — 版本升了但没写动机/改动/证据")
+
+    # install.sh 的版本也向 SKILL.md 对齐。这里原先只校验 install.sh 的 SKILL_NAME，
+    # 于是 1.8.0 发版时 install.sh 还写着 1.7.0，而 CI 全绿——安装器会向用户报出
+    # 一个错误的版本组合。这正是本 skill 最反对的那类问题：声称与事实不一致，
+    # 且没有任何机器裁决者拦它。
+    if install.exists() and version:
+        ivtxt = install.read_text(encoding="utf-8")
+        mver = re.search(r'^VERSION="([^"]*)"', ivtxt, re.M)
+        if not mver:
+            problems.append('install.sh 没有 VERSION="..." — 安装器打印的版本无法与 SKILL.md 对齐')
+        elif mver.group(1) != version:
+            problems.append(
+                f"install.sh 的 VERSION 是『{mver.group(1)}』，SKILL.md 是『{version}』 — "
+                "升版本时这两处必须同步；安装器报旧版本会让人按旧行为预期新版本")
 
     cases_dir = root / "selftest" / "cases"
     if cases_dir.is_dir():
@@ -161,6 +175,22 @@ def main() -> int:
                 problems.append(
                     f"README 正文写 {mm.group(1)} checks，expect.json 实际 {total} 条 — "
                     "示例输出是复制粘贴来的，最容易忘改")
+
+            # SKILL.md 里的用例数以前无人校验，于是首页徽章早已是 154，SKILL.md 还写着
+            # "89 条用例 / 25 个用例集"——按本 skill 自己的分类，这就是 F12：声明存在、
+            # 机制缺失。README 有裁决者而 SKILL.md 没有，等于只给客人修门锁。
+            if skill.exists():
+                skill_text = skill.read_text(encoding="utf-8")
+                sm = re.search(r"(\d+) 条(?:检查|用例)\s*/\s*(\d+) 个用例集", skill_text)
+                if sm:
+                    if int(sm.group(1)) != total:
+                        problems.append(
+                            f"SKILL.md 写 {sm.group(1)} 条检查，expect.json 实际 {total} 条 — "
+                            "用例增减后 SKILL.md 也要同步")
+                    n_cases = len(list(cases_dir.glob("*/expect.json")))
+                    if int(sm.group(2)) != n_cases:
+                        problems.append(
+                            f"SKILL.md 写 {sm.group(2)} 个用例集，实际 {n_cases} 个 — 同上")
 
     if not problems:
         return 0

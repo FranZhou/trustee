@@ -36,7 +36,7 @@
   本 skill 的 `escalate/answer` 已经是「问题落盘 → 人答 → 按 action 恢复」，
   借的是把人工决策明确当作**异步信号**来看待。
 - **LangGraph**：官方明确区分 checkpoint 与 durable execution——checkpoint 只保存数据，
-  不保存执行。本 skill 的 `.ai-workflow/state.json` 是 checkpoint，够用，
+  不保存执行。本 skill 的 `.trustee/state.json` 是 checkpoint，够用，
   但文档不应把它说成 durable execution。
 - **Anthropic Managed Agents**：把 session（append-only 事件日志）、harness（调用循环）、
   sandbox（执行环境）三者解耦；harness 崩溃可按 `sessionId` 从事件日志恢复。

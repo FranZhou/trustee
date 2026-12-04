@@ -2,6 +2,66 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.9.0] — 2026-12-04
+
+### 动机
+
+方法论层不动，本轮全在处理**表达层**的四类债：① 一次运行的产物散在三处（`.trustee/`、
+`.ai-workflow/`、项目根的 `intake.md`），其中 `.ai-workflow/` 的引用比 `.trustee/` 更广
+（14 个文件 vs 9 个），而 `paths.py` 只管后者；② 目录同时用层号与阶段名两套命名，
+`L3/` 一直没有归属；③ 非平台文档里到处是 iOS/Swift 痕迹，模板尤其严重——用户一复制
+`reality-audit.template.md` 就被引向 Swift 写法；④ 三个可复现的真 bug。
+
+诊断阶段确认了根因：`kickoff.py` 用 `loopctl.STATE_FILE = ...` 直接覆写模块常量，
+而 `paths.py` 的 `STAGE_OF` 登记了 `intake.md` 却在写入时被绕过——**同一个文件有两个
+合法的家**，这就是"乱"的成因，不是目录不够细。
+
+### 改动
+
+- **产物单根**：全部输出只落 `.trustee/`（含 `state.json` 与 `intake.md`），项目根零散落。
+  `paths.py` 成为唯一权威；`loopctl.py` 新增 `set_root()` 取代外部裸改常量。
+- **布局 v3 + 双代回退**：目录改按**阶段**命名，与 `loopctl` 状态名逐字一致；读取按
+  v3 阶段目录 → v2 层号目录 → v1 项目根回退（v2 已随 SKILL.md 发布过，不能假装不存在）。
+  `migrate_layout.py` 重写为三代搬迁器，目标已存在一律跳过不覆盖。
+- **层号降级为工件属性**：`paths.py` 拆出 `STAGE_OF` / `LAYER_OF` / `GATE_OF` 三张表，
+  新增 `references/ARTIFACT-MAP.md`（由 `python3 scripts/paths.py` 生成，与代码同源）
+  承载「阶段 × 层 × 门禁」。理由：DESIGN 一个阶段产 L2+L3，CHARTER 横切，SURVEY 是
+  与 L0 并列的第二只读锚，TRIAGE 不产工件——层与阶段多对多，硬凑成一套必丢信息。
+- **`.trustee/` 默认留在本地**：`kickoff.py` 幂等往项目 `.gitignore` 追加忽略项并说明
+  如何撤销；是否作为团队资产提交由项目自己决定。新增 `--no-gitignore`。
+- **去平台固化**：模板与阶段文档的示例值改为占位格式 + 多平台并列（字段名、R1–R6 层名、
+  表格结构一律不动，以免门禁解析失败）；`harness-discipline.md` 的 iOS 载体细节与本机能
+  力矩阵移入 `e2e-validation-findings.md` 新增的「载体轮实证档案」，并标明它与 v1.8.0
+  三工程轮是**两次不同实证**；正文只留换平台仍成立的结论加指针。尺度上有区分：
+  `128 passed 实为 3`、`11 台可用设备`、`head 截断致误判` 这些数字与教训本身平台无关，
+  留在正文；搬走的是 Swift 文件名、构建参数、Xcode 路径、设备型号与本机快照矩阵。
+- **三个真 bug**：① `install.sh` 版本停在 1.7.0 而 CI 全绿——根因是 `check_release.py`
+  对 install.sh 只校验 `SKILL_NAME` 未校验 `VERSION`，且注释写着"其余两处"（实为三处），
+  现已补校验并纠正该注释；② 手写 argv 的门禁脚本把 `--help` 当输入文件去裁决
+  （`check_granularity.py --help` 返回 exit 1 的"层位错配"、`toolchain-probe.py --help`
+  真跑探针并把仓库识别成 android），新增 `scripts/cli.py` 统一短路，usage 取自脚本自身
+  docstring；③ 卸载只验"有没有 SKILL.md"，`--target` 指错即可整目录 `rm -rf`，
+  现改为校验 `_user_meta.json` 的 name，降级验 SKILL.md frontmatter 的 name。
+- **向后兼容**：裸工件名（`kickoff.py intake.md`，SKILL.md/README 与存量项目都在这么写）
+  交给 `paths.resolve()` 解析；旧布局项目读取不失联。仓库 `.gitignore` 给
+  `!selftest/**/.trustee/` 开口，根治"用例夹具靠已追踪侥幸存活"。
+
+### 验证证据
+
+- `python3 scripts/selftest.py` → **154 checks, 0 unexpected**；`check_release.py` → exit 0；
+  `install.sh --dry-run` 正常；20 个脚本 `py_compile` 通过，`sh -n install.sh` 通过。
+- 端到端（仓库外新项目）：产物仅 `.trustee/CHARTER/{charter,raw,intake}.md` +
+  `.trustee/README.md` + `.trustee/state.json`，项目根只剩 `docs/ src/ tests/`；
+  `gate CHARTER` → `next` 正常推进；旧写法 `kickoff.py intake.md --dry-run` 仍可用。
+- 布局搬迁实测：v2 层号项目（`L0/L1/L2/L3` + `.ai-workflow/`）→ v3 六项全部正确，
+  `L2`/`L3` 并入 `DESIGN/`，`state.json` 收进 `.trustee/`。
+- 反向验证（不靠"改期望变绿"）：故意把 `install.sh` 改回 1.7.0 → `check_release` exit 1
+  并指名两处版本；恢复 → exit 0。构造含 SKILL.md 但 name 非 trustee 的目录（带与不带
+  元数据两种）→ 卸载均拒绝且目录仍存在；真实安装的 trustee 卸载正常。
+- `--help` 语义：10 个手写 argv 的脚本全部改为 exit 0 + 用法，无一返回门禁裁决。
+- 回归过程中的真实破坏面：换布局首轮 **75 项偏差** → 定位到单一根因（`STATE_FILE` 定义
+  早于 `import paths`）→ 修正后 1 项 → 该残留实为向后兼容缺陷而非用例错误，按兼容修法则全绿。
+
 ## [1.8.0] — 2026-12-02
 
 ### 动机

@@ -9,7 +9,7 @@
 它做四件事，顺序不可交换:
   1. 解析 intake 条件表（由 AI 填，不是由人填）
   2. 判定必答项是否齐备；缺项时只输出「要问什么」，不生成任何文件
-  3. 齐备时生成 charter.md + .ai-workflow/state.json + kickoff-report.md
+  3. 齐备时生成 .trustee/CHARTER/charter.md + .trustee/state.json + .trustee/README.md
   4. 打印下一步命令，让 agent 直接从 loopctl.py next 开始
 
 --from 是给人用的最短入口：只给需求原文路径，条件表由脚本生成。
@@ -357,10 +357,12 @@ def main() -> int:
     ap.add_argument("--current", default="", help="--from 用：已知现状（可留空）")
     ap.add_argument("--redline", default="", help="--from 用：授权红线（留空取默认）")
     ap.add_argument("--command-policy", default="", help="--from 用：命令/工具约束，如「用 Xcodebuild MCP，不用 xcodebuild CLI」")
-    ap.add_argument("--intake-out", default="", help="--from 生成的条件表路径，默认 <root>/intake.md")
+    ap.add_argument("--intake-out", default="", help="--from 生成的条件表路径，默认 .trustee/CHARTER/intake.md")
     ap.add_argument("--feature", default="", help="功能名；默认取 intake 的 H1 或文件名")
-    ap.add_argument("--root", default=".", help="项目根（生成 .ai-workflow/ 的位置）")
+    ap.add_argument("--root", default=".", help="项目根（生成 .trustee/ 的位置）")
     ap.add_argument("--force", action="store_true", help="覆盖已有 state.json / intake.md")
+    ap.add_argument("--no-gitignore", action="store_true",
+                    help="不往项目 .gitignore 追加忽略项（默认会追加，让 .trustee/ 留在本地）")
     ap.add_argument("--dry-run", action="store_true", help="只判定与预览，不落盘")
     args = ap.parse_args()
 
@@ -387,7 +389,7 @@ def main() -> int:
             "已知现状": args.current, "授权红线": args.redline,
             "命令约束": args.command_policy,
         })
-        intake_path = Path(args.intake_out).expanduser() if args.intake_out else root / "intake.md"
+        intake_path = Path(args.intake_out).expanduser() if args.intake_out else paths.target("intake.md", root)
         if intake_path.exists() and not args.force:
             # 上一次 --from 只写了空骨架（因为缺必答项），这次补齐参数重跑：
             # 覆盖自己刚生成的骨架是正常的两步操作，不该被自己的产物挡住。
@@ -409,8 +411,15 @@ def main() -> int:
                   file=sys.stderr)
             return 2
         intake_path = Path(args.intake).expanduser()
+        if not intake_path.exists() and intake_path.name in paths.ARTIFACT_NAMES:
+            # 兼容旧写法：SKILL.md / README 与存量项目都还在写 `kickoff.py intake.md`，
+            # 新布局里它在 .trustee/CHARTER/。裸文件名一律交给 paths 解析，
+            # 位置变了但命令不用改——否则升级一次布局就教坏一次用户。
+            intake_path = paths.resolve(intake_path.name, root)
         if not intake_path.exists():
-            print(f"[ERROR] intake 不存在: {intake_path}", file=sys.stderr)
+            print(f"[ERROR] intake 不存在: {intake_path}\n"
+                  f"        新布局下它的位置是 {paths.display('intake.md', root)}",
+                  file=sys.stderr)
             return 2
         text = intake_path.read_text(encoding="utf-8")
         h1 = re.search(r"^#\s*INTAKE\s*[—\-]+\s*(.+?)\s*$", text, re.M)
@@ -482,17 +491,29 @@ def main() -> int:
     if args.dry_run:
         print(f"[DRY-RUN] {feature}：必答项齐备，将生成 3 个文件")
         print(f"  {paths.target('charter.md', root)}")
-        print(f"  {root / '.ai-workflow' / 'state.json'}")
+        print(f"  {paths.state_file(root)}")
         print(f"  {root / '.trustee' / 'README.md'}")
         return 0
 
-    loopctl.STATE_FILE = root / ".ai-workflow" / "state.json"
+    loopctl.set_root(root)
     if loopctl.STATE_FILE.exists() and not args.force:
         print(f"[SKIP] {loopctl.STATE_FILE} 已存在；确需重建加 --force（会丢掉已有的失败计数与历史）")
         return 1
 
     paths.target("charter.md", root).write_text(charter, encoding="utf-8")
     (root / ".trustee" / "README.md").write_text(report, encoding="utf-8")
+
+    # 全部产物只落在 .trustee/ 一个目录。默认让它留在本地：是否作为团队资产提交，
+    # 由项目自己决定（删掉那一行即可）。幂等——已有该条时不重复追加。
+    if not args.no_gitignore:
+        gi = root / ".gitignore"
+        entry = f"{paths.TRUSTEE_DIR}/"
+        cur = gi.read_text(encoding="utf-8") if gi.exists() else ""
+        if entry not in cur.split():
+            with gi.open("a", encoding="utf-8") as fh:
+                fh.write(("\n" if cur and not cur.endswith("\n") else "")
+                         + f"\n# trustee 运行产物（默认留在本地；要团队共享就删掉这一行）\n{entry}\n")
+            print(f"  [.gitignore] 幂等追加 {entry} —— 想提交给团队共享就删掉这一行")
 
     state = {
         "version": 1,

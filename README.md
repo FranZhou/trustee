@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-154%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.8.0-blue)
+![selftest](https://img.shields.io/badge/gates-154%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-7%20adapters-lightgrey) ![version](https://img.shields.io/badge/version-1.9.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：它规定"需求如何逐层下沉、每层凭什么算完成、谁来裁决"。
 
@@ -55,7 +55,7 @@ python3 "$TRUSTEE/scripts/kickoff.py" --from docs/requirements/renewal.md \
   --goal "付费用户在宽限期内续费后能拿回完整 30 天" \
   --not-do "不动发票流程" \
   --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
-# → .trustee/L0/{charter.md,raw.md} + .ai-workflow/state.json + .trustee/README.md
+# → .trustee/CHARTER/{charter.md,raw.md} + .trustee/state.json + .trustee/README.md
 ```
 
 > 上面这句是示例，`pytest -q` 换成你项目的 test 命令即可。命令不必人肉写——`toolchain-probe.py` 会从代码库里测出来（见「平台适配」）。
@@ -134,7 +134,7 @@ SDD 的 spec/plan 停在"人能做决策"的粒度。AI 拿到之后仍要自己
 |  | SDD | trustee |
 |---|---|---|
 | 工件粒度 | spec / plan / tasks | 五层，逐层消解一类不确定性 |
-| 状态 | 留在对话里，换会话即丢 | 外置到 `.ai-workflow/state.json` |
+| 状态 | 留在对话里，换会话即丢 | 外置到 `.trustee/state.json` |
 | 门禁 | 人点确认 | 脚本裁决，pass 才准推进 |
 | 完成判定 | 任务勾完 | 三重闭合：需求 + 行为 + 现状 |
 | 证据可信度 | 自报 | 回译核对 + 变异存活 + 重放闸门 |
@@ -165,7 +165,7 @@ L4 实现证据   EV   代码 + 测试 + 可复核记录    ← 不能改判据�
 | **SPEC** | `spec.md` + `traceability.md` + `convergence.md` + H1 卡 | `spec` / `traceability` / `convergence` / `human-cards` | `check_spec.py` + `check_granularity.py` + `check_l0.py`（需 `--artifact spec.md`） |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `reality-audit.template.md` | `check_reality.py` + `verify_evidence.py`（**必须** `--artifact` + `--test-log <基线日志>`） |
 | **DESIGN** | `workorders.md` + `gwt.md` + `traceability.md` + H2 卡 | `workorder` / `gwt` / `traceability` / `human-cards` | 两份产物各跑 `check_units.py` + `check_granularity.py`，**缺一份 `enter` 即拒** |
-| **IMPLEMENT** | 代码 + 测试 + `diff-audit.md` | 无固定模板（按 `references/stages/L4/implement.md`） | 失败测试先行 + build/test 全绿 + diff 在界内 + `replay_gate.py --require-green` |
+| **IMPLEMENT** | 代码 + 测试 + `diff-audit.md` | 无固定模板（按 `references/stages/IMPLEMENT/implement.md`） | 失败测试先行 + build/test 全绿 + diff 在界内 + `replay_gate.py --require-green` |
 | **VERIFY** | `evidence.md` + `review.md` + `convergence.md` + H3 卡 | `evidence` / `review` / `convergence` / `human-cards` | `check_evidence.py` + `check_convergence.py` + `rollup_coverage.py` + `verify_evidence.py` + `replay_gate.py --require-green` |
 | 横切 | `intake.md`（条件表） | `intake.template.md` | `kickoff.py`（缺必答项即拒绝） |
 | 需求质量 | 30 条自检问句 | `requirements-checklist.template.md` | `check_granularity.py` |
@@ -193,19 +193,24 @@ python3 "$TRUSTEE/scripts/loopctl.py" gate SPEC pass --artifact spec.md
 python3 "$TRUSTEE/scripts/loopctl.py" enter SURVEY
 ```
 
-产物落盘在你的项目内：
+产物落盘在你的项目内，**只有这一个目录**：
 
 ```
-.ai-workflow/state.json     # 流程状态（只经 loopctl 改）
-intake.md                   # 条件表（--from 自动生成）
-charter.md                  # CHARTER：目标/不做清单/授权红线/约束登记
-.trustee/README.md          # 给人看：读到了什么、何时打断你
-spec.md                     # L1
-reality-audit.md            # SURVEY
-workorders.md / gwt.md      # L2 / L3
-traceability.md             # 五层追溯
-evidence.md / review.md / convergence.md
+.trustee/
+  state.json              # 流程状态（只经 loopctl 改）
+  README.md               # 给人看：读到了什么、何时打断你
+  CHARTER/                # intake.md（条件表）· raw.md（原文只读锚）· charter.md
+                          # · change-log.md · constraints.md
+  SPEC/                   # spec.md · traceability.md · requirements-checklist.md
+  SURVEY/                 # reality-audit.md · baseline_tests.txt
+  DESIGN/                 # workorders.md（L2 实施设计）· gwt.md（L3 验收契约）
+  IMPLEMENT/              # diff-audit.md
+  VERIFY/                 # evidence.md · review.md · convergence.md
 ```
+
+项目根不会多出任何工件；`.trustee/` 默认被写进项目 `.gitignore`（留在本地），
+要作为团队资产提交就删掉那一行。旧布局（项目根平铺 / `.trustee/L0..L4/`）仍可读，
+搬迁用 `python3 "$TRUSTEE/scripts/migrate_layout.py" --dry-run` 先看再执行。
 
 ## 验证
 
@@ -241,17 +246,24 @@ python3 "$TRUSTEE/scripts/check_release.py" --root "$TRUSTEE"
 SKILL.md                  # 技能入口（何时用、原则、状态机、脚本索引）
 install.sh                # 安装程序（探测客户端与解释器 / 自检后原子替换）
 references/               # 方法论正文，按需加载
+  ARTIFACT-MAP.md         # 工件索引唯一权威：阶段 × 层 × 门禁（由 scripts/paths.py 生成）
   one-shot.md             # 一句话启动协议（先读这篇）
   naming-system.md        # 术语与职责的唯一权威
   command-contract.md     # 验收命令从哪来（五槽位）
   granularity-ladder.md   # 为什么分层、沉到多细、28 项必答
   loop-controller.md      # 状态外置与断点续跑
   harness-discipline.md   # 凭什么相信门禁的结论
-  adapters/               # 七个平台适配包
+  stages/                 # 7 个阶段目录：目录名 = loopctl 状态名 = .trustee/ 输出目录名
+  adapters/               # 七个平台适配包（唯一实测的是 ios）
 assets/                   # 12 个可复制模板 + Vale 中文规则集
-scripts/                  # 16 个脚本：门禁 + 状态机 + 启动器 + 自检（纯标准库）
-selftest/                 # 门禁自身的回归矩阵
+scripts/                  # 20 个脚本：门禁 + 状态机 + 启动器 + 自检（纯标准库）
+selftest/                 # 门禁自身的回归矩阵（41 个用例集 / 154 条检查）
 ```
+
+目录命名只有一根轴：**阶段**。层号（L0–L4）不再出现在目录名里，它作为工件属性记在
+`ARTIFACT-MAP.md`——因为 DESIGN 一个阶段产 L2+L3，CHARTER 横切，SURVEY 是与 L0 并列的
+第二只读锚，TRIAGE 不产工件，层与阶段本来就装不进同一套目录名。
+
 
 ## 十条原则（摘要）
 

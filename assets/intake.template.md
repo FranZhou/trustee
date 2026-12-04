@@ -64,5 +64,5 @@
 ## 命令约束
 
 <!-- 项目若要求用特定 MCP / 工具而不是命令行，写在这里。
-     例：不要用 xcodebuild CLI，使用 Xcodebuild MCP。
+     例：构建统一走 IDE 的 MCP 工具，不直接调 CLI；测试只跑 `make test`，不直接调底层测试框架。
      运行中追加的约束用 loopctl.py rule "..." --scope commands --write 沉淀。 -->

@@ -120,13 +120,16 @@ SURVEY 产出 `reality-audit.md`，它与 `traceability.md` 平行维护——�
 
 **只对 MODIFY 强制**。改动一个符号，必须逐层列出会被波及的对象，每层写"无"也要写依据（不是留空）：
 
-| 半径层 | 要回答 | iOS/Swift 具体项 |
+> 下表列的是**各平台的形态示例**，不是清单全集——每一层要问的问题与平台无关，
+> 具体形态取决于你的技术栈；单一平台的完整落点清单在对应适配包里。
+
+| 半径层 | 要回答 | 各平台形态示例 |
 |---|---|---|
-| R1 直接调用方 | 谁直接调了这个符号 | find-references 全部命中 |
-| R2 协议/继承 | 谁遵循了被改的协议、谁重写了被改的方法 | conformances、`override` |
-| R3 状态/事件 | 谁订阅了这个状态变化 | Combine、SwiftUI binding、`@Published`、delegate |
-| R4 数据 | 谁读写这份数据、老数据怎么办 | CoreData migration、UserDefaults key、缓存失效 |
-| R5 构建/接口 | 模块外谁依赖它 | target membership、public API、其他 module 的 import |
+| R1 直接调用方 | 谁直接调了这个符号 | find-references 全部命中（LSP / IDE / `grep -rn` 兜底） |
+| R2 协议·继承 | 谁实现了被改的接口、谁重写了被改的方法 | `implements` / `: Interface` / conformances / 嵌入结构体 / 子类 `override` / ABC 实现 |
+| R3 状态·事件 | 谁订阅了这个状态变化 | 响应式流（Combine / RxSwift / Kotlin Flow / 前端事件总线）、UI 数据绑定、可观察属性（`@Published` / `@Observable` / observable）、delegate·callback·listener |
+| R4 数据 | 谁读写这份数据、老数据怎么办 | schema 迁移（CoreData / Room / Alembic / Flyway / Prisma）、持久化与配置 key（UserDefaults / SharedPreferences / localStorage / 环境变量）、缓存失效 |
+| R5 构建·接口 | 模块外谁依赖它 | 构建目标归属（target membership / module / package / crate）、对外可见 API（public / exported / `pub` / `__all__`）、跨模块 import |
 | R6 测试 | 哪些现有测试覆盖这条路径 | 测试名清单；**无测试覆盖的半径最危险** |
 
 影响半径的用途不是"知道了就行"，而是**每一层都要导出一个可验证的回归点**。R1–R6 里凡是"有"的，必须落到 Step 5 的 REG 条目或明确的"已有测试覆盖"引用。
@@ -174,7 +177,7 @@ VERIFY 阶段必须同时输出三组结论，`check_reality.py` + `verify_evide
 
 ## 四个失败模式（重点防，含实证）
 
-1. **伪造勘察证据（格式完美但事实造假）**：写"复用 X.swift:42，命中 3 处，基线 128 passed"，但 X.swift 根本不存在、实际命中 0 处、基线只有 3 tests。**实证：`check_reality.py` 对这样的文档全部放行（exit=0）——它只验格式。必须由 `verify_evidence.py reality-audit.md <项目根> --test-log <日志>` 回译核对，实证中该脚本抓出全部 5 项造假**。
+1. **伪造勘察证据（格式完美但事实造假）**：写「复用某文件:42，命中 3 处，基线 128 passed」，但那个文件根本不存在、实际命中 0 处、基线只有 3 条通过。**实证：`check_reality.py` 对这样的文档全部放行（exit=0）——它只验格式。必须由 `verify_evidence.py reality-audit.md <项目根> --test-log <日志>` 回译核对，实证中该脚本抓出全部 5 项造假**。
 2. **影响半径写"无"**：MODIFY 项把 R1–R6 全写"无"却没有依据。`check_reality.py` 要求每层给出依据短语（如"grep 0 命中"），空"无"拦截——但这仍只是格式；依据里的命中数要靠 `verify_evidence.py` 核对。
 3. **REG 写了但不验**：REG-xx 存在于 gwt.md，但 evidence 里没有对应证据，或证据是 `self`。反推脚本把它列为回归缺口。
 4. **改坏老行为且自报没事**：AI 修好了触发失败，却弄坏了原本 PASS 的测试，然后自己在日志里写"完成"。UIC+Capital One 实证显示这类占自我修复提案的 55%。`replay_gate.py` 逐 case 对比基线/当前日志，任何受保护行为回归即否决。

@@ -3,13 +3,18 @@
 > SURVEY 阶段产物。**只读盘点**：记录需求到来之前代码的实际状态，以及需求与现状之间的差距。
 > 稳定 ID：`C-xx`，一旦分配不复用。**与 traceability.md 平行维护**——追溯矩阵管"需求怎么传下来"，本文件管"代码实际被怎么动"。
 > 每条 C 必须挂 parent（L1 的 RS-xx）。分类只能是 复用 / 新增 / 调整 三者之一。
+>
+> **本文示例取材于一个「订阅续费」需求，只为演示每个字段该填到什么形态。**
+> 其中的路径、符号命名、搜索命令、构建清单一律按你的项目替换——本方法不预设任何语言或平台。
+> 命令必须来自 CHARTER 的命令契约或实测可用：示例里的 `rg` 在部分环境不可用，那就换 `grep -rn`，
+> 写了跑不了的命令，等于给 `verify_evidence.py` 埋一条必然对不上的回译断言。
 
 ## 基线快照
 
 > 改动前记录，事后才能证明"没改坏"。命令必须来自 CHARTER，不得现编。
 
 - 分支 / commit：abc123def
-- 全量测试命令：{从 AGENTS.md 的命令契约抄 test 槽位，如 `pytest -v` / `xcodebuild test -scheme App ...`}
+- 全量测试命令：{从 AGENTS.md 的命令契约抄 test 槽位，例：`pytest -v` / `npm test` / `go test ./...` / `cargo test` / `make test`——以探针实测输出为准，不手抄}
 - 基线日志：baseline_tests.txt（128 个 case）
 - 基线结果：128 passed, 0 failed
 - 基线构建：PASS
@@ -29,11 +34,12 @@
 - parent：RS-01
 - 对应设计单元：DS-01
 - 需求侧：RQ-01 会员续费主流程
-- 现状侧：Sources/Billing/RenewalService.swift:42 `RenewalService.renew()` — 支持单次续期，不支持到期后延长
-- 勘察证据：`rg "func renew" Sources/` 命中 2 处；LSP find-references `RenewalService.renew` 命中 4 处；阅读实现确认语义
+- 现状侧：{文件:行号} {符号} — {现在能做什么、不能做什么}
+  示例：`billing/renewal_service:42` `renew()` — 支持单次续期，不支持到期后延长
+- 勘察证据：`grep -rn "renew" <源码目录>` 命中 2 处；LSP find-references `renew` 命中 4 处；阅读实现确认语义（命令与目录都取自已确认的契约，不现编）
 - 变更分类：复用
 - 判定依据：RenewalService 的支付调用与校验逻辑语义完全吻合，可直接复用；延长期限部分另立 C-02
-- 复用位置：Sources/Billing/RenewalService.swift:42（支付校验段），语义吻合理由：同样校验订阅状态与支付回调签名
+- 复用位置：`billing/renewal_service:42`（支付校验段），语义吻合理由：同样校验订阅状态与支付回调签名
 - 搜索记录：不适用（复用项）
 - 影响半径：不适用（复用项不改符号）
 - 回归契约：不适用（复用项不改既有符号，既有测试 test_renewal_basic 覆盖）
@@ -44,12 +50,12 @@
 - parent：RS-01
 - 对应设计单元：DS-01
 - 需求侧：RQ-01 到期后延长 30 天
-- 现状侧：Sources/Billing/Subscription.swift:88 `expiresAt` 为只读计算属性，无延长方法
-- 勘察证据：`rg "expiresAt|extend|renew" Sources/Billing/` 命中 7 处；LSP find-references `expiresAt` 命中 11 处，均只读，无写入点
+- 现状侧：`billing/subscription:88` `expiresAt` 为只读计算属性，无延长方法
+- 勘察证据：`grep -rnE "expiresAt|extend|renew" <计费目录>` 命中 7 处；LSP find-references `expiresAt` 命中 11 处，均只读，无写入点
 - 变更分类：新增
-- 判定依据：代码库不存在延期方法，且 `expiresAt` 无外部写入路径，确为新增能力
-- 搜索记录：`rg "extend|renew|expire" Sources/ Tests/` — 命中均为展示逻辑与上述只读属性，无同类实现；`find . -iname '*renew*'` 仅命中 RenewalService
-- 查询路径：`rg "SELECT|fetch|query|where" Sources/ Tests/` — 写明新增字段/模型会影响哪些查询与读取点；若有不确定项，写 `[NEEDS CONFIRMATION: 具体查询路径]` 并升级给人，禁止自行填空
+- 判定依据：代码库不存在延期方法，且 `expiresAt` 无外部写入路径，确为新增能力（「不存在」必须靠搜索证明，不能靠没找到）
+- 搜索记录：`grep -rniE "extend|renew|expire" <源码目录> <测试目录>` — 命中均为展示逻辑与上述只读属性，无同类实现；按文件名找 `find . -iname '*renew*'` 仅命中 renewal_service
+- 查询路径：`grep -rniE "select|fetch|query|where|session\.|cursor\." <源码目录> <测试目录>` — 写明新增字段/模型会影响哪些查询与读取点；若有不确定项，写 `[NEEDS CONFIRMATION: 具体查询路径]` 并升级给人，禁止自行填空
 - 复用位置：不适用（新增项）
 - 影响半径：不适用（新增项）
 - 回归契约：不适用（新增不改既有行为）
@@ -60,8 +66,8 @@
 - parent：RS-02
 - 对应设计单元：DS-02
 - 需求侧：RQ-02 幂等回调
-- 现状侧：Sources/Billing/PaymentDelegate.swift:30 `didReceive(callback:)` 当前无幂等键参数
-- 勘察证据：LSP find-references `didReceive(callback:)` 命中 6 处；`rg "PaymentDelegate" Sources/ Tests/` 命中 9 处
+- 现状侧：`billing/payment_delegate:30` `handleCallback(callback)` 当前无幂等键参数
+- 勘察证据：LSP find-references `handleCallback` 命中 6 处；`grep -rn "PaymentDelegate" <源码目录> <测试目录>` 命中 9 处
 - 变更分类：调整
 - 判定依据：现有签名能收回调但无法判重，必须扩展参数；属既有行为改变
 - 搜索记录：不适用（调整项）
@@ -72,11 +78,11 @@
 ### 影响半径（调整项必填，六层逐层写）
 
 - R1 直接调用方：6 处（见勘察证据）— 依据：LSP find-references — 回归点：REG-01
-- R2 协议/继承：2 个 conforming types — 依据：`rg "PaymentDelegate" Sources/ Tests/` 命中 — 回归点：REG-01
-- R3 状态/事件：无 — 依据：类中无 @Published/delegate 转发 — 回归点：不需
-- R4 数据：回调日志表新增字段 — 依据：Sources/Storage/CallbackLog.swift:15 — 回归点：REG-02
-- R5 构建/接口：PaymentKit module 的 public 协议 — 依据：Package.swift 中该 module 被主 target import — 回归点：全量构建
-- R6 测试：test_payment_delegate_legacy / test_callback_parse — 依据：Tests/Billing/PaymentTests.swift — 回归点：基线测试须仍 PASS
+- R2 协议/继承（interface · protocol · 基类 · ABC 实现者）：2 个实现类型 — 依据：`grep -rn "PaymentDelegate" <源码目录> <测试目录>` 命中 — 回归点：REG-01
+- R3 状态/事件：无 — 依据：该类型无响应式订阅 / 回调转发 / 事件总线发布 — 回归点：不需
+- R4 数据：回调日志表新增字段 — 依据：`storage/callback_log:15`（schema 定义处）— 回归点：REG-02
+- R5 构建/接口：PaymentKit 模块对外可见（public / exported / 包外可 import）的协议 — 依据：构建清单（`Package.swift` / `pyproject.toml` / `package.json` / `go.mod` / `build.gradle`）中该模块被主构建目标引用 — 回归点：全量构建
+- R6 测试：test_payment_delegate_legacy / test_callback_parse — 依据：`tests/billing/payment_tests` — 回归点：基线测试须仍 PASS
 
 ---
 

@@ -12,7 +12,9 @@
 set -eu
 
 SKILL_NAME="trustee"
-VERSION="1.7.0"
+# 版本号以 SKILL.md frontmatter 为唯一基准，这一行必须与它一致（check_release.py 会拦）。
+# 装上去的技能报出一个比真实版本旧的号，用户就会按旧版本的行为预期新版本。
+VERSION="1.9.0"
 PY_FLOOR_MINOR=8
 
 SRC_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -231,9 +233,24 @@ if [ "$DO_WHERE" -eq 1 ]; then say "$TARGET"; exit 0; fi
 
 # ---------- 卸载 ----------
 
+# 只删「确认是 trustee 安装」的目录。
+# 原先只验 TARGET 下有没有 SKILL.md——那意味着 --target 指错时，任何恰好含
+# SKILL.md 的目录（家目录、别的能力目录）都会被整目录 rm -rf。判据按强度降级：
+#   1) 安装元数据 _user_meta.json 的 name —— 最强，由 install.sh 自己写入
+#   2) 无元数据时，验 SKILL.md frontmatter 的 name 字段，而不是只看文件存不存在
+_is_our_install() {
+    if [ -f "$1/_user_meta.json" ]; then
+        grep -q "\"name\": *\"${SKILL_NAME}\"" "$1/_user_meta.json" && return 0
+        return 1
+    fi
+    [ -f "$1/SKILL.md" ] || return 1
+    grep -qE "^name:[[:space:]]*${SKILL_NAME}[[:space:]]*$" "$1/SKILL.md"
+}
+
 if [ "$DO_UNINSTALL" -eq 1 ]; then
     [ -d "$TARGET" ] || die "目标不存在: $TARGET"
-    [ -f "$TARGET/SKILL.md" ] || die "$TARGET 不像 ${SKILL_NAME} 安装（无 SKILL.md），拒绝删除"
+    _is_our_install "$TARGET" \
+        || die "$TARGET 不是 ${SKILL_NAME} 的安装目录（安装元数据与 SKILL.md 的 name 均对不上），拒绝删除"
     if [ "$DRY_RUN" -eq 1 ]; then say "[dry-run] 将删除 $TARGET"; exit 0; fi
     REMOVE_HOOK="$TARGET/scripts/agents_hook.py"
     if [ "$WITH_AGENTS" -eq 1 ] && [ -f "$REMOVE_HOOK" ]; then

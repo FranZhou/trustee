@@ -63,7 +63,7 @@
 
 ## 归桶记录
 
-主 Agent 把归桶记录写入 `.ai-workflow/state.json`（经 `loopctl.py rework --reason`，原因字段即归桶依据）：
+主 Agent 把归桶记录写入 `.trustee/state.json`（经 `loopctl.py rework --reason`，原因字段即归桶依据）：
 
 ```
 | 轮次 | 意见摘要 | 归桶 | 回流文件 | 重跑状态 |

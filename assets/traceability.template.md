@@ -26,14 +26,14 @@
 | RQ-02 | ... | ... | ... |
 
 > 证据锚点由 `check_l0.py` 在 SPEC 门禁裁决：路径必须存在，片段必须在原文里逐字出现。
-> 原文指纹由 kickoff 写入 `.ai-workflow/state.json` 的 `l0.sha256`，改动原文必须走变更记录。
+> 原文指纹由 kickoff 写入 `.trustee/state.json` 的 `l0.sha256`，改动原文必须走变更记录。
 
 ## L1 需求规格
 
 | ID | 类型 | 摘要 | 评审 |
 |---|---|---|---|
 | RS-01 | req | {对 RQ-01 的初解释} | approved |
-| RS-02 | constraint | {设计约束：必须离线可用 / 兼容 iOS 15 等不可协商项} | draft |
+| RS-02 | constraint | {设计约束：必须离线可用 / 必须兼容的最低运行环境 等不可协商项} | draft |
 
 > 评审状态词表：`draft` / `proposed` / `approved` / `rejected`（旧 `reviewed` 等价 approved，保持兼容）。
 > 需要显式限定下游类型时可加 `Needs` 列（如 `dsn, impl, utest`）；未标类型时靠 ID 前缀隐含。

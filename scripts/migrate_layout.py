@@ -1,8 +1,18 @@
 #!/usr/bin/env python3
-"""把存量项目的根目录工件迁到 .trustee/<阶段>/，不改写内容。
+"""把存量项目布局迁到当前代（v3：按阶段分目录），不改写任何文件内容。
 
 用法: python3 migrate_layout.py [--root .] [--dry-run]
-只搬 STAGE_OF 登记的文件；state.json 仍留在 .ai-workflow/（它是机器状态，不是文档）。
+
+为什么需要三代回退：布局已经换过两次——v1 全堆项目根，v2 按层号分目录
+（.trustee/L0..L4，已随 SKILL.md 发布过），v3 按阶段分目录。每代都有存量项目，
+所以读取端必须一直能回退，而搬迁端要把两代旧位置都认出来。
+
+搬迁范围：
+  - STAGE_OF 登记的工件：v1 项目根 / v2 层号目录 → v3 阶段目录
+  - state.json：v1/v2 的 .ai-workflow/state.json → .trustee/state.json
+  - v2 的 L2/ 与 L3/ 都并入 DESIGN/（一个阶段产两层工件，文件名不同不会冲突）
+
+保守原则：目标已存在就跳过并报告，绝不覆盖——覆盖别人的文档比少搬一份严重得多。
 """
 
 from __future__ import annotations
@@ -13,31 +23,86 @@ from pathlib import Path
 
 import paths
 
+# v2 布局里各层号目录与 v3 阶段目录的对应（仅用于搬迁，读取回退见 paths.py）
+LEGACY_DIR_OF = {
+    "L0": "CHARTER",
+    "L1": "SPEC",
+    "SURVEY": "SURVEY",
+    "L2": "DESIGN",
+    "L3": "DESIGN",
+    "L4": None,   # L4 按工件分流到 IMPLEMENT / VERIFY，交给 paths.STAGE_OF
+}
+
+
+def collect(root: Path) -> list[tuple[Path, Path, str]]:
+    """返回 (源, 目标, 来源代) 三元组，按 v2 → v1 → 旧 state 的顺序。"""
+    moves: list[tuple[Path, Path, str]] = []
+    seen: set[Path] = set()
+
+    for name in paths.STAGE_OF:
+        new = paths.target(name, root)
+        # v2：.trustee/<层号>/<工件>
+        for legacy, stage in LEGACY_DIR_OF.items():
+            if stage is None:
+                continue
+            old = root / paths.TRUSTEE_DIR / legacy / name
+            if old.is_file() and old != new:
+                moves.append((old, new, f"v2:{legacy}"))
+                seen.add(old)
+        # v1：项目根
+        old = root / name
+        if old.is_file() and old != new:
+            moves.append((old, new, "v1:root"))
+
+    # 机器状态：与工件同根，不再另开 .ai-workflow/
+    old_state = root / ".ai-workflow" / paths.STATE_NAME
+    if old_state.is_file():
+        moves.append((old_state, paths.state_file(root), "v1/v2:.ai-workflow"))
+    return moves
+
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="迁移 trustee 文档到分阶段目录")
+    ap = argparse.ArgumentParser(description="迁移 trustee 布局到当前代（按阶段分目录）")
     ap.add_argument("--root", default=".")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     root = Path(args.root).expanduser().resolve()
-    paths.ensure_layout(root)
-    moved = []
-    for name in paths.STAGE_OF:
-        old = root / name
-        new = paths.target(name, root)
-        if old.is_file() and old != new:
-            if new.exists():
-                print(f"[SKIP] 新位置已存在: {new.relative_to(root)}（旧文件保留: {name}）")
-                continue
-            moved.append((old, new))
-            if not args.dry_run:
-                new.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(old), str(new))
-    if not moved:
-        print("[OK] 没有需要迁移的根目录工件")
+
+    info = paths.layout_report(root)
+    print(f"当前布局代际: {info['generation']}  (v3={info['v3']} v2={info['v2']} v1={info['v1']})")
+
+    moves = collect(root)
+    if not moves:
+        print("[OK] 没有需要搬迁的文件")
         return 0
-    for old, new in moved:
-        print(f"{'[DRY-RUN] ' if args.dry_run else '[MOVED] '}{old.name} → {new.relative_to(root)}")
+
+    if not args.dry_run:
+        paths.ensure_layout(root)
+
+    done, skipped = 0, 0
+    for old, new, origin in moves:
+        try:
+            src_disp = old.relative_to(root)
+            dst_disp = new.relative_to(root)
+        except ValueError:
+            src_disp, dst_disp = old, new
+        if new.exists():
+            print(f"[SKIP] 目标已存在，不覆盖: {dst_disp}  （旧位置保留 {src_disp}）")
+            skipped += 1
+            continue
+        print(f"{'[DRY-RUN] ' if args.dry_run else '[MOVED] '}{src_disp} → {dst_disp}   ({origin})")
+        done += 1
+        if not args.dry_run:
+            new.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(old), str(new))
+
+    if not args.dry_run and skipped == 0 and done:
+        # 旧状态目录搬空后收掉，避免留下一个空壳让人以为还有第二处状态
+        stale = root / ".ai-workflow"
+        if stale.is_dir() and not any(stale.iterdir()):
+            stale.rmdir()
+    print(f"合计搬迁 {done} 项，跳过 {skipped} 项"
+          + ("（dry-run，未改动任何文件）" if args.dry_run else ""))
     return 0
 
 

@@ -32,13 +32,25 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-STATE_FILE = Path(".ai-workflow") / "state.json"
-
 # 脚本装在哪、项目根在哪是两件事：安装后脚本在 <技能根>/scripts/，而 cwd 是用户项目。
 # 输出里写 "python3 scripts/x.py"，用户会在自己项目里找一个不存在的文件。
 SCRIPTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 import paths  # noqa: E402
+
+# 状态文件与工件同根（.trustee/state.json），不再有第二个 .trustee/。
+# 路径一律向 paths.py 取；要换项目根用 set_root()，不要从外部裸改本常量。
+STATE_FILE = paths.state_file()
+
+
+def set_root(root) -> None:
+    """状态路径跟随项目根（kickoff --root 用）。"""
+    global STATE_FILE
+    STATE_FILE = paths.state_file(Path(root))
+
+
+def state_path() -> Path:
+    return STATE_FILE
 
 STATES = ["CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "TRIAGE", "DONE", "BLOCKED"]
 FORWARD = {
@@ -93,7 +105,7 @@ def now() -> str:
 
 def load() -> dict:
     if not STATE_FILE.exists():
-        sys.exit("[ERROR] 未找到 .ai-workflow/state.json — 先运行 loopctl.py init <feature>")
+        sys.exit("[ERROR] 未找到 .trustee/state.json — 先运行 loopctl.py init <feature>")
     return json.loads(STATE_FILE.read_text(encoding="utf-8"))
 
 

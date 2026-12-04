@@ -1,5 +1,7 @@
 # E2E 验证问题清单 — 2026-12-02（v1.8.0）
 
+> **本文件收录两轮实证，载体与结论要分开看**：下面 A–E 是 v1.8.0 那一轮（Python / Node 三工程）；文末「附录 · 载体轮实证档案」是更早那一轮（v1.5 · iOS/Swift 载体），它是 `harness-discipline.md` 三条纪律的原始出处。两轮不可混读：结论可以跨平台复用，命令与版本只属于各自载体。
+
 验证方法：三个真实工程从 `kickoff` 走到 `DONE`，把每一处卡点当场记录，不靠自测绿判断能力。
 
 | 难度 | 工程 | 技术栈 | 变更 |
@@ -66,3 +68,78 @@
 **回放方法的固有限制**：把一条已走完的链从 CHARTER 重放时，代码已是实现后状态，
 而 `reality-audit.md` 是改动前的只读锚。SURVEY 的事实回译必然对不上，
 本轮以显式重勘察处理并留痕，不是调低门禁。
+
+
+---
+
+## 附录 · 载体轮实证档案（v1.5 · iOS/Swift 载体）
+
+本节是 `harness-discipline.md` 三条纪律与五条纪律的**原始出处**，从该文件搬来归档。
+搬移动机不是这些细节不重要，恰恰相反：它们是那些结论唯一的证据来源，必须原样留存；
+但它们只属于这一轮的那个载体，放在方法论正文里会让读者误以为这套流程是给 iOS 写的。
+
+**载体**：一个 iOS / Swift 工程 · Xcode 27.2 + Swift 6.4.2 · 本机环境（含进程沙箱）。
+**结论的适用范围**：三条洞的机制在任何平台都会重现，只是命令形态不同。
+
+### 原始记录 · 洞 1：格式完美但事实造假的文档全部放行
+
+构造的勘察文档声称：
+
+| 声称 | 真实 |
+|---|---|
+| 复用 `IdempotencyGuard.swift:42` | 该文件根本不存在 |
+| 调用方 1 处 | 实际 3 处 |
+| 基线 128 passed | 实际 3 |
+| 可见性 internal | 实际 public |
+
+旧的 `check_reality.py` 对以上四项**全部放行（exit=0）**——它只校验字段格式。
+`verify_evidence.py` 上线后抓出全部 5 项造假，诚实文档静默放行。
+
+### 原始记录 · 洞 2：工具链隐性边界与一次自我误判
+
+```
+# ① 默认沙箱下失败，必须显式关沙箱
+swift build                       → sandbox_apply: Operation not permitted
+swift build --disable-sandbox     → OK
+
+# ② 只有 CommandLineTools 时测试框架解析不了
+swift test                        → unable to resolve module dependency: 'XCTest'
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sandbox → OK
+
+# ③ 最讽刺的一条：探测命令被自己截断，结论整个判错
+xcrun simctl list devices available | head -30
+  → 输出里有一行 `-- Unavailable: iOS-27-0`，据此判定「模拟器不可用」——错。
+    完整输出里有 11 台 iPhone / iPad 可用。head 截断 + 急于下结论，
+    差点把「UI 走查不可得」写进契约，此后所有 UI 类 GWT 会被永久错误降级。
+
+# ④ 勘察证据里写的搜索工具，本机根本没装
+which rg                          → 不可用（grep 可用）
+  → 之前写进 reality-audit 的每条 rg 命令，实际一条都没执行过。
+```
+
+### 原始记录 · 洞 3：回写缺批准权，闸门抓到的那次回归
+
+故意破坏 `saveRenewalDate`（缓存写入方法）后：
+
+```
+replay_gate.py: testCacheRoundTrip — 基线 PASS → 当前 FAIL ⇒ 否决回写
+恢复后：放行
+```
+
+这一次否决正是 55% 那个数字的具体形态：修好了触发失败的那条，弄坏了原本正常的那条。
+
+### 完整工具能力矩阵（本机实测，2026-12-02）
+
+| 能力 | 命令 | 本机状态 | 证据强度 |
+|---|---|---|---|
+| Swift 版本 | `swift --version` | Swift 6.4.2 / Xcode 27.2 可用 | — |
+| SPM 构建 | `swift build --disable-sandbox` | 必须加 `--disable-sandbox`，否则 sandbox_apply 失败 | auto |
+| XCTest | `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test --disable-sandbox` | 必须指向 Xcode，CLT 下 XCTest 无法解析 | auto |
+| iOS 模拟器 | `xcrun simctl list devices available` | **可用 11 台**（iPhone 18 Pro / iPhone 17 / iPad Pro 等） | auto，UI 走查可做 |
+| 符号引用 | LSP find-references / `grep -rn "\.renew("` | 可用，但只覆盖符号，覆盖不到字符串耦合 | auto（有限） |
+| 字符串耦合 | `grep -rn "billing.didRenew" Sources/` | 可用，实证发现通知名跨 2 文件、UserDefaults key 跨 2 处 | auto |
+| 隐式遵循者 | `grep -rn ": PaymentHandling\|extension.*PaymentHandling"` | 可用，实证发现第三个遵循藏在 extension 里 | auto |
+| `rg` 搜索工具 | `which rg` | **不可用** — 勘察证据里写 rg 命令实际跑不了 | 改用 grep |
+
+这张表是**本机快照**，换机器或换 Xcode 版本必须重跑，不能照抄。它的价值不在具体行，
+而在于证明了一件事：能力矩阵必须实测产出，因为连写这套流程的 AI 都会把它判错。

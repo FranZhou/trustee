@@ -13,7 +13,7 @@ Spec Kit / Kiro 这类 SDD 工具把流程拆得很清楚（constitution → spe
 
 | 外置对象 | 载体 | 解决什么 |
 |---|---|---|
-| 流程状态 | `.ai-workflow/state.json` | 断点续跑：新会话跑 `next` 即恢复 |
+| 流程状态 | `.trustee/state.json` | 断点续跑：新会话跑 `next` 即恢复 |
 | 门禁结论 | 脚本 exit code（`gate pass/fail`） | 许可不需要人：脚本过即放行 |
 | 尝试预算 | `attempts[state]`，上限 3 | 防止无限自愈烧上下文；到顶强制升级 |
 
@@ -54,9 +54,9 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `escalate "问题" --option "A\|做法（含代价）\|rework" [--recommend A]` | 登记选择题（不是开放题）；第三段 `action` = stay / rework / handoff |
 | `answer <字母\|序号> --rule "..."` | 记录人的选择并执行该选项绑定的动作，答案可沉淀为规则 |
 | `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 从 TRIAGE 定向回退，清空该层门禁 |
-| `amend "新需求" [--reason ...]` | 把对话中追加的需求写进 `.trustee/L0/change-log.md`，并强制回到 SPEC 重跑门禁 |
+| `amend "新需求" [--reason ...]` | 把对话中追加的需求写进 `.trustee/CHARTER/change-log.md`，并强制回到 SPEC 重跑门禁 |
 | `rule "项目规范" [--scope commands] [--write]` | 项目/工具约定沉淀到 state；`--write` 同时写 AGENTS.md。不回退状态 |
-| `constrain "新约束" [--reason ...]` | 约束变化写入 `.trustee/L0/constraints.md`，并回到 SPEC 重跑 |
+| `constrain "新约束" [--reason ...]` | 约束变化写入 `.trustee/CHARTER/constraints.md`，并回到 SPEC 重跑 |
 | `advice "执行建议" [--scope ...]` | loop 改进建议写入 `.trustee/feedback.md`，不改交付物、不回退 |
 | `reset` | 重来（历史保留） |
 

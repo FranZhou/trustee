@@ -199,7 +199,7 @@ def check_artifact(trace_path: Path, source: str | None, spec_path: str | None,
             explanation = (link.get("解释/补充内容") or link.get("说明") or "")
             if not change_log.exists():
                 problems.append(f"{rid} 标了『新增』但缺 L0 变更记录 — "
-                                "先跑 loopctl.py amend，把新需求写进 .trustee/L0/change-log.md")
+                                "先跑 loopctl.py amend，把新需求写进 .trustee/CHARTER/change-log.md")
             elif not any(k in explanation for k in ("回写", "来源", "变更记录")):
                 problems.append(f"{rid} 标了『新增』但链接说明未引用回写/来源 — "
                                 "新增必须回答「它从哪条人给的变更来」")
@@ -275,7 +275,8 @@ def main() -> int:
     if not path.exists():
         print(f"[ERROR] 文件不存在: {path}")
         return 2
-    # 追溯矩阵可能在 .trustee/L1/ 下，原文锚点相对的是项目根，不是 L1 目录。
+    # 追溯矩阵可能在阶段目录（.trustee/SPEC/）下，而原文锚点相对的是项目根，
+    # 不是阶段目录——解析基准必须切回 root，否则 raw.md 会被找成不存在的相对路径。
     root = path.parent.parent.parent if ".trustee" in path.parts else path.parent
     problems = check_artifact(path, args.source or None, args.spec or None, root)
     if problems:

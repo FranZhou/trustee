@@ -247,4 +247,6 @@ def gwt_regs_body(text: str, rid: str) -> str:
 
 
 if __name__ == "__main__":
+    from cli import guard_help  # --help 不当作输入文件去裁决，见 cli.py
+    guard_help(__doc__)
     sys.exit(main())
