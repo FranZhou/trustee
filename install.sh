@@ -415,8 +415,9 @@ if [ "$WITH_AGENTS" -eq 1 ]; then
 else
     say "     想让入口更稳（不依赖语义检索），重跑: ./install.sh --with-agents"
 fi
-say "  2) 在项目里初始化 loop:"
-say "     ${PY} ${TARGET}/scripts/loopctl.py init <feature-name>"
+say "  2) 在项目里起步（有需求文档走 kickoff，它同时生成人轨入口 README）:"
+say "     ${PY} ${TARGET}/scripts/kickoff.py --feature <名字> --from <需求文档路径> --goal \"...\" --not-do \"...\" --accept \"...\"" 
+say "     没有文档才用: ${PY} ${TARGET}/scripts/loopctl.py init <feature-name>"
 say "  3) 之后每个新会话的第一句:"
 say "     ${PY} ${TARGET}/scripts/loopctl.py next"
 say ""
