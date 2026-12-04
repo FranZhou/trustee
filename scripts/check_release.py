@@ -237,6 +237,71 @@ def main() -> int:
                     f"{label}写 {m.group(1)}，实际 {actual} — 增减后要同步，"
                     "读者按错误的数量估算成本")
 
+    # 6b. 每份工件必须声明读者，而且声明要能兑现。
+    #     「这份文档谁看」以前没人回答，于是 1.13 之前 20 份工件里有 11 份没有任何读者：
+    #     脚本不读、人也不看，AI 每轮照写。这批文件贵的不是磁盘，是它们让
+    #     "这一轮到底交了什么"失去边界——写完的门禁全绿，却有一半文档从未被打开。
+    #     所以读者的每一种取值都要绑一条可验证的兑现路径。
+    if scripts_dir.is_dir():
+        try:
+            sys.path.insert(0, str(scripts_dir))
+            import paths as _pmap  # noqa: PLC0415
+            artifacts = set(_pmap.STAGE_OF)
+            readers = dict(getattr(_pmap, "READER_OF", {}))
+            legal = tuple(getattr(_pmap, "READERS", ()))
+        except Exception:
+            artifacts, readers, legal = set(), {}, ()
+        if artifacts:
+            for name in sorted(artifacts - set(readers)):
+                problems.append(
+                    f"工件 {name} 没声明读者 — 写进 paths.py 的 READER_OF"
+                    f"（{'/'.join(legal) or 'machine/ai/human'}），"
+                    "否则它就是你每轮白写、没人打开的那种文件")
+            for name in sorted(set(readers) - artifacts):
+                problems.append(f"READER_OF 里的 {name} 不在 STAGE_OF 中 — 读者表指向了不存在的工件")
+            for name, who in sorted(readers.items()):
+                if legal and who not in legal:
+                    problems.append(f"{name} 的读者『{who}』不合法 — 只能是 {'/'.join(legal)}")
+            # machine 的兑现路径：真有一个**校验脚本**读它。这里只认 check_*.py 与
+            # 几个裁决器——登记表、迁移器、状态机、启动器都不算：它们或只搬文件名，
+            # 或只把内容写到磁盘，从不解读，拿它们当"读者"就是自欺（kickoff 写出
+            # charter.md，charter.md 却从来没人回读）。唯一例外是 intake.md：
+            # 它是启动器解析的输入，天然没有独立校验器。
+            CHECKER_EXTRA = {"verify_evidence.py", "rollup_coverage.py", "replay_gate.py",
+                             "runtests.py"}
+            READ_EXEMPT = {"intake.md": "kickoff.py 解析条件表"}
+            consumers = {}
+            # 本文件自己也要排除：它的注释里举了工件名当例子，把自己算成"读者"
+            # 就会让这条检查永远成立（charter.md 曾经因此漏判）。
+            for py in sorted(scripts_dir.glob("*.py")):
+                if py.name == "check_release.py":
+                    continue
+                if not (py.name.startswith("check_") or py.name in CHECKER_EXTRA):
+                    continue
+                try:
+                    consumers[py.name] = py.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    continue
+            for name, who in sorted(readers.items()):
+                if who != "machine" or name in READ_EXEMPT:
+                    continue
+                if not any(name in t for t in consumers.values()):
+                    problems.append(
+                        f"{name} 声明读者是 machine，但没有校验脚本读它 — "
+                        "要么给它一个 check_*.py，要么改成 ai 并写进 loopctl.STAGE_READS")
+            # ai 的兑现路径：next 会点名。写在流程文档里不算——跨会话时 AI 只读 next。
+            reads_block = ""
+            lp = scripts_dir / "loopctl.py"
+            if lp.exists():
+                m = re.search(r"^STAGE_READS = \{(.*?)^\}", lp.read_text(encoding="utf-8"),
+                              re.S | re.M)
+                reads_block = m.group(1) if m else ""
+            for name, who in sorted(readers.items()):
+                if who == "ai" and f'"{name}"' not in reads_block:
+                    problems.append(
+                        f"{name} 声明读者是 ai，但不在 loopctl.STAGE_READS 里 — "
+                        "next 不会点名它，下一轮 AI 照样读不到")
+
     # 7. references 索引完整性：任何一篇 references 文档都必须在 SKILL.md 里被索引。
     #    孤儿文档比缺失文档更危险——它内容正确、位置正确，只是永远不会被加载，
     #    于是它的知识等于不存在，而且没有任何东西会报警。本仓库就发生过一次：
@@ -384,7 +449,7 @@ def main() -> int:
             drift = False
         if drift:
             problems.append(
-                "references/ARTIFACT-MAP.md 的总表与 paths.py 的三张表不一致 — "
+                "references/ARTIFACT-MAP.md 的总表与 paths.py 的四张表不一致 — "
                 "跑 `python3 scripts/paths.py --write-artifact-map` 重新生成")
 
     if not problems:

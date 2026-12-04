@@ -19,7 +19,7 @@
 | Designer | 只读产出 L2 实施设计（结构/组织）与 L3 验收契约（验收契约），引用 C-xx | 写 workorders.md / gwt.md | 独立，只看 spec + reality-audit + 代码 |
 | Unit Auditor | 独立自检 L2/L3：设计单元 parent/规模/依赖、GWT 完整性、失败样例 | 只读，写审计报告 | 全新上下文 |
 | Coder | 按单个 task 实现 | 写业务代码 + 测试 | 单 task 上下文，用完即弃 |
-| Diff Auditor | ① 自主 diff：范围/风格/测试覆盖自检 | 只读，写 diff-audit.md | 全新上下文，只看 diff + tasks + CHARTER |
+| Diff Auditor | ① 自主 diff：范围/风格/测试覆盖自检 | 只读，结论归入 evidence.md「改动边界」 | 全新上下文，只看 diff + tasks + CHARTER |
 | Reviewer A/B/C | ② 三路盲审：一致性 / 回溯 / 遗漏 | 只读，写 review.md | 三个全新上下文，信息源互不相同，看不到作者推理 |
 | Canary Injector | 在代码副本注入已知小缺陷，测量 reviewer 召回率 | 只写副本，不动真代码 | 全新上下文，reviewer 不知道其存在 |
 | Verifier | 执行验收、组装证据包 | 写 evidence.md | 全新上下文，只看规格与产物 |
@@ -103,7 +103,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 - diff 在 workorders.md 声明的"改动边界"内，无范围外改动
 - 每个 REG-xx 对应的回归测试已执行且 PASS（不只是本设计单元的新测试）
 - 全量测试结果与 reality-audit.md 的基线快照对比，无新增 FAIL
-全部 task 通过后执行 **① 自主 diff**（Diff Auditor 独立看 diff，检查范围/夹带/约定/测试同步/新规则检测），产出 `diff-audit.md`，通过后进入 VERIFY 的 ② AI review。
+全部 task 通过后执行 **① 自主 diff**（Diff Auditor 独立看 diff，检查范围/夹带/约定/测试同步/新规则检测），结论写进 `evidence.md` 的「改动边界」一节，通过后进入 VERIFY 的 ② AI review。
 
 > 五个流程（自主 diff / AI review / 验证 / 回写 / 重新 loop）的输入输出与门禁详见 `execution-flows.md`；本文件只定义状态转换。
 

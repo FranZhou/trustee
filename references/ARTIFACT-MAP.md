@@ -1,9 +1,9 @@
-# 工件索引：阶段 × 层 × 门禁
+# 工件索引：阶段 × 层 × 读者 × 门禁
 
 > 表格由 `python3 scripts/paths.py --write-artifact-map` 生成，**不要手改**——
 > `check_release.py` 会逐行比对，改了下一次自检就红。
-> 判断依据在 `scripts/paths.py` 的三张表里：`STAGE_OF`（目录命名）、`LAYER_OF`（写入属性）、
-> `GATE_OF`（门禁归属）。
+> 判断依据在 `scripts/paths.py` 的四张表里：`STAGE_OF`（目录命名）、`LAYER_OF`（写入属性）、
+> `READER_OF`（读者）、`GATE_OF`（门禁归属）。
 
 ## 为什么要这张表
 
@@ -21,30 +21,41 @@
 ## 总表
 
 <!-- table:begin 由 paths.py --write-artifact-map 生成 -->
-| 阶段 | 工件 | 层 | 门禁 |
-|---|---|---|---|
-| CHARTER | `change-log.md` | L0 | `toolchain-probe.py` |
-|  | `charter.md` | 横切 |  |
-|  | `constraints.md` | 横切 |  |
-|  | `intake.md` | L0 |  |
-|  | `raw.md` | L0 |  |
-| SPEC | `convergence-spec.md` | L1 | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
-|  | `human-cards.md` | 人轨 |  |
-|  | `requirements-checklist.md` | L1 |  |
-|  | `spec.md` | L1 |  |
-|  | `traceability.md` | L1→L4 |  |
-| SURVEY | `baseline_tests.txt` | AS-IS | `check_reality.py` + `verify_evidence.py` |
-|  | `reality-audit.md` | AS-IS |  |
-| DESIGN | `gwt.md` | L3 | `check_units.py` + `check_granularity.py` |
-|  | `workorders.md` | L2 |  |
-| IMPLEMENT | `diff-audit.md` | L4 | `replay_gate.py` |
-| VERIFY | `backcheck.md` | L0 | `check_evidence.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
-|  | `convergence.md` | L4 |  |
-|  | `current_tests.txt` | AS-IS |  |
-|  | `evidence.md` | L4 |  |
-|  | `review.md` | L4 |  |
+| 阶段 | 工件 | 层 | 读者 | 门禁 |
+|---|---|---|---|---|
+| CHARTER | `change-log.md` | L0 | machine | `toolchain-probe.py` |
+|  | `charter.md` | 横切 | ai |  |
+|  | `constraints.md` | 横切 | ai |  |
+|  | `intake.md` | L0 | machine |  |
+|  | `raw.md` | L0 | machine |  |
+| SPEC | `human-cards.md` | 人轨 | human | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
+|  | `requirements-checklist.md` | L1 | ai |  |
+|  | `spec.md` | L1 | machine |  |
+|  | `traceability.md` | L1→L4 | machine |  |
+| SURVEY | `baseline_tests.txt` | AS-IS | machine | `check_reality.py` + `verify_evidence.py` |
+|  | `reality-audit.md` | AS-IS | machine |  |
+| DESIGN | `gwt.md` | L3 | machine | `check_units.py` + `check_granularity.py` |
+|  | `workorders.md` | L2 | machine |  |
+| IMPLEMENT | （无独立工件） | — | — | `replay_gate.py` |
+| VERIFY | `backcheck.md` | L0 | machine | `check_evidence.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+|  | `convergence.md` | L4 | machine |  |
+|  | `current_tests.txt` | AS-IS | machine |  |
+|  | `evidence.md` | L4 | machine |  |
+|  | `review.md` | L4 | ai |  |
 
 <!-- table:end -->
+
+### 读这一列怎么用
+
+| 值 | 含义 | 由什么兑现 |
+|---|---|---|
+| `machine` | 脚本读它的内容，不合规就拒绝 | `check_release.py` 核对确有脚本提到它 |
+| `ai` | 下一轮 AI 落笔前必须读 | 必须出现在 `loopctl.STAGE_READS`，`next` 会点名 |
+| `human` | 只在决策与交付两个时刻打开 | 无强制——所以它必须短 |
+
+只有三种，没有第四种。出现一份"脚本不读、`next` 不点名、人也不打开"的工件，就是
+该删的：`convergence-spec.md` 与 `diff-audit.md` 曾经如此，现在分别并进了
+`convergence.md`（三视角比对）与 `evidence.md` 的「改动边界」一节。
 
 ## 布局代际与回退顺序
 

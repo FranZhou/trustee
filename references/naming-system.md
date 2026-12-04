@@ -161,7 +161,7 @@
 | SPEC | 需求规格 | — | `spec.md` + H1 |
 | SURVEY | 现状勘察 | — | `reality-audit.md` |
 | DESIGN | 实施设计 | — | `workorders.md` + `gwt.md` + H2 |
-| IMPLEMENT | 实现 | — | 代码 + diff 审计 |
+| IMPLEMENT | 实现 | — | 代码 + 测试（改动边界记入 `evidence.md`） |
 | VERIFY | 验证 | — | `evidence.md` + `review.md` + H3 |
 | 返工（`rework`） | 归因分流 | — | 返工归桶 + 回写；不占状态、不建目录 |
 | DONE | 收敛 | — | 三重闭合报告 |

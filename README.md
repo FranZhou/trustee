@@ -89,21 +89,21 @@ python3 "$TRUSTEE/scripts/loopctl.py" escalate "空 groupIds 怎么归类" --rev
 | 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
 | **CHARTER** | `charter.md` + `raw.md` + `AGENTS.md` | `toolchain-probe.py`（实测 test 槽位，含 smoke test） |
-| **SPEC** | `spec.md`（含枝干清单 BR）+ `traceability.md` + `convergence-spec.md` + H1 卡 | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
+| **SPEC** | `spec.md`（含枝干清单 BR）+ `traceability.md` + H1 卡 | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `check_reality.py` + `verify_evidence.py`（要基线日志） |
 | **DESIGN** | `workorders.md` + `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒 |
-| **IMPLEMENT** | 代码 + 测试 + `diff-audit.md` | 失败测试先行 + build/test 全绿 + diff 在界内 + `replay_gate.py` |
+| **IMPLEMENT** | 代码 + 测试（改动边界记进 `evidence.md`） | 失败测试先行 + build/test 全绿 + 改动范围内 + `replay_gate.py` |
 | **VERIFY** | `evidence.md` + `review.md` + `convergence.md` + `backcheck.md` + H3 卡 | `check_evidence.py` + `check_convergence.py` + `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
 
 `gate pass` **自己执行**右列的脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`，≤200 行），`workorders.md` 末尾的「实施顺序」给出会话分组。
 
-产物全在你的项目内，只有这一个目录（各阶段文件即上表「产出」列）。本 skill 不改你的 `.gitignore`——`.trustee/` 进不进版本库由你决定：
+产物全在你的项目内，只有这一个目录（各阶段文件即上表「产出」列；IMPLEMENT 只写代码，不落工件）。本 skill 不改你的 `.gitignore`——`.trustee/` 进不进版本库由你决定：
 
 ```
 .trustee/
   state.json     # 流程状态（只经 loopctl 改，手改会被封印校验发现）
   README.md      # 给人看：现在在哪、哪些决定在等你（随状态重写）
-  CHARTER/ SPEC/ SURVEY/ DESIGN/ IMPLEMENT/ VERIFY/
+  CHARTER/ SPEC/ SURVEY/ DESIGN/ VERIFY/
 ```
 
 不想走一句话入口，也可以直接驱动状态机：
@@ -115,7 +115,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" gate SPEC pass --artifact spec.md
 python3 "$TRUSTEE/scripts/loopctl.py" enter SURVEY              # 门禁过了才准推进
 ```
 
-`next` 永远告诉你下一步该跑什么，或卡在哪。状态外置在 `state.json`，换会话不必复述历史。
+`next` 永远告诉你下一步该跑什么、落笔前该先读哪几份，或卡在哪。状态外置在 `state.json`，换会话不必复述历史。
 
 ### 命令从哪来
 

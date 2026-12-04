@@ -97,6 +97,20 @@ GATE_REQUIRED_ARTIFACTS = {
 }
 
 
+# 每个阶段落笔前必须先读到的工件。读者为 `ai` 的工件必须出现在这里——
+# check_release.py 会核对，否则「下一轮 AI 会读它」就只是一句没有机制的话。
+# 只列"不读就会写错"的：一阶段超过 4 份，说明这一阶段的边界没划清。
+# 顺序即重要性：先原文，再契约，再约束。
+STAGE_READS = {
+    "CHARTER": ["intake.md"],
+    "SPEC": ["raw.md", "charter.md", "constraints.md", "requirements-checklist.md"],
+    "SURVEY": ["spec.md", "raw.md"],
+    "DESIGN": ["spec.md", "reality-audit.md", "traceability.md"],
+    "IMPLEMENT": ["workorders.md", "gwt.md", "reality-audit.md"],
+    "VERIFY": ["spec.md", "raw.md", "gwt.md", "review.md"],
+}
+
+
 def missing_artifacts(target: str, gate: dict | None) -> list[str]:
     """这个阶段还差哪几份产物没被裁决过。"""
     have = {Path(a.get("path", "")).name for a in ((gate or {}).get("artifacts") or [])}
@@ -1144,6 +1158,12 @@ def cmd_next(args) -> int:
     # 都由 gate 自己执行。人/AI 只需写出产物和日志，然后记一次门禁。
     # 早先「先运行 xxx.py，通过后 gate pass」的提示已不成立，也不该再出现。
     print(f"[NEXT] 当前 {current}：直接记门禁（gate 会自己跑裁决脚本）")
+    # 本阶段的判断建立在哪几份上。跨会话时 AI 唯一会读的输出就是这一句——
+    # 写进流程文档是没用的，它不会去翻。只列出真实存在的：让人去找一份
+    # 还没生成的文件，等于教它跳过这一步。
+    reads = [n for n in STAGE_READS.get(current, []) if paths.resolve(n).exists()]
+    if reads:
+        print(f"       先读: {' · '.join(reads)}（落笔前先读完）")
     # 一条命令给全本阶段产物——gate_hint 从 GATE_REQUIRED_ARTIFACTS 生成。
     # 这里不再补「另一份也要记一次」：1.10.0 起 --artifact 可重复，那一行会让 AI
     # 多跑一次 gate，恰好抵消上一版修掉的东西。

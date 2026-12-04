@@ -30,9 +30,10 @@ LEGACY_DIR_OF = {
     "SURVEY": "SURVEY",
     "L2": "DESIGN",
     "L3": "DESIGN",
-    # v2 的 L4/ 一个目录管两件事：diff-audit.md 属 IMPLEMENT，evidence/review/convergence
-    # 属 VERIFY。所以它的目标不能按目录名推，只能按工件自身查 paths.STAGE_OF——
-    # 1.9.0 的搬迁器把 L4 整目录跳过了，这些文件至今留在原地，而文档说"已搬迁"。
+    # v2 的 L4/ 一个目录管两件事（代码侧与证据侧），目标不能按目录名推，只能按工件
+    # 自身查 paths.STAGE_OF——1.9.0 的搬迁器把 L4 整目录跳过了，这些文件至今留在原地，
+    # 而文档说"已搬迁"。1.13 起 IMPLEMENT 不再有工件，L4 的已知工件都落 VERIFY；
+    # v2 遗留的 diff-audit.md 已不是工件，留在原地不动（没有读者，也就没有搬的理由）。
     "L4": None,
 }
 

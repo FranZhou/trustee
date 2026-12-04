@@ -7,7 +7,7 @@
     就是静默失联（门禁读不到 = 门禁放行）。因此这里是唯一权威。
   - 检索轴与写入轴不是一回事，因此两张表并存，但只有一张参与目录命名（见下）。
 
-三张表，各司其职（不要互相推断）：
+四张表，各司其职（不要互相推断）：
   STAGE_OF   工件 → 阶段目录。这是**目录命名的唯一依据**，回答"我现在这个阶段
              该读写哪个文件"。阶段名与 `loopctl.py` 的合法状态名逐字一致，
              所以 `enter DESIGN` 与 `.trustee/DESIGN/` 天然对得上，零映射成本。
@@ -17,6 +17,8 @@
              横切契约；SURVEY 是与 L0 并列的第二只读锚。
              把层号硬塞成目录名，这三样就无处安放。
   GATE_OF    阶段 → 门禁脚本。用于 next/status 与 README 索引表，不再各处手抄。
+  READER_OF  工件 → 读者（machine / ai / human）。用于回答"这份文档到底谁看"：
+             没有这一列，AI 每轮都在写没人读的文件，而且没人发现。
 """
 
 from __future__ import annotations
@@ -45,7 +47,6 @@ STAGE_OF = {
     "traceability.md": "SPEC",
     "requirements-checklist.md": "SPEC",
     "human-cards.md": "SPEC",
-    "convergence-spec.md": "SPEC",
     # SURVEY：AS-IS 事实锚（不属于 L0–L4，故层号体系下它本无家可归）
     "reality-audit.md": "SURVEY",
     "baseline_tests.txt": "SURVEY",
@@ -55,8 +56,8 @@ STAGE_OF = {
     # DESIGN：一个阶段产两层工件——L2 实施设计 + L3 验收契约
     "workorders.md": "DESIGN",
     "gwt.md": "DESIGN",
-    # IMPLEMENT：L4 代码侧
-    "diff-audit.md": "IMPLEMENT",
+    # IMPLEMENT：不再有独立工件。代码与测试就在项目里，改动边界并入 evidence.md
+    # 的「改动边界」一节——原来的 diff-audit.md 没有任何脚本读过它一行。
     # VERIFY：L4 证据侧
     "evidence.md": "VERIFY",
     "review.md": "VERIFY",
@@ -79,18 +80,47 @@ LAYER_OF = {
     "traceability.md": "L1→L4",
     "requirements-checklist.md": "L1",
     "human-cards.md": "人轨",
-    "convergence-spec.md": "L1",
     "reality-audit.md": "AS-IS",
     "baseline_tests.txt": "AS-IS",
     "current_tests.txt": "AS-IS",
     "workorders.md": "L2",
     "gwt.md": "L3",
-    "diff-audit.md": "L4",
     "evidence.md": "L4",
     "review.md": "L4",
     "convergence.md": "L4",
     "backcheck.md": "L0",
 }
+
+# ── 读者轴：工件 → 谁真的会读它 ──────────────────────────────────
+# 为什么必须有这一列：工件一多，最容易长出来的是"看起来该交"的文档——脚本不读、
+# 人也不看，AI 每轮照写。1.13 之前正是如此：20 份工件里 11 份没有任何读者，其中
+# convergence-spec.md 连模板都没有。读者不进表，"没人读"就只能靠感觉发现。
+#   machine  脚本读内容并据此拒绝。check_release 会核对确实有脚本提到它。
+#   ai       下一轮 AI 落笔前要读。必须在 loopctl.STAGE_READS 里被 next 点名——
+#            "AI 会记得翻文档"不是机制，next 的输出才是。
+#   human    只给人看：只在决策与交付两个时刻打开，所以它必须短。
+READER_OF = {
+    "intake.md": "machine",            # kickoff.py 解析条件表
+    "raw.md": "machine",               # check_l0 / check_backcheck 逐字比对原文锚点
+    "charter.md": "ai",                # SPEC 落笔前要读：目标、不做清单、验收口径
+    "change-log.md": "machine",        # check_l0 核对新增需求是否走过 amend
+    "constraints.md": "ai",            # SPEC 落笔前要读：授权红线与硬约束
+    "spec.md": "machine",              # check_spec / check_granularity
+    "traceability.md": "machine",      # check_units / check_l0 / check_backcheck
+    "requirements-checklist.md": "ai",  # SPEC 自检清单，写完备查一遍
+    "human-cards.md": "human",         # 三张卡：人只看这里做选择题
+    "reality-audit.md": "machine",     # check_reality
+    "baseline_tests.txt": "machine",   # runtests 与当前日志逐条比对
+    "current_tests.txt": "machine",
+    "workorders.md": "machine",        # check_units / check_granularity
+    "gwt.md": "machine",               # check_units / check_granularity
+    "evidence.md": "machine",          # check_evidence（含改动边界）
+    "review.md": "ai",                 # 盲审结论，作者按它返工
+    "convergence.md": "machine",       # check_convergence
+    "backcheck.md": "machine",         # check_backcheck
+}
+
+READERS = ("machine", "ai", "human")
 
 # ── 阶段 → 门禁（单一来源，供 next/status/README 索引复用） ─────────
 GATE_OF = {
@@ -115,6 +145,11 @@ def stage_for(name: str) -> str | None:
 def layer_for(name: str) -> str | None:
     """工件属于哪一层（写入属性：ID 前缀、追溯、粒度门禁的依据）。"""
     return LAYER_OF.get(Path(name).name)
+
+
+def reader_for(name: str) -> str | None:
+    """工件的主要读者是谁（machine / ai / human）。"""
+    return READER_OF.get(Path(name).name)
 
 
 def stage_dir(stage: str, root: Path | None = None) -> Path:
@@ -205,23 +240,32 @@ def ensure_layout(root: Path | None = None) -> None:
 
 
 def index_table() -> str:
-    """渲染「阶段 × 层 × 工件 × 门禁」总表。
+    """渲染「阶段 × 工件 × 层 × 读者 × 门禁」总表。
 
     存在的理由：层号不再出现在目录名里，但层的归属必须一眼可查——否则"按阶段
     找文档"的收益要以"查不到这份文档属于哪一层"为代价。本函数是唯一出处：
     `--write-artifact-map` 把它写进 references/ARTIFACT-MAP.md 的标记块，
     `check_release.py` 再逐行比对，手改会被门禁挡回。
+
+    「读者」列同理：没有这一列，"这份文档到底谁看"只能靠人猜，而猜错的代价是
+    AI 每轮白写一份没人读的文件。
     """
-    lines = ["| 阶段 | 工件 | 层 | 门禁 |", "|---|---|---|---|"]
+    lines = ["| 阶段 | 工件 | 层 | 读者 | 门禁 |", "|---|---|---|---|---|"]
     by_stage: dict[str, list[str]] = {s: [] for s in STAGES}
     for art, stage in STAGE_OF.items():
         by_stage[stage].append(art)
     for stage in STAGES:
         arts = sorted(by_stage[stage])
         gates = " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—"
+        if not arts:
+            # IMPLEMENT 不产独立工件（代码就在项目里，改动边界并入 evidence.md）。
+            # 但仍要出一行：阶段缺行会让人以为这张表漏了它。
+            lines.append(f"| {stage} | （无独立工件） | — | — | {gates} |")
+            continue
         for i, art in enumerate(arts):
             lines.append(
-                f"| {stage if i == 0 else ''} | `{art}` | {LAYER_OF.get(art, '—')} | {gates if i == 0 else ''} |"
+                f"| {stage if i == 0 else ''} | `{art}` | {LAYER_OF.get(art, '—')} "
+                f"| {READER_OF.get(art, '—')} | {gates if i == 0 else ''} |"
             )
     return "\n".join(lines)
 

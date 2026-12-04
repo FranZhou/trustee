@@ -1,7 +1,7 @@
 {
-  "why": "v2 布局的 L4/ 一个目录管 IMPLEMENT 与 VERIFY 两件事：按目录名搬会把 evidence.md 塞进 IMPLEMENT。1.9.0 的搬迁器干脆整目录跳过——文档说搬了，文件还在原地",
+  "why": "v2 布局的 L4/ 一个目录管代码侧与证据侧：按目录名搬会把 evidence.md 塞错位置，1.9.0 的搬迁器干脆整目录跳过——文档说搬了，文件还在原地。1.13 起 IMPLEMENT 无工件，L4 已知件全落 VERIFY，遗留的 diff-audit.md 原地不动",
   "isolate": true,
   "checks": [
-    {"script": "selftest/cases/migrate-v2/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["L4 分流"]}
+    {"script": "selftest/cases/migrate-v2/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["L4 按工件阶段分流"]}
   ]
 }

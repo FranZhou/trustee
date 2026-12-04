@@ -75,7 +75,7 @@ python3 scripts/check_backcheck.py backcheck.md traceability.md
 python3 scripts/check_reality.py reality-audit.md gwt.md
 python3 scripts/replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt
 ```
-- `check_evidence.py` 检查：四条必需小节是否真存在且非占位（逐条验收证据 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**按二级标题判小节，不按全文关键词**——旧版用全文子串判「必要检查段存在」，`latest` 里就含 test，等于放行任意文档。
+- `check_evidence.py` 检查：五条必需小节是否真存在且非占位（逐条验收证据 / 改动边界 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**按二级标题判小节，不按全文关键词**——旧版用全文子串判「必要检查段存在」，`latest` 里就含 test，等于放行任意文档。「改动边界」是 1.13 从 `diff-audit.md` 并进来的：那份文件当时没有任何脚本读它。
 - `rollup_coverage.py` 从 L4 证据经 L3 验收契约、L2 实施设计逐层反推 L1/L0 完成度，列出覆盖缺口与兑现缺口；传 `reality-audit.md` 时追加**现状闭合度与回归缺口**。分母用上层节点总数，AI 自报证据权重为 0。
 - `check_convergence.py` 检查：未消解分叉、金丝雀召回率、A/B/C 三类审查齐全性、回写四要素、连续无信息增量的自洽空转。
 - `check_backcheck.py` 检查：每条 RQ 都有结论、锚点逐字来自 `raw.md`、有缺口必须写回 SPEC 的具体位置、验证方式给出可查的指针。详见下节。

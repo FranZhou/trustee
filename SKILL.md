@@ -106,11 +106,12 @@ AI 收到后固定六步：
   SPEC/              ← spec.md、traceability.md、requirements-checklist.md、human-cards.md
   SURVEY/            ← reality-audit.md、baseline_tests.txt（+ 同名 .meta.json 来源戳）
   DESIGN/            ← workorders.md（L2 实施设计）、gwt.md（L3 验收契约）
-  IMPLEMENT/         ← diff-audit.md（自主 diff 审计）
+  IMPLEMENT/         ← 无独立工件：代码与测试在项目里，改动边界记进 VERIFY/evidence.md
+                       （该目录不会被建出来——空目录只会让人以为这一层有东西没写）
   VERIFY/            ← evidence.md、review.md、convergence.md、backcheck.md、current_tests.txt
 ```
 
-目录名与 `loopctl.py` 的状态名**逐字一致**（`enter DESIGN` 对应 `.trustee/DESIGN/`），零映射成本；层的归属降级为工件属性，由 `references/ARTIFACT-MAP.md`（与 `scripts/paths.py` 同源生成）承载。返工不是阶段，是对已有阶段的一次重新进入（`rework <目标>`），不建目录、不占状态。基线日志归 SURVEY、当前日志归 VERIFY——两份日志是不同阶段的产物。
+目录名与 `loopctl.py` 的状态名**逐字一致**（`enter DESIGN` 对应 `.trustee/DESIGN/`），零映射成本；层的归属降级为工件属性，由 `references/ARTIFACT-MAP.md`（与 `scripts/paths.py` 同源生成）承载。同一张表还给出**读者**（`machine` / `ai` / `human`）：`check_release.py` 核对 `machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名——两者都兑不了现的工件，就是每轮白写一份没人打开的文件。返工不是阶段，是对已有阶段的一次重新进入（`rework <目标>`），不建目录、不占状态。基线日志归 SURVEY、当前日志归 VERIFY——两份日志是不同阶段的产物。
 
 **只有一个写入位置**：路径一律由 `scripts/paths.py` 给出，脚本不许自己拼路径；读取按 v3 阶段目录 → v2 层号目录 → v1 项目根 回退，升级布局不会让存量项目失联。**裸文件名同样走解析**：`gate --test-log baseline_tests.txt` 在 v3 项目里落到 `.trustee/SURVEY/`，在旧项目里仍读项目根。
 
@@ -161,10 +162,10 @@ IMPLEMENT 产代码
 | 状态 | 工件层级 | 产出物 | 自检（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
 | CHARTER | 横切 | AGENTS.md / CLAUDE.md + **命令契约（五槽位）** | `toolchain-probe.py` 把 build / test / **test-log** / lint / coverage **真跑一遍**；没契约退出码 2，把三个必答问题摆到人面前 | 无 |
-| SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS 验收标准 + 枝干清单 BR，≤2000 字**）+ traceability + convergence-spec.md（三视角比对）+ **H1 卡** | `check_spec.py` + `check_l0.py` + `check_granularity.py`（层位）+ 三视角交叉比对 + L0 覆盖缺口=0 | 分叉无法消解、意图冲突、业务取舍 |
+| SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS 验收标准 + 枝干清单 BR，≤2000 字**）+ traceability + **H1 卡** | `check_spec.py` + `check_l0.py` + `check_granularity.py`（层位）+ L0 覆盖缺口=0 | 分叉无法消解、意图冲突、业务取舍 |
 | **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + **逐 case 基线日志** + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引），**与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式 + 基线 case 数属实）+ `verify_evidence.py`（回译核对文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | workorders.md（结构/组织，**引用 C-xx**）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接）+ **H2 卡** | `check_units.py` 各查一遍 + `check_granularity.py`（层位）+ L1/L2 覆盖缺口=0 + 依赖无环 + 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
-| IMPLEMENT | L4 代码 | 代码 + 测试 + 证据片段 + `diff-audit.md` | 失败测试先行、build/test 全绿、diff 在范围内 | 连败超限 |
+| IMPLEMENT | L4 代码 | 代码 + 测试（改动边界落进 evidence.md 的「改动边界」一节） | 失败测试先行、build/test 全绿、改动范围内 | 连败超限 |
 | VERIFY | L4 证据 | evidence.md + review.md（② 三路审查）+ 完成度报告 + convergence + **backcheck.md（拿原文回看交付物 + assumed 枝干收敛）** + **H3 卡** | `check_evidence.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + 金丝雀 + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、金丝雀召回持续低、连续空转、越红线、回看发现缺口未回写 |
 
 > **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` 都指 `loopctl.py gate SPEC pass --artifact spec.md`——**gate 自己跑 check_spec**，并绑定产物版本指纹。**人不签字**，只在 H1/H2/H3 上提异议。
