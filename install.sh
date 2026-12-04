@@ -14,7 +14,7 @@ set -eu
 SKILL_NAME="trustee"
 # 版本号以 SKILL.md frontmatter 为唯一基准，这一行必须与它一致（check_release.py 会拦）。
 # 装上去的技能报出一个比真实版本旧的号，用户就会按旧版本的行为预期新版本。
-VERSION="1.10.0"
+VERSION="1.11.0"
 PY_FLOOR_MINOR=8
 
 SRC_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

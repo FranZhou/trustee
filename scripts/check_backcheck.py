@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""交付前回看：拿需求原文逐条核对交付物，而不是核对 spec。
+
+用法: python3 check_backcheck.py <backcheck.md> <traceability.md> [--source <原文>]
+
+为什么需要这一道 —— 它是全流程唯一的外部锚点:
+  SPEC 之后的每一道门禁都是文档对文档：check_spec 看格式、check_units 看指针、
+  rollup 看覆盖、review B 看 GWT 是否偏离 L0。它们共同的前提是「spec 已经把原文
+  说全了」，而漏需求恰恰发生在这一步。原文一旦被自己的解释替代，后面再严也只是在
+  自洽的圈里打转。回看强制回到 raw.md：不看 spec，只看原文和能跑的交付物。
+
+四条规则都只判「有没有真的回去看」，不判「看得准不准」:
+  1. 每条 RQ 都要有结论，RQ 集合与追溯矩阵一致 —— 少一条就是漏看了。
+  2. 「原文锚点」必须逐字出现在 raw.md。这是「读过原文」唯一的机器证据；
+     凭印象转述的句子会在这一步露出来。
+  3. 「成立」与「有缺口」互相矛盾；「部分/不成立」必须写回写去向 —— 否则
+     发现的问题只停在文档里，进度条照样绿。
+  4. 「验证方式」必须有具体指针（真实存在的路径或命令），「已实现/符合需求」
+     不算 —— 那只是把结论换个说法再说一遍。
+
+不判断结论对不对：判断诚实与否是人的事，脚本只保证它没法空手过关。
+失败才输出，成功静默。
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import paths  # noqa: E402
+
+FIELDS = ("原文锚点", "现在成立吗", "验证方式", "缺口", "回写")
+VERDICTS = {"成立", "部分", "不成立"}
+NONE_WORDS = {"", "-", "—", "–", "无", "none", "n/a", "na", "无缺口", "待补", "tbd", "…", "..."}
+PLACEHOLDERS = {"", "-", "—", "待补", "tbd", "todo", "…", "...", "无"}
+
+# 回写必须落到 SPEC 的某个具体位置：条目升版、需求条目、或变更记录。
+# 只写「已回写」不行 —— 那和「已实现」是同一句空话。
+WRITEBACK_RE = re.compile(r"(?:RS|RQ)-\d+(?:@\d+)?")
+
+PATH_EXT_RE = re.compile(
+    r"\.(?:py|ts|tsx|js|jsx|mjs|go|rs|java|kt|kts|swift|m|mm|sql|sh|json|ya?ml|toml|md|txt|xml)$")
+
+
+def norm(text: str) -> str:
+    """比对用归一：去掉空白、反引号、强调符号。原文与锚点都走同一把尺子。"""
+    return re.sub(r"[\s`*_>「」【】]+", "", text or "")
+
+
+def is_none(value: str | None) -> bool:
+    v = (value or "").strip().strip("`").lower()
+    return v in NONE_WORDS
+
+
+def parse_blocks(text: str) -> list[tuple[str, list[str]]]:
+    """按 `## ` 切分。回看的每一条 RQ 与结论都是一个小节。"""
+    blocks: list[tuple[str, list[str]]] = []
+    title, buf = None, []
+    for line in text.splitlines():
+        if line.startswith("## "):
+            if title is not None:
+                blocks.append((title, buf))
+            title, buf = line[3:].strip(), []
+        elif title is not None:
+            buf.append(line)
+    if title is not None:
+        blocks.append((title, buf))
+    return blocks
+
+
+def field_of(body: list[str], name: str) -> str | None:
+    pat = re.compile(rf"^\s*[-*]?\s*{name}\s*[：:]\s*(.*)$")
+    for line in body:
+        m = pat.match(line)
+        if m:
+            return m.group(1).strip()
+    return None
+
+
+def rq_ids_of(traceability: str) -> list[str]:
+    """从追溯矩阵的 L0 小节取 RQ 列表。分母在这里，漏看一条就少一条。"""
+    out: list[str] = []
+    in_l0 = False
+    for line in traceability.splitlines():
+        if line.startswith("## "):
+            in_l0 = "L0" in line
+            continue
+        if in_l0:
+            m = re.match(r"\|\s*(RQ-\d+)\b", line.strip())
+            if m:
+                out.append(m.group(1))
+    return out
+
+
+def raw_anchor_problems(uid: str, anchor: str, raw_norm: str) -> list[str]:
+    shown = (anchor or "").strip().strip("`")
+    a = norm(shown)
+    if len(a) < 6:
+        return [f"{uid} 的原文锚点太短（{shown or '空'}）— 至少引一个能定位的句子片段"]
+    if a not in raw_norm:
+        return [f"{uid} 的原文锚点没有逐字出现在 raw.md — "
+                f"『{shown}』找不到；凭印象转述的句子到这里会露出来"]
+    return []
+
+
+def pointer_problems(uid: str, line: str) -> list[str]:
+    """验证方式必须给出可查的指针，不能只是把结论换个说法。"""
+    ticks = [t.strip() for t in re.findall(r"`([^`]+)`", line or "")]
+    ticks = [t for t in ticks if t.lower() not in PLACEHOLDERS]
+    if not ticks:
+        return [f"{uid} 的『验证方式』没有具体指针 — 写『已实现 / 符合需求』"
+                "等于把结论再说一遍，回看就退回成自证"]
+    problems = []
+    for t in ticks:
+        if "/" in t or PATH_EXT_RE.search(t):
+            if not (Path(t).exists() or paths.resolve(t).exists()):
+                problems.append(f"{uid} 的验证指针指向不存在的文件: {t}")
+    return problems
+
+
+def check(backcheck: Path, traceability: Path, source: Path | None) -> list[str]:
+    problems: list[str] = []
+    text = backcheck.read_text(encoding="utf-8")
+
+    raw_path = source or paths.resolve("raw.md")
+    if not raw_path.exists():
+        return [f"找不到需求原文 {paths.display('raw.md')} — 回看必须对着原文，"
+                "转述即改写；旧项目用 --source <原文路径> 指定"]
+    raw_norm = norm(raw_path.read_text(encoding="utf-8"))
+
+    expected = rq_ids_of(traceability.read_text(encoding="utf-8"))
+    if not expected:
+        return ["追溯矩阵里没有 L0 小节或没有 RQ 条目 — 没有分母，回看无从判定覆盖"]
+
+    blocks = parse_blocks(text)
+    seen: dict[str, list[str]] = {}
+    for title, body in blocks:
+        m = re.match(r"^(RQ-\d+)\b", title)
+        if m:
+            if m.group(1) in seen:
+                problems.append(f"{m.group(1)} 出现了两次 — 同一需求两个结论，"
+                                "其中必有一条是补写的")
+            seen[m.group(1)] = body
+
+    for uid in expected:
+        if uid not in seen:
+            problems.append(f"{uid} 没有回看结论 — 没覆盖到的需求等于没看，"
+                            "而它恰恰是最可能被漏掉的那条")
+    for uid in sorted(set(seen) - set(expected)):
+        problems.append(f"{uid} 不在追溯矩阵里 — 回看不能凭空多出一条需求")
+
+    for uid in [u for u in expected if u in seen]:
+        body = seen[uid]
+        missing = [f for f in FIELDS if field_of(body, f) is None]
+        if missing:
+            problems.append(f"{uid} 缺字段: {'、'.join(missing)}")
+            continue
+
+        verdict = (field_of(body, "现在成立吗") or "").strip().strip("`")
+        gap = field_of(body, "缺口")
+        writeback = field_of(body, "回写")
+
+        if verdict not in VERDICTS:
+            problems.append(f"{uid} 的『现在成立吗』是『{verdict}』— "
+                            f"只接受 {'/'.join(sorted(VERDICTS))}，不接受模糊判断")
+            continue
+
+        problems += raw_anchor_problems(uid, field_of(body, "原文锚点") or "", raw_norm)
+        problems += pointer_problems(uid, field_of(body, "验证方式") or "")
+
+        if verdict == "成立" and not is_none(gap):
+            problems.append(f"{uid} 结论是『成立』却记了缺口 — 应为『部分』；"
+                            "两栏互相矛盾时，读的人只能信更悲观的那个")
+        if verdict in ("部分", "不成立") and is_none(gap):
+            problems.append(f"{uid} 结论是『{verdict}』却没写缺口 — "
+                            "说它不成立，就要说清哪一点不成立")
+        if verdict in ("部分", "不成立"):
+            if is_none(writeback):
+                problems.append(f"{uid} 有缺口但没写回写去向 — "
+                                "回看发现的问题必须回到 SPEC（升版或变更记录），"
+                                "停在文档里等于没发现")
+            elif not (WRITEBACK_RE.search(writeback) or "change-log" in writeback
+                      or "变更记录" in writeback):
+                problems.append(f"{uid} 的回写『{writeback}』没有指向具体位置 — "
+                                "要写 RS-xx@N、RQ-xx 或 change-log 第 N 条")
+
+    conclusion = next((b for t, b in blocks if "回看结论" in t), None)
+    if conclusion is None:
+        problems.append("缺少「回看结论」小节 — 逐条看完之后要交代：有没有原文说了"
+                        "但没人承接的句子")
+    else:
+        for key in ("新增需求", "未承接"):
+            if field_of(conclusion, key) is None:
+                problems.append(f"「回看结论」缺『{key}：』一栏 — "
+                                "允许写无，但不能不回答")
+    return problems
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="交付前回看裁决")
+    ap.add_argument("backcheck")
+    ap.add_argument("traceability")
+    ap.add_argument("--source", default=None, help="需求原文路径（默认 .trustee/CHARTER/raw.md）")
+    args = ap.parse_args()
+
+    bc, tr = Path(args.backcheck), Path(args.traceability)
+    if not bc.exists():
+        print(f"[ERROR] 回看文件不存在: {bc}")
+        return 2
+    if not tr.exists():
+        print(f"[ERROR] 追溯矩阵不存在: {tr} — 回看的分母来自它")
+        return 2
+
+    problems = check(bc, tr, Path(args.source) if args.source else None)
+    if not problems:
+        return 0
+    print(f"[BACKCHECK FAILED] {bc} — {len(problems)} 项需要修复:")
+    for i, p in enumerate(problems, 1):
+        print(f"  {i}. {p}")
+    return 1
+
+
+if __name__ == "__main__":
+    from cli import guard_help  # --help 不当作输入文件去裁决，见 cli.py
+    guard_help(__doc__)
+    sys.exit(main())

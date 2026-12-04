@@ -61,6 +61,9 @@ STAGE_OF = {
     "evidence.md": "VERIFY",
     "review.md": "VERIFY",
     "convergence.md": "VERIFY",
+    # 交付前回看：拿原文核对交付物，不看 spec。它是 VERIFY 的产物，
+    # 但写的是 L0 兑现与否，所以层归属记 L0 而不是 L4。
+    "backcheck.md": "VERIFY",
 }
 
 ARTIFACT_NAMES = tuple(STAGE_OF)
@@ -86,6 +89,7 @@ LAYER_OF = {
     "evidence.md": "L4",
     "review.md": "L4",
     "convergence.md": "L4",
+    "backcheck.md": "L0",
 }
 
 # ── 阶段 → 门禁（单一来源，供 next/status/README 索引复用） ─────────
@@ -95,7 +99,8 @@ GATE_OF = {
     "SURVEY": ["check_reality.py", "verify_evidence.py"],
     "DESIGN": ["check_units.py", "check_granularity.py"],
     "IMPLEMENT": ["replay_gate.py"],
-    "VERIFY": ["check_evidence.py", "rollup_coverage.py", "check_convergence.py", "replay_gate.py"],
+    "VERIFY": ["check_evidence.py", "rollup_coverage.py", "check_convergence.py",
+               "check_backcheck.py", "replay_gate.py"],
 }
 
 # v2 布局的层号目录（已随 SKILL.md 发布过，必须继续可读、可迁移）

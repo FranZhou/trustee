@@ -66,17 +66,19 @@
 
 ## 门禁脚本
 
-VERIFY 出门禁前跑五个脚本，判定**三重闭合 + 一个批准闸门**：
+VERIFY 出门禁前跑六个脚本，判定**三重闭合 + 一个批准闸门 + 一次原文回看**：
 ```bash
 python3 scripts/check_evidence.py evidence.md spec.md
 python3 scripts/rollup_coverage.py traceability.md reality-audit.md
 python3 scripts/check_convergence.py convergence.md
+python3 scripts/check_backcheck.py backcheck.md traceability.md
 python3 scripts/check_reality.py reality-audit.md gwt.md
 python3 scripts/replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt
 ```
 - `check_evidence.py` 检查：四条必需小节是否真存在且非占位（逐条验收证据 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**按二级标题判小节，不按全文关键词**——旧版用全文子串判「必要检查段存在」，`latest` 里就含 test，等于放行任意文档。
 - `rollup_coverage.py` 从 L4 证据经 L3 验收契约、L2 实施设计逐层反推 L1/L0 完成度，列出覆盖缺口与兑现缺口；传 `reality-audit.md` 时追加**现状闭合度与回归缺口**。分母用上层节点总数，AI 自报证据权重为 0。
 - `check_convergence.py` 检查：未消解分叉、金丝雀召回率、A/B/C 三类审查齐全性、回写四要素、连续无信息增量的自洽空转。
+- `check_backcheck.py` 检查：每条 RQ 都有结论、锚点逐字来自 `raw.md`、有缺口必须写回 SPEC 的具体位置、验证方式给出可查的指针。详见下节。
 - `check_reality.py` 检查：基线可复现、勘察证据可复现、ADD 有搜索记录、MODIFY 有六层影响半径与 REG，并与 gwt.md 交叉校验。**只验格式**——事实核对交给 `verify_evidence.py`（SURVEY 阶段已跑，此处复核）。
 - `replay_gate.py`：**批准权闸门**——逐 test case 对比基线日志与当前日志，基线 PASS 变 FAIL/消失即否决。这是"提案权（AI）与批准权（闸门）分离"的物理边界，防的是 55% 类"修好一个弄坏一个"。门禁接入时一律带 `--require-green`：实现完成的标准是**现在全绿**，不只是"旧的全部还绿"。
 
@@ -96,7 +98,7 @@ python3 scripts/replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt
 
 **用 `runtests.py` 跑，别手抄**：`loopctl.py gate SURVEY pass --run-tests` 会真执行一遍并写下 `<日志>.meta.json`（命令 / 退出码 / HEAD / 日志 sha256）。1.10.0 起，三个比测试日志的阶段都要求这份来源戳：**没有它，日志就只是"AI 交来的一纸自述"**——把基线复制成当前，闸门照样放行。确已在 CI 跑过的，用 `--trust-log --note "<来源>"` 显式降级，`status` 会长期显示「未经验证」。
 
-命令按固定顺序取，**不许跳级**：项目 `AGENTS.md` → 平台适配包 → `toolchain-probe.py` 实测 → 都没有才问人。测试命令是代码库事实（躺在 `Package.swift`/`pyproject.toml`/`package.json`/`go.mod` 里），不是人的意图；反复问等于把可探测的事变成人的负担。问过之后必须写回 `AGENTS.md`。契约细节见 `references/command-contract.md`。
+命令按固定顺序取，**不许跳级**：项目 `AGENTS.md` 的命令契约 → `toolchain-probe.py` 实测 → 都没有才问人。测试命令是代码库事实（躺在 `Package.swift`/`pyproject.toml`/`package.json`/`go.mod` 里），不是人的意图；反复问等于把可探测的事变成人的负担。问过之后必须写回 `AGENTS.md`。契约细节见 `references/command-contract.md`。
 
 若改动后新增了测试用例，用 `--protected` 限定只对比基线中已有的受保护 case，避免新增 case 干扰判定。若闸门报"未解析到任何 test case"，说明日志格式不在已支持的九种之内——用 `--format` 指定，或用 `--pattern` 给自定义正则兜底，**不要因此跳过闸门**：跳过等于把 55% 类回归放进来。
 
@@ -109,6 +111,35 @@ python3 scripts/replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt
 `check_units.py` 会拒绝没有理由的豁免；`loopctl.py` 每次从验收契约读出清单传给
 `replay_gate.py --allow-changed`，并在放行输出里逐条列出"这次从哪几个旧行为上松了手"。
 登记一条基线里不存在的用例会被直接拒绝——豁免额度不能留给以后随手用。
+
+## 交付前回看：唯一回到原文的检查
+
+上面每一条都建立在「spec 已经把原文说全了」这个前提上：`check_evidence` 对的是 spec，
+`rollup_coverage` 的分母来自 spec，review B 比的也是 GWT 与 L0 的**转述**。漏需求恰恰发生在
+这一步——原文里的一句话从没被拆成 RQ，后面所有门禁都不会为它报错，因为它根本不在分母里。
+去查「漏掉的为什么没被查出来」，答案往往是：没有任何一道检查看过原文。
+
+所以出门禁前必须再做一次。材料只有两样：`raw.md` 和能跑的交付物。**不看 `spec.md`**——
+读它会被自己的解释带跑，得到的「都做到了」只证明文档自洽。
+
+每条 RQ 一节，四栏必填（模板 `assets/backcheck.template.md`）：
+
+| 栏 | 要求 | 为什么这么要求 |
+|---|---|---|
+| 原文锚点 | `raw.md` 里逐字存在的片段（≥6 字） | 唯一能证明「真的回去读了」的机器证据；凭印象转述的句子在这里会露出来 |
+| 现在成立吗 | 成立 / 部分 / 不成立 | 三值。写「基本符合」等于不表态，下游没法据此决定要不要回写 |
+| 验证方式 | 具体命令，或真实存在的文件/行号 | 「已实现 / 符合需求」只是把结论再说一遍，回看就退回成自证 |
+| 缺口 → 回写 | 有缺口时，回写必须指向 `RS-xx@N` / `RQ-xx` / change-log 第 N 条 | 发现的问题不落地，进度条照样绿，下一个人还得重新发现一次 |
+
+结论小节还要回答「原文里说了但没人承接的句子」。写「无」是合法结论；写了内容却没回写，
+门禁拒绝。
+
+**判据是「没有空手过关」，不是「结论正确」。** 脚本判不了判断诚不诚实，只判三件事：有没有逐条
+看（RQ 集合对齐追溯矩阵）、有没有真读原文（锚点逐字）、发现的问题有没有落地（缺口与回写互相
+一致）。诚不诚实靠人看 H3 卡上的异常点。
+
+和 B 类 review 的分工：B 类看「GWT 是否偏离 L0」，是文档对文档，防理解漂移；回看看「交付物
+是否兑现原文」，是产物对原文，防整条需求没被拆出来。两者都过，才允许 `enter DONE`。
 
 ## 发现问题后的回写闭环
 

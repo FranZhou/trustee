@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 1.10.0
+version: 1.11.0
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .trustee/state.json，门禁 pass 才推进，同层连败到上限强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/业务取舍/连败超限/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 user-invocable: true
@@ -107,7 +107,7 @@ AI 收到后固定六步：
   SURVEY/            ← reality-audit.md、baseline_tests.txt（+ 同名 .meta.json 来源戳）
   DESIGN/            ← workorders.md（L2 实施设计）、gwt.md（L3 验收契约）
   IMPLEMENT/         ← diff-audit.md（自主 diff 审计）
-  VERIFY/            ← evidence.md、review.md、convergence.md、current_tests.txt
+  VERIFY/            ← evidence.md、review.md、convergence.md、backcheck.md、current_tests.txt
 ```
 
 目录名与 `loopctl.py` 的状态名**逐字一致**（`enter DESIGN` 对应 `.trustee/DESIGN/`），零映射成本；层的归属降级为工件属性，由 `references/ARTIFACT-MAP.md`（与 `scripts/paths.py` 同源生成）承载。返工不是阶段，是对已有阶段的一次重新进入（`rework <目标>`），不建目录、不占状态。基线日志归 SURVEY、当前日志归 VERIFY——两份日志是不同阶段的产物。
@@ -144,7 +144,7 @@ AI 收到后固定六步：
 IMPLEMENT 产代码
   → ① 自主 diff（范围/风格/测试覆盖自检，Diff Auditor）
   → ② AI review（A 一致性 / B 回溯 / C 遗漏，三路盲审）
-  → ③ 验证（逐条验收 + 证据包 + 金丝雀 + 完成度反推）
+  → ③ 验证（逐条验收 + 证据包 + 金丝雀 + 完成度反推 + **原文回看**）
   → 有问题：④ 回写（归因到层 → 改 L2/L1 → 标失效 → 刷新人轨卡片）
   → ⑤ 重新 loop（只重跑受影响层 → 收敛判据 → 升级或继续）
   → 无问题：DONE
@@ -161,11 +161,11 @@ IMPLEMENT 产代码
 | 状态 | 工件层级 | 产出物 | 自检（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
 | CHARTER | 横切 | AGENTS.md / CLAUDE.md + **命令契约（五槽位）** | `toolchain-probe.py` 把 build / test / **test-log** / lint / coverage **真跑一遍**；没契约退出码 2，把三个必答问题摆到人面前 | 无 |
-| SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS 验收标准，≤2000 字**）+ traceability + convergence（三视角比对）+ **H1 卡** | `check_spec.py` + `check_l0.py` + `check_granularity.py`（层位）+ 三视角交叉比对 + L0 覆盖缺口=0 | 分叉无法消解、意图冲突、业务取舍 |
+| SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS 验收标准，≤2000 字**）+ traceability + convergence-spec.md（三视角比对）+ **H1 卡** | `check_spec.py` + `check_l0.py` + `check_granularity.py`（层位）+ 三视角交叉比对 + L0 覆盖缺口=0 | 分叉无法消解、意图冲突、业务取舍 |
 | **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + **逐 case 基线日志** + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引），**与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式 + 基线 case 数属实）+ `verify_evidence.py`（回译核对文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | workorders.md（结构/组织，**引用 C-xx**）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接）+ **H2 卡** | `check_units.py` 各查一遍 + `check_granularity.py`（层位）+ L1/L2 覆盖缺口=0 + 依赖无环 + 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
 | IMPLEMENT | L4 代码 | 代码 + 测试 + 证据片段 + `diff-audit.md` | 失败测试先行、build/test 全绿、diff 在范围内 | 连败超限 |
-| VERIFY | L4 证据 | evidence.md + review.md（② 三路审查）+ 完成度报告 + convergence + **H3 卡** | `check_evidence.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + 金丝雀 + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、金丝雀召回持续低、连续空转、越红线 |
+| VERIFY | L4 证据 | evidence.md + review.md（② 三路审查）+ 完成度报告 + convergence + **backcheck.md（拿原文回看交付物）** + **H3 卡** | `check_evidence.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + 金丝雀 + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、金丝雀召回持续低、连续空转、越红线、回看发现缺口未回写 |
 
 > **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` 都指 `loopctl.py gate SPEC pass --artifact spec.md`——**gate 自己跑 check_spec**，并绑定产物版本指纹。**人不签字**，只在 H1/H2/H3 上提异议。
 
@@ -224,7 +224,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 234 条检查 / 53 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 236 条检查 / 55 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -346,7 +346,7 @@ python3 scripts/selftest.py        # 234 条检查 / 53 个用例集，正向必
 
 **scripts/**（确定性检查交给脚本）
 
-**21 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 12 个是被 `gate` 自动调用的裁决器——写产物时不需要记得它们，门禁失败时它自己报出是哪个脚本、哪一条没过。剩下 5 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `migrate_layout.py` / `agents_hook.py`），不直接调用。
+**22 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 13 个是被 `gate` 自动调用的裁决器——写产物时不需要记得它们，门禁失败时它自己报出是哪个脚本、哪一条没过。剩下 5 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `migrate_layout.py` / `agents_hook.py`），不直接调用。
 
 > `scripts/` 指**技能根**下的脚本目录，不是项目目录。仓库内跑 `python3 scripts/x.py`；安装后展开为 `python3 "$TRUSTEE/scripts/x.py"`。cwd 不同，混用会得到 `No such file or directory`。
 

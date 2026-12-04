@@ -83,7 +83,9 @@ GATE_REQUIRED_ARTIFACTS = {
     "SPEC": ["spec.md"],
     "SURVEY": ["reality-audit.md"],
     "DESIGN": ["workorders.md", "gwt.md"],
-    "VERIFY": ["evidence.md", "convergence.md"],
+    # VERIFY 由三份产物共同担保：证据、收敛判定、以及交付前拿原文的回看。
+    # 前两份都建立在「spec 已经把原文说全了」这个前提上；回看是唯一回到原文的检查。
+    "VERIFY": ["evidence.md", "convergence.md", "backcheck.md"],
 }
 
 
@@ -111,7 +113,7 @@ def gate_hint(state: str) -> str:
 
 
 VIEW_BANNER = "本页由 loopctl 在每次状态变更时重写"
-DONE_HINT = "收尾：确认 evidence.md 与 convergence.md 已裁决，然后把结论给人"
+DONE_HINT = "收尾：确认 evidence.md、convergence.md、backcheck.md 都已裁决，然后把结论给人"
 
 
 def run_root() -> Path:
@@ -571,6 +573,10 @@ ARTIFACT_CHECKS = {
     "convergence.md": (
         ["convergence.md"],
         [["check_convergence.py", "convergence.md"]],
+    ),
+    "backcheck.md": (
+        ["backcheck.md", "traceability.md", "raw.md"],
+        [["check_backcheck.py", "backcheck.md", "traceability.md"]],
     ),
 }
 

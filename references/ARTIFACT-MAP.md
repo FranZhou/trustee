@@ -38,7 +38,8 @@
 | DESIGN | `gwt.md` | L3 | `check_units.py` + `check_granularity.py` |
 |  | `workorders.md` | L2 |  |
 | IMPLEMENT | `diff-audit.md` | L4 | `replay_gate.py` |
-| VERIFY | `convergence.md` | L4 | `check_evidence.py` + `rollup_coverage.py` + `check_convergence.py` + `replay_gate.py` |
+| VERIFY | `backcheck.md` | L0 | `check_evidence.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+|  | `convergence.md` | L4 |  |
 |  | `current_tests.txt` | AS-IS |  |
 |  | `evidence.md` | L4 |  |
 |  | `review.md` | L4 |  |

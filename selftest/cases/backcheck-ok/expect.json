@@ -1,0 +1,15 @@
+{
+  "why": "正向：填好的回看必须放行。三条 RQ 里有一条『部分』、一条『不成立』，都写了缺口与回写去向——门禁不能因为不是全绿就误报，否则会训练 AI 把缺口写成『无』。锚点逐字来自 raw.md 的句子；验证方式指向真实存在的测试文件",
+  "checks": [
+    {
+      "script": "check_backcheck.py",
+      "args": [
+        "backcheck.md",
+        "traceability.md",
+        "--source",
+        "raw.md"
+      ],
+      "exit": 0
+    }
+  ]
+}
