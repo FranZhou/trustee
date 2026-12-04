@@ -2,6 +2,59 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.10.1] — 2026-12-04
+
+### 动机
+
+这一轮只做一件事：**把「无人值守跑完」路上的空转与误导拿掉**。
+
+**① 提示语会让 AI 必然白跑一次。** DESIGN 由 workorders + gwt 两份产物共同担保，
+VERIFY 由 evidence + convergence 共同担保——`enter` 会逐份核对，缺一份就拒。但
+`--artifact` 只收一份，`gate_hint` 也只拼第一份，于是：
+
+```
+next → gate DESIGN pass --artifact workorders.md   → [OK] 门禁通过
+     → enter IMPLEMENT                            → [DENY] 还缺门禁记录: gwt.md
+     → gate DESIGN pass --artifact gwt.md         → [OK]
+     → enter IMPLEMENT                            → [OK]
+```
+
+四步里有两步是系统自己制造的。无人值守时这不是"多敲一次"，而是每次经过 DESIGN
+与 VERIFY 都要走一遍的固定返工，还会让人误读成"门禁不稳定"。
+
+**② `SKILL.md` 是每次会话的固定开销，里面混着两类东西。** 29,972 字符中，一篇是
+给人评估 skill 用的论证（为什么叫受托人、与 SDD 的差别、三页"目的"），另一篇是
+给模型的行为约束（什么时候加载哪篇、门禁命令、返工桶、十条原则）。前者每次会话都
+付费、却从不改变行为；更糟的是里面还留着 1.10.0 已删掉的「工具适配层」——它按工具
+能力分三档，让 VERIFY 在"仅对话的工具"上退化成人肉执行证据检查，与「本 skill 不认
+平台、命令只问用户或现场试」直接冲突。**过期的行为指引比没有更危险**：模型会照做。
+
+### 改动
+
+- `loopctl.py`：`--artifact` 改为可重复（`action="append"`），一次把本阶段所有产物
+  裁决完；`gate_hint` 从 `GATE_REQUIRED_ARTIFACTS` 生成完整命令，不再只取第一份；
+  新增 `missing_artifacts()`，gate 放行但本阶段仍缺产物时打 `[PENDING]` 并给出补齐
+  命令——不再在"门禁通过"后面接一句实际会被拒的「下一步: enter」。删掉与
+  `GATE_REQUIRED_ARTIFACTS` 内容重复的 `ARTIFACT_HINT`，提示语与校验共用一份真源。
+- `SKILL.md`：29,972 → 19,591 字符（−35%）。删除「工具适配层」整节（与 1.10.0 的
+  平台层删除冲突）、「为什么叫 trustee」「目的」「怎么被命中 / 启动方式」三处重复
+  叙述合并为一节；把 12 个裁决器的长参数说明换成「门禁失败时它自己会报，参数见
+  `--help`」，只保留 4 个手敲脚本与 3 条会改行为的约束。
+- 新增用例 `selftest/cases/loopctl-multi-artifact/`：钉住「提示一次给全 / 缺一份时
+  明说 PENDING / 一份不缺时一条命令推进」。
+- README：修掉指向已不存在小节「平台适配」的失效锚点，同步版本与自测规模。
+
+### 证据
+
+```
+$ selftest.py                     207 checks, 0 unexpected（49 个用例集，+13）
+$ check_release.py --root .       exit 0
+$ SKILL.md                       29,972 → 19,591 字符
+```
+
+删掉的每一节都过了同一问：**这句是给模型的行为约束，还是给人看的论证？** 前者留，
+后者去 README。`SKILL.md` 里现在没有一句"解释我们为什么这样设计"而不带动作的话。
+
 ## [1.10.0] — 2026-12-04
 
 ### 动机

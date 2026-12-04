@@ -70,31 +70,37 @@ MAX_ATTEMPTS = 3
 # 否则事后无法回答：这次放行是关于哪一版 spec 的？
 # 凭一句话记 pass 等于伪造许可证——门禁脚本的结论必须能追到具体文件版本。
 DOC_STATES = {"SPEC", "SURVEY", "DESIGN", "VERIFY"}
-ARTIFACT_HINT = {
-    "SPEC": "spec.md",
-    "SURVEY": "reality-audit.md",
-    "DESIGN": "workorders.md gwt.md",
-    "VERIFY": "evidence.md convergence.md",
-}
-# 每个状态由哪些产物共同担保。enter 时逐份核对，缺一份就拒绝推进。
+# 每个状态由哪些产物共同担保：gate 逐份裁决，enter 逐份核对，缺一份就不许推进。
+# 这是「一个阶段有几份产物」的唯一来源——提示语也从这里生成，不再另抄一份。
 GATE_REQUIRED_ARTIFACTS = {
     "SPEC": ["spec.md"],
     "SURVEY": ["reality-audit.md"],
     "DESIGN": ["workorders.md", "gwt.md"],
     "VERIFY": ["evidence.md", "convergence.md"],
 }
+
+
+def missing_artifacts(target: str, gate: dict | None) -> list[str]:
+    """这个阶段还差哪几份产物没被裁决过。"""
+    have = {Path(a.get("path", "")).name for a in ((gate or {}).get("artifacts") or [])}
+    return [n for n in GATE_REQUIRED_ARTIFACTS.get(target, []) if n not in have]
+
+
 def gate_hint(state: str) -> str:
-    """给出「记这次门禁」的确切命令。
+    """给出「记这次门禁」的确切命令，一次给全本阶段的产物。
 
     1.8.0 之前这里给的是 `python3 scripts/xxx.py`——那时 gate 只是登记处，
     人得先手跑一遍再"报告通过"。现在 gate 自己跑裁决脚本，再叫人先跑一遍
     就是误导：跑两次、且第二次的结论仍以脚本为准。
+
+    1.10.1 之前 `--artifact` 只能给一份，于是 DESIGN/VERIFY 的提示只带第一份：
+    照着做、enter 被拒、再补一份——无人值守时这是一次必然发生的空转。
     """
-    art = f" --artifact {paths.display(ARTIFACT_HINT[state].split()[0])}" if state in DOC_STATES else ""
+    arts = "".join(f" --artifact {paths.display(n)}" for n in GATE_REQUIRED_ARTIFACTS.get(state, []))
     # 比测试日志的三个阶段，提示直接给 --run-tests：它自己执行并写来源戳。
     # 给 --test-log 是在教人交一份无法证明来源的文本，1.9.1 起不再这么提示。
-    log = " --run-tests" if state in ("SURVEY", "IMPLEMENT", "VERIFY") else ""
-    return f"loopctl.py gate {state} pass{art}{log}"
+    log = " --run-tests" if state in PROVENANCE_STATES else ""
+    return f"loopctl.py gate {state} pass{arts}{log}"
 
 
 def now() -> str:
@@ -310,6 +316,9 @@ def cmd_status(args) -> int:
     stale = gate_stale(state)
     if stale:
         print(f"          失效: {stale} — 需重跑门禁")
+    still = missing_artifacts(state["state"], gate)
+    if still:
+        print(f"          还缺: {', '.join(still)} — 未裁决，enter 会被拒")
     problems, sealed = verify_chain(state)
     if problems:
         print("chain   : 校验失败 — 状态文件在 loopctl 之外被改过")
@@ -360,13 +369,10 @@ def cmd_enter(args) -> int:
         return 1
     # 一个状态可能由多份产物共同担保（DESIGN 要 workorders+gwt，VERIFY 要 evidence+convergence）。
     # 只记了一份就放行，等于让另一半从没被裁决过。
-    need = GATE_REQUIRED_ARTIFACTS.get(current, []) if target == FORWARD.get(current) else []
-    have = {Path(a["path"]).name for a in ((gate or {}).get("artifacts") or [])}
-    missing = [n for n in need if n not in have]
+    missing = missing_artifacts(current, gate) if target == FORWARD.get(current) else []
     if missing:
         print(f"[DENY] {current} 还缺门禁记录: {', '.join(missing)}")
-        for n in missing:
-            print(f"        loopctl.py gate {current} pass --artifact {n}")
+        print(f"        {gate_hint(current)}   ← 一条命令补齐，不必逐份记")
         return 1
     stale = gate_stale(state)
     if stale:
@@ -595,19 +601,24 @@ def cmd_gate(args) -> int:
     if args.test_log:
         args.test_log = str(paths.resolve(args.test_log))
 
-    artifact, art_sha = "", ""
-    if args.artifact:
-        ap = Path(args.artifact)
-        if not ap.exists():
-            print(f"[ERROR] --artifact 指向的文件不存在: {ap}")
+    # 一个阶段可能由多份产物共同担保（DESIGN = workorders + gwt，VERIFY = evidence +
+    # convergence）。1.10.1 起 --artifact 可重复，一次把本阶段所有产物都裁决掉：
+    # 之前只收一份，提示也只给一份，照着做必然被 enter 拒一次再补一份。
+    arts = [str(Path(a)) for a in (args.artifact or []) if a]
+    for a in arts:
+        if not Path(a).exists():
+            print(f"[ERROR] --artifact 指向的文件不存在: {a}")
             print("        不能为一份不存在的产物记放行——那是最隐蔽的伪造。")
             return 1
-        artifact, art_sha = str(ap.resolve()), fingerprint(ap)
+    artifact = str(Path(arts[0]).resolve()) if arts else ""
+    art_sha = fingerprint(Path(arts[0])) if arts else ""
 
-    if result == "pass" and target in DOC_STATES and not artifact:
-        print(f"[ERROR] {target} 记 pass 必须带 --artifact（应含 {ARTIFACT_HINT[target]}）")
+    if result == "pass" and target in DOC_STATES and not arts:
+        need = " ".join(f"--artifact {n}" for n in GATE_REQUIRED_ARTIFACTS[target])
+        print(f"[ERROR] {target} 记 pass 必须带 --artifact（应含 "
+              f"{'、'.join(GATE_REQUIRED_ARTIFACTS[target])}）")
         print("        凭一句话记 pass 等于伪造许可证：门禁结论必须能追到具体的文件版本。")
-        print(f"        通过后应为: loopctl.py gate {target} pass --artifact {ARTIFACT_HINT[target].split()[0]}")
+        print(f"        通过后应为: loopctl.py gate {target} pass {need}")
         return 1
 
     # --run-tests：自己跑一遍测试，日志与来源戳一起产出。
@@ -671,8 +682,8 @@ def cmd_gate(args) -> int:
     # 记 pass 之前先真的跑裁决脚本。跳过这一步，gate 就只是"AI 说它跑过了"的登记处。
     if result == "pass":
         blocking = []
-        if artifact:
-            blocking += run_artifact_checks(Path(artifact))
+        for a in arts:
+            blocking += run_artifact_checks(Path(a))
         blocking += run_state_checks(target, state, args.test_log or "")
         if blocking:
             print(f"[DENY] {target} 不能放行：产物未通过裁决脚本")
@@ -683,9 +694,10 @@ def cmd_gate(args) -> int:
 
     prev = state.setdefault("gates", {}).get(target) or {}
     recorded = list(prev.get("artifacts") or []) if prev.get("result") == "pass" else []
-    if artifact:
-        recorded = [r for r in recorded if r.get("path") != artifact]
-        recorded.append({"path": artifact, "sha": art_sha})
+    for a in arts:
+        p, sha = str(Path(a).resolve()), fingerprint(Path(a))
+        recorded = [r for r in recorded if r.get("path") != p]
+        recorded.append({"path": p, "sha": sha})
     state["gates"][target] = {
         "result": result, "at": now(), "note": args.note or "",
         "artifact": artifact, "artifact_sha": art_sha,
@@ -705,7 +717,15 @@ def cmd_gate(args) -> int:
         log(state, "gate_pass", note=args.note or "")
         save(state)
         nxt = FORWARD.get(target)
-        print(f"[OK] {target} 门禁通过" + (f"；下一步: loopctl.py enter {nxt}" if nxt else ""))
+        done = ", ".join(sorted({Path(a["path"]).name for a in recorded}))
+        still = missing_artifacts(target, state["gates"][target])
+        print(f"[OK] {target} 门禁通过" + (f"（已裁决 {done}）" if done else ""))
+        if still:
+            # 不装成"可以走了"：还剩几份没裁决就直说，并给出一次就能补齐的命令。
+            print(f"[PENDING] 还差 {', '.join(still)} 才允许 enter {nxt}：")
+            print(f"          {gate_hint(target)}")
+        elif nxt:
+            print(f"[OK] 下一步: loopctl.py enter {nxt}")
         return 0
 
     attempts = state["attempts"].get(target, 0) + 1
@@ -761,6 +781,13 @@ def cmd_next(args) -> int:
         return 1
     gate = gate_of(state)
     if gate and gate["result"] == "pass":
+        # 门禁 pass 只代表"已裁决的那几份过了"。本阶段还有产物没裁决时，
+        # 说"下一步 enter"就是在指挥一次必然被拒的推进——换会话读到这句的 AI 会照做。
+        still = missing_artifacts(current, gate)
+        if still:
+            print(f"[PENDING] {current} 已裁决的产物通过了，但还差 {', '.join(still)}，enter 会被拒：")
+            print(f"          {gate_hint(current)}")
+            return 0
         nxt = FORWARD.get(current, "DONE")
         print(f"[NEXT] 门禁已通过 → loopctl.py enter {nxt}")
         return 0
@@ -1091,7 +1118,9 @@ def main() -> int:
 
     p = sub.add_parser("gate"); p.add_argument("state"); p.add_argument("result")
     p.add_argument("--note", default="")
-    p.add_argument("--artifact", default="", help="产物路径；记 pass 时必须给（CHARTER/IMPLEMENT 除外）")
+    p.add_argument("--artifact", action="append", metavar="PATH",
+                   help="产物路径，可重复；记 pass 时必须给（CHARTER/IMPLEMENT 除外）。"
+                        "本阶段有几份产物就传几次，缺一份 enter 会拒")
     p.add_argument("--test-log", default="",
                    help="SURVEY 记基线日志；IMPLEMENT/VERIFY 记当前日志（replay_gate 的输入）")
     p.add_argument("--run-tests", action="store_true",

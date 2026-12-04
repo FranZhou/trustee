@@ -1,0 +1,97 @@
+{
+  "why": "一个阶段由多份产物共同担保（DESIGN = workorders + gwt，VERIFY = evidence + convergence）。1.10.1 之前 --artifact 只能给一份，next 的提示也只带第一份：照着提示做 → gate 说通过 → enter 被拒『还缺门禁记录』→ 再跑一次 gate。无人值守时这是一次必然发生的空转，而且『通过』两个字让人以为已经可以走了。本用例钉三件事：提示一次给全、缺一份时明说 PENDING 而不是收工、一份不缺时一条命令就能推进",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "loopctl.py",
+      "args": ["init", "multi"],
+      "exit": 0,
+      "contains": ["初始化"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "CHARTER", "pass"],
+      "exit": 0,
+      "contains": ["门禁通过"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "SPEC"],
+      "exit": 0,
+      "contains": ["进入 SPEC"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"],
+      "exit": 0,
+      "contains": ["门禁通过"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "SURVEY"],
+      "exit": 0,
+      "contains": ["进入 SURVEY"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md", "--test-log", "baseline_tests.txt"],
+      "exit": 0,
+      "contains": ["门禁通过"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "DESIGN"],
+      "exit": 0,
+      "contains": ["进入 DESIGN"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["next"],
+      "exit": 0,
+      "contains": [
+        "--artifact workorders.md",
+        "--artifact gwt.md"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "DESIGN", "pass", "--artifact", "workorders.md"],
+      "exit": 0,
+      "contains": [
+        "门禁通过",
+        "PENDING",
+        "gwt.md",
+        "gate DESIGN pass"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["next"],
+      "exit": 0,
+      "contains": [
+        "PENDING",
+        "gwt.md"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["status"],
+      "exit": 0,
+      "contains": [
+        "还缺: gwt.md"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "DESIGN", "pass", "--artifact", "workorders.md", "--artifact", "gwt.md"],
+      "exit": 0,
+      "contains": ["门禁通过", "enter IMPLEMENT"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["enter", "IMPLEMENT"],
+      "exit": 0,
+      "contains": ["进入 IMPLEMENT"]
+    }
+  ]
+}
