@@ -91,11 +91,9 @@ def gate_hint(state: str) -> str:
     就是误导：跑两次、且第二次的结论仍以脚本为准。
     """
     art = f" --artifact {paths.display(ARTIFACT_HINT[state].split()[0])}" if state in DOC_STATES else ""
-    log = ""
-    if state == "SURVEY":
-        log = " --test-log baseline_tests.txt"
-    elif state in ("IMPLEMENT", "VERIFY"):
-        log = " --test-log current_tests.txt"
+    # 比测试日志的三个阶段，提示直接给 --run-tests：它自己执行并写来源戳。
+    # 给 --test-log 是在教人交一份无法证明来源的文本，1.9.1 起不再这么提示。
+    log = " --run-tests" if state in ("SURVEY", "IMPLEMENT", "VERIFY") else ""
     return f"loopctl.py gate {state} pass{art}{log}"
 
 
@@ -103,14 +101,27 @@ def now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def load() -> dict:
+def load(verify: bool = True) -> dict:
     if not STATE_FILE.exists():
         sys.exit("[ERROR] 未找到 .trustee/state.json — 先运行 loopctl.py init <feature>")
-    return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    if not verify:
+        return state
+    problems, _ = verify_chain(state)
+    if problems:
+        # 手改的 pass 一概不认：门禁结论必须以 loopctl 自己写下的记录为准。
+        print("[ERROR] 状态文件与自身记录不一致 —— 它在 loopctl 之外被改过：")
+        for p in problems:
+            print(f"        {p}")
+        print("        这正是『把 pass 写进 JSON 就能过闸门』的那条路，1.9.1 起封掉。")
+        print("        确需重来：loopctl.py reset（历史会重写，但会留下 reset 事件）")
+        sys.exit(1)
+    return state
 
 
 def save(state: dict) -> None:
     state["updated_at"] = now()
+    seal(state)
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -126,6 +137,104 @@ def gate_of(state: dict, name: str | None = None) -> dict | None:
 
 def fingerprint(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# ── 状态封印：让「手改 state.json」留下痕迹 ─────────────────────────
+# 1.9.0 及之前，"只有 loopctl 能改状态"是约定不是机制：enter 只读 gates[x].result
+# 和产物 sha，这两样都能直接写进 JSON。实测过——手写一份 state.json，两个内容为
+# "什么都没验"的产物，就能 enter DONE，status 还显示 gate: pass。
+#
+# 这里做两件事，成本都很低：
+#   1. history 每条带 prev 哈希成链，删/改中间任何一条都会断链；
+#   2. 汇总所有可裁决字段的摘要做 seal，改 gates/attempts 而不追加事件就会对不上。
+# 它防的是"顺手改"，不是"读完源码再重算"——后者需要密钥，会让 CI 与迁移都变复杂，
+# 不在本版范围。文档里明说这个边界，不假装它是密码学保证。
+SEALED_FIELDS = ("version", "feature", "state", "attempts", "gates",
+                 "escalation", "rules", "l0", "baseline_log", "current_log")
+
+
+def _canon(obj) -> str:
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def material_digest(state: dict) -> str:
+    return _sha(_canon({k: state.get(k) for k in SEALED_FIELDS}))
+
+
+def seal(state: dict) -> None:
+    """重算哈希链并盖封印。save() 每次都会调用。"""
+    prev = ""
+    for entry in state.get("history") or []:
+        entry.pop("h", None)
+        entry["h"] = _sha(prev + _canon(entry))
+        prev = entry["h"]
+    state["head"] = prev
+    state["seal"] = material_digest(state)
+
+
+def verify_chain(state: dict) -> tuple[list[str], bool]:
+    """返回 (问题清单, 是否已封印)。
+
+    没有 seal/head = 1.9.1 之前写的旧文件：只提示，不算失败，
+    下次写入时自动建立基线（否则升级当天所有人都会被自己的旧状态拦住）。
+    """
+    if not state.get("seal") or not state.get("head"):
+        return [], False
+    problems: list[str] = []
+    prev = ""
+    for i, entry in enumerate(state.get("history") or [], 1):
+        body = {k: v for k, v in entry.items() if k != "h"}
+        if entry.get("h") != _sha(prev + _canon(body)):
+            problems.append(f"history 第 {i} 条（{entry.get('event')} @ {entry.get('at')}）"
+                            "校验失败 — 该条被改过、插入过或删除过")
+        prev = entry.get("h") or ""
+    if state.get("head") != prev:
+        problems.append("head 与 history 末条不一致 — 结尾的事件被摘掉了")
+    if state.get("seal") != material_digest(state):
+        problems.append("门禁/尝试次数/当前状态在最后一次事件之后被改动过")
+    return problems, True
+
+
+# ── 测试日志的来源 ───────────────────────────────────────────────────
+# 1.9.0 及之前，gate 收到的 --test-log 就是一个文本文件，没有任何东西证明它来自
+# 一次真实执行；把基线复制成当前就能过闸门（gate-formats 里那条用例本身就是证据）。
+# 1.9.1 起，这些阶段记 pass 必须有 sidecar（runtests.py 产出），否则只能显式降级。
+PROVENANCE_STATES = ("SURVEY", "IMPLEMENT", "VERIFY")
+META_SUFFIX = ".meta.json"
+
+
+def provenance_problems(log_path: str) -> list[str]:
+    """检查日志旁边有没有可信的来源戳。返回阻塞原因（空 = 通过）。"""
+    p = Path(log_path)
+    meta_path = Path(str(p) + META_SUFFIX)
+    if not meta_path.exists():
+        return [
+            f"{log_path} 旁边没有 {meta_path.name} — 这份日志无法证明来自一次真实执行",
+            "        用执行器重跑并生成来源戳：",
+            f"          loopctl.py gate <状态> pass --run-tests（或 runtests.py --out {log_path}）",
+            "        确已在 CI 跑过：显式降级 --trust-log --note '日志来源'，"
+            "它会长期显示在 status 里",
+        ]
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as ex:
+        return [f"{meta_path.name} 无法解析: {ex}"]
+    problems: list[str] = []
+    if meta.get("log_sha") != sha256_file(p):
+        problems.append(
+            f"{meta_path.name} 记录的 log_sha 与当前日志不一致 — 日志在该次执行之后被改过")
+    if meta.get("exit") != 0:
+        problems.append(
+            f"该次执行 exit {meta.get('exit')} — 测试没有全绿，不能作为放行依据")
+    return problems
 
 
 def gate_stale(state: dict, name: str | None = None) -> str:
@@ -176,7 +285,8 @@ def cmd_init(args) -> int:
 
 
 def cmd_status(args) -> int:
-    state = load()
+    # status 用不验链的方式读：状态被改坏时，它恰恰是唯一还能说清"坏在哪"的命令。
+    state = load(verify=False)
     if args.json:
         print(json.dumps(state, ensure_ascii=False, indent=2))
         return 0
@@ -191,10 +301,25 @@ def cmd_status(args) -> int:
     arts = (gate.get("artifacts") or []) if gate else []
     for item in arts:
         line += f"\n          artifact: {item['path']} @{item['sha']}"
+    prov = (gate or {}).get("provenance")
+    if prov:
+        line += ("\n          日志来源: 已验证" + (f"（{prov.get('cmd', '')[:48]}）" if prov.get("cmd") else "")
+                 if prov.get("verified") else
+                 f"\n          日志来源: 未经验证 — {prov.get('source', '')}（降级放行）")
     print(line)
     stale = gate_stale(state)
     if stale:
         print(f"          失效: {stale} — 需重跑门禁")
+    problems, sealed = verify_chain(state)
+    if problems:
+        print("chain   : 校验失败 — 状态文件在 loopctl 之外被改过")
+        for p in problems:
+            print(f"          {p}")
+        print("          手改的 pass 不认；用 loopctl.py reset 重来")
+    elif not sealed:
+        print("chain   : 未封印（1.9.1 之前的文件；下次写入时建立基线）")
+    else:
+        print(f"chain   : 完好（{len(state.get('history') or [])} 条事件，head {state['head'][:8]}）")
     if state.get("escalation"):
         esc = state["escalation"]
         print(f"escalate: {esc['question']}")
@@ -484,13 +609,60 @@ def cmd_gate(args) -> int:
         print(f"        通过后应为: loopctl.py gate {target} pass --artifact {ARTIFACT_HINT[target].split()[0]}")
         return 1
 
+    # --run-tests：自己跑一遍测试，日志与来源戳一起产出。
+    # 这是唯一能证明"日志来自真实执行"的路径；其余路径只能靠 sidecar 或显式降级。
+    provenance: dict | None = None
+    if result == "pass" and args.run_tests:
+        if target not in PROVENANCE_STATES:
+            print(f"[ERROR] --run-tests 只用于 {'/'.join(PROVENANCE_STATES)} —"
+                  " 这些阶段才拿测试日志做裁决")
+            return 1
+        out = args.test_log or ("baseline_tests.txt" if target == "SURVEY" else "current_tests.txt")
+        runner = SCRIPTS_DIR / "runtests.py"
+        if not runner.exists():
+            print(f"[ERROR] 执行器不存在: {runner} — 没有它就只能靠 --test-log 自证")
+            return 1
+        print(f"[RUN] 执行测试（{target}）→ {out}")
+        proc = subprocess.run([sys.executable, str(runner), "--root", ".", "--slot", "test-log",
+                               "--out", out])
+        if proc.returncode != 0:
+            print(f"[DENY] 测试没通过（exit {proc.returncode}）— 日志留下了，但它不能作为放行依据")
+            print("        先把失败修掉；测试没过就记 pass，等于让闸门自己骗自己。")
+            return 1
+        args.test_log = out
+
     if result == "pass" and target == "SURVEY" and not args.test_log:
         print("[ERROR] SURVEY 记 pass 必须带 --test-log <基线日志>")
         print("        基线是后面所有回归裁决的唯一输入。不在这里钉住，"
               "IMPLEMENT/VERIFY 就无从证明『原本通过的还在』。")
-        print("        例: loopctl.py gate SURVEY pass --artifact reality-audit.md "
-              "--test-log baseline_tests.txt")
+        print("        一条命令同时跑测试与写日志（推荐）: "
+              "loopctl.py gate SURVEY pass --artifact reality-audit.md --run-tests")
         return 1
+
+    # 日志来源：1.9.1 起，比测试日志的三个阶段记 pass 必须能证明日志来自真实执行。
+    # 没有 sidecar 就是"AI 交来的一纸自述"——复制基线成当前即可通过闸门。
+    if result == "pass" and target in PROVENANCE_STATES and args.test_log:
+        if args.trust_log:
+            if not (args.note or "").strip():
+                print("[ERROR] --trust-log 必须配 --note 说明日志来源")
+                print("        降级可以，但要留下可复查的理由：CI 地址、谁跑的、什么时候。")
+                return 1
+            provenance = {"verified": False, "source": (args.note or "").strip()}
+            print("[WARN] 已显式降级：日志来源未经机器证明，此状态会长期显示在 status 里。")
+        else:
+            probs = provenance_problems(args.test_log)
+            if probs:
+                print(f"[DENY] {target} 不能放行：{args.test_log} 没有可信来源")
+                for p in probs:
+                    print(f"  - {p}")
+                return 1
+            meta = json.loads(Path(str(Path(args.test_log)) + META_SUFFIX).read_text(encoding="utf-8"))
+            provenance = {"verified": True, "cmd": meta.get("cmd", ""),
+                          "git_head": meta.get("git_head", ""),
+                          "at": meta.get("finished_at", "")}
+            print(f"[OK] 日志来源已验证：exit 0，{meta.get('cases', '?')} 个用例"
+                  f"（{meta.get('format', '?')}）"
+                  + (f"，HEAD {str(meta.get('git_head'))[:7]}" if meta.get("git_head") else ""))
 
     # 记 pass 之前先真的跑裁决脚本。跳过这一步，gate 就只是"AI 说它跑过了"的登记处。
     if result == "pass":
@@ -514,6 +686,8 @@ def cmd_gate(args) -> int:
         "result": result, "at": now(), "note": args.note or "",
         "artifact": artifact, "artifact_sha": art_sha,
         "artifacts": recorded,
+        # 来源随门禁一起记：事后要答得出"这次放行基于哪一次执行"。
+        "provenance": provenance,
     }
     # 基线在 SURVEY 钉住，之后 IMPLEMENT / VERIFY 都用它做回归裁决。
     if result == "pass" and target == "SURVEY" and args.test_log:
@@ -879,13 +1053,18 @@ def cmd_rework(args) -> int:
 
 
 def cmd_reset(args) -> int:
-    state = load()
+    # reset 不验链：它正是"状态已经被改坏了"时唯一的合法出口。
+    state = load(verify=False)
+    problems, sealed = verify_chain(state)
     state["state"] = "CHARTER"
     state["attempts"] = {}
     state["gates"] = {}
     state["escalation"] = None
-    log(state, "reset")
+    log(state, "reset", broken_chain=bool(problems) or not sealed)
     save(state)
+    if problems:
+        print(f"[WARN] 重置前的状态校验失败（{len(problems)} 处）—— 历史已随 reset 重写，"
+              "这件事本身记在 reset 事件里")
     print("[OK] 状态已重置为 CHARTER（历史保留）")
     return 0
 
@@ -909,6 +1088,10 @@ def main() -> int:
     p.add_argument("--artifact", default="", help="产物路径；记 pass 时必须给（CHARTER/IMPLEMENT 除外）")
     p.add_argument("--test-log", default="",
                    help="SURVEY 记基线日志；IMPLEMENT/VERIFY 记当前日志（replay_gate 的输入）")
+    p.add_argument("--run-tests", action="store_true",
+                   help="先真跑一遍测试并产出带来源戳的日志（推荐；AGENTS.md 的 test-log 槽位）")
+    p.add_argument("--trust-log", action="store_true",
+                   help="显式降级：承认日志不是本机执行产生的（必须配 --note，会显示在 status）")
     p.set_defaults(func=cmd_gate)
 
     p = sub.add_parser("escalate", help="把决策做成选择题（不是开放题）")

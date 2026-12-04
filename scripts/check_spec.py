@@ -38,6 +38,11 @@ VAGUE_TERMS = [
 
 ACCEPTANCE_MARKERS = ["Given ", "When ", "While ", "The ", "- [RS-", "- [R-"]
 CONFIRMATION_RE = re.compile(r"\[NEEDS CONFIRMATION[^\]]*\]", re.I)
+# 规模纪律：SKILL.md 与 references/stages/SPEC/spec.md 都写着"单份规格 ≤ 2000 字"。
+# 1.9.0 及之前这句话没有任何裁决者——文档声明、脚本不管，正是本 skill 自己定义的
+# F12（声明存在，机制缺失）。口径：剥掉代码块/行内代码/引用块后按非空白字符计，
+# 否则表格分割线与代码符号会被算成"字"，逼人为了过闸门去删格式。
+SPEC_MAX_CHARS = 2000
 EVIDENCE_MARKER = "证据"
 # 正式名 + 旧名兼容（旧名见 references/naming-system.md 迁移表）
 # 各维度的强制关键词：AC 正文必须出现其一
@@ -273,6 +278,13 @@ def main() -> int:
                     for rid in sorted(ref_ids - rs_defined):
                         problems.append(
                             f"{cid} 引用了不存在的需求 {rid} — 约束指向了未定义条目")
+
+    # 10. 规模纪律（见 SPEC_MAX_CHARS 的注释）
+    size = len(re.sub(r"\s", "", prose))
+    if size > SPEC_MAX_CHARS:
+        problems.append(
+            f"规格 {size} 字 > {SPEC_MAX_CHARS} — 规格越长，模型注意力越散、越容易自相矛盾。"
+            "先拆 feature，或把实现细节下沉到 workorders.md（L2 才是它的位置）")
 
     if not problems:
         return 0

@@ -1,0 +1,13 @@
+{
+  "why": "手改 state.json 就能推进，是 1.9.0 最实在的一条后门：enter 只读 gates[x].result 与产物 sha，两者都能直接写进 JSON。封印后改写必须被拒，且 status 要能说清坏在哪",
+  "isolate": true,
+  "checks": [
+    {"script": "loopctl.py", "args": ["init", "tamper"], "exit": 0, "contains": ["初始化"]},
+    {"script": "selftest/cases/neg-state-tamper/mutate.sh", "runner": "sh", "args": [], "exit": 0, "contains": []},
+    {"script": "loopctl.py", "args": ["status"], "exit": 0, "contains": ["校验失败", "在 loopctl 之外被改过"]},
+    {"script": "loopctl.py", "args": ["enter", "DONE"], "exit": 1, "contains": ["被改过", "1.9.1 起封掉"]},
+    {"script": "loopctl.py", "args": ["next"], "exit": 1, "contains": ["被改过"]},
+    {"script": "loopctl.py", "args": ["reset"], "exit": 0, "contains": ["重置"]},
+    {"script": "loopctl.py", "args": ["status"], "exit": 0, "contains": ["chain   : 完好"]}
+  ]
+}

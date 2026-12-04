@@ -2,6 +2,58 @@
 
 记录动机 → 改动 → 验证证据。版本号遵循语义化版本，格式参照 Keep a Changelog。
 
+## [1.9.1] — 2026-12-04
+
+### 动机
+
+1.9.0 清完了表达层，但**可信度层有一处结构性问题没被处理**：整条批准权链建立在两个可写的明文上。
+
+① `state.json` 是普通 JSON。SKILL.md 写着"只有 `loopctl.py` 能改"，可 `enter` 只读
+`gates[x].result` 与产物 sha，两者都能直接写进去。实测：空目录里手写一份 state.json、
+放两件内容为"什么都没验"的产物 → `enter DONE` 成功，`status` 显示 `gate: pass`，无任何异常。
+② 测试日志是 AI 交给 gate 的文本文件。`loopctl.py` 全文只有两处 `subprocess.run`
+（跑门禁脚本、跑工具链探针），**从不执行测试**；`replay_gate` 只比两份文件。把基线复制成
+当前，闸门放行——`gate-formats` 里 `pytest_base vs pytest_base` 那条用例本身就是证据。
+
+结论：1.9.0 的门禁能防"AI 偷懒"，防不住"AI 撒谎"。本版只补这一层，方法论与布局不动。
+
+### 改动
+
+- **状态封印**：`history` 每条带 `prev` 哈希成链，可裁决字段（state/attempts/gates/
+  baseline_log/current_log/l0/escalation/rules）另做摘要存 `seal`。`load()` 每次校验，
+  手改即拒；`status` 用不验链的方式读，是唯一还能说清"坏在哪"的命令；`reset` 是唯一出口
+  并把"链已坏"记进事件。**边界写清楚**：它防顺手改，不防"读源码后重算"——后者需要密钥，
+  会让 CI 与迁移一起变复杂。
+- **测试日志的来源戳**：新增 `runtests.py`，命令取自 `AGENTS.md` 的 `test-log` 槽位，
+  输出自己捕获，旁边写 `<日志>.meta.json`（cmd / exit / HEAD / 时间 / 日志 sha256）。
+  `SURVEY`/`IMPLEMENT`/`VERIFY` 记 pass 时日志必须有有效 sidecar（sha 对得上、那次 exit 0），
+  否则拒绝。确已在 CI 跑过的，`--trust-log --note "来源"` 显式降级，`status` 长期显示
+  「日志来源: 未经验证」——降级可以，静默不行。
+- **`gate --run-tests`**：一条命令跑测试 + 写日志 + 盖戳，推荐路径从"交一份自述"改成
+  "让它自己跑"。`gate_hint` 同步改写，不再教人给 `--test-log`。
+- **`replay_gate` 解析器补齐夹具**：xctest / swift-testing / cargo / junit / jest / tap
+  各一对 base/reg。此前九个解析器只测了三个，而 `xctest` 是唯一实证载体的日志格式。
+- **`migrate_layout` 修 L4 + 三代用例**：1.9.0 的搬迁器把 `.trustee/L4/` 整目录跳过
+  （`LEGACY_DIR_OF["L4"] = None` 被当成"不用搬"），文档说搬了、文件还在原地。现在目标按
+  工件自身阶段算，L4 正确分流到 IMPLEMENT / VERIFY；补 v1、v2、skip 三个用例。
+- **`check_spec` 落地 2000 字上限**：四份文档写着"规格 ≤ 2000 字"，脚本里一行都没有——
+  本 skill 自己定义的 F12。口径为非空白字符，剥掉代码块与引用块，避免逼人删格式。
+- **文档漂移修正**：「固定七步」与「固定六步」并存 → 统一为六步；`loopctl` 子命令清单
+  漏 `escalate`/`reset`（`check_release` 现在直接从 argparse 读子命令并比对 SKILL.md）；
+  持久化 loop 的示例命令从 `scripts/loopctl.py` 改为 `"$TRUSTEE/scripts/loopctl.py"`
+  （与"scripts 指技能根"的约定自相矛盾）；适配包改为"八项编号小节 + ios 另有两节"，
+  并由 `check_release` 校验缺项。
+
+### 验证证据
+
+- `selftest.py` → **187 checks, 0 unexpected**（1.9.0 为 155）；`check_release.py` → exit 0。
+- 反向验证（先红后绿，不是调期望）：`migrate-v2` 在修 L4 前失败（"L4 残留"），修后通过；
+  `neg-state-tamper` 手改 state.json 后 `enter` exit 1 并指名"被改过"；`neg-fabricated-log`
+  无 sidecar 的日志 exit 1，`--trust-log` 无 `--note` 也被拒。
+- 端到端实测：`runtests.py` 在真实 unittest 工程上 exit 0、解析 2 个用例、写出 sidecar；
+  篡改日志后 `log_sha` 不符被拒；无 `AGENTS.md` 契约时 exit 2 并给补齐指引（不猜命令）。
+- 新增用例均为负向或迁移类，未为通过而放宽任何既有门禁。
+
 ## [1.9.0] — 2026-12-04
 
 ### 动机

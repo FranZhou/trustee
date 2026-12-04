@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""测试执行器：把「跑测试」与「写日志」合成一步，并给日志盖上来源戳。
+
+用法:
+  python3 runtests.py [--root .] [--slot test-log] [--out <日志路径>]
+                      [--cmd "<命令>"] [--timeout 3600]
+
+为什么需要它（v1.9.1）:
+  在它之前，`gate --test-log` 收到的是一个「AI 交给它的文本文件」。整条批准权链
+  ——replay 裁决、回归结论、放行——都建立在这个文件上，却没有任何东西证明它来自
+  一次真实执行。把基线日志复制成当前日志，闸门照样放行。
+
+  本脚本是整条链里唯一真正执行测试的地方：命令从 AGENTS.md 的命令契约取
+  （`toolchain-probe.py --emit-agents` 写的那一段），输出由自己去捕获，
+  跑完写两个文件：
+     <out>            原始逐 case 输出（喂 replay_gate）
+     <out>.meta.json  命令、退出码、HEAD、时间、日志的 sha256
+
+  gate 认 sidecar，不认自述：日志被改过（sha 不符）或那一次执行不是 exit 0，
+  都不能作为放行依据。
+
+  它不判断测试是否够多、断言是否够强——那是 replay_gate 与 review 的事。
+  它只回答一个此前没人回答的问题：**这份日志是哪一次执行产生的。**
+
+退出码: 与测试命令一致。这是测试结果，不是本脚本的成败——日志无论如何都会写下来。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import paths  # noqa: E402
+
+SLOTS = ("build", "test", "test-log", "lint", "coverage")
+# 契约里的 test-log 槽位自带「导出到文件」的尾巴（`... 2>&1 | tee baseline_tests.txt`）。
+# 本脚本自己捕获输出，这条尾巴必须摘掉，否则会写出一个固定文件名、与 --out 打架。
+TEE_TAIL = re.compile(r"\s*(?:2>&1\s*)?\|\s*tee\s+\S+\s*$")
+
+
+def _strip_tee(command: str) -> str:
+    return TEE_TAIL.sub("", command).strip()
+
+
+def contract_path_command(root: Path, slot: str) -> str | None:
+    """从 AGENTS.md 的命令契约里取一个槽位的命令。
+
+    只认 `- test-log：\\`命令\\`` 这种形态（探针的 --emit-agents 就产这个）。
+    契约没写、槽位标了「未配置」都返回 None——那时不该猜，应该升级。
+    """
+    agents = root / "AGENTS.md"
+    if not agents.is_file():
+        return None
+    text = agents.read_text(encoding="utf-8", errors="ignore")
+    for line in text.splitlines():
+        m = re.match(r"\s*[-*]\s*" + re.escape(slot) + r"\s*[：:]\s*(.+)$", line)
+        if not m:
+            continue
+        raw = m.group(1).strip()
+        if raw.startswith("未配置"):
+            return None
+        if raw.startswith("`") and raw.endswith("`"):
+            raw = raw[1:-1]
+        raw = raw.split("←")[0].strip().strip("`").strip()
+        return raw or None
+    return None
+
+
+def sha256_of(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def git_head(root: Path) -> tuple[str, bool]:
+    """返回 (HEAD, 工作区是否有未提交改动)。不是 git 仓库时返回 ("", False)。"""
+    try:
+        head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                              capture_output=True, text=True, timeout=10)
+        if head.returncode != 0:
+            return "", False
+        dirty = subprocess.run(["git", "-C", str(root), "status", "--porcelain"],
+                               capture_output=True, text=True, timeout=20)
+        return head.stdout.strip(), bool(dirty.stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        return "", False
+
+
+def count_cases(text: str) -> tuple[int, str]:
+    """用 replay_gate 自己的解析器数用例——口径必须与裁决端一致，不能各算一套。"""
+    try:
+        import replay_gate
+        cases, fmt = replay_gate.detect_cases(text, "auto", None)
+        return len(cases), fmt
+    except Exception:            # 解析器自己坏了不该让执行结果丢失
+        return 0, "unknown"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="执行测试命令并写入带来源戳的日志")
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--slot", default="test-log", choices=SLOTS)
+    ap.add_argument("--out", default="", help="日志路径；默认按槽位与阶段落 .trustee/ 下")
+    ap.add_argument("--cmd", default="", help="直接给命令，跳过 AGENTS.md 契约")
+    ap.add_argument("--timeout", type=int, default=3600)
+    args = ap.parse_args()
+
+    root = Path(args.root).expanduser().resolve()
+    command = args.cmd.strip() or contract_path_command(root, args.slot)
+    if not command:
+        print(f"[ERROR] AGENTS.md 里没有可用的 `{args.slot}` 命令 — 不猜命令")
+        print("        CHARTER 阶段先生成契约：")
+        print("          python3 <技能根>/scripts/toolchain-probe.py --root . --emit-agents")
+        print("        或本次显式指定：runtests.py --cmd \"<你的测试命令>\"")
+        return 2
+
+    command = _strip_tee(command)
+    out = Path(args.out) if args.out else paths.target("current_tests.txt", root)
+    if not out.is_absolute():
+        out = (Path.cwd() / out).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    started = datetime.now().astimezone()
+    t0 = time.monotonic()
+    try:
+        proc = subprocess.run(command, shell=True, cwd=str(root),
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, timeout=args.timeout)
+        body, code, timed_out = proc.stdout or "", proc.returncode, False
+    except subprocess.TimeoutExpired as ex:
+        body = (ex.output or "") if isinstance(ex.output, str) else ""
+        code, timed_out = 124, True
+    except OSError as ex:
+        body, code, timed_out = f"[runtests] 无法执行: {ex}\n", 127, False
+
+    out.write_text(body, encoding="utf-8")
+    head, dirty = git_head(root)
+    n, fmt = count_cases(body)
+    meta = {
+        "tool": "runtests.py",
+        "tool_version": 1,
+        "slot": args.slot,
+        "cmd": command,
+        "cwd": str(root),
+        "exit": code,
+        "timed_out": timed_out,
+        "log": str(out),
+        "log_sha": sha256_of(out),
+        "git_head": head,
+        "git_dirty": dirty,
+        "started_at": started.isoformat(timespec="seconds"),
+        "finished_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "duration_s": round(time.monotonic() - t0, 2),
+        "cases": n,
+        "format": fmt,
+    }
+    meta_path = Path(str(out) + ".meta.json")
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    rel = paths.display(str(out), root) if out.is_relative_to(root) else str(out)
+    state_word = "超时" if timed_out else ("通过" if code == 0 else "失败")
+    print(f"[{'OK' if code == 0 else 'FAIL'}] {args.slot} {state_word}：exit {code}，"
+          f"解析到 {n} 个用例（{fmt}）")
+    print(f"       日志 {rel}")
+    print(f"       来源 {meta_path.name}：sha256 {meta['log_sha'][:16]}…"
+          + (f"，HEAD {head[:7]}" if head else "") + (f"，工作区有未提交改动" if dirty else ""))
+    if code != 0:
+        print("       测试没通过时日志照样留下——它是证据，不是草稿；但 gate 不会认它。")
+    return code
+
+
+if __name__ == "__main__":
+    from cli import guard_help  # --help 不当作输入文件去裁决，见 cli.py
+    guard_help(__doc__)
+    sys.exit(main())

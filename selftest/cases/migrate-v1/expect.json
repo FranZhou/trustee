@@ -1,0 +1,7 @@
+{
+  "why": "v1 布局（工件堆在项目根 + .ai-workflow/state.json）必须有搬迁路径：读取端虽有回退，但存量项目不搬就永远停在旧代——而且搬迁失败是静默的（报告成功、文件没动）",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/migrate-v1/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["搬迁正确"]}
+  ]
+}

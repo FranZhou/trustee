@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 1.9.0
+version: 1.9.1
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .trustee/state.json，门禁 pass 才推进，同层三次失败强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/业务取舍/连败三次/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 user-invocable: true
@@ -250,29 +250,32 @@ L1 是"需求的初解释 + 设计约束"，**不写方案**——方案属于 L
 SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、隔天继续，AI 就不知道上一轮卡在哪、试了几次、哪个门禁没过，只能靠人复述——这是"没法持续 loop"的机械原因。解法是把状态外置：
 
 ```bash
-python3 scripts/loopctl.py init <feature>   # 建 .trustee/state.json
-python3 scripts/loopctl.py next             # 新会话第一句：我该做什么
-python3 scripts/loopctl.py gate DESIGN pass --artifact workorders.md  # 结论来自脚本，且绑定产物版本
-python3 scripts/loopctl.py enter IMPLEMENT  # 只有门禁 pass 才允许推进
+python3 "$TRUSTEE/scripts/loopctl.py" init <feature>   # 建 .trustee/state.json
+python3 "$TRUSTEE/scripts/loopctl.py" next             # 新会话第一句：我该做什么
+python3 "$TRUSTEE/scripts/loopctl.py" gate DESIGN pass --artifact workorders.md  # 结论来自脚本，且绑定产物版本
+python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才允许推进
 ```
+
+`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`）。**不要写成 `scripts/loopctl.py`**——cwd 是你的项目，那里没有这个文件。
 
 | 机制 | 规则 |
 |---|---|
-| 状态外置 | `.trustee/state.json` 记录状态、尝试次数、门禁结果、待答问题、已沉淀规则；只有 `loopctl.py` 能改 |
+| 状态外置 | `.trustee/state.json` 记录状态、尝试次数、门禁结果、待答问题、已沉淀规则 |
+| 状态封印 | 只有 `loopctl.py` 能改状态：history 带 `prev` 哈希成链、可裁决字段另有摘要。手改会让 `status` 报「校验失败」并拒绝推进（1.9.1 起） |
 | 推进许可 | 当前层门禁 `pass` 才允许 `enter` 下一层；跳过即拒绝 |
 | 失败预算 | 同层连续 fail 3 次 → `BLOCKED`，强制人工选择题，禁止无限自愈 |
 | 返工定向 | VERIFY 失败只能进 `TRIAGE`，再由 `rework` 指明回退层并记录原因，不许在 VERIFY 里直接改代码 |
 | 断点续跑 | 任何新会话先跑 `next`，不需要复述历史 |
 | 规则沉淀 | `answer --rule` 把人的选择写成规则；不带 `--rule` 会显式警告 |
 
-这六个机制合起来，才使"尽可能无人值守"成立：脚本能判的自动放行，脚本判不了的才找人，且找人的形式是选择题。语义与命令的完整对照见 `references/loop-controller.md`。
+这七个机制合起来，才使"尽可能无人值守"成立：脚本能判的自动放行，脚本判不了的才找人，且找人的形式是选择题。语义与命令的完整对照见 `references/loop-controller.md`。
 
 ## 门禁自身的可靠性（自检矩阵）
 
 一个永远返回 0 的门禁比没有门禁更危险——它让人更放心，实际什么都没查。所以门禁本身也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 155 条检查 / 42 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 187 条检查 / 47 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -364,7 +367,7 @@ python3 scripts/selftest.py        # 155 条检查 / 42 个用例集，正向必
 | 文档 | 什么时候加载 | 管什么 |
 |---|---|---|
 | `ARTIFACT-MAP.md` | 想知道某文档/工件属于哪个阶段、哪一层、归哪个门禁 | 「阶段 × 层 × 工件 × 门禁」总表，由 `python3 scripts/paths.py` 生成，与代码同源不漂移 |
-| `one-shot.md` | **第一次用本 skill 时只读这篇** | 入口协议：四个成分、AI 的固定七步、必答项为何只有四个、人被问的四类边界、换会话怎么用 `status` 接上、三种跑不动的情况 |
+| `one-shot.md` | **第一次用本 skill 时只读这篇** | 入口协议：四个成分、AI 的固定六步、必答项为何只有四个、人被问的四类边界、换会话怎么用 `status` 接上、三种跑不动的情况 |
 | `naming-system.md` | **出现命名或 ID 前缀分歧时以它为准**（唯一权威） | 五层正式名与英文对标、ID 前缀、每层 owns / does-not-own、层间交接契约、四维命名与边界裁决、旧名迁移表 |
 | `granularity-ladder.md` | 觉得「这层写完了但其实还没法执行」时 | 为什么必须逐层下沉、四类不确定性各 7 项必答（28 项＝AI 会自己发明的东西全集）、下沉不足与过度的判别话术、DoR 就绪判据、合法跳层条件 |
 | `layer-model.md` | 争论「L2 与 L3 各写什么」「GWT 里该不该有设计」时 | 为什么 GWT 不能当拆解/设计文档；五层职责划分、ID 体系、变更频率差异 |
@@ -397,7 +400,7 @@ python3 scripts/selftest.py        # 155 条检查 / 42 个用例集，正向必
 | `VERIFY/` | `verify.md` | 进入 VERIFY 时 | 独立验证流程、证据强度分级、三振出局细节 |
 | `TRIAGE/` | `triage.md` | 收到返工意见时 | 返工归桶判定流程、隐性约束沉淀方法 |
 
-**适配包（`references/adapters/`，七个）**：`ios.md` / `android.md` / `java.md` / `web-js.md` / `python.md` / `go.md` / `rust.md`。**由 `detect_platform.py` 选定，不要手选**——它只报告真实存在的包，检测到但没实现时明确失败。七包结构统一为八项小节（识别信号 / 能力探测 / 命令契约 / 证据强度映射 / 隐性耦合清单 / AI 能力边界 / SURVEY 勘察映射 / 测试策略约定），换一个包不用重学期结构。Java 与 Android 共用 Gradle，靠 `AndroidManifest.xml` 分流；**未实测的命令必须自曝，不能伪装成实测过**。
+**适配包（`references/adapters/`，七个）**：`ios.md` / `android.md` / `java.md` / `web-js.md` / `python.md` / `go.md` / `rust.md`。**由 `detect_platform.py` 选定，不要手选**——它只报告真实存在的包，检测到但没实现时明确失败。七包必备八项编号小节（识别信号 / 能力探测 / 命令契约 / 证据强度映射 / 隐性耦合清单 / AI 能力边界 / SURVEY 勘察映射 / 测试策略约定）——`check_release.py` 会拦住缺项的包；`ios.md` 另有两节（AGENTS 片段、平台禁令），因为它是唯一跑过端到端实证的载体。换一个包不用重学期结构。Java 与 Android 共用 Gradle，靠 `AndroidManifest.xml` 分流；**未实测的命令必须自曝，不能伪装成实测过**。
 
 **assets/**（模板，复制后填写；填好的完整样例见 `selftest/cases/golden/`，可直接复制改造）
 - `intake.template.md`：**条件表**（一句话启动的唯一输入）。八字段，四个必答（原文/目标/不做清单/验收口径）。**这张表默认由 AI 填**，人只在必答项填不出来时补——人看到的是"三个问题"而不是"一张空表"。
@@ -416,11 +419,12 @@ python3 scripts/selftest.py        # 155 条检查 / 42 个用例集，正向必
 - `kickoff.py intake.md [--feature 名] [--root .] [--force] [--dry-run]`：**一句话启动**——解析条件表，判定必答项是否齐备；缺项时 exit 1 且**不生成任何文件**，只输出"要问什么 + 其余项的默认值"；齐备时生成 `charter.md` + `.trustee/state.json` + `kickoff-report.md`（给人看：我读到了什么 / 将自动做什么 / 何时打断你）。必答项恰好等于代码库读不出来的四件事，其余靠 SURVEY 勘察，所以人只需答四题。
 - `kickoff.py --from <需求原文> [--goal ...] [--not-do ...] [--accept ...]`：**最短入口**——直接从原文生成条件表，人不必手抄模板。缺项时报出的是真缺项（`--goal` / `--not-do` / `--accept`），不是"标题没认出来"；`intake.md` 已存在时拒绝静默覆盖。
 - `agents_hook.py inject|remove|check [AGENTS.md] --skill-root <技能根>`：**常驻入口**——把入口写进项目契约文件，不依赖语义检索（description ≤ 500 字符装不下所有说法，命中不了会静默降级成普通编码任务）。幂等（重复注入替换不叠加）、可撤销（只删自己写的标记块）、可校验（块内记绝对路径，技能被移走后 check 明确报错而非留一段死指引）。
-- `loopctl.py init|next|status|gate|enter|rework|answer|amend|rule`：**loop 状态机**——状态外置到 `.trustee/state.json`，门禁 pass 才允许推进，同层三次失败自动 BLOCKED，新会话跑 `next` 即可续跑。这是"持续 loop"的操作入口。
+- `loopctl.py init|next|status|gate|enter|escalate|answer|rework|reset|amend|constrain|advice|rule`：**loop 状态机**——状态外置到 `.trustee/state.json`，门禁 pass 才允许推进，同层三次失败自动 BLOCKED，新会话跑 `next` 即可续跑。这是"持续 loop"的操作入口。`gate` 会自己跑裁决脚本；比测试日志的三层加 `--run-tests` 才会真执行测试并给日志盖来源戳，`--trust-log --note` 是显式降级（会长期显示在 `status` 里）。完整参数见 `loopctl.py --help`。
 - `paths.py` / `migrate_layout.py`：**文档布局**——统一解析 `.trustee/<阶段>/` 与旧根目录路径，支持存量项目迁移。
 - `check_l0.py <traceability.md> [--source ...] [--cases ...]`：**L0 保真闸门**——原文锚点、覆盖、解释契约、新增回写与数字/否定词漂移；`--cases` 跑声明式样例。
 - `detect_platform.py <项目根>`：**平台识别**——CHARTER 阶段确定性入口，输出平台与应加载的适配包，绝不靠 AI 猜；**只报告真实存在的适配包**，检测到但未实现时明确失败并给新增指引。
 - `toolchain-probe.py [--root .] [--platform X] [--json] [--emit-agents]`：**命令契约探针**——按平台输出 build / test / **test-log** / lint / coverage 五个槽位的可执行命令；`--emit-agents` 直接产出可粘贴进 `AGENTS.md` 的片段，状态分 AVAILABLE / DEGRADED / UNAVAILABLE，DEGRADED 必须带上附加参数。输出直接粘进 AGENTS.md，VERIFY 阶段从这里取命令，**不再回头问人**。
+- `runtests.py [--slot test-log] [--out <日志>] [--cmd "<命令>"]`：**执行测试并盖来源戳**——命令取自 `AGENTS.md` 契约，输出由它自己捕获，并在旁边写 `<日志>.meta.json`（命令 / 退出码 / HEAD / 时间 / 日志 sha256）。`gate --run-tests` 调的就是它。1.9.1 起，`SURVEY`/`IMPLEMENT`/`VERIFY` 记 pass 的日志必须有这份 sidecar：没有它，日志就只是"AI 交来的一纸自述"，把基线复制成当前即可通过。
 - `check_spec.py spec.md`：检查 L1 规格可验证性——散文规则（模糊词/逃生条款/开放结尾/未决标记/术语替换，**装了 Vale 就交给 Vale：带行列号且自动跳过代码块**，没装则退回内置词表）、验收结构（GWT/EARS）、**每条 RS 的维度标签与该维度强制 AC**、边界覆盖、需求 ID 映射、**残留 [NEEDS CLARIFICATION] 拦截**、**`CON-xx` 约束双向一致**（被引用 ↔ 已登记 ↔ 引用的 RS 存在）。
 - `check_reality.py reality-audit.md [gwt.md]`：**SURVEY 格式门禁**——基线可复现、现状侧有文件:行号、勘察证据含命令、ADD 有搜索记录、MODIFY 有六层影响半径与 REG，并与 gwt.md 交叉校验 REG 强度（self 不算）。只验格式，须配合 verify_evidence.py。
 - `verify_evidence.py reality-audit.md <项目根> [--test-log <测试日志>] [--mutation-report <mutation.json>]`：**SURVEY 事实门禁**——把文档声称的事实回译到真实代码库核对：文件是否存在、行号是否有效、搜索命中数是否属实、可见性声明（internal/public）是否自洽、基线数字是否等于真实测试日志。实证中抓出全部 5 项造假（幻觉文件/命中数/可见性/基线数字），诚实文档静默放行。**这是防"格式完美但事实造假"的关键**。传 `--mutation-report`（Muter 输出）时追加第五项：涉及文件存在存活变异体 → 说明测试对实现变更不敏感（改实现测试仍绿），该文件的"无回归"结论不可信，auto 证据须降级 review。
@@ -428,7 +432,6 @@ python3 scripts/selftest.py        # 155 条检查 / 42 个用例集，正向必
 - `check_granularity.py <doc...>`：**层位错配门禁**——不查字段齐备（那是 check_spec/check_units 的事），只查"沉过头"或"没沉够"：L1 出现类名/方法签名/文件路径/DDL → 需求被方案绑架；L2 出现 待定/TBD/根据实际情况 → 结构不确定性残留（L3 会写不出可测判据）；L3 出现"功能正常/符合预期"、断言代码、无阈值质量属性 → 判据不可判定；需求质量清单出现"验证/测试"开头的实现式条目或非问句条目 → 清单退化成测试用例。按文件名＋内容特征自动识别层，定位到条目与行号。
 
 - `check_evidence.py evidence.md spec.md`：检查 L4 证据包完整性——每条验收是否有证据、失败样例、测试日志引用。
-
 - `rollup_coverage.py traceability.md [reality-audit.md]`：**三重闭合反推**——从 L4 证据经 L3 验收契约、L2 实施设计逐层推到 L1/L0，输出覆盖缺口、孤儿节点（反向追溯）与兑现缺口；传 reality-audit 时追加现状闭合度与回归缺口清单。分母用上层总数，AI 自报权重为 0；兼容旧四层格式。**同时做版本失效与矩阵缺陷判定**：`predated`（需求升到 `@2` 但链接仍指 `@1`）不计覆盖、`outdated`（证据针对旧版验收）不计分、`duplicate`（同 ID 同版本重复定义）、`unwanted`（表内 parent 与链接表不一致，挂错上层）、`transitive defect`（上游需求未 reviewed，下游证据不算完成）。这五项堵的是"改过之后还绿"——追溯矩阵最容易骗人的失效模式。
 - `check_convergence.py convergence.md`：**收敛判定**——检查未消解分叉、金丝雀召回率、A/B/C 三类审查、回写四要素、连续空转。防"收敛到自洽"。
 

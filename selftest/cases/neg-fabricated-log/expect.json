@@ -1,0 +1,20 @@
+{
+  "why": "1.9.0 的批准权建在 AI 自己写的日志上：gate 从不执行测试，把基线复制成当前就能过闸门（gate-formats 里那条 pytest_base vs pytest_base 的用例本身就是证据）。没有来源戳的日志必须被拒；降级可以，但要留下可复查的理由并长期可见",
+  "isolate": true,
+  "checks": [
+    {"script": "loopctl.py", "args": ["init", "fabricated"], "exit": 0, "contains": ["初始化"]},
+    {"script": "loopctl.py", "args": ["gate", "CHARTER", "pass"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SPEC"], "exit": 0, "contains": ["进入 SPEC"]},
+    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SURVEY"], "exit": 0, "contains": ["进入 SURVEY"]},
+    {"script": "loopctl.py", "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md", "--test-log", "baseline_tests.txt"], "exit": 0, "contains": ["日志来源已验证"]},
+    {"script": "loopctl.py", "args": ["enter", "DESIGN"], "exit": 0, "contains": ["进入 DESIGN"]},
+    {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "workorders.md"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "gwt.md"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "IMPLEMENT"], "exit": 0, "contains": ["进入 IMPLEMENT"]},
+    {"script": "loopctl.py", "args": ["gate", "IMPLEMENT", "pass", "--test-log", "handwritten.txt"], "exit": 1, "contains": ["没有可信来源", "无法证明来自一次真实执行"]},
+    {"script": "loopctl.py", "args": ["gate", "IMPLEMENT", "pass", "--test-log", "handwritten.txt", "--trust-log"], "exit": 1, "contains": ["--note"]},
+    {"script": "loopctl.py", "args": ["gate", "IMPLEMENT", "pass", "--test-log", "handwritten.txt", "--trust-log", "--note", "已在 CI 上跑过"], "exit": 0, "contains": ["显式降级"]},
+    {"script": "loopctl.py", "args": ["status"], "exit": 0, "contains": ["日志来源: 未经验证"]}
+  ]
+}

@@ -252,6 +252,33 @@ def main() -> int:
                         f"{rel} 引用了不存在的路径 {m} — 文档指向一个空位置，"
                         "按它操作的人会走进 404")
 
+    # 8. CLI 与文档的命令清单必须覆盖同一组子命令。
+    #    SKILL.md 曾手抄一份 `init|next|status|gate|enter|rework|answer|amend|rule`，
+    #    漏了 escalate 与 reset——按文档找命令的人会以为它们不存在，而"手抄一份清单"
+    #    这个动作本身就是漂移源。argparse 是唯一权威，从代码读，不从文档读。
+    loopctl = root / "scripts" / "loopctl.py"
+    if loopctl.exists() and skill.exists():
+        subs = sorted(set(re.findall(r'add_parser\(\s*"([a-z][a-z\-]*)"',
+                                     loopctl.read_text(encoding="utf-8"))))
+        skill_text = skill.read_text(encoding="utf-8")
+        missing = [s for s in subs if s not in skill_text]
+        if missing:
+            problems.append(
+                f"loopctl 的子命令 {', '.join(missing)} 没出现在 SKILL.md — "
+                "命令清单漏项等于告诉用户它不存在；改命令时同步更新 SKILL.md")
+
+    # 9. 适配包的「八项必备小节」。SKILL.md 承诺"换一个包不用重学期结构"，
+    #    这条承诺如果没人裁决，新增一个只写五节的包也能发出去，代价转移给下一个换包的人。
+    adapters_dir = root / "references" / "adapters"
+    if adapters_dir.is_dir():
+        for ad in sorted(adapters_dir.glob("*.md")):
+            ad_text = ad.read_text(encoding="utf-8")
+            lacking = [n for n in range(1, 9) if not re.search(rf"^##\s*{n}\.", ad_text, re.M)]
+            if lacking:
+                problems.append(
+                    f"adapters/{ad.name} 缺第 {', '.join(map(str, lacking))} 项必备小节 — "
+                    "八个编号小节是「换平台不用重学结构」的前提")
+
     if not problems:
         return 0
     print(f"[RELEASE CHECK FAILED] {len(problems)} 项需修复:")
