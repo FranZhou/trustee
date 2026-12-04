@@ -162,7 +162,10 @@ def render_view(state: dict) -> str:
         # 而不是推进——正是 1.10.1 修过的那类"提示与状态不一致"。
         nxt = f"`loopctl.py enter {FORWARD.get(cur, 'DONE')}`"
     elif missing:
-        nxt = f"补齐未裁决的产物：`{gate_hint(cur)}`"
+        # 「还没写」和「写了没裁决」是两件事：前者要它去写，后者只要补记一次门禁。
+        gaps = [n for n in missing if not paths.resolve(n, run_root()).exists()]
+        nxt = (f"先写 {'、'.join(gaps)}，然后 `{gate_hint(cur)}`" if gaps
+               else f"补齐未裁决的产物：`{gate_hint(cur)}`")
     else:
         nxt = f"`{gate_hint(cur)}`"
     arts = "、".join(a_["path"].split("/")[-1] for a_ in (gate.get("artifacts") or [])) or "—"
