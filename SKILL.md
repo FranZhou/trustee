@@ -103,7 +103,7 @@ AI 收到后固定六步：
   README.md          ← 人只看这一页：现在在哪、读到了什么、何时打断你（由 state 渲染，每次状态变更自动重写）
   state.json         ← 机器状态：loop 的唯一状态源，只有 loopctl.py 能改
   CHARTER/           ← raw.md（原文只读锚）、charter.md、change-log.md、constraints.md、intake.md
-  SPEC/              ← spec.md、traceability.md、requirements-checklist.md、human-cards.md
+  SPEC/              ← spec.md、traceability.md、requirements-checklist.md
   SURVEY/            ← reality-audit.md、baseline_tests.txt（+ 同名 .meta.json 来源戳）
   DESIGN/            ← workorders.md（L2 实施设计）、gwt.md（L3 验收契约）
   IMPLEMENT/         ← 无独立工件：代码与测试在项目里，改动边界记进 VERIFY/evidence.md
@@ -124,7 +124,7 @@ AI 收到后固定六步：
 3. **返工必须归桶回流，不许在对话里打补丁。** 每一类返工回到它该去的那一层文档，让同类错误只犯一次。
 4. **完成度必须可反推，分母用上层节点总数。** 未承接即遗漏，未证明即未完成；AI 自报不计入。任何一层有缺口，就不能声称上游需求已完成。
 5. **验证左移，人工只在异常时介入。** 默认自动放行，仅机制检测出的异常升级给人；人的成本必须随需求积累单调下降，否则 loop 不成立。
-6. **loop 不得用自己的输出当自己的验证基准。** 理解须经三视角交叉比对，审查须分一致性/回溯/遗漏三路盲审，review 可信度须用金丝雀召回率测量，无信息增量的轮次不算收敛。没有外部锚点的"无分叉"是自欺。
+6. **loop 不得用自己的输出当自己的验证基准。** 理解须经三视角交叉比对，审查须换一个没有实现者推理的上下文，交付前须拿 `raw.md` 原文回看一遍，无信息增量的轮次不算收敛。没有外部锚点的"无分叉"是自欺。
 7. **每层都是上一层的解释与补充。** 下层条目挂 parent ID 并标 `[解释]`/`[补充]`/`[新增]`；新增必须先回写上层。禁止静默扩大需求。
 8. **完成必须三重闭合：需求 + 行为 + 现状。** 覆盖缺口为零不等于完成——还要证明没有重复实现、没有破坏既有功能。改代码前先读现状并留证据，每个调整项都要有影响半径与回归不变式。
 9. **文档声称的事实必须回译核对，不能只验格式。** AI 写"命中 3 处""复用某文件:42""基线 128 passed"都必须能被机器核对。只验格式的门禁等于让嫌疑人自己写不在场证明。
@@ -134,26 +134,26 @@ AI 收到后固定六步：
 
 | 轨道 | 文档 | 读者 | 目标 |
 |---|---|---|---|
-| 人轨 | H1 意图确认卡 / H2 方案决策卡 / H3 收敛报告卡 | 人 | 一屏看完，只做选择题 |
+| 人轨 | `.trustee/README.md` 一页视图 | 人 | 一屏看完：现在在哪、读到了什么、哪些默认值等着否决 |
 | 机轨 | spec / workorders / gwt / traceability / evidence / review / convergence / reality-audit | AI | 无歧义、可执行、可验证、可追溯 |
 
-**人轨是机轨的视图，不独立维护**：每层自检后自动刷新卡片，人只看卡片上的异常点。模板 `assets/human-cards.template.md`，规则 `references/document-architecture.md`。
+**人轨是机轨的视图，不是文件**：它由 `render_view()` 在每次 `save` 时从 `state.json` 现算重写，删掉会自动重建，因此不存在「忘了刷新」。人要看就打开这一页，要做的事只有三条命令（`veto` / `answer` / `enter DONE`）。规则见 `references/document-architecture.md`。
 
 ## 五流程：从代码到收敛
 
 ```
 IMPLEMENT 产代码
   → ① 自主 diff（范围/风格/测试覆盖自检，Diff Auditor）
-  → ② AI review（A 一致性 / B 回溯 / C 遗漏，三路盲审）
-  → ③ 验证（逐条验收 + 证据包 + 金丝雀 + 完成度反推 + **原文回看**）
-  → 有问题：④ 回写（归因到层 → 改 L2/L1 → 标失效 → 刷新人轨卡片）
+  → ② 独立 review（换上下文看契约与 diff，每条发现落到 `文件:行`）
+  → ③ 验证（逐条验收 + 证据包 + 完成度反推 + **原文回看**）
+  → 有问题：④ 回写（归因到层 → 改 L2/L1 → 标失效 → 视图随之重建）
   → ⑤ 重新 loop（只重跑受影响层 → 收敛判据 → 升级或继续）
   → 无问题：DONE
 ```
 
-① 拦截范围越界、夹带、约定违反、测试缺失，是替代人肉看 diff 的主力；② 三路信息源互不相同，B 类专抓"正确实现了错误规格"；③ 证据/收敛/覆盖三个门禁全过 + 金丝雀召回 ≥ 2/3；④ 四要素（原因/影响面/版本号/关系标记）+ 标失效 + 刷新卡片，**L0 只读**；⑤ 从受影响层重跑，信息增量检查防自洽空转。
+① 拦截范围越界、夹带、约定违反、测试缺失，是替代人肉看 diff 的主力；② 审查者与实现者不共享上下文，P0/P1 必须逐条处置；③ 证据/收敛/覆盖三个门禁全过 + 原文回看无未回写缺口；④ 四要素（原因/影响面/版本号/关系标记）+ 标失效，**L0 只读**；⑤ 从受影响层重跑，信息增量检查防自洽空转。
 
-每一步的输入/输出/门禁/失败路径见 `references/execution-flows.md`。**人只在卡片上的异常点被找**——这是减少人工介入且不失控的关键。
+每一步的输入/输出/门禁/失败路径见 `references/execution-flows.md`。**人只在视图上的异常点被找**——这是减少人工介入且不失控的关键。
 
 ## 流水线状态机
 
@@ -162,11 +162,11 @@ IMPLEMENT 产代码
 | 状态 | 工件层级 | 产出物 | 自检（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
 | CHARTER | 横切 | AGENTS.md / CLAUDE.md + **命令契约（五槽位）** | `toolchain-probe.py` 把 build / test / **test-log** / lint / coverage **真跑一遍**；没契约退出码 2，把三个必答问题摆到人面前 | 无 |
-| SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS 验收标准 + 枝干清单 BR，≤2000 字**）+ traceability + **H1 卡** | `check_spec.py` + `check_l0.py` + `check_granularity.py`（层位）+ L0 覆盖缺口=0 | 分叉无法消解、意图冲突、业务取舍 |
+| SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS 验收标准 + 枝干清单 BR，≤2000 字**）+ traceability | `check_spec.py` + `check_l0.py` + `check_granularity.py`（层位）+ L0 覆盖缺口=0 | 分叉无法消解、意图冲突、业务取舍 |
 | **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + **逐 case 基线日志** + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引），**与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式 + 基线 case 数属实）+ `verify_evidence.py`（回译核对文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
-| DESIGN | L2 + L3 | workorders.md（结构/组织，**引用 C-xx**）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接）+ **H2 卡** | `check_units.py` 各查一遍 + `check_granularity.py`（层位）+ L1/L2 覆盖缺口=0 + 依赖无环 + 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
+| DESIGN | L2 + L3 | workorders.md（结构/组织，**引用 C-xx**）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接） | `check_units.py` 各查一遍 + `check_granularity.py`（层位）+ L1/L2 覆盖缺口=0 + 依赖无环 + 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
 | IMPLEMENT | L4 代码 | 代码 + 测试（改动边界落进 evidence.md 的「改动边界」一节） | 失败测试先行、build/test 全绿、改动范围内 | 连败超限 |
-| VERIFY | L4 证据 | evidence.md + review.md（② 三路审查）+ 完成度报告 + convergence + **backcheck.md（拿原文回看交付物 + assumed 枝干收敛）** + **H3 卡** | `check_evidence.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + 金丝雀 + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、金丝雀召回持续低、连续空转、越红线、回看发现缺口未回写 |
+| VERIFY | L4 证据 | evidence.md + review.md（② 独立审查）+ convergence + **backcheck.md（拿原文回看交付物 + assumed 枝干收敛）** | `check_evidence.py` + `check_review.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、review 有未处置的 P0/P1、连续空转、越红线、回看发现缺口未回写 |
 
 > **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` 都指 `loopctl.py gate SPEC pass --artifact spec.md`——**gate 自己跑 check_spec**，并绑定产物版本指纹。**人不签字**，只在 H1/H2/H3 上提异议。
 
@@ -226,7 +226,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 273 条检查 / 59 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 278 条检查 / 60 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -303,7 +303,7 @@ python3 scripts/selftest.py        # 273 条检查 / 59 个用例集，正向必
 | CHARTER | `one-shot.md`（第一次用）→ `stages/CHARTER/contract.md` | `command-contract.md`（要写 AGENTS.md、五槽位怎么填） |
 | SPEC | `stages/SPEC/spec.md` + `change-dimensions.md` | `layer-model.md`（争 L2/L3 边界）、`granularity-ladder.md`（写不下去） |
 | SURVEY | `stages/SURVEY/codebase-reality.md` | `layered-traceability.md`（质疑完成度）、`harness-discipline.md`（结论站不住） |
-| DESIGN | `stages/DESIGN/design.md` | `granularity-ladder.md`、`document-architecture.md`（人轨卡片） |
+| DESIGN | `stages/DESIGN/design.md` | `granularity-ladder.md`、`document-architecture.md`（人机分工） |
 | IMPLEMENT | `stages/IMPLEMENT/implement.md` | `execution-flows.md`（不知道现在该做什么） |
 | VERIFY | `stages/VERIFY/verify.md` | `stages/VERIFY/rework-routing.md`（判了 fail，要决定退回哪层）、`understanding-fidelity.md`（review 准不准）、`metrics.md` |
 
@@ -316,14 +316,14 @@ python3 scripts/selftest.py        # 273 条检查 / 59 个用例集，正向必
 | `naming-system.md` | **命名或 ID 前缀有分歧时以它为准** | 五层正式名、ID 前缀、owns / does-not-own、四维命名、旧名迁移表 |
 | `granularity-ladder.md` | 觉得「这层写完了但其实没法执行」 | 四类不确定性各 7 项必答、下沉不足与过度的判别、DoR 判据、合法跳层 |
 | `layer-model.md` | 争「L2 与 L3 各写什么」 | GWT 为什么不能当拆解/设计文档、五层划分、变更频率差异 |
-| `document-architecture.md` | 拿不准某内容进机轨还是人轨卡片 | 双轨分工、三张卡何时生成、新增必须回写 |
+| `document-architecture.md` | 拿不准某内容进机轨还是人轨视图 | 双轨分工、视图由谁现算、新内容必须回写上层 |
 | `change-dimensions.md` | **写 SPEC 前打维度标签时必读** | 四维度分类信号、分维度 AC 模板、组合拆条、与 SURVEY 交叉印证 |
 | `command-contract.md` | **写或改 AGENTS.md 命令契约时读** | 五槽位定义、三条取值路径、`test` 为何唯一必填 |
-| `execution-flows.md` | **不知道「现在该做什么」时查这里** | 五流程的输入、输出、门禁、失败路径、人轨刷新时机 |
+| `execution-flows.md` | **不知道「现在该做什么」时查这里** | 五流程的输入、输出、门禁、失败路径、视图对应 |
 | `state-machine.md` | 推进流程或卡住时 | 各状态进入/退出条件、角色职责、转换规则 |
 | `loop-controller.md` | loop 断线或换会话时 | 状态外置、门禁裁决、连败升级、反模式 |
 | `layered-traceability.md` | 对「完成度」这个数字有疑问时 | 五层双向追溯、反推公式、覆盖缺口与兑现缺口 |
-| `understanding-fidelity.md` | **想提升理解与 review 准确度时先读**（最难也最关键） | 共谋式收敛陷阱、三视角比对、三路盲审、金丝雀、信息增量、收敛判据 |
+| `understanding-fidelity.md` | **想提升理解与 review 准确度时先读**（最难也最关键） | 共谋式收敛陷阱、三视角比对、审查隔离、信息增量、收敛判据 |
 | `autonomous-loop.md` | 想减少人工介入时先读 | 自检左移、自动收敛循环、选择题升级、规则沉淀飞轮 |
 | `harness-discipline.md` | **想让 loop 的结论站得住时先读** | 实证暴露的三个洞、五条纪律（提案/批准分离、评结果不评路径、pass^k、状态外置、指针供给） |
 | `e2e-validation-findings.md` | 质疑「门禁结论哪来的」，或**加新门禁前想知道踩过什么坑** | 两轮实证的原始记录：问题归桶 + iOS 载体轮。结论可跨平台复用，命令只属于各自载体 |
@@ -340,15 +340,14 @@ python3 scripts/selftest.py        # 273 条检查 / 59 个用例集，正向必
 - `spec.template.md` / `workorder.template.md` / `gwt.template.md` / `evidence.template.md` / `review.template.md`：各层主模板。
 - `traceability.template.md`：五层追溯矩阵，RQ/RS/DS/AC/EV 稳定 ID + 关系标记 + REG 作为 GWT 第四类型。
 - `reality-audit.template.md`：基线快照 + C-xx 差距矩阵 + 三分法 + 六层影响半径 + REG 索引。
-- `convergence.template.md`：三视角比对、金丝雀召回、A/B/C 审查、回写与轮次。
+- `convergence.template.md`：三视角比对、回写四要素、Loop 轮次与收敛签字。
 - `requirements-checklist.template.md`：**需求的单元测试**，30 条问句；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
-- `human-cards.template.md`：人轨三卡，AI 自动生成，人只做选择题。
 - `AGENTS.template.md`：项目常驻契约；命令契约段用 `toolchain-probe.py --emit-agents` 打出，填完再实测一遍。
 - `vale/`：Vale 配置与中文规则集（`.vale.ini` + `styles/DomainSpec/`），把 INCOSE R7–R10 做成声明式规则。用法：`vale --config assets/vale/.vale.ini spec.md`。
 
 **scripts/**（确定性检查交给脚本）
 
-**22 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 13 个是被 `gate` 自动调用的裁决器——写产物时不需要记得它们，门禁失败时它自己报出是哪个脚本、哪一条没过。剩下 5 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `migrate_layout.py` / `agents_hook.py`），不直接调用。
+**23 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 14 个是被 `gate` 自动调用的裁决器——写产物时不需要记得它们，门禁失败时它自己报出是哪个脚本、哪一条没过。剩下 5 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `migrate_layout.py` / `agents_hook.py`），不直接调用。
 
 > `scripts/` 指**技能根**下的脚本目录，不是项目目录。仓库内跑 `python3 scripts/x.py`；安装后展开为 `python3 "$TRUSTEE/scripts/x.py"`。cwd 不同，混用会得到 `No such file or directory`。
 

@@ -20,8 +20,7 @@
 | Unit Auditor | 独立自检 L2/L3：设计单元 parent/规模/依赖、GWT 完整性、失败样例 | 只读，写审计报告 | 全新上下文 |
 | Coder | 按单个 task 实现 | 写业务代码 + 测试 | 单 task 上下文，用完即弃 |
 | Diff Auditor | ① 自主 diff：范围/风格/测试覆盖自检 | 只读，结论归入 evidence.md「改动边界」 | 全新上下文，只看 diff + tasks + CHARTER |
-| Reviewer A/B/C | ② 三路盲审：一致性 / 回溯 / 遗漏 | 只读，写 review.md | 三个全新上下文，信息源互不相同，看不到作者推理 |
-| Canary Injector | 在代码副本注入已知小缺陷，测量 reviewer 召回率 | 只写副本，不动真代码 | 全新上下文，reviewer 不知道其存在 |
+| Reviewer | ② 独立审查：换上下文看契约与 diff，每条发现落到 `文件:行` | 只读，写 review.md | 与实现者不共享上下文，看不到作者推理与 evidence 自评 |
 | Verifier | 执行验收、组装证据包 | 写 evidence.md | 全新上下文，只看规格与产物 |
 | Gatekeeper（闸门） | **持批准权**：重放基线/当前测试日志，任何受保护行为回归即否决回写转正 | 只读日志，写裁决 | 确定性脚本 `replay_gate.py`，不看 AI 自述、不评路径只看结果 |
 | 人（司令员） | 仅四类异常时做选择题：意图冲突、业务取舍、连败、越红线；回答后沉淀规则 | 全部 | 全程，但默认不被打断 |
@@ -103,21 +102,21 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 - diff 在 workorders.md 声明的"改动边界"内，无范围外改动
 - 每个 REG-xx 对应的回归测试已执行且 PASS（不只是本设计单元的新测试）
 - 全量测试结果与 reality-audit.md 的基线快照对比，无新增 FAIL
-全部 task 通过后执行 **① 自主 diff**（Diff Auditor 独立看 diff，检查范围/夹带/约定/测试同步/新规则检测），结论写进 `evidence.md` 的「改动边界」一节，通过后进入 VERIFY 的 ② AI review。
+全部 task 通过后执行 **① 自主 diff**（Diff Auditor 独立看 diff，检查范围/夹带/约定/测试同步/新规则检测），结论写进 `evidence.md` 的「改动边界」一节，通过后进入 VERIFY 的 ② 独立 review。
 
-> 五个流程（自主 diff / AI review / 验证 / 回写 / 重新 loop）的输入输出与门禁详见 `execution-flows.md`；本文件只定义状态转换。
+> 五个流程（自主 diff / 独立 review / 验证 / 回写 / 重新 loop）的输入输出与门禁详见 `execution-flows.md`；本文件只定义状态转换。
 
 ### VERIFY
 进入：① 自主 diff 通过。
-动作：Canary Injector 先在代码副本注入已知缺陷 → ② Reviewer A/B/C 盲审（信息源互不相同）→ ③ Verifier 按验收逐条执行、组装证据包 → 统计金丝雀召回率 → **三重闭合 + 三组收敛判据全过才放行**。每轮结束刷新 H3 收敛报告卡。
+动作：② Reviewer 换上下文审查（契约 + diff，发现必须落到行）→ ③ Verifier 按验收逐条执行、组装证据包 → 回看者拿 `raw.md` 回看交付物 → **三重闭合 + 三组收敛判据全过才放行**。
 退出条件（默认自动放行）：
 - **需求闭合**：`rollup_coverage.py traceability.md reality-audit.md` 覆盖缺口=0、回归缺口=0
-- **行为闭合**：A/B/C 无 P0/P1、金丝雀召回≥2/3、无 self 证据
+- **行为闭合**：`review.md` 无未处置的 P0/P1、无 self 证据
 - **现状闭合**：`check_reality.py` + `verify_evidence.py` 通过、每个 REG 有 auto/review 证据、全量测试结果 = 基线快照
 - **批准闸门**：`replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt` 退出码 0——受保护行为零回归。Gatekeeper 持批准权，AI 自述不算数
-- 理解侧：无未消解分叉、B 类确认 GWT 与 L0 无偏差、L0→L1→L2 逐层承接完整
+- 理解侧：无未消解分叉、`backcheck.md` 确认交付物与 L0 原文无偏差、L0→L1→L2 逐层承接完整
 - loop 侧：至少一轮有信息增量、最近 2 轮无 no-op（由 `check_convergence.py` 判定）；关键判据重复采样（pass^k，k=3）
-升级条件：连败超限、分叉消解不了、B 类发现规格偏离原文、金丝雀召回持续低、连续空转、触及安全/资金/不可逆操作。
+升级条件：连败超限、分叉消解不了、回看发现交付物偏离原文、连续空转、触及安全/资金/不可逆操作。
 **这里本不该再出现需求遗漏或边界遗漏——如果出现了，说明 L1/L2 自检失效，走回写闭环回到上层，而不是在 L3 继续打补丁。**
 
 ### DONE

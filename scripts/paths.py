@@ -17,8 +17,14 @@
              横切契约；SURVEY 是与 L0 并列的第二只读锚。
              把层号硬塞成目录名，这三样就无处安放。
   GATE_OF    阶段 → 门禁脚本。用于 next/status 与 README 索引表，不再各处手抄。
-  READER_OF  工件 → 读者（machine / ai / human）。用于回答"这份文档到底谁看"：
+  READER_OF  工件 → 读者（machine / ai）。用于回答"这份文档到底谁看"：
              没有这一列，AI 每轮都在写没人读的文件，而且没人发现。
+
+**人没有自己的工件。** 给人看的东西是 `loopctl.py view` 渲染的 `.trustee/README.md`
+——它是 state.json 的投影，删掉会自动重建。1.13 之前有一份手工维护的
+`human-cards.md`（H1/H2/H3 三张卡），内容与视图逐格重复，却没人刷新它：
+跑通到 enter DONE 的夹具里它一次都没被生成过。手写的人轨必然腐烂，所以这里
+只留 machine / ai 两类读者。
 """
 
 from __future__ import annotations
@@ -42,11 +48,10 @@ STAGE_OF = {
     "charter.md": "CHARTER",
     "change-log.md": "CHARTER",
     "constraints.md": "CHARTER",
-    # SPEC：L1 需求规格 + 追溯矩阵 + 人轨卡片
+    # SPEC：L1 需求规格 + 追溯矩阵 + 自检清单
     "spec.md": "SPEC",
     "traceability.md": "SPEC",
     "requirements-checklist.md": "SPEC",
-    "human-cards.md": "SPEC",
     # SURVEY：AS-IS 事实锚（不属于 L0–L4，故层号体系下它本无家可归）
     "reality-audit.md": "SURVEY",
     "baseline_tests.txt": "SURVEY",
@@ -79,7 +84,6 @@ LAYER_OF = {
     "spec.md": "L1",
     "traceability.md": "L1→L4",
     "requirements-checklist.md": "L1",
-    "human-cards.md": "人轨",
     "reality-audit.md": "AS-IS",
     "baseline_tests.txt": "AS-IS",
     "current_tests.txt": "AS-IS",
@@ -98,7 +102,7 @@ LAYER_OF = {
 #   machine  脚本读内容并据此拒绝。check_release 会核对确实有脚本提到它。
 #   ai       下一轮 AI 落笔前要读。必须在 loopctl.STAGE_READS 里被 next 点名——
 #            "AI 会记得翻文档"不是机制，next 的输出才是。
-#   human    只给人看：只在决策与交付两个时刻打开，所以它必须短。
+# 没有 human：给人看的那一页由 render_view 现算，不落成需要维护的工件。
 READER_OF = {
     "intake.md": "machine",            # kickoff.py 解析条件表
     "raw.md": "machine",               # check_l0 / check_backcheck 逐字比对原文锚点
@@ -108,19 +112,18 @@ READER_OF = {
     "spec.md": "machine",              # check_spec / check_granularity
     "traceability.md": "machine",      # check_units / check_l0 / check_backcheck
     "requirements-checklist.md": "ai",  # SPEC 自检清单，写完备查一遍
-    "human-cards.md": "human",         # 三张卡：人只看这里做选择题
     "reality-audit.md": "machine",     # check_reality
     "baseline_tests.txt": "machine",   # runtests 与当前日志逐条比对
     "current_tests.txt": "machine",
     "workorders.md": "machine",        # check_units / check_granularity
     "gwt.md": "machine",               # check_units / check_granularity
     "evidence.md": "machine",          # check_evidence（含改动边界）
-    "review.md": "ai",                 # 盲审结论，作者按它返工
+    "review.md": "machine",            # check_review：发现必须可定位，P0/P1 必须处置
     "convergence.md": "machine",       # check_convergence
     "backcheck.md": "machine",         # check_backcheck
 }
 
-READERS = ("machine", "ai", "human")
+READERS = ("machine", "ai")
 
 # ── 阶段 → 门禁（单一来源，供 next/status/README 索引复用） ─────────
 GATE_OF = {
@@ -129,8 +132,8 @@ GATE_OF = {
     "SURVEY": ["check_reality.py", "verify_evidence.py"],
     "DESIGN": ["check_units.py", "check_granularity.py"],
     "IMPLEMENT": ["replay_gate.py"],
-    "VERIFY": ["check_evidence.py", "rollup_coverage.py", "check_convergence.py",
-               "check_backcheck.py", "replay_gate.py"],
+    "VERIFY": ["check_evidence.py", "check_review.py", "rollup_coverage.py",
+               "check_convergence.py", "check_backcheck.py", "replay_gate.py"],
 }
 
 # v2 布局的层号目录（已随 SKILL.md 发布过，必须继续可读、可迁移）

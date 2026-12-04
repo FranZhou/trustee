@@ -60,9 +60,9 @@
 
 - **Owns**：每条 `RQ` 的解释与边界（含非目标）、可量化验收标准（EARS/GWT）、**设计约束**（必须离线可用、必须兼容某个最低运行环境这类"不可协商项"）
 - **Does not own**：模块划分、接口签名、数据结构、状态机、任务切片、实现步骤——**这些一律是 L2**
-- **写入者**：AI 起草；**人只确认解释**（H1 卡）
+- **写入者**：AI 起草；**人只确认解释**（视图「我读到了什么」）
 - **入口**：L0 覆盖缺口为 0
-- **出口门禁**：`check_spec.py` 静默（含 `CON-xx` 双向一致）+ `check_granularity.py` 层级无越界 + 澄清回合闭合（无残留 `[NEEDS CLARIFICATION]`）+ 需求质量清单无否决项 + 三视角比对通过 + H1 放行
+- **出口门禁**：`check_spec.py` 静默（含 `CON-xx` 双向一致）+ `check_granularity.py` 层级无越界 + 澄清回合闭合（无残留 `[NEEDS CLARIFICATION]`）+ 需求质量清单无否决项 + 三视角比对通过
 - **失败回流**：解释偏差回 L1；诉求本身矛盾升级到人
 
 ### L2 实施设计
@@ -89,7 +89,7 @@
 - **Does not own**：修改验收标准来迁就实现（**明令禁止**）、自批完成
 - **写入者**：AI 实现；**独立 Verifier 复核**
 - **入口**：L3 门禁通过，失败测试先行
-- **出口门禁**：`check_evidence.py` + `rollup_coverage.py` + `replay_gate.py` + 金丝雀召回 ≥2/3 + 三路盲审
+- **出口门禁**：`check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_backcheck.py` + `replay_gate.py`
 - **失败回流**：实现缺陷回 L4；行为偏差回 L3；设计缺陷回 L2；理解偏差回 L1
 
 ## 层间交接契约（handoff）

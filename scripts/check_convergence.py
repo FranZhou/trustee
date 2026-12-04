@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """收敛判据检查：判定 loop 是否真的收敛到正确，而非收敛到自洽。
 
-检查五件事：
+检查三件事：
 1. 三视角理解有无未消解的分叉点
-2. 金丝雀缺陷召回率是否达到阈值（review 可信度元验证）
-3. A/B/C 三类审查是否齐全且无未清 P0/P1
-4. 每次回写是否四要素齐全（L0 只读，回写只到 L1/L2）
-5. loop 是否有信息增量，是否连续空转
+2. 每次回写是否四要素齐全（L0 只读，回写只到 L1/L2）
+3. loop 是否有信息增量，是否连续空转
+
+不再检查「金丝雀召回率」与「A/B/C 三类审查齐全」：
+  前者要求注入已知缺陷再统计召回，但注入者、审查者、统计者是同一个上下文，
+  它自证；后者与 `review.md` + `backcheck.md` 职责重复——审查有没有发现、发现
+  有没有被处置，`check_review.py` 判得更死（每条必须落到 file:line）。一份产物
+  一个职责，比同一件事在四份文件里各写一遍可靠。
 
 成功静默、失败才输出，避免把日志塞进上下文。
 """
@@ -74,7 +78,7 @@ def is_no(value):
     return (value or "").strip().lower() in {"no", "n", "否", "false", "0"}
 
 
-def check(text, min_recall):
+def check(text):
     errors = []
     sections = parse_sections(text)
 
@@ -87,39 +91,7 @@ def check(text, min_recall):
             if is_blank(row.get("消解依据")):
                 errors.append(f"分叉未消解：{row.get('ID', '?')}（一致=no 但无消解依据）")
 
-    # 2. 金丝雀召回率（review 可信度元验证）
-    canary_rows = parse_table(find_section(sections, "金丝雀缺陷召回"))
-    if not canary_rows:
-        errors.append("金丝雀缺陷召回：无记录，review 可信度未经验证")
-    else:
-        last = canary_rows[-1]
-        try:
-            injected = int(last.get("注入数", "0"))
-            detected = int(last.get("检出数", "0"))
-            if injected <= 0:
-                errors.append("金丝雀注入数 = 0，无法验证 review 可信度")
-            elif detected / injected < min_recall:
-                errors.append(
-                    f"金丝雀召回率 {detected}/{injected} < {min_recall:.0%}，本轮 review 不可信，禁止作为收敛依据"
-                )
-        except ValueError:
-            errors.append("金丝雀缺陷召回：注入数/检出数不是整数")
-
-    # 3. 三类对抗式审查
-    review_rows = parse_table(find_section(sections, "三类审查结论"))
-    found_types = [row.get("类型", "") for row in review_rows]
-    for required in ("A-一致性", "B-回溯", "C-遗漏"):
-        if not any(required in name for name in found_types):
-            errors.append(f"审查类型缺失：{required}（三类缺一不可）")
-    for row in review_rows:
-        try:
-            count = int(row.get("P0/P1 数", "0"))
-            if count > 0:
-                errors.append(f"{row.get('类型', '?')}：{count} 个 P0/P1 未清")
-        except ValueError:
-            errors.append(f"{row.get('类型', '?')}：P0/P1 数不是整数")
-
-    # 4. 回写四要素
+    # 2. 回写四要素
     writeback_rows = parse_table(find_section(sections, "回写记录"))
     for row in writeback_rows:
         change_id = row.get("变更 ID") or row.get("变更ID") or "?"
@@ -130,7 +102,7 @@ def check(text, min_recall):
         if is_blank(impact):
             errors.append(f"回写 {change_id}：缺少影响面（哪些 U/E 需重验）")
 
-    # 5. 信息增量 / 空转检测
+    # 3. 信息增量 / 空转检测
     loop_rows = parse_table(find_section(sections, "Loop 轮次"))
     if not loop_rows:
         errors.append("Loop 轮次：无记录，无法判断是否空转")
@@ -147,10 +119,6 @@ def check(text, min_recall):
 def main():
     parser = argparse.ArgumentParser(description="检查 AI 开发 loop 是否真的收敛")
     parser.add_argument("convergence", help="convergence.md 路径")
-    parser.add_argument(
-        "--min-recall", type=float, default=2 / 3,
-        help="金丝雀最低召回率，默认 0.667",
-    )
     args = parser.parse_args()
 
     path = Path(args.convergence)
@@ -158,7 +126,7 @@ def main():
         print(f"文件不存在：{path}")
         sys.exit(2)
 
-    errors = check(path.read_text(encoding="utf-8"), args.min_recall)
+    errors = check(path.read_text(encoding="utf-8"))
     if errors:
         print("CONVERGENCE 未通过：")
         for error in errors:

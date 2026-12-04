@@ -1,0 +1,22 @@
+{
+  "why": "review.md 是 VERIFY 里唯一「不是作者自己写」的产物，也是唯一长期没有校验器的一份：gate 只要文件名记过就放行，写「已审查，无问题」和真审查在门禁上等价。本用例钉住四条：落不到行的意见不算发现、P0 必须有人接、裁决不能与发现矛盾、空着不等于审过了。同时用 ok.md 守反向——合规的 review 不得被误报，否则门禁会训练用户绕开它",
+  "checks": [
+    {
+      "script": "check_review.py",
+      "args": ["ok.md"],
+      "exit": 0
+    },
+    {
+      "script": "check_review.py",
+      "args": ["no-disp.md"],
+      "exit": 1,
+      "contains": ["处置是空的", "裁决是 APPROVED，但有 1 条 P0"]
+    },
+    {
+      "script": "check_review.py",
+      "args": ["vague.md"],
+      "exit": 1,
+      "contains": ["没有具体路径", "空着不等于审过了"]
+    }
+  ]
+}

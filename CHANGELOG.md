@@ -40,11 +40,11 @@
 `convergence-spec.md`（连模板都没有）与 `diff-audit.md`（三个文档说要交，没有一行代码读它）。
 真正的问题不是"文档太多"，而是**读者从来没被声明过**——于是"这份该不该写"只能靠猜。
 
-- **`paths.py` 增 `READER_OF`**（`machine` / `ai` / `human`），渲染进 `ARTIFACT-MAP.md` 的
-  「读者」列。三种取值各绑一条可验证的兑现路径，`check_release.py` 逐条核对：
+- **`paths.py` 增 `READER_OF`**（`machine` / `ai`），渲染进 `ARTIFACT-MAP.md` 的
+  「读者」列。两种取值各绑一条可验证的兑现路径，`check_release.py` 逐条核对：
   `machine` 必须真有校验脚本读它（登记表、迁移器、启动器不算——kickoff 写出 `charter.md`，
   而 `charter.md` 从来没人回读）；`ai` 必须出现在 `loopctl.STAGE_READS`，否则 `next` 不点名，
-  下一轮 AI 照样读不到；`human` 无强制，所以只剩一份 `human-cards.md`。
+  下一轮 AI 照样读不到。
 - **删 `convergence-spec.md`**：三视角比对本来就在 `convergence.md` 里，两份文件描述同一件事，
   其中一份永不打开。SPEC 阶段的产出与门禁同步收窄。
 - **删 `diff-audit.md`**：结论并入 `evidence.md` 的「改动边界」小节，`check_evidence.py`
@@ -54,6 +54,34 @@
   给出、只列真实存在的文件。跨会话时 AI 唯一会读的输出就是 `next`——写在流程文档里
   它不会去翻，这正是 `charter.md` 此前事实上没人读的原因。
 
+### 审查与视图收口
+
+读者归档之后还剩两处名不副实：一份**没人刷新**的人轨文件，和一条**没有校验器**的审查产物。
+
+- **删 `human-cards.md`**：三张卡（H1 意图 / H2 方案 / H3 收敛）逐格对得上
+  `.trustee/README.md`——「我读到了什么」列出目标、验收口径、范围边界、不做清单，
+  `pendings` 表接管分叉点，改动边界在 `evidence.md`，收敛判定在 `convergence.md`。
+  而那份文件宣称「AI 自动刷新」，实际没有任何脚本写过它：跑通到 `enter DONE` 的夹具里
+  它一次都没被生成过。它所在文档的第一条纪律就是「人轨是视图，不独立维护」——删掉它
+  才是执行那条纪律。人轨从此只有 `render_view()` 现算的一页，`READER_OF` 也收成两类。
+- **`review.md` 从「写着」变成「必须写对」**：新增 `check_review.py`，五条——每条发现
+  必须带 `[P0-n]` 编号与 `文件:行`；P0/P1 必须在「处置」表里逐条交代（已改 / 关掉 + 依据）；
+  `APPROVED` 与 P0 不能同时成立；`NEEDS CHANGES` 不能零发现；模板占位符残留直接拒。
+  它进 `GATE_REQUIRED_ARTIFACTS["VERIFY"]`，是 VERIFY 的第四份必需产物。
+- **`review.md` 模板重写**：删掉「逐条验收对照」表（与 `evidence.md` 的逐条验收是同一张表，
+  后者有校验器）、删掉「建议」栏；加「审查输入」——必须写明看了什么、**没看什么**。
+  「三个全新上下文」那类不可核验的形容词换成了可核对的输入清单。
+- **砍掉三路盲审（A 一致性 / B 回溯 / C 遗漏）**：B 的「正确实现了错误规格」由 `backcheck.md`
+  直接对着 `raw.md` 逐字核对（比对着 GWT 更接近源头）；C 的「孤儿需求」由回看的「未承接」栏
+  与 `rollup_coverage.py` 的覆盖缺口承担；A 由 `evidence.md` 逐条验收 + `review.md` 共同承担。
+  三路全量阅读的成本是每轮三次，收益与这两份有校验器的产物重叠。
+- **删金丝雀召回率**：它要注入已知缺陷再统计检出率，但注入者、审查者、统计者是同一个上下文——
+  召回率可以随手写 3/3，而 `check_convergence.py` 只能验「是不是整数、比例够不够」。
+  这不是元验证，是元自证，还多花一轮全量阅读。`check_convergence.py` 相应从五项判据减到三项，
+  `--min-recall` 参数一并删除。
+- **`convergence.md` 不再记录审查结论**：三类审查表与金丝雀表移出，收敛签字里改为引用
+  `review.md` 的裁决。一份产物一个职责，比同一件事在四份文件里各写一遍可靠。
+
 ### 破坏性
 
 `escalate` 不带 `--reversible` / `--one-way` 现在直接 exit 1。这是故意的：旧用法默认「停下等人」，
@@ -62,9 +90,18 @@
 已有项目的 `evidence.md` 若没有「改动边界」（或旧写法「边界与红线」）小节，VERIFY 门禁会拒。
 补一节写清声明范围、实际改动文件、越界与夹带即可，不需要重做证据。
 
+已有项目的 `convergence.md` 若只写旧字段（金丝雀、三类审查）也能过——脚本不再读它们，
+不要求删；但新写的请按模板，审查结论放 `review.md`。
+
+`human-cards.md` 被删，存量项目里的这份文件保持原样、不再被读取，可以自行删除。
+原先走三路盲审的项目，VERIFY 现在需要一份 `review.md`：从任一视角的结论整理成
+「审查输入 + 发现 + 处置 + 裁决」，发现带 `文件:行` 即可，不需要补齐三路。
+
 ### 验证
 
-`selftest` 273 checks / 59 用例集 / 0 unexpected；`check_release` exit 0。
+`selftest` 278 checks / 60 用例集 / 0 unexpected；`check_release` exit 0。
+
+新增 `neg-review`（合规 review 放行；P0 无处置被拦；意见落不到行被拦）。
 
 新增 `loopctl-veto-window`（不表态被拒 / 可逆不阻塞 / `next` 继续推进 / 窗口 0 自动采纳 /
 veto 清空下游门禁 / 不可逆仍进 BLOCKED）。

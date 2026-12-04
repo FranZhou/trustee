@@ -12,7 +12,7 @@
 | **DESIGN(L2 实施设计)** | 实施设计 | C4 model（上下文/容器/组件分层表达结构）；ADR（架构决策记录）；任务切片与依赖（Spec Kit tasks） | 设计单元承载结构信息，验收契约不承载 | C4-DSL（Structurizr）让结构可 diff；ADR 自动从 DESIGN 提取 |
 | **DESIGN(L3 验收契约)** | 验收契约 | **BDD/ATDD**（Cucumber Given-When-Then）；EARS（事件/状态/不变量句式）；契约测试（Pact 思想：验收即契约） | 主路径/边界/异常/回归四类型；失败样例表 | AC→测试骨架生成；自然语言→可执行规格的差距收敛 |
 | **IMPLEMENT** | 代码+测试 | TDD 红绿重构；Spec Kit 的契约→测试→源码强制顺序；pass^k（多次采样择优） | 失败测试先行、diff 范围纪律 | 采样并行实现 + 判别器择优；小步提交可回放 |
-| **VERIFY** | 三重闭合 | 测试金字塔；金丝雀缺陷注入（元验证，借鉴变异测试 mutation testing）；SWE-CoWork 等基准的"自报完成≠完成"；UIC+Capital One 55% 自我修复为负 | 三路盲审、金丝雀召回率、replay 闸门 | 变异测试工具化（muter/Stryker）替代手工注入；证据强度自动化提升 |
+| **VERIFY** | 三重闭合 | 测试金字塔；SWE-CoWork 等基准的"自报完成≠完成"；UIC+Capital One 55% 自我修复为负；代码审查的最佳实践"审查者与作者分离" | 独立审查（发现落到 `file:line`）、原文回看、replay 闸门 | 审查发现自动定位到 diff；证据强度自动化提升 |
 | **返工归桶**（`rework`） | 归桶回流 | 5 Whys / 根因分析；返工分桶统计（QE 实践）；规则沉淀（steering 演进） | 归桶表、三振出局、沉淀飞轮 | 从返工数据自动建议 CHARTER 新条目 |
 
 ## 横切机制的对标

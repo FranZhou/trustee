@@ -28,8 +28,7 @@
 |  | `constraints.md` | 横切 | ai |  |
 |  | `intake.md` | L0 | machine |  |
 |  | `raw.md` | L0 | machine |  |
-| SPEC | `human-cards.md` | 人轨 | human | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
-|  | `requirements-checklist.md` | L1 | ai |  |
+| SPEC | `requirements-checklist.md` | L1 | ai | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
 |  | `spec.md` | L1 | machine |  |
 |  | `traceability.md` | L1→L4 | machine |  |
 | SURVEY | `baseline_tests.txt` | AS-IS | machine | `check_reality.py` + `verify_evidence.py` |
@@ -37,11 +36,11 @@
 | DESIGN | `gwt.md` | L3 | machine | `check_units.py` + `check_granularity.py` |
 |  | `workorders.md` | L2 | machine |  |
 | IMPLEMENT | （无独立工件） | — | — | `replay_gate.py` |
-| VERIFY | `backcheck.md` | L0 | machine | `check_evidence.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| VERIFY | `backcheck.md` | L0 | machine | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
 |  | `convergence.md` | L4 | machine |  |
 |  | `current_tests.txt` | AS-IS | machine |  |
 |  | `evidence.md` | L4 | machine |  |
-|  | `review.md` | L4 | ai |  |
+|  | `review.md` | L4 | machine |  |
 
 <!-- table:end -->
 
@@ -51,11 +50,17 @@
 |---|---|---|
 | `machine` | 脚本读它的内容，不合规就拒绝 | `check_release.py` 核对确有脚本提到它 |
 | `ai` | 下一轮 AI 落笔前必须读 | 必须出现在 `loopctl.STAGE_READS`，`next` 会点名 |
-| `human` | 只在决策与交付两个时刻打开 | 无强制——所以它必须短 |
 
-只有三种，没有第四种。出现一份"脚本不读、`next` 不点名、人也不打开"的工件，就是
-该删的：`convergence-spec.md` 与 `diff-audit.md` 曾经如此，现在分别并进了
-`convergence.md`（三视角比对）与 `evidence.md` 的「改动边界」一节。
+只有两种，没有第三种。**给人看的东西不在这张表里**：`.trustee/README.md` 是
+`render_view()` 从 `state.json` 现算的视图，每次 `save` 重写、删掉自动重建，
+不是需要维护的工件。
+
+出现一份"脚本不读、`next` 也不点名"的工件，就是该删的：
+
+- `convergence-spec.md` → 并进 `convergence.md` 的三视角比对；
+- `diff-audit.md` → 并进 `evidence.md` 的「改动边界」一节；
+- `human-cards.md` → 改由视图现算（三张卡的内容与 `.trustee/README.md` 逐格重复，
+  且从未有任何脚本刷新它）。
 
 ## 布局代际与回退顺序
 

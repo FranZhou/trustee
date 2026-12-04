@@ -255,7 +255,7 @@ def main() -> int:
             for name in sorted(artifacts - set(readers)):
                 problems.append(
                     f"工件 {name} 没声明读者 — 写进 paths.py 的 READER_OF"
-                    f"（{'/'.join(legal) or 'machine/ai/human'}），"
+                    f"（{'/'.join(legal) or 'machine/ai'}），"
                     "否则它就是你每轮白写、没人打开的那种文件")
             for name in sorted(set(readers) - artifacts):
                 problems.append(f"READER_OF 里的 {name} 不在 STAGE_OF 中 — 读者表指向了不存在的工件")

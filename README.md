@@ -2,7 +2,7 @@
 
 **把整件事托付给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-273%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.13.0-blue)
+![selftest](https://img.shields.io/badge/gates-278%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.13.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 
@@ -89,11 +89,11 @@ python3 "$TRUSTEE/scripts/loopctl.py" escalate "空 groupIds 怎么归类" --rev
 | 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
 | **CHARTER** | `charter.md` + `raw.md` + `AGENTS.md` | `toolchain-probe.py`（实测 test 槽位，含 smoke test） |
-| **SPEC** | `spec.md`（含枝干清单 BR）+ `traceability.md` + H1 卡 | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
+| **SPEC** | `spec.md`（含枝干清单 BR）+ `traceability.md` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `check_reality.py` + `verify_evidence.py`（要基线日志） |
 | **DESIGN** | `workorders.md` + `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒 |
 | **IMPLEMENT** | 代码 + 测试（改动边界记进 `evidence.md`） | 失败测试先行 + build/test 全绿 + 改动范围内 + `replay_gate.py` |
-| **VERIFY** | `evidence.md` + `review.md` + `convergence.md` + `backcheck.md` + H3 卡 | `check_evidence.py` + `check_convergence.py` + `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
+| **VERIFY** | `evidence.md` + `review.md` + `convergence.md` + `backcheck.md` | `check_evidence.py` + `check_review.py` + `check_convergence.py` + `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
 
 `gate pass` **自己执行**右列的脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`，≤200 行），`workorders.md` 末尾的「实施顺序」给出会话分组。
 
@@ -144,7 +144,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-273 checks, 0 unexpected
+278 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -159,8 +159,8 @@ references/               # 方法论正文，按需加载（one-shot.md 是第�
   naming-system.md        # 术语与职责的唯一权威
   stages/                 # 6 个阶段目录：目录名 = loopctl 状态名 = .trustee/ 输出目录名
 assets/                   # 13 个可复制模板 + 术语规则集配置
-scripts/                  # 22 个脚本（含 install.sh）：门禁 + 状态机 + 启动器 + 自检，纯标准库
-selftest/                 # 门禁自身的回归矩阵（59 个用例集 / 273 条检查）
+scripts/                  # 23 个脚本（含 install.sh）：门禁 + 状态机 + 启动器 + 自检，纯标准库
+selftest/                 # 门禁自身的回归矩阵（60 个用例集 / 278 条检查）
 ```
 
 ## 原则

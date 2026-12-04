@@ -63,7 +63,7 @@
 - `python3 scripts/selftest.py` → **130 checks, 0 unexpected**（1.7.0 为 89）。
 - `python3 scripts/check_release.py --root .` → exit 0。
 - 三个工程用新门禁从 CHARTER 重新走到 DONE：easy 12 passed、mid 14 passed、hard 15 passed（1 skipped / 1 todo）。
-- 金丝雀缺陷注入：`canary-e` / `canary-m` 召回率仍 ≥ 2/3。
+- 独立审查：三份 `review.md` 的发现均能落到 `文件:行`，P0/P1 全部有处置（`check_review.py` 通过）。
 
 **回放方法的固有限制**：把一条已走完的链从 CHARTER 重放时，代码已是实现后状态，
 而 `reality-audit.md` 是改动前的只读锚。SURVEY 的事实回译必然对不上，

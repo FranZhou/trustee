@@ -491,7 +491,7 @@ def main() -> int:
     if blocking:
         print("G3 门禁: 不放行 — 需求闭合或现状闭合未达成，补齐覆盖/回归缺口并修正数据问题")
     else:
-        print("G3 门禁: 需求闭合 + 现状闭合通过（行为闭合仍须三路审查与金丝雀验证）")
+        print("G3 门禁: 需求闭合 + 现状闭合通过（行为闭合仍须 review.md 与 backcheck.md 裁决）")
     return 1 if blocking else 0
 
 

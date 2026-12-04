@@ -84,19 +84,25 @@
       "script": "loopctl.py",
       "args": ["gate", "VERIFY", "pass", "--artifact", "evidence.md", "--artifact", "convergence.md", "--test-log", "current_tests.txt"],
       "exit": 0,
-      "contains": ["还差 backcheck.md"]
+      "contains": ["还差 review.md, backcheck.md"]
     },
     {
       "script": "loopctl.py",
       "args": ["enter", "DONE"],
       "exit": 1,
-      "contains": ["还缺门禁记录: backcheck.md"]
+      "contains": ["还缺门禁记录: review.md, backcheck.md"]
+    },
+    {
+      "script": "loopctl.py",
+      "args": ["gate", "VERIFY", "pass", "--artifact", "review.md", "--test-log", "current_tests.txt"],
+      "exit": 0,
+      "contains": ["还差 backcheck.md"]
     },
     {
       "script": "loopctl.py",
       "args": ["gate", "VERIFY", "pass", "--artifact", "backcheck.md", "--test-log", "current_tests.txt"],
       "exit": 0,
-      "contains": ["VERIFY 门禁通过（已裁决 backcheck.md, convergence.md, evidence.md）"]
+      "contains": ["VERIFY 门禁通过（已裁决 backcheck.md, convergence.md, evidence.md, review.md）"]
     },
     {
       "script": "loopctl.py",
