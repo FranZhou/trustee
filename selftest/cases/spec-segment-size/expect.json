@@ -1,0 +1,7 @@
+{
+  "why": "两处「形状对、结论错」：段切分只认下一个 ID，最后一条 RS 吃进整篇（旅程里的源码路径被误报成 L1 泄漏）；字数统计把交互闭环表当散文，导致「按门禁补齐」与「≤2000 字」互斥。两个都必须能自我纠偏，否则真实项目上会稳定误报",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/spec-segment-size/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["段边界与字数口径正确"]}
+  ]
+}

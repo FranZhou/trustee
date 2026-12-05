@@ -13,5 +13,5 @@
 ## 验证
 
 ```bash
-python3 scripts/selftest.py
+python3 scripts/dev/selftest.py
 ```

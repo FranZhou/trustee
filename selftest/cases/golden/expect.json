@@ -10,6 +10,14 @@
       "contains": []
     },
     {
+      "script": "check_review.py",
+      "args": [
+        "review.md"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
       "script": "check_granularity.py",
       "args": [
         "spec.md",
@@ -21,7 +29,13 @@
     },
     {
       "script": "check_l0.py",
-      "args": ["traceability.md", "--source", "docs/req.md", "--spec", "spec.md"],
+      "args": [
+        "traceability.md",
+        "--source",
+        "docs/req.md",
+        "--spec",
+        "spec.md"
+      ],
       "exit": 0,
       "contains": []
     },

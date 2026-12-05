@@ -1,0 +1,19 @@
+{
+  "why": "枝干是幻觉与真实发现唯一同形的入口：derived 指不出原句、assumed 不写反向代价、one-way 自己猜、D-DATA 漏越权、验收只写「正常返回」——这五种都必须停在门口，否则 UT 全绿也只能证明跑过测试。",
+  "checks": [
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "BR-01 标 derived 但没写原文片段",
+        "BR-02 是不可逆枝干",
+        "BR-03 标 assumed 但没写",
+        "没覆盖 越权",
+        "只写到「正常返回」"
+      ]
+    }
+  ]
+}

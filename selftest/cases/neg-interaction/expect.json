@@ -1,0 +1,33 @@
+{
+  "why": "交互维度必须有控件清单且每格填满；空格就是没想过，留白必须被拦。正例同时存在，证明不是靠关键词一刀切。",
+  "checks": [
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-no-table.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "没有「交互闭环」表"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-empty-cell.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "空格就是没想过"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-ok.md"
+      ],
+      "exit": 0,
+      "contains": []
+    }
+  ]
+}

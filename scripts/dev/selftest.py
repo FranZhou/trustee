@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""门禁自检矩阵：证明"门禁会拦"与"合规不误报"。
+
+用法:
+  python3 scripts/dev/selftest.py [--verbose] [--case NAME] [--list]
+
+为什么需要它（这是本 skill 的第一性要求）:
+  一个永远返回 0 的门禁，和没有门禁没有区别，但它让人更放心——这比没有更危险。
+  harness 纪律要求"评结果不评路径"：门禁本身也必须是可被评测的对象。
+  因此每个 case 都用 expect.json 声明期望，脚本只做对齐，不做解释。
+
+case 目录约定:
+  selftest/cases/<case>/expect.json
+  {
+    "why": "这条用例防的是什么失效",
+    "checks": [
+      {"script": "check_spec.py", "args": ["spec.md"], "exit": 0, "contains": []}
+    ]
+  }
+  - exit: 期望退出码（0 = 应放行，1 = 应拦截）
+  - contains: 期望出现在 stdout+stderr 的关键词（用于确认"拦对了地方"，而非只是崩了）
+  - not_contains: 不应出现的内容。用来钉住"过期提示不许回来"——只断言存在
+    的护栏放行不了这类回归：多打一行错的命令，关键词仍然全在。
+  - file_contains / file_not_contains: 形如 "路径::内容"，断言脚本跑完后**写出来的
+    文件**里有没有这句话。有些承诺不在 stdout 里，而在 `.trustee/README.md` 这种
+    「用户唯一会看」的文件里——只看 stdout 的用例发现不了它已经停在第一天。
+
+退出码: 0 = 全部符合期望；1 = 有偏差；2 = 用法/环境错误
+"""
+
+
+from __future__ import annotations
+import sys
+from pathlib import Path
+
+# 脚本按层分了目录，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
+# 探针用 runtests 的契约读取）。把 scripts/ 与其下各层目录一起放进 sys.path，
+# 于是"谁在哪一层"只影响阅读，不影响 import。
+_SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
+                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                          "crosscut", "control", "dev", "meta")]
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CASES = ROOT / "selftest" / "cases"
+TIMEOUT = 30
+
+
+def discover(only: str | None) -> list[Path]:
+    if not CASES.exists():
+        return []
+    dirs = sorted(p for p in CASES.iterdir() if p.is_dir() and (p / "expect.json").exists())
+    return [d for d in dirs if only is None or d.name == only]
+
+
+def build_cmd(check: dict) -> tuple[list[str], Path]:
+    """按 runner 组装命令。
+
+    默认 python（scripts/ 下的门禁）；sh 用于发布物本身——install.sh 坏了，
+    新用户在第一步就失败，而且它带有 rm -rf，比任何门禁都需要回归测试。
+    """
+    args = [str(a) for a in check.get("args", [])]
+    runner = check.get("runner", "python")
+    if runner == "python":
+        # 脚本按层分目录后，用例只写裸名：这里按名字找，找到哪一层是索引的事。
+        path = next(iter(sorted((ROOT / "scripts").rglob(check["script"]))), None) \
+            or (ROOT / "scripts" / check["script"])
+        return [sys.executable, str(path), *args], path
+    if runner == "sh":
+        path = ROOT / check["script"]
+        return ["sh", str(path), *args], path
+    raise SystemExit(f"[ERROR] 未知 runner: {runner}")
+
+
+def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
+    cmd, script = build_cmd(check)
+    if not script.exists():
+        return False, f"脚本不存在: {check['script']}", cmd
+    # env: 覆盖单条检查的环境变量。值里的 {case} 展开成用例目录——
+    # 没有它就没法测"按 HOME 探测客户端目录"这类行为，只能测不需要环境的路径。
+    env = os.environ.copy()
+    for k, v in (check.get("env") or {}).items():
+        env[str(k)] = str(v).replace("{case}", str(case_dir))
+    try:
+        proc = subprocess.run(
+            cmd, cwd=case_dir, capture_output=True, text=True, timeout=TIMEOUT, env=env
+        )
+    except subprocess.TimeoutExpired:
+        return False, f"超时 {TIMEOUT}s", cmd
+    output = (proc.stdout or "") + (proc.stderr or "")
+    want_exit = check.get("exit", 0)
+    missing = [k for k in check.get("contains", []) if k not in output]
+    # not_contains：护栏不能只证「有」，还要能证「没有」。
+    # 上一轮就是这样漏的——next 多打了一行过期的「另一份也要记一次」，而用例只
+    # 断言 gwt.md 出现过，于是输出里多一条会指挥第二次 gate 的命令，检查依然全绿。
+    banned = [k for k in check.get("not_contains", []) if k in output]
+    if proc.returncode != want_exit:
+        return False, f"期望 exit {want_exit} 实得 {proc.returncode}", cmd
+    if missing:
+        return False, "缺少关键词: " + ", ".join(missing), cmd
+    if banned:
+        return False, "出现了不该有的内容: " + ", ".join(banned), cmd
+    # file_contains / file_not_contains：有些承诺不在 stdout 里，而在写出来的文件里。
+    # `.trustee/README.md` 就属于这类——1.10.0 之前它只在 kickoff 那一刻生成，之后
+    # 永远停在第一天，任何只看 stdout 的用例都不会发现「用户唯一会看的那页已经不
+    # 描述当前状态了」。
+    for key, want in (("file_contains", True), ("file_not_contains", False)):
+        spec = check.get(key)
+        if not spec:
+            continue
+        rel, _, needle = spec.partition("::")
+        f = case_dir / rel
+        if not f.exists():
+            return False, f"文件不存在: {rel}", cmd
+        hit = needle in f.read_text(encoding="utf-8")
+        if hit != want:
+            return False, (f"{rel} 应{'包含' if want else '不包含'}『{needle}』"), cmd
+    return True, "", cmd
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="门禁自检矩阵")
+    ap.add_argument("--verbose", action="store_true", help="失败时打印脚本原始输出")
+    ap.add_argument("--case", help="只跑某个 case")
+    ap.add_argument("--list", action="store_true", help="列出全部 case")
+    args = ap.parse_args()
+
+    cases = discover(args.case)
+    if not cases:
+        print(f"[ERROR] 未找到用例目录 {CASES}" + (f"（--case {args.case}）" if args.case else ""))
+        return 2
+    if args.list:
+        for c in cases:
+            meta = json.loads((c / "expect.json").read_text(encoding="utf-8"))
+            print(f"{c.name:<24} {meta.get('why', '')}")
+        return 0
+
+    rows: list[tuple[str, str, str, bool, str, list[str], Path]] = []
+    temps: list[Path] = []
+    for case in cases:
+        meta = json.loads((case / "expect.json").read_text(encoding="utf-8"))
+        workdir = case
+        # isolate：用例会写文件时，先复制到临时目录再跑。
+        # 否则第二次运行会读到上一次的产物，把"状态残留"误判成"门禁行为变了"。
+        if meta.get("isolate"):
+            tmp = Path(tempfile.mkdtemp(prefix=f"selftest-{case.name}-"))
+            workdir = tmp / case.name
+            # 上一次失败的运行会在用例目录里留下 .trustee/（状态 + 生成的工件），
+            # 复制进去会让"干净机器上通过、脏机器上失败"。隔离必须从干净状态开始；
+            # 旧布局的 .trustee/ 一并忽略，避免历史残留参与判定。
+            # keep_state：用例的夹具本身就是 .trustee/state.json（测状态篡改/指纹失效）。
+            # 不复制它，用例就没有被测对象；而就地跑会让写入落到仓库里。
+            ignore = [".ai-workflow", "__pycache__", "*.pyc"]
+            if not meta.get("keep_state"):
+                ignore.append(".trustee")
+            shutil.copytree(case, workdir, ignore=shutil.ignore_patterns(*ignore))
+            temps.append(tmp)
+        for check in meta.get("checks", []):
+            label = " ".join([check["script"], *map(str, check.get("args", []))])
+            ok, reason, cmd = run_check(workdir, check)
+            rows.append((case.name, label, f"{check.get('exit', 0)}", ok, reason, cmd, workdir))
+
+    width = max(len(r[1]) for r in rows)
+    print(f"{'CASE':<24}{'CHECK':<{width + 2}}{'WANT':<6}{'RESULT'}")
+    print("-" * (24 + width + 2 + 12))
+    unexpected = 0
+    for case, label, want, ok, reason, cmd, workdir in rows:
+        if ok:
+            result = "PASS(放行)" if want == "0" else "PASS(拦截)"
+        else:
+            unexpected += 1
+            result = "FAIL " + reason
+        print(f"{case:<24}{label:<{width + 2}}{want:<6}{result}")
+        if not ok and args.verbose:
+            # 用真实命令重放，而不是从 label 反解析——参数含空格时反解析会跑成别的命令
+            proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=TIMEOUT)
+            print((proc.stdout + proc.stderr).rstrip())
+            print()
+
+    for tmp in temps:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    total = len(rows)
+    print("-" * (24 + width + 2 + 12))
+    print(f"{total} checks, {unexpected} unexpected")
+    if unexpected:
+        print("门禁行为与期望不符：要么该拦没拦（危险），要么合规被误报（会训练用户绕过门禁）")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

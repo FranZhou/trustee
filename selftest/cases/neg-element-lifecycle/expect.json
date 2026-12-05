@@ -1,0 +1,23 @@
+{
+  "why": "从 GWT 自己推出欠账：「展示 X」只给了 X 出现的条件，没给它被点/被选之后的去向。这就是「加了 button 没人接响应」的形状——它不需要 AI 自觉，写法里就欠着。不可交互也要表态，写了就放过（否则会逼人给纯提示编动作）。",
+  "checks": [
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-banner-bare.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "AC 里出现了「banner」"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-banner-noted.md"
+      ],
+      "exit": 0,
+      "contains": []
+    }
+  ]
+}
