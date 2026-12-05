@@ -78,6 +78,15 @@
   缺的那几份单独一行——只列存在的文件会让 AI 在空锚上开始写规格，而全程没有东西提醒过它。
 - **布局 v3**：`.trustee/<阶段>/` 与状态名逐字一致；读取按 v3 → v2 层号 → v1 项目根回退，
   `migrate_layout.py` 按 `STAGE_OF` 逐件分流。
+- **skill 自己的资料也有索引**（`references/DOC-MAP.md`）：表 A 按阶段给「读哪几篇方法 → 抄哪份
+  模板 → 写哪几份工件 → 落在哪 → 谁裁决」，表 B 按「服务于什么」分三组——写工件（10 篇，只有
+  这一组有层号）/ 跑流程（5 篇）/ 维护方法（4 篇）。这一列是必要的修正：原先 19 篇里 11 篇落在
+  「全层 / 横切」，看着像分层失败，实际是分类维度选错了——它们服务的是机器与方法自身，不是某一层。
+  目录仍只按阶段分（层是多对多，`layer-model.md` 管 L1–L3，层进目录名就会把同一篇拆成副本）。`check_release.py` 双向核对：表与 `paths.py` 不一致要拦，
+  `references/` 下出现未登记文档也要拦——索引一旦落后，按索引加载的人永远读不到新文档。
+- **`SKILL.md` 的加载表移除**：逐条列举 28 篇把入口撑成目录，而手抄清单本身就是漂移源；
+  改为四条导航指向 `DOC-MAP.md`。索引完整性守卫从「SKILL.md 提到」放宽到「任一索引提到」，
+  反向由「登记表 ↔ 真实目录」兜底——它比对的是目录，比名字匹配强。
 
 ### 门禁自身：能被误报与漏报的方向都要堵
 
@@ -104,13 +113,14 @@
 
 ### 验证
 
-`selftest` **287 checks / 65 用例集 / 0 unexpected**；`check_release` exit 0；`py_compile` 全通过。
+`selftest` **288 checks / 66 用例集 / 0 unexpected**；`check_release` exit 0；`py_compile` 全通过。
 
 新增用例：`neg-clause-miss`（原文漏一句）、`neg-clause-verdict`（去向写「待定」）、
 `neg-interaction`（无表 / 空格 / 填满三态对照）、`neg-review-raw`（审查没看原文）、
 `neg-review-gap`（0 条没给理由 / 说 N 条却不列）、`neg-review`（P0 无处置、意见落不到行）、
 `neg-branch-source`（一份规格踩五种枝干缺陷）、`loopctl-veto-window`（不表态被拒 / 可逆不阻塞 /
-窗口 0 自动采纳 / veto 清空下游门禁）、`neg-doc-broken-link`、`loopctl-enter-done`
+窗口 0 自动采纳 / veto 清空下游门禁）、`neg-doc-broken-link`、
+`doc-index-guard`（干净副本放行 / 漏登被拦 / 手改表被拦）、`loopctl-enter-done`
 （第一份跑到 `enter DONE` 的完整夹具，顺带撞出「回看分母重复」）。
 
 消融验证 `l0-ablation` 从 3 项扩到 4 项：把条款覆盖率判据改成 `if False`，`bad_clause.md` 立刻放行——

@@ -308,18 +308,23 @@ def main() -> int:
                         f"{name} 声明读者是 ai，但不在 loopctl.STAGE_READS 里 — "
                         "next 不会点名它，下一轮 AI 照样读不到")
 
-    # 7. references 索引完整性：任何一篇 references 文档都必须在 SKILL.md 里被索引。
-    #    孤儿文档比缺失文档更危险——它内容正确、位置正确，只是永远不会被加载，
-    #    于是它的知识等于不存在，而且没有任何东西会报警。本仓库就发生过一次：
-    #    重写布局节时顺带删掉了对 harness-survey.md 的唯一引用，它当场变成孤儿。
+    # 7. references 索引完整性：任何一篇 references 文档都必须被**某个索引**收录。
+    #    这一版起索引是 DOC-MAP.md（表 A 阶段必读/按需 + 表 B 横切登记），SKILL.md
+    #    只留四条导航——逐篇列举 28 篇会把入口撑成目录，而"手抄一份清单"本身就是
+    #    漂移源：曾经重写布局节时删掉对 harness-survey.md 的唯一引用，它当场变孤儿。
+    #    所以查的是「任一索引提到」，不是「SKILL.md 提到」；反向的漏登由第 12 条兜底
+    #    （那条比名字匹配强：它比对的是登记表与真实目录）。
     refs_dir = root / "references"
-    if refs_dir.is_dir() and skill.exists():
-        skill_text = skill.read_text(encoding="utf-8")
+    if refs_dir.is_dir():
+        index_text = "\n".join(
+            p.read_text(encoding="utf-8")
+            for p in (root / "SKILL.md", refs_dir / "DOC-MAP.md", refs_dir / "ARTIFACT-MAP.md")
+            if p.exists())
         for md in sorted(refs_dir.rglob("*.md")):
-            if md.name not in skill_text:
+            if md.name not in index_text:
                 problems.append(
-                    f"{md.relative_to(root)} 未被 SKILL.md 索引 — "
-                    "它永远不会被加载，等于不存在；新增文档要同时进索引表")
+                    f"{md.relative_to(root)} 未被任何索引收录 — 它永远不会被加载，"
+                    "等于不存在；补进 paths.py 的 CROSS_DOCS / GUIDE_OF 再重新生成")
 
     # 8. 文档里引用的仓库内路径必须真实存在。
     #    这条的写法完全由一次真实误报史决定——手写审计脚本报了 7 处"失效引用"，
@@ -468,20 +473,64 @@ def main() -> int:
     #     ARTIFACT-MAP.md 开头写着「由 paths.py 直接生成，改了下一次会被覆盖」，
     #     而 paths.py 只往 stdout 打印——没有任何代码写过它。表当时是对的，靠人手工
     #     同步；下一次改 STAGE_OF 就会静默漂。声明与机制不符，是本 skill 自己的 F12。
-    map_doc = root / "references" / "ARTIFACT-MAP.md"
-    if map_doc.exists() and (root / "scripts" / "paths.py").exists():
+    #     DOC-MAP.md（资料布局）同理：两张表都必须能被重新生成。
+    paths_mod = None
+    if (root / "scripts" / "paths.py").exists():
         sys.path.insert(0, str(root / "scripts"))
         try:
             import paths as paths_mod  # noqa: PLC0415
-            drift = paths_mod.artifact_map_table() != paths_mod.index_table()
-        except (ImportError, OSError, IndexError) as exc:
+        except (ImportError, OSError) as exc:
+            problems.append(f"scripts/paths.py 无法导入（{exc}）— "
+                            "索引失去唯一来源，等于两张表重新回到手抄状态")
+
+    map_doc = root / "references" / "ARTIFACT-MAP.md"
+    if map_doc.exists() and paths_mod is not None:
+        try:
+            drift = paths_mod.artifact_map_table(map_doc) != paths_mod.index_table()
+        except (OSError, IndexError) as exc:
             problems.append(f"references/ARTIFACT-MAP.md 无法核对（{exc}）— "
-                            "生成器坏了等于这张表重新回到手抄状态")
+                            "标记块坏了等于这张表重新回到手抄状态")
             drift = False
         if drift:
             problems.append(
                 "references/ARTIFACT-MAP.md 的总表与 paths.py 的四张表不一致 — "
                 "跑 `python3 scripts/paths.py --write-artifact-map` 重新生成")
+
+    ref_dir = root / "references"
+    if ref_dir.is_dir() and paths_mod is not None:
+        doc_map = ref_dir / "DOC-MAP.md"
+        if not doc_map.exists():
+            problems.append(
+                "references/DOC-MAP.md 缺失 — 资料布局没有索引，「这个阶段读什么」"
+                "只能靠记；跑 `python3 scripts/paths.py --write-doc-map` 生成")
+        else:
+            try:
+                a_now, b_now = paths_mod.doc_map_tables(doc_map)
+                a_new, b_new = paths_mod.stage_read_table(), paths_mod.cross_doc_table()
+            except (OSError, IndexError) as exc:
+                problems.append(f"references/DOC-MAP.md 无法核对（{exc}）— "
+                                "标记块坏了，两张表重新回到手抄状态")
+            else:
+                if a_now != a_new or b_now != b_new:
+                    problems.append(
+                        "references/DOC-MAP.md 的表 A/表 B 与 paths.py 不一致 — "
+                        "跑 `python3 scripts/paths.py --write-doc-map` 重新生成")
+
+        # 12. 索引不落后于目录：references 下每篇文档都要登记。
+        #     新写一篇文档时「记得更新索引」靠的是记性；索引一旦落后，按索引加载
+        #     的人就永远读不到它——那篇文档等于没写。两个方向分开报，因为修法不同。
+        try:
+            extra = paths_mod.unregistered_docs()
+        except OSError:
+            extra = {}
+        for name in extra.get("root", []):
+            problems.append(
+                f"references/{name} 没有登记在 CROSS_DOCS 里 — 补一行（覆盖层 + "
+                "什么时候读）再跑 --write-doc-map；不登记它不会出现在任何加载路径上")
+        for rel_path in extra.get("stages", []):
+            problems.append(
+                f"references/{rel_path} 没有登记在 GUIDE_OF 里 — 补进对应阶段的 "
+                "must/maybe 再跑 --write-doc-map；否则那个阶段的人永远不会被指向它")
 
     if not problems:
         return 0

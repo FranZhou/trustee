@@ -164,7 +164,7 @@ AI 收到后固定六步：
 
 **人只有一份文件，且它不是工件**：`README.md` 由 `render_view()` 在每次 `save` 时从 `state.json` 现算重写，删掉会自动重建，因此不存在「忘了刷新」。人要看就打开这一页，要做的事只有三条命令（`veto` / `answer` / `enter DONE`）。规则见 `references/document-architecture.md`。
 
-**skill 自己的文档也按阶段分**：`references/stages/<阶段>/` 是这一阶段开工必读的方法，`references/` 根下是跨阶段被多次引用的规则。两者与 `.trustee/<阶段>/` 的对应关系在下节「加载哪些文档」的「本阶段产出」列——同一行就是「读这份方法 → 写这几份产物 → 落在那个目录」。
+**skill 自己的文档也按阶段分**：`references/stages/<阶段>/` 是这一阶段开工必读的方法，`references/` 根下是跨阶段被多次引用的规则。两者与 `.trustee/<阶段>/` 的对应关系在 `references/DOC-MAP.md` 表 A——一行就是「读这几篇方法 → 抄这份模板 → 写这几份产物 → 落在那个目录」。目录名与输出目录逐字同名，所以读 `stages/SPEC/spec.md` 与写 `.trustee/SPEC/spec.md` 用的是同一个词。
 
 ## 五流程：从代码到收敛
 
@@ -253,7 +253,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 287 条检查 / 65 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 288 条检查 / 66 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -321,45 +321,18 @@ python3 scripts/selftest.py        # 287 条检查 / 65 个用例集，正向必
 
 ## 加载哪些文档
 
-**27 篇文档里没有"通读"这件事**：6 个阶段各有一篇主文档（VERIFY 另加一篇归桶表），20 篇根文档是被问题触发的。按下面两张表加载，一次会话实际读到的通常不超过 3 篇。
+**28 篇文档里没有"通读"这件事**：一次会话通常只读 2 篇——本阶段那篇方法，加一张索引。第 3 篇起基本是跑偏。
 
-分组规则：**只在单个阶段加载**的进 `stages/<阶段>/`（目录名取六个状态之一，与 `loopctl.py`、`.trustee/` 三者逐字一致）；**跨阶段会被多次引用**的留在根目录。禁止在 stages 里复制根目录文档。某工件属于哪个阶段、哪一层、归哪个门禁，查 `ARTIFACT-MAP.md`，不靠目录名猜。
+| 我要做什么 | 打开 |
+|---|---|
+| 第一次用 | `references/one-shot.md` |
+| 这个阶段读什么、写什么、抄哪份模板、落在哪 | `references/DOC-MAP.md` 表 A（层 → 阶段 → 文档） |
+| 某份工件属于哪层、谁读、归哪个门禁 | `references/ARTIFACT-MAP.md` |
+| 跨阶段规则（命名、粒度、维度、归桶……） | `references/DOC-MAP.md` 表 B，按「服务于 / 什么时候读」挑 |
 
-| 阶段 | 开工必读 | 按需（触发条件在括号里） | 本阶段产出（落点） |
-|---|---|---|---|
-| CHARTER | `one-shot.md`（第一次用）→ `stages/CHARTER/contract.md` | `command-contract.md`（要写 AGENTS.md、五槽位怎么填） | `.trustee/CHARTER/`：`charter.md`、`raw.md`、`intake.md`、`constraints.md`、`change-log.md` |
-| SPEC | `stages/SPEC/spec.md` + `change-dimensions.md` | `layer-model.md`（争 L2/L3 边界）、`granularity-ladder.md`（写不下去） | `.trustee/SPEC/`：`spec.md`、`traceability.md`、`requirements-checklist.md` |
-| SURVEY | `stages/SURVEY/codebase-reality.md` | `layered-traceability.md`（质疑完成度）、`harness-discipline.md`（结论站不住） | `.trustee/SURVEY/`：`reality-audit.md`、`baseline_tests.txt` |
-| DESIGN | `stages/DESIGN/design.md` | `granularity-ladder.md`、`document-architecture.md`（人机分工） | `.trustee/DESIGN/`：`workorders.md`、`gwt.md` |
-| IMPLEMENT | `stages/IMPLEMENT/implement.md` | `execution-flows.md`（不知道现在该做什么） | 无独立工件：代码在项目里，改动边界写进 `VERIFY/evidence.md` |
-| VERIFY | `stages/VERIFY/verify.md` | `stages/VERIFY/rework-routing.md`（判了 fail，要决定退回哪层）、`understanding-fidelity.md`（review 准不准）、`metrics.md` | `.trustee/VERIFY/`：`evidence.md`、`review.md`、`convergence.md`、`backcheck.md`、`current_tests.txt` |
+分组规则：**只在单个阶段加载**的进 `stages/<阶段>/`（目录名取六个状态之一，与 `loopctl.py`、`.trustee/` 三者逐字一致）；**跨阶段会被多次引用**的留在根目录。禁止在 stages 里复制根目录文档。
 
-跨阶段文档（`references/` 根目录）：
-
-| 文档 | 什么时候加载 | 管什么 |
-|---|---|---|
-| `ARTIFACT-MAP.md` | 想知道某工件属于哪个阶段、哪一层、归哪个门禁 | 「阶段 × 层 × 工件 × 门禁」总表，由 `paths.py` 生成，与代码同源 |
-| `one-shot.md` | **第一次用本 skill 时只读这篇** | 入口协议：四成分、六步、必答项为何只有四个、四类打断、换会话怎么接上、三种跑不动 |
-| `naming-system.md` | **命名或 ID 前缀有分歧时以它为准** | 五层正式名、ID 前缀、owns / does-not-own、四维命名、旧名迁移表 |
-| `granularity-ladder.md` | 觉得「这层写完了但其实没法执行」 | 四类不确定性各 7 项必答、下沉不足与过度的判别、DoR 判据、合法跳层 |
-| `layer-model.md` | 争「L2 与 L3 各写什么」 | GWT 为什么不能当拆解/设计文档、五层划分、变更频率差异 |
-| `document-architecture.md` | 拿不准某内容给谁看、落在哪一层 | 三类读者、读者×层×阶段三轴、视图由谁现算 |
-| `change-dimensions.md` | **写 SPEC 前打维度标签时必读** | 四维度分类信号、分维度 AC 模板、组合拆条、与 SURVEY 交叉印证 |
-| `command-contract.md` | **写或改 AGENTS.md 命令契约时读** | 五槽位定义、三条取值路径、`test` 为何唯一必填 |
-| `execution-flows.md` | **不知道「现在该做什么」时查这里** | 五流程的输入、输出、门禁、失败路径、视图对应 |
-| `state-machine.md` | 推进流程或卡住时 | 各状态进入/退出条件、角色职责、转换规则 |
-| `loop-controller.md` | loop 断线或换会话时 | 状态外置、门禁裁决、连败升级、反模式 |
-| `layered-traceability.md` | 对「完成度」这个数字有疑问时 | 五层双向追溯、反推公式、覆盖缺口与兑现缺口 |
-| `understanding-fidelity.md` | **想提升理解与 review 准确度时先读**（最难也最关键） | 共谋式收敛陷阱、三视角比对、审查隔离、信息增量、收敛判据 |
-| `autonomous-loop.md` | 想减少人工介入时先读 | 自检左移、自动收敛循环、选择题升级、规则沉淀飞轮 |
-| `harness-discipline.md` | **想让 loop 的结论站得住时先读** | 实证暴露的三个洞、五条纪律（提案/批准分离、评结果不评路径、pass^k、状态外置、指针供给） |
-| `e2e-validation-findings.md` | 质疑「门禁结论哪来的」，或**加新门禁前想知道踩过什么坑** | 两轮实证的原始记录：问题归桶 + iOS 载体轮。结论可跨平台复用，命令只属于各自载体 |
-| `harness-survey.md` | **动手造新机制前先翻一眼** | 一轮外部调研的存档：评测回归/编排状态/追溯三类轮子哪些能借。选型结论查 `tooling-map.md`，出处查本文 |
-| `tooling-map.md` | **决定某项检查该自建还是接现成工具时读** | Vale / INCOSE GfWR 42 条 / OpenFastTrace / Muter 的采纳级别与真实限制 |
-| `methodology-map.md` | **长期维护必读** | 每层对标的业内方法论（SDD/EARS/BDD/C4/ADR/测试金字塔）、采纳原则 |
-| `metrics.md` | 需要证明流程确实改善了时 | 五维评分与返工分桶统计 |
-
-阶段专属文档（`references/stages/<阶段>/`）：`CHARTER/contract.md`（常驻契约写法、三个必答问题、用户不答怎么探）、`SPEC/spec.md`（AC-centric 澄清、`[NEEDS CLARIFICATION]`、维度标签）、`SURVEY/codebase-reality.md`（**进 SURVEY 必读**：第二只读锚、五步法、变更三分法、六层影响半径、REG）、`DESIGN/design.md`（调研方法、测试分层；结构见 `workorder.template.md` / `gwt.template.md`）、`IMPLEMENT/implement.md`（TDD 闭环、范围纪律、证据片段）、`VERIFY/verify.md`（独立验证、证据强度分级、三振出局）。
+两张索引都由 `scripts/paths.py` 生成，`check_release.py` 逐行比对，并核对 `references/` 下没有未登记的文档。所以「新写了一篇但没人会读到」会被门禁抓住——它不靠记性，也不靠这份清单同步。
 
 **assets/**（模板，复制后填写；填好的完整样例见 `selftest/cases/golden/`）
 

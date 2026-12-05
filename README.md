@@ -2,7 +2,7 @@
 
 **把整件事交给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-287%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.11.0-blue)
+![selftest](https://img.shields.io/badge/gates-288%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.11.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 
@@ -147,23 +147,40 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-287 checks, 0 unexpected
+288 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
 
+## 资料怎么找
+
+目录只有一套分片规则：**按阶段**。`references/stages/<阶段>/` 与 `.trustee/<阶段>/` 逐字同名——读 `stages/SPEC/spec.md`、写 `.trustee/SPEC/spec.md`，用的是同一个词。
+
+层不建目录，因为层是多对多：`spec.md` 是 L1、`traceability.md` 横跨 L0→L4，一篇 `layer-model.md` 同时管 L1–L3。按层分目录，同一篇方法文档要么被拆成副本，要么挑一层放、另一层的人永远找不到。**层降级成索引里的一列**，与工件侧"目录名只装阶段、层写进 `LAYER_OF`"是同一个决定。
+
+三种问法，三条路径：
+
+| 我在想什么 | 打开 |
+|---|---|
+| 这个阶段读什么、写什么、抄哪份模板、落在哪 | `references/DOC-MAP.md` 表 A |
+| 跨阶段的规则：服务于什么、什么时候读 | `DOC-MAP.md` 表 B（按触发条件挑，不要通读） |
+| 某份工件属于哪层、谁读、归哪个门禁 | `references/ARTIFACT-MAP.md` |
+
+两张索引都由 `scripts/paths.py` 生成，`check_release.py` 逐行比对，并核对 `references/` 下没有未登记的文档。所以新写一篇不会被漏掉，也不会变成没人读得到的孤儿。
+
 ## 仓库结构
 
 ```
-SKILL.md                  # 技能入口（何时用、原则、状态机、脚本索引）
+SKILL.md                  # 技能入口（何时用、原则、状态机、四条导航）
 install.sh                # 安装程序（探测客户端与解释器 / 自检后原子替换）
 references/               # 方法论正文，按需加载（one-shot.md 是第一次该读的那篇）
-  ARTIFACT-MAP.md         # 工件索引唯一权威：阶段 × 层 × 门禁（paths.py --write-artifact-map 生成）
+  DOC-MAP.md              # 资料索引：层 → 阶段 → 读什么 / 写什么（paths.py --write-doc-map 生成）
+  ARTIFACT-MAP.md         # 工件索引：读者 → 层 → 阶段 → 门禁（paths.py --write-artifact-map 生成）
   naming-system.md        # 术语与职责的唯一权威
   stages/                 # 6 个阶段目录：目录名 = loopctl 状态名 = .trustee/ 输出目录名
 assets/                   # 12 个可复制模板 + 术语规则集配置
 scripts/                  # 23 个脚本（含 install.sh）：门禁 + 状态机 + 启动器 + 自检，纯标准库
-selftest/                 # 门禁自身的回归矩阵（65 个用例集 / 287 条检查）
+selftest/                 # 门禁自身的回归矩阵（66 个用例集 / 288 条检查）
 ```
 
 ## 原则

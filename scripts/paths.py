@@ -33,6 +33,11 @@ from pathlib import Path
 
 TRUSTEE_DIR = ".trustee"
 
+# skill 自己的根目录（scripts/ 的上一级）。索引要扫 references/ 与 assets/，
+# 所以必须先知道"自己装在哪"——安装到 ~/.claude/skills 之后 cwd 是用户的
+# 项目目录，不能拿 cwd 当基准。
+SKILL_ROOT = Path(__file__).resolve().parent.parent
+
 # 状态文件收进 .trustee/ 之后，机器状态与工件同根，不再另开 .trustee/。
 STATE_NAME = "state.json"
 
@@ -161,6 +166,86 @@ GATE_REQUIRED_ARTIFACTS = {
     # 审查单独成一份，是因为另外三份都是作者自己写的——自己验自己，偏差同源。
     "VERIFY": ["evidence.md", "review.md", "convergence.md", "backcheck.md"],
 }
+
+# ── 读法轴：阶段 → 方法文档（skill 自己的资料怎么读） ────────────────
+# 与 STAGE_OF（写）成对：一个阶段读哪几篇、写哪几份，必须在同一行里闭合。
+# 分成 must / maybe 两档，是因为"一次会话通常只读 2 篇"这条纪律要能被执行——
+# 把 5 篇都写成必读，等于没有必读。
+# 路径相对 references/；根下的文档跨阶段复用，不进这张表（见 CROSS_DOCS）。
+GUIDE_OF = {
+    "CHARTER": {
+        "must": ["one-shot.md", "stages/CHARTER/contract.md"],
+        "maybe": ["command-contract.md"],
+    },
+    "SPEC": {
+        "must": ["stages/SPEC/spec.md", "change-dimensions.md"],
+        "maybe": ["layer-model.md", "granularity-ladder.md"],
+    },
+    "SURVEY": {
+        "must": ["stages/SURVEY/codebase-reality.md"],
+        "maybe": ["layered-traceability.md", "harness-discipline.md"],
+    },
+    "DESIGN": {
+        "must": ["stages/DESIGN/design.md"],
+        "maybe": ["granularity-ladder.md", "document-architecture.md"],
+    },
+    "IMPLEMENT": {
+        "must": ["stages/IMPLEMENT/implement.md"],
+        "maybe": ["execution-flows.md"],
+    },
+    "VERIFY": {
+        "must": ["stages/VERIFY/verify.md"],
+        "maybe": ["stages/VERIFY/rework-routing.md",
+                  "understanding-fidelity.md", "metrics.md"],
+    },
+}
+
+# ── 跨阶段文档：文件名 → (服务于什么动作, 层, 什么时候读) ─────────────
+# 第一列是这一版补上的关键修正：**分类维度不是"层"，而是"服务于哪个动作"**。
+#  写工件   教你怎么把某一层的产物写对。只有这一组有层号。
+#  跑流程   教 loop 怎么推进、怎么升级、怎么度量。服务的是"这台机器"，
+#           不是某一层工件——硬给它一个层号，才会出现"一半文档无法分层"的假象。
+#  维护方法 这套方法自身的定义、对标、选型、实证记录。改 skill 的人才需要。
+#
+# 层在多对多这件事上仍然成立（一篇 layer-model.md 管 L1–L3），所以层不能进目录名；
+# 但"服务哪一层"在写工件组里是单值的，这正是层轴有效的地方。
+#
+# 目录只按阶段分，与工件侧同一个决定。
+CROSS_DOCS = {
+    # 写工件：教某一层的产物怎么写
+    "naming-system.md": ("写工件", "全层", "命名、ID 前缀、owns / does-not-own 有分歧"),
+    "document-architecture.md": ("写工件", "全层", "拿不准某内容给谁看、落在哪一层"),
+    "granularity-ladder.md": ("写工件", "L0–L4", "觉得写完了，但下游还是没法执行"),
+    "layered-traceability.md": ("写工件", "L0–L4", "要算完成度反推、质疑覆盖缺口"),
+    "command-contract.md": ("写工件", "L0", "要写 AGENTS.md 的命令契约五槽位"),
+    "change-dimensions.md": ("写工件", "L1", "给 RS 打维度标签、判多维度按哪条验收"),
+    "layer-model.md": ("写工件", "L1–L3", "争 L2 与 L3 的边界：结构 vs 验收"),
+    "execution-flows.md": ("写工件", "L2–L4", "不知道五流程现在走到第几步"),
+    "understanding-fidelity.md": ("写工件", "L4", "review 判得准不准、收敛判据怎么定"),
+    "harness-discipline.md": ("写工件", "AS-IS", "SURVEY 的结论站不住、证据强度不够"),
+    # 跑流程：教 loop 怎么运行
+    "one-shot.md": ("跑流程", "—", "第一次用本 skill，只读这一篇"),
+    "state-machine.md": ("跑流程", "—", "状态能不能推进/跳过、角色职责怎么分"),
+    "loop-controller.md": ("跑流程", "—", "loopctl 子命令语义、状态怎么落盘"),
+    "autonomous-loop.md": ("跑流程", "—", "无人值守的边界、什么时候必须找人"),
+    "metrics.md": ("跑流程", "—", "要度量流程是不是真的变好了"),
+    # 维护方法：改这套 skill 的人才需要
+    "methodology-map.md": ("维护方法", "—", "每层对标谁、下一步往哪演进"),
+    "tooling-map.md": ("维护方法", "—", "某项检查该自建还是用现成工具"),
+    "harness-survey.md": ("维护方法", "—", "调研能借的 harness 轮子，别自己造"),
+    "e2e-validation-findings.md": ("维护方法", "—", "查两轮实证踩过的坑，避免重复"),
+}
+
+# 三组的先后就是读者打开文件时的默认顺序：先干活，再跑流程，最后才改方法。
+DOC_GROUPS = ("写工件", "跑流程", "维护方法")
+
+# 两张索引自身不是"被触发才读"的方法文档，登记在册但不算覆盖层。
+INDEX_DOCS = ("ARTIFACT-MAP.md", "DOC-MAP.md")
+
+# 模板命名是机械对应：`spec.md` ↔ `assets/spec.template.md`。
+# 不加第六张表，是因为加模板只要按规矩命名，索引自动长出来；
+# workorders 是历史遗留的复数差异，单独记一笔而不是重命名文件（会牵动引用）。
+TEMPLATE_ALIAS = {"workorders.md": "workorder"}
 
 # v2 布局的层号目录（已随 SKILL.md 发布过，必须继续可读、可迁移）
 _LEGACY_LAYER_DIRS = ("L0", "L1", "SURVEY", "L2", "L3", "L4")
@@ -328,42 +413,179 @@ def index_table() -> str:
     return "\n".join(lines)
 
 
+# ── skill 自己的资料：层 → 阶段 → 文档 ──────────────────────────────
+# 与工件那三张表同构，但方向相反：那边回答"这个阶段写出什么"，这边回答
+# "这个阶段读什么"。两边用同一个阶段名做连接键，所以一行就是完整闭环。
+
+
+def template_of(name: str) -> str | None:
+    """工件 → 可复制模板。命名是机械对应，不需要为模板再开一张表：
+    `spec.md` ↔ `assets/spec.template.md`，加了模板文件索引就自动长出来。"""
+    stem = TEMPLATE_ALIAS.get(name, Path(name).stem)
+    rel = f"assets/{stem}.template.md"
+    return rel if (SKILL_ROOT / rel).exists() else None
+
+
+def stage_layers(stage: str) -> str:
+    """这个阶段产出的工件覆盖哪几层（集合）。
+
+    注意它不回答"这个阶段属于哪一层"——那个问题没有答案：DESIGN 一个阶段
+    同时产 L2 与 L3。能回答的是"在这层发现的问题该回哪个阶段改"。
+    """
+    layers = {LAYER_OF.get(n, "—") for n, s in STAGE_OF.items() if s == stage}
+    layers.discard("—")
+    # 被复合层包含的单层不再单列：SPEC 有 L1 和 L1→L4，写成「L1、L1→L4」
+    # 会让人以为它们是两层。保留复合层，因为它信息更多。
+    kept = {x for x in layers if not any(x != y and x in y for y in layers)}
+    return "、".join(sorted(kept, key=lambda x: LAYER_RANK.get(x, 99))) or "—"
+
+
+def stage_read_table() -> str:
+    """表 A：一个阶段一行——读什么、写什么、抄哪份模板、谁裁决。"""
+    lines = ["| 层 | 阶段 | 开工必读（`references/`） | 按需（触发才读） "
+             "| 产出 → 落点 | 模板（`assets/`） | 门禁 |",
+             "|---|---|---|---|---|---|---|"]
+    sep = "<br>"
+    for stage in STAGES:
+        guide = GUIDE_OF.get(stage, {})
+        arts = [n for n, s in STAGE_OF.items() if s == stage]
+        must = sep.join(f"`{d}`" for d in guide.get("must", [])) or "—"
+        maybe = sep.join(f"`{d}`" for d in guide.get("maybe", [])) or "—"
+        if arts:
+            prod = f"`{TRUSTEE_DIR}/{stage}/`" + sep + sep.join(f"`{a}`" for a in arts)
+        else:
+            # IMPLEMENT 不建目录也不落工件：代码与测试就在项目里，改动边界写进
+            # VERIFY 的 evidence.md。写成 `.trustee/IMPLEMENT/` 会让人去找一个
+            # 永远不存在的目录（ensure_layout 也不建它）。
+            prod = "项目里的代码与测试（不落 `.trustee/`）"
+        tpl = sep.join(f"`{t}`" for t in (template_of(a) for a in arts) if t) or "—"
+        gates = " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—"
+        lines.append(f"| {stage_layers(stage)} | **{stage}** | {must} | {maybe} "
+                     f"| {prod} | {tpl} | {gates} |")
+    return "\n".join(lines)
+
+
+def _doc_rank(entry: tuple[str, str, str]) -> tuple[int, float]:
+    """表 B 的排序键：先按服务动作（写工件 → 跑流程 → 维护方法），
+    写工件组内再按层（全层最前，因为每层都用）；其余两组层为空，
+    排序退化到 0，于是保持 CROSS_DOCS 的登记顺序。"""
+    group, layer, _ = entry
+    gi = DOC_GROUPS.index(group)
+    if layer == "—":
+        return gi, 0.0
+    if layer == "全层":
+        return gi, -1.0
+    return gi, float(LAYER_RANK.get(layer.split("–")[0], 99))
+
+
+def cross_doc_table() -> str:
+    """表 B：不绑阶段的文档——先答"它服务于什么"，再答"什么时候读"。
+
+    为什么第一列不是层：见 CROSS_DOCS 上方注释。给"跑流程"的文档硬标层号，
+    会让半张表看起来像分层失败的残渣，而实际是分类维度选错了。
+    """
+    counts = {g: sum(1 for e in CROSS_DOCS.values() if e[0] == g) for g in DOC_GROUPS}
+    lines = [" · ".join(f"**{g}** {counts[g]} 篇" for g in DOC_GROUPS if counts[g]), "",
+             "| 文档（`references/`） | 服务于 | 层 | 什么时候读 |", "|---|---|---|---|"]
+    for name, entry in sorted(CROSS_DOCS.items(), key=lambda kv: _doc_rank(kv[1])):
+        group, layer, when = entry
+        lines.append(f"| `{name}` | {group} | {layer} | {when} |")
+    return "\n".join(lines)
+
+
+def unregistered_docs() -> dict[str, list[str]]:
+    """references 下没进索引的文档。两类分开报，因为修法不同：
+    根下的补进 `CROSS_DOCS`，`stages/` 下的补进对应阶段的 `GUIDE_OF`。
+
+    存在的理由：新写一篇文档时，"记得去更新索引"靠的是记性；索引一旦落后，
+    按索引加载的人就永远读不到新文档——它等于没写。
+    """
+    ref = SKILL_ROOT / "references"
+    if not ref.is_dir():
+        return {}
+    known = set(CROSS_DOCS) | set(INDEX_DOCS)
+    root_extra = sorted(p.name for p in ref.glob("*.md") if p.name not in known)
+    listed = {d for g in GUIDE_OF.values()
+              for d in list(g.get("must", [])) + list(g.get("maybe", []))}
+    stage_extra = sorted(
+        p.relative_to(ref).as_posix() for p in (ref / "stages").rglob("*.md")
+        if p.relative_to(ref).as_posix() not in listed)
+    return {"root": root_extra, "stages": stage_extra}
+
+
+# ── 标记块读写：一张表一个块，写入即重新生成 ────────────────────────
 TABLE_BEGIN = "<!-- table:begin"
 TABLE_END = "<!-- table:end -->"
 
 
+def _markers(name: str = "") -> tuple[str, str]:
+    """ARTIFACT-MAP 只有一张表，沿用不带后缀的 `table:`；DOC-MAP 有两张，
+    必须分开标记，否则第二次写入会把第一张覆盖掉。"""
+    key = f"table:{name}" if name else "table"
+    return f"<!-- {key}:begin", f"<!-- {key}:end -->"
+
+
+def _read_block(doc: Path, name: str = "") -> str:
+    begin, end = _markers(name)
+    text = doc.read_text(encoding="utf-8")
+    body = text.split(begin, 1)[1].split("-->", 1)[1]
+    return body.split(end, 1)[0].strip()
+
+
+def _write_block(doc: Path, name: str, generator: str, table: str) -> tuple[bool, str]:
+    begin, end = _markers(name)
+    if not doc.exists():
+        return False, f"找不到 {doc}"
+    text = doc.read_text(encoding="utf-8")
+    if begin not in text or end not in text:
+        return False, f"{doc.name} 缺少 {begin} / {end} 标记，无法定位替换范围"
+    head = text[:text.index(begin)]
+    tail = text[text.index(end):]
+    doc.write_text(head + f"{begin} 由 paths.py {generator} 生成 -->\n"
+                   + table + "\n\n" + tail, encoding="utf-8")
+    return True, str(doc)
+
+
 def write_artifact_map(doc: Path | None = None) -> tuple[bool, str]:
-    """把总表写回 references/ARTIFACT-MAP.md 的标记块里。
+    """把工件总表写回 references/ARTIFACT-MAP.md。
 
     1.10.0 之前这份文档的开头写着「由 paths.py 直接生成，改了下一次会被覆盖」，
     而 paths.py 只往 stdout 打印——**没有任何代码写过这个文件**。文件当时是对的
     （靠人手工同步），但它靠的是人记得同步，那正是会漂的东西。
     """
-    doc = doc or Path(__file__).resolve().parent.parent / "references" / "ARTIFACT-MAP.md"
-    if not doc.exists():
-        return False, f"找不到 {doc}"
-    text = doc.read_text(encoding="utf-8")
-    if TABLE_BEGIN not in text or TABLE_END not in text:
-        return False, f"{doc.name} 缺少 table:begin/end 标记，无法定位替换范围"
-    head = text[:text.index(TABLE_BEGIN)]
-    tail = text[text.index(TABLE_END):]
-    doc.write_text(head + TABLE_BEGIN + " 由 paths.py --write-artifact-map 生成 -->\n"
-                   + index_table() + "\n\n" + tail, encoding="utf-8")
-    return True, str(doc)
+    doc = doc or SKILL_ROOT / "references" / "ARTIFACT-MAP.md"
+    return _write_block(doc, "", "--write-artifact-map", index_table())
 
 
 def artifact_map_table(doc: Path | None = None) -> str:
-    """读出文档里现存的表块，供自检逐行比对。"""
-    doc = doc or Path(__file__).resolve().parent.parent / "references" / "ARTIFACT-MAP.md"
-    text = doc.read_text(encoding="utf-8")
-    body = text.split(TABLE_BEGIN, 1)[1].split("-->", 1)[1]
-    return body.split(TABLE_END, 1)[0].strip()
+    """读出工件总表现存内容，供自检逐行比对。"""
+    return _read_block(doc or SKILL_ROOT / "references" / "ARTIFACT-MAP.md")
+
+
+def write_doc_map(doc: Path | None = None) -> tuple[bool, str]:
+    """把「层 → 阶段 → 文档」两张表写回 references/DOC-MAP.md。"""
+    doc = doc or SKILL_ROOT / "references" / "DOC-MAP.md"
+    ok_a, where = _write_block(doc, "a", "--write-doc-map", stage_read_table())
+    if not ok_a:
+        return False, where
+    return _write_block(doc, "b", "--write-doc-map", cross_doc_table())
+
+
+def doc_map_tables(doc: Path | None = None) -> tuple[str, str]:
+    """读出 DOC-MAP 两张表现存内容，供自检比对（顺序：表 A、表 B）。"""
+    doc = doc or SKILL_ROOT / "references" / "DOC-MAP.md"
+    return _read_block(doc, "a"), _read_block(doc, "b")
 
 
 if __name__ == "__main__":
     import sys
-    if "--write-artifact-map" in sys.argv:
-        ok, where = write_artifact_map()
-        print(f"{'[OK] 已写入' if ok else '[ERROR]'} {where}")
-        sys.exit(0 if ok else 1)
+    writers = {
+        "--write-artifact-map": write_artifact_map,
+        "--write-doc-map": write_doc_map,
+    }
+    for flag, fn in writers.items():
+        if flag in sys.argv:
+            ok, where = fn()
+            print(f"{'[OK] 已写入' if ok else '[ERROR]'} {where}")
+            sys.exit(0 if ok else 1)
     print(index_table())
