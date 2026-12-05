@@ -174,13 +174,20 @@ def parse_junit(text: str) -> dict:
 
 def parse_unittest(text: str) -> dict:
     """标准库 unittest -v: `test_a (tests.test_x.TestX.test_a) ... ok`
-    结果可能是 ok / FAIL / ERROR / skipped '...' / expected failure。"""
+    结果可能是 ok / FAIL / ERROR / skipped '...' / expected failure。
+
+    两种行格式都得认：3.11 起括号里是**完整限定名**（含方法名），3.9/3.10 只到类
+    （`test_a (tests.test_x.TestX)`）。只取括号里的串当 key 的话，同一个类的所有
+    用例在 3.9 上塌成一个键——`Ran 5 tests` 会被解析成 1 个 case，基线里删掉一个
+    测试也看不出来。所以括号里没有方法名时补上 group(1)。
+    """
     out = {}
     pat = re.compile(
         r"(?m)^(test\w*)\s+\(([\w.]+)\)[^\n]*?\.\.\.\s*"
         r"(ok|FAIL|ERROR|skipped\b.*|expected failure|unexpected success)\s*$")
     for m in pat.finditer(text):
-        name = m.group(2).strip()
+        qual = m.group(2).strip()
+        name = qual if qual.endswith("." + m.group(1)) else f"{qual}.{m.group(1)}"
         raw = m.group(3)
         if raw in ("ok", "expected failure"):
             out[name] = "PASS"

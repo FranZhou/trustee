@@ -1,0 +1,8 @@
+test_contains_inclusive_bounds (tests.test_core.TestInterval) ... ok
+test_rejects_inverted_bounds (tests.test_core.TestInterval) ... ok
+test_snaps_to_grid (tests.test_core.TestGrid) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+OK
