@@ -43,6 +43,31 @@
 
 **兼容策略**：脚本双读（`RQ|O`、`RS|N|R`、`DS|W|U|T`、`AC|G`、`EV|E`），新模板一律输出新前缀。旧项目无需一次性迁移。
 
+### 全部 ID 家族（脚本按这些前缀解析，别自造）
+
+| 前缀 | 名字 | 落在哪 | 谁写 | 判它的脚本 |
+|---|---|---|---|---|
+| `CL-xx` | 原文条款 | `traceability.md` 的「原文条款」 | 句子由脚本切，AI 只填去向 | `check_l0.py` |
+| `RQ-xx` | 干系人需求 | `traceability.md` 的「L0 干系人需求」 | AI 从条款收敛 | `check_l0.py` |
+| `RS-xx` | 需求规格条目 | `spec.md` | AI | `check_spec.py` |
+| `CON-xx` | 设计约束 | `spec.md` 的「设计约束登记」 | AI | `check_spec.py` |
+| `BR-xx` | 枝干（补出来的边界/异常） | `spec.md` 的「枝干清单」 | AI，必须标来源与锚点 | `check_spec.py` |
+| `J-xx` | 用户旅程 | `spec.md` 的「用户旅程」 | AI | `check_spec.py` |
+| `C-xx` | 变更项（现状差距） | `reality-audit.md` | AI 勘察后 | `check_reality.py` |
+| `R1–R6` | 影响半径的六层 | `reality-audit.md` 的调整项 | AI | `check_reality.py` |
+| `DS-xx` | 设计单元 | `workorders.md` | AI | `check_units.py` |
+| `AC-xxa` | 验收契约条目 | `gwt.md` | AI 从 L2 展开 | `check_units.py` |
+| `REG-xx` | 回归不变式 | `gwt.md` | AI，必须挂 `C-xx` | `check_units.py` |
+| `EV-xx` | 证据条目 | `evidence.md` | 验证者 | `check_evidence.py` |
+| `Q-xx` | 待人回答的取舍 | `state.json` 的 `pendings` | `loopctl.py escalate` | `loopctl.py` |
+| `P-xx` | 视角理解条目 | `convergence.md` 的三视角比对 | 三个独立上下文 | `check_convergence.py` |
+
+三条纪律：
+
+1. **ID 一旦分配不复用、不重编号**；条目实质变更时加版本 `RS-01@2`，不改写历史。
+2. **前缀决定分母**：新增一个 ID 家族就等于新增一种可反推的完成度口径，所以不许临时发明（例如拿 `T-xx` 当任务清单）。
+3. **文件名不随概念改名**：`spec.md` / `workorders.md` / `gwt.md` / `traceability.md` / `evidence.md` 是脚本分派与存量项目的稳定标识。
+
 ## 每层职责契约（owns / does not own）
 
 > 判断职责是否清晰，只问一句：**这件事如果做错了，应该退回哪一层？** 答不出来就是职责没定义。
@@ -89,7 +114,7 @@
 - **Does not own**：修改验收标准来迁就实现（**明令禁止**）、自批完成
 - **写入者**：AI 实现；**独立 Verifier 复核**
 - **入口**：L3 门禁通过，失败测试先行
-- **出口门禁**：`check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_backcheck.py` + `replay_gate.py`
+- **出口门禁**：`check_evidence.py` + `check_review.py` + `check_convergence.py` + `check_backcheck.py` + `rollup_coverage.py` + `replay_gate.py`
 - **失败回流**：实现缺陷回 L4；行为偏差回 L3；设计缺陷回 L2；理解偏差回 L1
 
 ## 层间交接契约（handoff）
@@ -118,9 +143,9 @@
 
 这四条是"无人值守"的真正前提。反过来，人也只需在这四条失效时介入——而不是在每层签字。
 
-## 第二层命名：四个变更维度
+## 第二层命名：五个变更维度
 
-维度回答的是"这次改动**动了什么对象**"，不是"在哪个阶段做"。四维与 Clean Architecture 的分层一一对应：
+维度回答的是"这次改动**动了什么对象**"，不是"在哪个阶段做"。五个维度按「谁来判断做对了」切分——人要看的是视觉与交互，机器能断言的是领域、数据与接口：
 
 | 维度 | 正式名 | 对应架构层 | 判定信号 | 主证据 |
 |---|---|---|---|---|
@@ -128,6 +153,9 @@
 | `D-INTERACTION` | 交互行为 | 表现层·动态 | 页面结构、导航、加载/空/失败/成功四态、键盘、动效触发 | UI 测试 + 人工走查 |
 | `D-DOMAIN` | 领域逻辑 | 领域层 | 业务规则、计算、状态流转、错误语义、阈值 | 单元/属性测试 |
 | `D-DATA` | 数据与持久化 | 数据层 | schema、字段增删、迁移、缓存格式、存量回填 | 迁移测试 + REG |
+| `D-INTERFACE` | 程序化接口 | 对外边界 | 命令行参数与退出码、HTTP 状态码与错误体、库 API 的返回结构与向后兼容 | 进程级/请求级断言 + 兼容用例 |
+
+`D-INTERFACE` 是 1.8.0 补的第五维，理由是**别让 CLI/API 被 UI 维度绑架**：一个只在命令行跑的改动，如果只能标 D-INTERACTION，就不得不伪造一份"走查证据"。分界线只有一条——**人会"看"的归交互，机器能"断言"的归接口**。
 
 ### 旧维度名的问题
 
@@ -142,9 +170,9 @@
 
 1. **动效**：有触发条件或状态依赖 → `D-INTERACTION`；纯外观规格（时长/曲线/透明度）→ `D-VISUAL`；两者都有 → 拆两条 AC。
 2. **文案**：改字不改版式 → `D-VISUAL`（走查核对）；文案随状态变化（错误提示分支）→ `D-INTERACTION`。
-3. **接口/协议变更**：维度仍按承载层判定（改了服务端契约影响领域语义 → `D-DOMAIN`；改了本地存储格式 → `D-DATA`），但**必须附加横切标签** `X-INTERFACE`。
-4. **性能/安全/无障碍**：不设第五维。它们是质量属性，作为 AC 的**横切标签** `X-NFR`，且必须带量化阈值（如 `p95 < 200ms`、`VoiceOver 全流程可完成`）。
-5. **多维命中且拆不开**：按最高风险维度验收，风险序 `D-DATA > D-DOMAIN > D-INTERACTION > D-VISUAL`；拆得开就必须拆条。
+3. **接口/协议变更**：对外行为与错误契约本身变了 → `D-INTERFACE`；语义落在领域规则上（改了服务端契约影响业务判定）→ `D-DOMAIN`；改了本地存储格式 → `D-DATA`。三种情况都**必须附加横切标签** `X-INTERFACE`。
+4. **性能/安全/无障碍**：不设维度。它们是质量属性，作为 AC 的**横切标签** `X-NFR`，且必须带量化阈值（如 `p95 < 200ms`、`VoiceOver 全流程可完成`）。
+5. **多维命中且拆不开**：按最高风险维度验收，风险序 `D-DATA > D-INTERFACE > D-DOMAIN > D-INTERACTION > D-VISUAL`；拆得开就必须拆条。
 
 ### 横切标签（不是维度）
 

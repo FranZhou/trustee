@@ -78,7 +78,7 @@
 | RS-01 | D-DOMAIN | 单元测试 | 自动 |
 | RS-02 | D-DATA | 迁移测试 + 存量兼容 + 查询范围核对 | 自动 + review |
 
-> 维度 = D-VISUAL / D-DATA / D-DOMAIN / D-INTERACTION（可多选）；契约变更加 `X-INTERFACE`，质量属性加 `X-NFR`。各维度强制 AC 见 `references/L1/change-dimensions.md`；多维度拆不了按最高风险（D-DATA > D-DOMAIN > D-INTERACTION > D-VISUAL）验收。
+> 维度 = D-VISUAL / D-DATA / D-DOMAIN / D-INTERFACE / D-INTERACTION（可多选）；契约变更加 `X-INTERFACE`，质量属性加 `X-NFR`。各维度强制 AC 见 `references/L1/change-dimensions.md`；多维度拆不了按最高风险（D-DATA > D-INTERFACE > D-DOMAIN > D-INTERACTION > D-VISUAL）验收。
 
 ## 核心需求（用户故事 + 验收标准）
 

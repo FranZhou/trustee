@@ -176,7 +176,7 @@ GATE_REQUIRED_ARTIFACTS = {
 # 三个桶，见 CROSS_DOCS。
 GUIDE_OF = {
     "CHARTER": {
-        "must": ["control/one-shot.md", "L0/contract.md"],
+        "must": ["control/one-shot.md", "L0/agents-contract.md"],
         "maybe": ["L0/command-contract.md"],
     },
     "SPEC": {
@@ -251,7 +251,7 @@ TEMPLATE_OF = {
     "spec.md": "assets/L1/spec.template.md",
     "traceability.md": "assets/L1/traceability.template.md",
     "requirements-checklist.md": "assets/L1/requirements-checklist.template.md",
-    "workorders.md": "assets/L2/workorder.template.md",
+    "workorders.md": "assets/L2/workorders.template.md",
     "gwt.md": "assets/L3/gwt.template.md",
     "evidence.md": "assets/L4/evidence.template.md",
     "review.md": "assets/L4/review.template.md",
@@ -632,28 +632,43 @@ def cross_doc_table() -> str:
 def file_layer_table() -> str:
     """表 C：每个文档、每个脚本、每份模板属于哪一层、躺在哪。
 
-    这张表回答的是用户的原话——"每个文档每个脚本属于哪一层的"。表 A 是按阶段查
-    读什么，表 B 是按需查读不读，表 C 是按层查"这一层到底有哪些东西"。
-    三个视图同源于同一批表，所以不会有第三份需要手工同步的清单。
+    这张表回答的是"每个文档每个脚本属于哪一层的"。表 A 按阶段查读什么，
+    表 B 按触发查读不读，表 C 按层查"这一层到底有哪些东西"。
+
+    两处曾经错过，都值得记一笔：
+    - **一个文件一行，不是一次登记一行。** 同一篇文档可以被多个阶段列为按需读
+      （`granularity-ladder` 在 SPEC 与 DESIGN 都出现），按登记次数摊行会让它在表里
+      出现三遍，而这张表是用来"查这一层有哪些东西"的——重复行等于把索引变成流水账。
+    - **三个桶连着排，不按文件名散排。** 落到桶里的东西层号都一样（都不属于单一层），
+      排序只剩文件名，于是 crosscut 和 meta 的行交替出现；读者想数"crosscut 有哪几篇"
+      得跳着看。
     """
-    rows: list[tuple[str, str, str, str]] = []
-    ref = SKILL_ROOT / "references"
+    seen: dict[str, tuple[str, str, str, str]] = {}
+
+    def add(layer: str, kind: str, name: str, where: str) -> None:
+        seen.setdefault(where, (layer, kind, name, where))
+
     for g in GUIDE_OF.values():
         for d in list(g.get("must", [])) + list(g.get("maybe", [])):
-            rows.append((doc_layer(d), "文档", os.path.basename(d), f"references/{d}"))
+            add(doc_layer(d), "文档", os.path.basename(d), f"references/{d}")
     for rel in CROSS_DOCS:
-        rows.append((doc_layer(rel), "文档", os.path.basename(rel), f"references/{rel}"))
+        add(doc_layer(rel), "文档", os.path.basename(rel), f"references/{rel}")
     for name in INDEX_DOCS:
-        rows.append(("—", "索引", name, f"references/{name}"))
+        add("—", "索引", name, f"references/{name}")
     for name, layer in SCRIPT_LAYER.items():
-        rows.append((layer, "脚本", name, f"scripts/{layer}/{name}"))
+        add(layer, "脚本", name, f"scripts/{layer}/{name}")
     for name in SCRIPT_SHARED:
-        rows.append(("—", "脚本", name, f"scripts/{name}"))
-    for art, rel in TEMPLATE_OF.items():
-        rows.append((rel.split("/")[1], "模板", os.path.basename(rel), rel))
+        add("—", "脚本", name, f"scripts/{name}")
+    for rel in TEMPLATE_OF.values():
+        add(rel.split("/")[1], "模板", os.path.basename(rel), rel)
     for rel in TEMPLATE_STANDALONE:
-        rows.append((rel.split("/")[1], "模板", os.path.basename(rel), rel))
+        add(rel.split("/")[1], "模板", os.path.basename(rel), rel)
+
+    # 桶也有先后：references 的三个桶按 DIR_ORDER，`dev/` 只装脚本，排最后。
+    buckets = {b: i for i, b in enumerate((*DIR_ORDER, "dev"))}
+    rows = list(seen.values())
     rows.sort(key=lambda r: (LAYER_RANK.get(r[0], 90 if r[0] == "—" else 99),
+                             buckets.get(r[0], 0),
                              {"文档": 0, "脚本": 1, "模板": 2, "索引": 3}[r[1]], r[2]))
     lines = ["| 层 | 种类 | 文件 | 位置 |", "|---|---|---|---|"]
     for layer, kind, name, where in rows:

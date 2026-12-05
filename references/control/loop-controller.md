@@ -15,7 +15,7 @@ Spec Kit / Kiro 这类 SDD 工具把流程拆得很清楚（constitution → spe
 |---|---|---|
 | 流程状态 | `.trustee/state.json` | 断点续跑：新会话跑 `next` 即恢复 |
 | 门禁结论 | 脚本 exit code（`gate pass/fail`） | 许可不需要人：脚本过即放行 |
-| 尝试预算 | `attempts[state]`，上限 3 | 防止无限自愈烧上下文；到顶强制升级 |
+| 尝试预算 | `attempts[state]` 上限 3（记 pass 被拦另有 `deny`，上限 5） | 防止无限自愈烧上下文；到顶强制升级 |
 
 **关键纪律：状态只能由 `loopctl.py` 改，门禁结果只能来自脚本。** AI 可以写代码、写文档、跑脚本，但不能手改 `state.json` 把 `fail` 改成 `pass`——那等于自己给自己发许可证。
 
@@ -110,7 +110,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 | SURVEY | `check_reality`（reality-audit.md） | — | 必须有基线日志（`--run-tests` 或带来源戳的 `--test-log`），路径+指纹钉进 state |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
 | IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green` | 当前日志须由 `--run-tests` 产出、或带来源戳（`<日志>.meta.json`） |
-| VERIFY | `check_evidence`（evidence.md）、`check_convergence`（convergence.md） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | `evidence.md` **和** `convergence.md` 都要记 pass |
+| VERIFY | 每份产物各跑对应校验器（`evidence.md` / `review.md` / `convergence.md` / `backcheck.md`） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | 四份产物全要记 pass，缺一份 `enter` 即拒 |
 
 `--require-green` 的含义是"**现在全绿**"而不只是"旧的全部还绿"：新增用例挂着红灯不算实现完成。
 `replay_gate` 的 `--allow-changed` 清单由 `loopctl` 每次从 `gwt.md` 的

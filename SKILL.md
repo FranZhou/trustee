@@ -118,16 +118,6 @@ AI 收到后固定六步：
 
 目录名与 `loopctl.py` 的状态名**逐字一致**（`enter DESIGN` 对应 `.trustee/DESIGN/`），零映射成本；层的归属降级为工件属性，由 `references/ARTIFACT-MAP.md`（与 `scripts/paths.py` 同源生成）承载。
 
-**找文档按三轴，不按目录**：读者 → 层 → 阶段。目录只回答「文件在哪」，回答不了人真正会问的两个问题——「这份我要不要看」「它管哪一层」。所以索引以读者为主序：
-
-| 读者 | 含义 | 有几份 |
-|---|---|---|
-| 人 | 只看 `.trustee/README.md` 一页，它是 state 的视图 | 1 |
-| 机器 | 脚本读它内容并据此拒绝（`check_*`） | 14 |
-| AI | 下一阶段落笔前先读，由 `next` 点名 | 3 |
-
-同一张表给出**位置**（`.trustee/<阶段>/`）与**门禁**（谁裁决它）。`check_release.py` 核对两件事：`machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名——两者都兑不了现的工件，就是每轮白写一份没人打开的文件。
-
 **不是本轮的文件会被点名，并被要求收进一个固定位置**：`.trustee/` 里任何不落在「阶段目录 × 已登记工件名」的文件（旧归档、临时备份），`loopctl.py view` 单列一节、`status` 报数量，同时给出 `archive <路径>` 的用法。上一轮就有个 agent 自己发明 `.trustee/_previous_run_v2/` 塞了 12 个旧工件，人打开看到 30 份，分不清哪些算数——归档不是错，"归档了但没人知道它不是本轮、放在哪"才是。所以现在有唯一归档位 `.trustee/archive/<名字>/`：仍在 `.trustee` 一处，但不混在运行目录里；阶段目录、`state.json`、越界路径、重名都拒绝。
 
 返工不是阶段，是对已有阶段的一次重新进入（`rework <目标>`），不建目录、不占状态。基线日志归 SURVEY、当前日志归 VERIFY——两份日志是不同阶段的产物。
@@ -151,19 +141,17 @@ AI 收到后固定六步：
 
 ## 文档三轴：谁看、管哪层、落在哪
 
-同一份文档有两个坐标：它在**方法**里管哪一层（L0–L4 / 横切 / AS-IS），和它在**项目**里落在哪。两件事都要能一眼查到，否则「按阶段找文档」的代价是「查不到它属于哪一层」。
+同一份工件有两个坐标：它在**方法**里管哪一层（L0–L4 / AS-IS / 横切），和它在**项目**里落在哪个阶段目录。两件事都必须一眼查到，否则「按阶段找文档」的代价是「查不到它属于哪一层」。
 
-| 读者 | 文档 | 层 | 生成后落在哪 | 谁生成 |
-|---|---|---|---|---|
-| 人 | `.trustee/README.md` | 横切 | `.trustee/` | `loopctl.py` 每次状态变更重写 |
-| 机器 | `raw.md` / `change-log.md` / `intake.md` | L0 | `.trustee/CHARTER/` | `kickoff.py` / `amend` |
-| 机器 | `spec.md` | L1 | `.trustee/SPEC/` | AI 按 `spec.template.md` 填 |
-| 机器 | `traceability.md` | L1→L4 | `.trustee/SPEC/` | AI 按 `traceability.template.md` 填 |
-| 机器 | `reality-audit.md` / `baseline_tests.txt` | AS-IS | `.trustee/SURVEY/` | AI + `runtests.py` |
-| 机器 | `workorders.md` / `gwt.md` | L2 / L3 | `.trustee/DESIGN/` | AI |
-| 机器 | `evidence.md` / `review.md` / `convergence.md` / `backcheck.md` | L4（`backcheck` 记 L0） | `.trustee/VERIFY/` | AI（review 由独立上下文） |
-| AI | `charter.md` / `constraints.md` | 横切 | `.trustee/CHARTER/` | `kickoff.py` |
-| AI | `requirements-checklist.md` | L1 | `.trustee/SPEC/` | AI |
+按读者分，只有三类，且每类都有明确的消费方式：
+
+| 读者 | 消费方式 | 有几份 |
+|---|---|---|
+| 人 | 只看 `.trustee/README.md` 一页，它是 state 的视图 | 1 |
+| 机器 | 脚本读它内容并据此拒绝（`check_*`） | 14 |
+| AI | 下一阶段落笔前先读，由 `next` 点名 | 3 |
+
+**逐份工件的三轴定位不在本文展开**：`references/ARTIFACT-MAP.md` 由 `scripts/paths.py` 的 `artifact_rows()` 生成，一行一份，给出读者、层、阶段、落点与门禁，并投影成项目里的 `.trustee/README.md`——同一份数据、两种视图。`check_release.py` 核对两件事：`machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名——两者都兑不了现的工件，就是每轮白写一份没人打开的文件。
 
 **人只有一份文件，且它不是工件**：`README.md` 由 `render_view()` 在每次 `save` 时从 `state.json` 现算重写，删掉会自动重建，因此不存在「忘了刷新」。人要看就打开这一页，要做的事只有三条命令（`veto` / `answer` / `enter DONE`）。规则见 `references/crosscut/document-architecture.md`。
 
@@ -202,7 +190,7 @@ IMPLEMENT 产代码
 
 L1 是"需求的初解释 + 设计约束"，**不写方案**；L2 回答怎么拆、怎么做（模块/接口/状态机/依赖）；L3 回答怎么证明做对了（可观测行为 + 失败样例）。**GWT 不承担拆解与设计**——它表达不了模块划分、接口签名、工作依赖，硬塞进去只会两头不讨好；跳过 L2/L3 直接实现必然遗漏。
 
-流程（每层内部先跑自动收敛循环，最多 5 次）：
+流程（每层内部先跑自动收敛循环，连续未通过到上限即停，见下「失败预算」）：
 `CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → ①diff → ②review → ③验证 → DONE`
 失败 → ④回写（归因到层、标失效、视图随之重建）→ ⑤重新 loop（只重跑受影响层）→ 收敛判定；连败超限或触发升级条件 → 视图上给选择题。
 
@@ -222,7 +210,7 @@ L1 是"需求的初解释 + 设计约束"，**不写方案**；L2 回答怎么�
 
 **L1 与 L2 的边界最容易糊**：L1 允许写"设计约束"（必须离线可用、必须兼容某个最低运行环境），不允许写"方案"（用什么架构、怎么分层）。约束是需求的组成部分，方案是设计决策。
 
-四个变更维度同样有唯一定义：`D-VISUAL` / `D-INTERACTION` / `D-DOMAIN` / `D-DATA`；契约与质量属性是横切标签 `X-INTERFACE` / `X-NFR`，不设第五维。旧名由脚本双读，迁移表见命名文档。
+五个变更维度同样有唯一定义：`D-VISUAL` / `D-INTERACTION` / `D-DOMAIN` / `D-DATA` / `D-INTERFACE`；两个横切标签不占维度位——`X-INTERFACE` 追加兼容 AC 与 `REG-xx`，`X-NFR` 追加数字 + 单位阈值。旧名与全部 ID 前缀的对照见 `references/crosscut/naming-system.md`。
 
 ## 持久化 loop：让状态活过上下文
 
@@ -280,14 +268,14 @@ python3 scripts/dev/selftest.py        # 303 条检查 / 70 个用例集，正�
 | 验收覆盖遗漏 | DESIGN(L3) | 在 gwt.md 补 GWT（含失败样例） | DESIGN → IMPLEMENT |
 | 需求边界遗漏 | SPEC | 补异常/边界/并发场景 | SPEC，随后补测试用例 |
 | 设计方案变化 | DESIGN(L2) | 在 workorders.md 改决策并注明原因 | DESIGN → IMPLEMENT |
-| 代码风格/约定 | CHARTER | 在 AGENTS.md 或 rules 加一条硬约定 | 仅重跑受影响的 task |
+| 代码风格/约定 | CHARTER | 在 AGENTS.md 或 rules 加一条硬约定 | 仅重跑受影响的设计单元 |
 | 代码质量/缺陷 | IMPLEMENT | 写失败测试复现，再修 | IMPLEMENT → VERIFY |
 | 隐性设计约束 | CHARTER + SPEC | 沉淀为约束条目并标注来源 | CHARTER + SPEC |
 | **维度混装**（视觉改动想用逻辑测试验收、碰存量数据却标新增） | SPEC | 拆条并按维度重写 AC（DATA 要迁移 AC，VISUAL/INTERACTION 要走查类证据） | SPEC → SURVEY 交叉印证 → DESIGN |
 
 ## 自动收敛与异常升级
 
-每层内部跑受限循环：产出 → 独立自检 → 归桶 → 就地修复 → 重跑自检，最多 5 次。计数是「连续」而非累计：门禁 pass 即清零，跨返工不重置。能自动修的（模糊词、缺边界、缺 GWT、覆盖缺口、格式结构、测试失败）进循环；不能自动修的（意图冲突、业务取舍、新架构决策、越红线）直接升级。
+每层内部跑受限循环：产出 → 独立自检 → 归桶 → 就地修复 → 重跑自检。计数是「连续」而非累计：门禁 pass 即清零，跨返工不重置；上限见上「失败预算」——`gate fail` 3 次，或记 pass 被门禁拦下 5 次。能自动修的（模糊词、缺边界、缺 GWT、覆盖缺口、格式结构、测试失败）进循环；不能自动修的（意图冲突、业务取舍、新架构决策、越红线）直接升级。
 
 **升级请求必须是选择题，不是开放题**：失败的验收条目 + 已尝试的修复 + 根因假设 + 2–3 个选项及各自代价 + 推荐项。人 10 秒能答，而不是从头读一遍文档。
 
@@ -309,18 +297,21 @@ python3 scripts/dev/selftest.py        # 303 条检查 / 70 个用例集，正�
 
 ## 变更维度：先分类，再验收
 
-拿到需求先打维度标签——**四个维度的验收条件形态完全不同，混在一起验收必然漏验收**：
+拿到需求先打维度标签——**五个维度的验收条件形态完全不同，混在一起验收必然漏验收**：
 
 | 维度 | 信号 | 验收形态 | 主证据 |
 |---|---|---|---|
 | D-VISUAL 视觉呈现 | 设计稿/标注/样式变更 | 对照标注逐项核对（量化到色值/间距/字号） | manual/review + snapshot |
 | D-DATA 数据与持久化 | schema/存储/迁移/存量 | 迁移测试（旧数据可读、幂等、可回滚）+ 存量兼容 + **查询范围表态**（不受影响也要写） | auto（迁移测试） |
 | D-DOMAIN 领域逻辑 | 业务规则/计算/状态流转 | EARS/GWT 逐条 + 失败样例 | auto（单元/属性测试） |
+| D-INTERFACE 程序化接口 | CLI / HTTP / 库 API 的对外行为与错误契约 | 每个非法输入一条 AC（退出码 + 错误内容）+ 兼容 AC | auto（进程级/请求级断言） |
 | D-INTERACTION 交互行为 | 页面结构/交互流程/状态呈现 | 四态覆盖（加载/空/失败/成功）+ 交互 AC | UI 测试（有限）+ manual 走查 |
+
+**D-INTERFACE 与 D-INTERACTION 的分界线是「谁来判」**：人会"看"的归交互（要走查 / snapshot），机器能"断言"的归接口（退出码 / 状态码 / 返回体）。把 CLI 标成 D-INTERACTION，等于逼着自己伪造走查证据。
 
 **加了字段就要回答「谁能查到什么」**：只写「字段能存能返回」不算完——1.8.0 就是这样加 `groupIds` 的，迁移做了、接口模型加了，过滤逻辑没跟着改，也没人问。`check_spec.py` 现在要求 D-DATA 的 AC 表态到查询范围一级；确实不影响就明写「不影响查询范围」。
 
-多维拆不了按最高风险验收（D-DATA > D-DOMAIN > D-INTERACTION > D-VISUAL）；**碰存量数据却标"新增/D-DOMAIN"是最危险的伪装**，SURVEY 交叉印证拦截。RS 的维度标签由 `check_spec.py` 强制，GWT 的维度×证据兼容由 `check_units.py` 强制。详见 `references/L1/change-dimensions.md`。
+多维拆不了按最高风险验收（D-DATA > D-INTERFACE > D-DOMAIN > D-INTERACTION > D-VISUAL）；**碰存量数据却标"新增/D-DOMAIN"是最危险的伪装**，SURVEY 交叉印证拦截。RS 的维度标签由 `check_spec.py` 强制，GWT 的维度×证据兼容由 `check_units.py` 强制。详见 `references/L1/change-dimensions.md`。
 
 ## 加载哪些文档
 
@@ -336,18 +327,18 @@ python3 scripts/dev/selftest.py        # 303 条检查 / 70 个用例集，正�
 分目录规则：**教某一层怎么写工件的进 `L0`–`L4`**；代码现状进 `AS-IS`；落不进单一层的进三个桶——
 `crosscut/`（管多层，如 `layer-model.md` 管 L1–L3）、`control/`（管流程，服务机器）、`meta/`（管方法自身）。
 `scripts/` 同理：根只放 `paths.py` 与 `cli.py`，每层门禁进自己的层目录，调用点一律写裸名（`paths.script()` 负责找）。
-每个文档 / 脚本 / 模板属于哪一层，见 `DOC-MAP.md` **表 C**——一张按层排的总账，60 行。
+每个文档 / 脚本 / 模板属于哪一层，见 `DOC-MAP.md` **表 C**——一次登记一行，按层排。
 
 两张索引都由 `scripts/paths.py` 生成，`check_release.py` 逐行比对，并核对 `references/` 下没有未登记的文档。所以「新写了一篇但没人会读到」会被门禁抓住——它不靠记性，也不靠这份清单同步。
 
 **assets/**（模板，复制后填写；填好的完整样例见 `selftest/cases/golden/`）
 
 - `intake.template.md`：**条件表**，一句话启动的唯一输入。八字段，四个必答；**默认由 AI 填**，人只在必答项填不出来时补——人看到的是"三个问题"而不是"一张空表"。
-- `spec.template.md` / `workorder.template.md` / `gwt.template.md` / `evidence.template.md` / `review.template.md`：各层主模板。
+- `spec.template.md` / `workorders.template.md` / `gwt.template.md` / `evidence.template.md` / `review.template.md`：各层主模板，文件名 = 工件名去掉 `.md`。
 - `traceability.template.md`：五层追溯矩阵，RQ/RS/DS/AC/EV 稳定 ID + 关系标记 + REG 作为 GWT 第四类型。
 - `reality-audit.template.md`：基线快照 + C-xx 差距矩阵 + 三分法 + 六层影响半径 + REG 索引。
 - `convergence.template.md`：三视角比对、回写四要素、Loop 轮次与收敛签字。
-- `requirements-checklist.template.md`：**需求的单元测试**，30 条问句；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
+- `requirements-checklist.template.md`：**需求的单元测试**，17 条问句，每条都对应一个脚本判据；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
 - `AGENTS.template.md`：项目常驻契约；命令契约段用 `toolchain-probe.py --emit-agents` 打出，填完再实测一遍。
 - `vale/`：Vale 配置与中文规则集（`.vale.ini` + `styles/DomainSpec/`），把 INCOSE R7–R10 做成声明式规则。用法：`vale --config assets/vale/.vale.ini spec.md`。
 

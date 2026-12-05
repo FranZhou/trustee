@@ -32,10 +32,10 @@
 <!-- table:a:begin 由 paths.py --write-doc-map 生成 -->
 | 层 | 阶段 | 开工必读（`references/`） | 按需（触发才读） | 产出 → 落点 | 模板 | 门禁 |
 |---|---|---|---|---|---|---|
-| L0、横切 | **CHARTER** | `control/one-shot.md`<br>`L0/contract.md` | `L0/command-contract.md` | `.trustee/CHARTER/`<br>`intake.md`<br>`raw.md`<br>`charter.md`<br>`change-log.md`<br>`constraints.md` | `assets/L0/intake.template.md` | `toolchain-probe.py` |
+| L0、横切 | **CHARTER** | `control/one-shot.md`<br>`L0/agents-contract.md` | `L0/command-contract.md` | `.trustee/CHARTER/`<br>`intake.md`<br>`raw.md`<br>`charter.md`<br>`change-log.md`<br>`constraints.md` | `assets/L0/intake.template.md` | `toolchain-probe.py` |
 | L1→L4 | **SPEC** | `L1/spec.md`<br>`L1/change-dimensions.md` | `crosscut/layer-model.md`<br>`crosscut/granularity-ladder.md` | `.trustee/SPEC/`<br>`spec.md`<br>`traceability.md`<br>`requirements-checklist.md` | `assets/L1/spec.template.md`<br>`assets/L1/traceability.template.md`<br>`assets/L1/requirements-checklist.template.md` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
 | AS-IS | **SURVEY** | `AS-IS/codebase-reality.md` | `crosscut/layered-traceability.md`<br>`AS-IS/harness-discipline.md` | `.trustee/SURVEY/`<br>`reality-audit.md`<br>`baseline_tests.txt` | `assets/AS-IS/reality-audit.template.md` | `check_reality.py` + `verify_evidence.py` |
-| L2、L3 | **DESIGN** | `L2/design.md` | `crosscut/granularity-ladder.md`<br>`crosscut/document-architecture.md` | `.trustee/DESIGN/`<br>`workorders.md`<br>`gwt.md` | `assets/L2/workorder.template.md`<br>`assets/L3/gwt.template.md` | `check_units.py` + `check_granularity.py` |
+| L2、L3 | **DESIGN** | `L2/design.md` | `crosscut/granularity-ladder.md`<br>`crosscut/document-architecture.md` | `.trustee/DESIGN/`<br>`workorders.md`<br>`gwt.md` | `assets/L2/workorders.template.md`<br>`assets/L3/gwt.template.md` | `check_units.py` + `check_granularity.py` |
 | — | **IMPLEMENT** | `L3/implement.md` | `crosscut/execution-flows.md` | 项目里的代码与测试（不落 `.trustee/`） | — | `replay_gate.py` |
 | L0、AS-IS、L4 | **VERIFY** | `L4/verify.md` | `L4/rework-routing.md`<br>`L4/understanding-fidelity.md`<br>`control/metrics.md` | `.trustee/VERIFY/`<br>`current_tests.txt`<br>`evidence.md`<br>`review.md`<br>`convergence.md`<br>`backcheck.md` | `assets/L4/evidence.template.md`<br>`assets/L4/review.template.md`<br>`assets/L4/convergence.template.md`<br>`assets/L4/backcheck.template.md` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
 
@@ -79,8 +79,8 @@
 <!-- table:c:begin 由 paths.py --write-doc-map 生成 -->
 | 层 | 种类 | 文件 | 位置 |
 |---|---|---|---|
+| L0 | 文档 | `agents-contract.md` | `references/L0/agents-contract.md` |
 | L0 | 文档 | `command-contract.md` | `references/L0/command-contract.md` |
-| L0 | 文档 | `contract.md` | `references/L0/contract.md` |
 | L0 | 脚本 | `check_backcheck.py` | `scripts/L0/check_backcheck.py` |
 | L0 | 脚本 | `check_l0.py` | `scripts/L0/check_l0.py` |
 | L0 | 脚本 | `toolchain-probe.py` | `scripts/L0/toolchain-probe.py` |
@@ -99,7 +99,7 @@
 | AS-IS | 模板 | `reality-audit.template.md` | `assets/AS-IS/reality-audit.template.md` |
 | L2 | 文档 | `design.md` | `references/L2/design.md` |
 | L2 | 脚本 | `check_units.py` | `scripts/L2/check_units.py` |
-| L2 | 模板 | `workorder.template.md` | `assets/L2/workorder.template.md` |
+| L2 | 模板 | `workorders.template.md` | `assets/L2/workorders.template.md` |
 | L3 | 文档 | `implement.md` | `references/L3/implement.md` |
 | L3 | 模板 | `gwt.template.md` | `assets/L3/gwt.template.md` |
 | L4 | 文档 | `rework-routing.md` | `references/L4/rework-routing.md` |
@@ -118,35 +118,27 @@
 | — | 脚本 | `paths.py` | `scripts/paths.py` |
 | — | 索引 | `ARTIFACT-MAP.md` | `references/ARTIFACT-MAP.md` |
 | — | 索引 | `DOC-MAP.md` | `references/DOC-MAP.md` |
-| control | 文档 | `autonomous-loop.md` | `references/control/autonomous-loop.md` |
 | crosscut | 文档 | `document-architecture.md` | `references/crosscut/document-architecture.md` |
-| crosscut | 文档 | `document-architecture.md` | `references/crosscut/document-architecture.md` |
-| meta | 文档 | `e2e-validation-findings.md` | `references/meta/e2e-validation-findings.md` |
-| crosscut | 文档 | `execution-flows.md` | `references/crosscut/execution-flows.md` |
 | crosscut | 文档 | `execution-flows.md` | `references/crosscut/execution-flows.md` |
 | crosscut | 文档 | `granularity-ladder.md` | `references/crosscut/granularity-ladder.md` |
-| crosscut | 文档 | `granularity-ladder.md` | `references/crosscut/granularity-ladder.md` |
-| crosscut | 文档 | `granularity-ladder.md` | `references/crosscut/granularity-ladder.md` |
-| meta | 文档 | `harness-survey.md` | `references/meta/harness-survey.md` |
-| crosscut | 文档 | `layer-model.md` | `references/crosscut/layer-model.md` |
 | crosscut | 文档 | `layer-model.md` | `references/crosscut/layer-model.md` |
 | crosscut | 文档 | `layered-traceability.md` | `references/crosscut/layered-traceability.md` |
-| crosscut | 文档 | `layered-traceability.md` | `references/crosscut/layered-traceability.md` |
-| control | 文档 | `loop-controller.md` | `references/control/loop-controller.md` |
-| meta | 文档 | `methodology-map.md` | `references/meta/methodology-map.md` |
-| control | 文档 | `metrics.md` | `references/control/metrics.md` |
-| control | 文档 | `metrics.md` | `references/control/metrics.md` |
 | crosscut | 文档 | `naming-system.md` | `references/crosscut/naming-system.md` |
-| control | 文档 | `one-shot.md` | `references/control/one-shot.md` |
+| crosscut | 脚本 | `check_granularity.py` | `scripts/crosscut/check_granularity.py` |
+| control | 文档 | `autonomous-loop.md` | `references/control/autonomous-loop.md` |
+| control | 文档 | `loop-controller.md` | `references/control/loop-controller.md` |
+| control | 文档 | `metrics.md` | `references/control/metrics.md` |
 | control | 文档 | `one-shot.md` | `references/control/one-shot.md` |
 | control | 文档 | `state-machine.md` | `references/control/state-machine.md` |
-| meta | 文档 | `tooling-map.md` | `references/meta/tooling-map.md` |
 | control | 脚本 | `agents_hook.py` | `scripts/control/agents_hook.py` |
-| crosscut | 脚本 | `check_granularity.py` | `scripts/crosscut/check_granularity.py` |
-| meta | 脚本 | `check_release.py` | `scripts/meta/check_release.py` |
 | control | 脚本 | `kickoff.py` | `scripts/control/kickoff.py` |
 | control | 脚本 | `loopctl.py` | `scripts/control/loopctl.py` |
 | control | 脚本 | `migrate_layout.py` | `scripts/control/migrate_layout.py` |
+| meta | 文档 | `e2e-validation-findings.md` | `references/meta/e2e-validation-findings.md` |
+| meta | 文档 | `harness-survey.md` | `references/meta/harness-survey.md` |
+| meta | 文档 | `methodology-map.md` | `references/meta/methodology-map.md` |
+| meta | 文档 | `tooling-map.md` | `references/meta/tooling-map.md` |
+| meta | 脚本 | `check_release.py` | `scripts/meta/check_release.py` |
 | dev | 脚本 | `runtests.py` | `scripts/dev/runtests.py` |
 | dev | 脚本 | `selftest.py` | `scripts/dev/selftest.py` |
 

@@ -69,7 +69,7 @@ SURVEY 产出 `reality-audit.md`，它与 `traceability.md` 平行维护——�
 - 基线构建：PASS / FAIL
 ```
 
-没有基线快照，就**无法证明无回归**——"我没看到报错"不等于"没坏"。基线命令必须来自 CHARTER 的命令契约（见 `../../command-contract.md` 五槽位），不能每次现编。基线日志必须是**逐 case 有状态行**的文件：只写汇总数字的话，VERIFY 阶段 `replay_gate.py` 无从逐条比对，"这条原本是通过的现在还在不在"就永远答不出来。
+没有基线快照，就**无法证明无回归**——"我没看到报错"不等于"没坏"。基线命令必须来自 CHARTER 的命令契约（见 `../L0/command-contract.md` 五槽位），不能每次现编。基线日志必须是**逐 case 有状态行**的文件：只写汇总数字的话，VERIFY 阶段 `replay_gate.py` 无从逐条比对，"这条原本是通过的现在还在不在"就永远答不出来。
 
 **N 的口径只有一个：日志里「可执行且已通过」的用例条数。**不是测试框架自己打印的 total。
 
@@ -187,6 +187,6 @@ VERIFY 阶段必须同时输出三组结论，`check_reality.py` + `verify_evide
 - **SPEC → SURVEY**：L1 产出的每条需求成为现状盘点的输入。
 - **SURVEY → DESIGN**：每个 C-xx 的变更分类决定设计单元怎么写——REUSE 的写"复用点"，ADD 的写"新增模块"，MODIFY 的写"改动边界 + 影响半径 + REG 指针"。
 - **DESIGN → GWT**：C-xx 派生的 REG-xx 进入 gwt.md；`check_units.py` 校验 REG 有 parent（DS-xx）与变更项（C-xx）。
-- **IMPLEMENT**：每个 task 完成后，除本设计单元测试外，还要跑 REG 对应的回归测试；全量测试结果与基线对比。
+- **IMPLEMENT**：每个设计单元完成后，除它自己的测试外，还要跑 REG 对应的回归测试；全量测试结果与基线对比。
 - **VERIFY**：③ 验证新增"现状闭合"一组，`rollup_coverage.py` 输出现状闭合度与回归缺口清单。
 - **回写**：若回归失败且根因在现状勘察（漏搜了一个调用方），回写 SURVEY 的 C-xx 并补影响半径，重跑 DESIGN 与 IMPLEMENT 的受影响部分——**不是**在代码里打补丁绕过。

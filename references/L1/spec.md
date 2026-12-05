@@ -105,7 +105,7 @@
 - 证据：{测试函数名 / 走查方式}
 ```
 
-**交互维度（D-INTERACTION / D-UI）还必须有一张交互闭环表**，一行一个控件：
+**交互维度（`D-INTERACTION`，旧名 `D-UI` 脚本仍双读）还必须有一张交互闭环表**，一行一个控件：
 
 ```
 | 元素 | 触发 | 成功反馈 | 取消/离场 | 失败 |
@@ -127,7 +127,7 @@
 | 常驻行为 | The {组件} shall {行为} |
 | 可选配置 | Where {配置启用}，the system shall {行为} |
 
-GWT（Given-When-Then）是 AC 的合法表达形式，在 spec 里可以作 AC 摘要；但**详细的 验收契约（含失败样例表、REG）在 L3 展开**——spec 只保留每条 R 一条主 AC + 边界 AC，控制篇幅。
+GWT（Given-When-Then）是 AC 的合法表达形式，在 spec 里可以作 AC 摘要；但**详细的验收契约（含失败样例表、REG）在 L3 展开**——spec 只保留每条 R 一条主 AC + 边界 AC，控制篇幅。
 
 **规模纪律（对标 SDD 实践）**：单份规格 ≤ 2000 字 / 1–3 页。超了就拆 feature——规格越长，模型注意力越散、越容易自相矛盾。"范围外"与"范围内"同样重要（负空间）。
 
@@ -163,14 +163,14 @@ L0→L1 的原子化与解释同时由 `check_l0.py` 在 SPEC 门禁裁决：每
 
 - `derived` 原文蕴含（去掉它，原句不成立），锚点必须逐字来自 `raw.md`；
 - `observed` 现状继承，锚点写 `C-xx`（`reality-audit.md` 的变更项），**不许写文件路径**——那是 L2，`check_granularity.py` 会判层位错配；
-- `assumed` 必须写「默认值 + 反向代价」，并在 DONE 前由 `check_backcheck.py` 强制核对；
+- `assumed` 必须写「默认值 + 反向代价」，并在 VERIFY 门禁里由 `check_backcheck.py` 强制核对；
 - `escalated` 必须写清问了什么，否则事后无法核对人答的是不是这个。
 
 **不要为了安全把所有枝干都升级给人。** 可逆项升级只是在消耗人的注意力，而人的回答质量随次数下降。判据是「判错了能不能低成本改回来」，不是「AI 是否确定」。
 
 ## 变更维度标签（进 SPEC 必打）
 
-每条 RS-xx 必须标维度：`D-VISUAL` / `D-DATA` / `D-DOMAIN` / `D-INTERACTION`（可多选）。**四个维度的验收条件形态完全不同**——数据要迁移 AC，视觉要标注对照走查，领域要失败样例，交互要四态覆盖。写法模板、组合拆条规则（多维拆不了按最高风险 D-DATA > D-DOMAIN > D-INTERACTION > D-VISUAL 验收）见 `references/L1/change-dimensions.md`。**碰了存量数据却标 D-DOMAIN/"新增"，是最危险的伪装**——SURVEY 会交叉印证。契约变更加 `X-INTERFACE`（必须有兼容 AC + REG），质量属性加 `X-NFR`（必须有数字+单位阈值）。
+每条 RS-xx 必须标维度：`D-VISUAL` / `D-DATA` / `D-DOMAIN` / `D-INTERFACE` / `D-INTERACTION`（可多选）。**五个维度的验收条件形态完全不同**——数据要迁移 AC，视觉要标注对照走查，领域要失败样例，接口要退出码/状态码断言，交互要四态覆盖。写法模板、组合拆条规则（多维拆不了按最高风险 D-DATA > D-INTERFACE > D-DOMAIN > D-INTERACTION > D-VISUAL 验收）见 `references/L1/change-dimensions.md`。**碰了存量数据却标 D-DOMAIN/"新增"，是最危险的伪装**——SURVEY 会交叉印证。契约变更加 `X-INTERFACE`（必须有兼容 AC + REG），质量属性加 `X-NFR`（必须有数字+单位阈值）。
 
 ## 验收映射表（spec 末尾必须有）
 

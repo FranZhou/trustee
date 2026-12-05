@@ -178,6 +178,47 @@ v1 的真实形状是 `.ai-workflow/<层号>/<工件>`，而搬迁器只认 `.ai
   没有固定去处时，agent 自己发明的 `_previous_run_v2/` 就是必然结果，而同一个 `spec.md` 两份、
   改错版本就是整轮返工。
 
+### 一致性体检：同一件事，几处不同的说法
+
+按层分完目录后把 26 篇文档、12 份模板、两篇索引和 34 个脚本逐篇对了一遍账。
+反复出现的缺陷只有一个形状：**同一个事实写在好几处，值各不相同，而没有裁决者**。
+
+- **变更维度：脚本认五个，文档只写四个。** `check_spec` / `check_units` 从 1.8.0 起接受
+  `D-INTERFACE`，而 `SKILL.md`、`spec.md`、`change-dimensions.md`、`naming-system.md`、
+  `spec.template.md` 全部只列四个，风险序也少一项——**按文档写出来的规格，会被门禁按第五维拒**。
+  五处统一为五个，风险序补全为 `D-DATA > D-INTERFACE > D-DOMAIN > D-INTERACTION > D-VISUAL`。
+- **失败预算有三种说法。** `SKILL.md` 说「最多 5 次」、`loop-controller.md` 说「上限 3」，
+  另有五篇流程文档各写「5 次」，而代码是两档：`gate fail` 连续 3 次，或记 pass 被拦 5 次。
+  全仓统一成两档，其余各处只指向「失败预算」一节，不重复写数字。
+- **ID 家族早只剩一套，引用还停在旧前缀。** `document-architecture.md`、`convergence.template.md`、
+  `rework-routing.md`、`understanding-fidelity.md` 仍在用 `U-01` / `E-01`；`naming-system.md`
+  的迁移表漏了 `T-xx`（`check_units` 实际双读 `DS|W|U|T`）。补出「全部 ID 家族」表：
+  `CL / RQ / RS / CON / BR / J / C / R1–R6 / DS / AC / REG / EV / Q / P` 各一行，
+  标注落点、谁写、哪个脚本判它——ID 前缀只有一处定义，才不会再有第四种写法。
+- **`task` 与「设计单元」混用。** `implement.md` 7 处、`state-machine.md` 4 处，
+  `design.md` / `execution-flows.md` / `layered-traceability.md` / `codebase-reality.md` 各若干。
+  ID 层早已只有 `DS-`，正文统一为「设计单元」（`metrics.md` 里的「同一任务重复运行 3–5 次」
+  指评测样本，保留）。
+- **归桶表有三份副本。** `SKILL.md` 11 行、`rework-routing.md` 8 行、`execution-flows.md` 5 行，
+  三份措辞各不相同——AI 到底按哪份？改为 `SKILL.md` 一份权威，另两处只给指针。
+- **文档教人把产物写到 `/tmp`。** 与「全部输出只落 `.trustee/`」直接冲突；
+  `baseline_tests.txt` 改落 `.trustee/SURVEY/`，`replay_gate` 示例一并改。
+- **一个跑不通的命令。** `check_reality.py reality-audit.md gwt.md` 写在 SURVEY 阶段——
+  那一刻 `gwt.md` 还不存在，这条命令永远不可能成功；`ARTIFACT_CHECKS` 里实际只传前者。
+- **零碎但会误导人：** 需求清单文档写「30 条问句」实际 17 条；`one-shot.md` 说「两条都失效」
+  而表里列了三条；`methodology-map.md` 说「平台特性进适配包」（适配包 1.10.0 已删）；
+  表 C 写「60 行」实际 62 条。
+
+**表 C：一个路径只能一行，而它有重复行。** `file_layer_table()` 按**登记次数**摊行——
+一篇文档被两个阶段列为按需读就出现两遍，`one-shot.md` 甚至三遍。而表与生成器始终一致，
+第 11 条的三表比对**永远发现不了**。生成器改成按路径去重 + 按桶排序，并新增唯一性守卫
+（表与生成器一致时，重复行只能单独查）。重建后 62 条与磁盘 62 个文件 1:1，双向差集为空。
+
+**命名两处回归机械规则。** `L0/contract.md` → `agents-contract.md`：原名与
+`command-contract.md` 几乎不可区分，而标题早已不含「平台适配」（1.10.0 删的）；
+`workorder.template.md` → `workorders.template.md`：规则是「工件名去掉 `.md`」，
+原名靠别名特例兜住，本身就是命名不一致。
+
 ### 门禁自身：能被误报与漏报的方向都要堵
 
 - **`check_review.py`**：每条发现带 `[P0-n]` 与 `文件:行`；P0/P1 必须在「处置」里逐条交代；
@@ -198,6 +239,17 @@ v1 的真实形状是 `.ai-workflow/<层号>/<工件>`，而搬迁器只认 `.ai
 - **规格字数不惩罚表格**：交互闭环表一行一个判断，与枝干清单同性质。字数统计剔掉表格行，
   散文仍限 2000 字，表格由「一个 RS 一张表」自己兜住膨胀。不剔的话，「按门禁补齐交互表」
   与「规格 ≤ 2000 字」直接互斥，模型只能二选一。
+- **相对链接（8a）**：第 8 条正则只认 `references/` 开头的写法，`../crosscut/x.md` 一条都匹配不到，
+  于是 1.11.0 里 5 条断链静默活了一整版。新增按文档自身目录解析的守卫，并把它加进
+  `neg-doc-broken-link` 用例（改前该用例只覆盖带前缀与裸名两种）。
+- **表 C 唯一性**：见上节。这条必须在表与生成器**一致**时才有意义，所以不能并进三表比对。
+- **脚本里写死的仓库路径（9b）**：修第 9 项时才发现它自己早就空转了——`loopctl.py` 搬进
+  `scripts/control/`、`loop-controller.md` 搬进 `references/control/`，两处写死的路径
+  `exists()` 为假，于是「每个子命令都必须出现在命令表里」这项检查此后**一次都没跑过**，
+  而 CI 全绿。改成按名字递归找，并新增 9b：脚本里 `root / "<dir>" / "<file>"` 形式的字面量
+  必须存在（扫描前用 `tokenize` 剥掉注释，否则注释里举的反例会被当成真路径）。
+  **「门禁看起来在跑」比门禁没写更贵**——没有检查的东西至少有人知道要补，空转的检查还会
+  让人以为已经查过了。
 
 ### 破坏性（1.10.0 → 本版）
 
@@ -218,10 +270,20 @@ v1 的真实形状是 `.ai-workflow/<层号>/<工件>`，而搬迁器只认 `.ai
 - 上一轮产物请用 `loopctl.py archive <路径>` 收进 `.trustee/archive/<label>/`。旧的
   `.trustee/_previous_run_v2/` 这类目录仍会被 `status` 报为 stray（不参与门禁），但不再有
   「放哪都行」的模糊地带。
+- 两处文件改名：`references/L0/contract.md` → `agents-contract.md`、
+  `assets/L2/workorder.template.md` → `workorders.template.md`。项目侧若有按旧路径的引用
+  （`AGENTS.md`、自己的脚本），要跟着改——这两个名字此前一直是最容易被认错的两个。
 
 ### 验证
 
 `selftest` **303 checks / 70 用例集 / 0 unexpected**；`check_release` exit 0；`py_compile` 全通过。
+用例总数与体检前相同——这一轮没加场景，只修文档与守卫逻辑本身。
+
+三条新守卫都做了反向验证（改坏 → 报错 → 还原 → 放行），因为「新加的检查恒为绿」与
+「没加检查」在输出上无法区分：相对链接（把 `design.md` 一条改回搬目录前的旧路径）、
+表 C 唯一性（还原成按登记次数摊行的旧生成器）、脚本写死路径（在 `check_granularity.py`
+里加一行指向 `references/triage.md`）。第 9 项恢复后同样反向验证过：抹掉命令表里的
+`amend`，门禁立刻点名——证明这条此前确实一次都没跑。
 
 新增用例：`neg-journey`（缺节 / 系统动作目标 / 缺中断 / 候选无处置 / 候选 0 条 / RS 孤儿 /
 缺影响面 / 位置无指针 / 候选超上限 / 价值复述 / 缺价值从句，共 11 个场景，含一个正例）、

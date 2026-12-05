@@ -79,15 +79,16 @@ python3 scripts/L4/check_evidence.py evidence.md spec.md
 python3 scripts/L4/check_review.py review.md
 python3 scripts/L4/rollup_coverage.py traceability.md reality-audit.md
 python3 scripts/L4/check_convergence.py convergence.md
-python3 scripts/L0/check_backcheck.py backcheck.md traceability.md
-python3 scripts/AS-IS/check_reality.py reality-audit.md gwt.md
-python3 scripts/L4/replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt
+python3 scripts/L0/check_backcheck.py backcheck.md traceability.md spec.md
+python3 scripts/AS-IS/verify_evidence.py reality-audit.md . --test-log baseline_tests.txt
+python3 scripts/L4/replay_gate.py baseline_tests.txt current_tests.txt --require-green
 ```
 - `check_evidence.py` 检查：五条必需小节是否真存在且非占位（逐条验收证据 / 改动边界 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**按二级标题判小节，不按全文关键词**——旧版用全文子串判「必要检查段存在」，`latest` 里就含 test，等于放行任意文档。「改动边界」是本版从 `diff-audit.md` 并进来的：那份文件当时没有任何脚本读它。
 - `rollup_coverage.py` 从 L4 证据经 L3 验收契约、L2 实施设计逐层反推 L1/L0 完成度，列出覆盖缺口与兑现缺口；传 `reality-audit.md` 时追加**现状闭合度与回归缺口**。分母用上层节点总数，AI 自报证据权重为 0。
 - `check_convergence.py` 检查：未消解分叉、回写四要素、连续无信息增量的自洽空转。
 - `check_backcheck.py` 检查：每条 RQ 都有结论、锚点逐字来自 `raw.md`、有缺口必须写回 SPEC 的具体位置、验证方式给出可查的指针。详见下节。
-- `check_reality.py` 检查：基线可复现、勘察证据可复现、ADD 有搜索记录、MODIFY 有六层影响半径与 REG，并与 gwt.md 交叉校验。**只验格式**——事实核对交给 `verify_evidence.py`（SURVEY 阶段已跑，此处复核）。
+- `check_review.py` 检查：审查输入里有没有 `raw.md`、「需求侧发现」有没有回答、每条发现能不能落到行、P0/P1 有没有处置、裁决与发现是否矛盾。
+- `verify_evidence.py` 检查：把 `reality-audit.md` 声称的文件/行号/命中数/可见性/基线数字回译到真实代码库核对。SURVEY 已跑过一次，这里复核——`check_reality.py` 只验格式，事实靠它。
 - `replay_gate.py`：**批准权闸门**——逐 test case 对比基线日志与当前日志，基线 PASS 变 FAIL/消失即否决。这是"提案权（AI）与批准权（闸门）分离"的物理边界，防的是 55% 类"修好一个弄坏一个"。门禁接入时一律带 `--require-green`：实现完成的标准是**现在全绿**，不只是"旧的全部还绿"。
 
 **已知盲点（闸门修不了，必须靠别的机制）**：用例名不变、状态从 FAIL 变 PASS，日志看起来是"修复"，但可能只是**断言被改松**了。闸门只看得到"这条现在还过"，看不到断言强弱。防它的位置在 IMPLEMENT 的 diff 审计（改动边界）与 review 证据，不在本闸门。别把"replay_gate 通过"误读成"测试没被动过"。
@@ -200,4 +201,4 @@ VERIFY 或 IMPLEMENT 连续失败到上限即停。计数器记同层连续未�
 
 默认由脚本与独立审查自动判定放行，人不在固定节点签字。只有当机制检测出异常时人才介入，且拿到的是选择题：分叉消解不了、回看发现交付物与原文有偏差、连续两轮空转、触及安全/资金/不可逆红线。
 
-放行后进入 DONE，所有产物（含 convergence.md 的回写历史）归档。归档的意义是留下"理解演进了几轮、每轮改了什么"的证据——这既是下次的上下文资产，也是出问题时唯一可回溯的线索。
+放行后进入 DONE，产物留在 `.trustee/` 原处（含 `convergence.md` 的回写历史）。留着的意义是留下「理解演进了几轮、每轮改了什么」的证据——既是下次的上下文资产，也是出问题时唯一可回溯的线索。

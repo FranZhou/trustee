@@ -35,10 +35,12 @@ sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
                           "crosscut", "control", "dev", "meta")]
 
 import argparse
+import io
 import json
 import os
 import re
 import sys
+import tokenize
 from pathlib import Path
 
 SKILL_NAME = "trustee"
@@ -389,6 +391,17 @@ def main() -> int:
                         f"{rel} 引用了不存在的路径 {m} — 文档指向一个空位置，"
                         "按它操作的人会走进 404")
 
+            # 8a. 相对链接（`../crosscut/x.md`、`./x.md`）按文档自己的目录解析。
+            #     上面那条正则只认"以 references/ 开头"的写法，相对链接一条都匹配不到。
+            #     目录按层重排时最容易漏的就是这一种：文件搬走了，正文里的相对路径
+            #     不会自己跟着走，于是 1.11.0 里 5 条断链静默活了一整版。
+            for m in sorted(set(re.findall(
+                    r"`((?:\.{1,2}/)+[A-Za-z0-9_\-./]+\.(?:md|py|sh|txt|json|yml))`", text))):
+                if not (md.parent / m).exists():
+                    problems.append(
+                        f"{rel} 引用了不存在的相对路径 {m} — 文件搬过层目录，"
+                        "链接没跟着改；按它打开的人会走进 404")
+
             # 8b. 裸脚本名（不带 scripts/ 前缀）同样要存在。
             #     上面那条正则漏掉了所有"裸名字"引用：1.10.0 删掉 detect_platform.py 后，
             #     README 的示例输出与两篇阶段文档仍在教人跑它，而门禁一声不吭——
@@ -432,14 +445,29 @@ def main() -> int:
     #    SKILL.md 曾手抄一份 `init|next|status|gate|enter|rework|answer|amend|rule`，
     #    漏了 escalate 与 reset——按文档找命令的人会以为它们不存在，而"手抄一份清单"
     #    这个动作本身就是漂移源。argparse 是唯一权威，从代码读，不从文档读。
-    loopctl = root / "scripts" / "loopctl.py"
-    if loopctl.exists():
+    # 同样按名字找：脚本按层分目录后 loopctl.py 在 scripts/control/，写死根路径会让
+    # 整条第 9 项变成空转——它不报错、也不检查，看起来一切正常。
+    scripts_root = root / "scripts"
+    # 没有 scripts/ 的夹具（负向用例里常见）不该被报"loopctl 失踪"——那不是它的缺陷。
+    loopctl = next(iter(scripts_root.rglob("loopctl.py")), None) if scripts_root.is_dir() else None
+    if loopctl is None and scripts_root.is_dir():
+        problems.append(
+            "scripts 下找不到 loopctl.py — 第 9 项（命令清单覆盖）会空转，"
+            "文档漏掉子命令也不会有人报")
+    elif loopctl is not None:
         subs = sorted(set(re.findall(r'add_parser\(\s*"([a-z][a-z\-]*)"',
                                      loopctl.read_text(encoding="utf-8"))))
         # SKILL.md 是速查表，loop-controller.md 是完整命令表——两处都必须能查到
         # 每个子命令。只校验其中一处，等于允许另一处悄悄漏项。
-        for doc in (skill, root / "references" / "loop-controller.md"):
-            if not doc.exists():
+        # 按名字递归找，不写死 references/loop-controller.md：资料按层分目录后它搬到了
+        # references/control/，写死的路径让这条守卫在 moved 之后静默跳过——门禁"看起来在跑"。
+        ctrl_doc = next(iter((root / "references").rglob("loop-controller.md")), None)
+        if ctrl_doc is None:
+            problems.append(
+                "references 下找不到 loop-controller.md — 完整命令表失踪，"
+                "子命令覆盖检查会静默跳过（这不是通过，是没人查）")
+        for doc in (skill, ctrl_doc):
+            if doc is None or not doc.exists():
                 continue
             doc_text = doc.read_text(encoding="utf-8")
             missing = [s for s in subs if s not in doc_text]
@@ -447,6 +475,41 @@ def main() -> int:
                 problems.append(
                     f"loopctl 的子命令 {', '.join(missing)} 没出现在 {doc.name} — "
                     "命令清单漏项等于告诉用户它不存在；改命令时同步更新命令表")
+
+    # 9b. 脚本里写死的仓库路径必须存在。
+    #     第 8 条只管文档 → 文件，脚本里的 `root / "references" / "loop-controller.md"`
+    #     没人管。资料按层分目录后，本文件自己的第 9 项就指向了搬走前的
+    #     `references/loop-controller.md`——它不报错，只是从此不再检查任何东西，
+    #     而 CI 全绿。门禁"看起来在跑"比门禁没写更贵，所以脚本侧的路径也要有裁决者。
+    SCRIPTS_PATH_EXEMPT = {
+        # 运行时产物落 .trustee/，仓库里本来就没有
+        "charter.md", "intake.md", "constraints.md", "change-log.md",
+        "feedback.md", "requirements-checklist.md",
+    }
+
+    def _code_only(src: str) -> str:
+        """去掉注释再匹配：注释里举反例（"这里以前写死 references/loop-controller.md"）
+        会被当成真的写死路径，而注释又修不掉——只能不看注释。"""
+        try:
+            toks = tokenize.generate_tokens(io.StringIO(src).readline)
+            return " ".join(t.string for t in toks if t.type != tokenize.COMMENT)
+        except (tokenize.TokenError, IndentationError):
+            return src
+
+    for py in sorted((root / "scripts").rglob("*.py")):
+        try:
+            src = _code_only(py.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        for d, name in sorted(set(re.findall(
+                r'(?:SKILL_ROOT|ROOT|root)\s*/\s*"([A-Za-z0-9_.\-]+)"\s*/\s*"([A-Za-z0-9_.\-]+)"',
+                src))):
+            if name in SCRIPTS_PATH_EXEMPT or not (root / d).is_dir():
+                continue
+            if not (root / d / name).exists():
+                problems.append(
+                    f"{py.relative_to(root).as_posix()} 写死了 {d}/{name}，仓库里没有这个文件 — "
+                    "这段逻辑会静默跳过（不报错、也不检查）；路径搬过家就按名字递归找")
 
     # 10. 文档里的「小节引用」必须指到真标题。
     #     路径校验管不到这一层：文件都在，只是 `SKILL.md「某某节」` 那个标题已经不叫
@@ -534,6 +597,24 @@ def main() -> int:
                     problems.append(
                         "references/DOC-MAP.md 的表 A/B/C 与 paths.py 不一致 — "
                         "跑 `python3 scripts/paths.py --write-doc-map` 重新生成")
+
+                # 表 C 是"按层查这一层有哪些东西"，所以一个路径只能占一行。
+                # 生成器过去按登记次数摊行：一篇被两个阶段列为按需读的文档会出现两遍，
+                # 而表与生成器始终一致，上面那条比对永远发现不了——重复行必须单独查。
+                seen_paths: set[str] = set()
+                dup: list[str] = []
+                for line in c_new.splitlines():
+                    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+                    if len(cells) != 4 or not cells[3].startswith("`"):
+                        continue
+                    where = cells[3].strip("`")
+                    if where in seen_paths:
+                        dup.append(where)
+                    seen_paths.add(where)
+                for where in sorted(set(dup)):
+                    problems.append(
+                        f"DOC-MAP 表 C 里 {where} 出现多次 — 一个路径只能一行；"
+                        "同一篇文档被多个阶段列为按需读是正常的，表里仍只该有一条")
 
         # 12. 索引不落后于目录：references 下每篇文档都要登记。
         #     新写一篇文档时「记得更新索引」靠的是记性；索引一旦落后，按索引加载

@@ -1,4 +1,4 @@
-# CHARTER 阶段：常驻契约与平台适配
+# CHARTER 阶段：常驻契约（AGENTS.md）
 
 ## 核心目标
 

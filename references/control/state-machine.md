@@ -18,7 +18,7 @@
 | Reality Auditor | 独立复核现状勘察：证据可复现、ADD 有搜索记录、MODIFY 有 REG | 只读，写审计报告 | 全新上下文，不看 Surveyor 推理 |
 | Designer | 只读产出 L2 实施设计（结构/组织）与 L3 验收契约（验收契约），引用 C-xx | 写 workorders.md / gwt.md | 独立，只看 spec + reality-audit + 代码 |
 | Unit Auditor | 独立自检 L2/L3：设计单元 parent/规模/依赖、GWT 完整性、失败样例 | 只读，写审计报告 | 全新上下文 |
-| Coder | 按单个 task 实现 | 写业务代码 + 测试 | 单 task 上下文，用完即弃 |
+| Coder | 按单个设计单元实现 | 写业务代码 + 测试 | 单设计单元上下文，用完即弃 |
 | Diff Auditor | ① 自主 diff：范围/风格/测试覆盖自检 | 只读，结论归入 evidence.md「改动边界」 | 全新上下文，只看 diff + workorders.md + CHARTER |
 | Reviewer | ② 独立审查：换上下文看契约与 diff，每条发现落到 `文件:行` | 只读，写 review.md | 与实现者不共享上下文，看不到作者推理与 evidence 自评 |
 | Verifier | 执行验收、组装证据包 | 写 evidence.md | 全新上下文，只看规格与产物 |
@@ -41,7 +41,7 @@ CHARTER ──(契约就绪)──> SPEC
 SPEC   ──(自检通过 / 自动收敛)──> SURVEY
 SURVEY ──(现状勘察通过)──> DESIGN
 DESIGN ──(自检通过 / 自动收敛)──> IMPLEMENT
-IMPLEMENT ─(每 task 自检)──> 下一 task / 全部完成 ──> ①自主 diff
+IMPLEMENT ─(每个设计单元自检)──> 下一个 / 全部完成 ──> ①自主 diff
 ①自主 diff ─(通过)──> ②AI review ─(通过)──> ③验证
 ③验证 ─(代码+理解+loop 三组判据全通过)──> DONE
 ②③ ─(根因在上层)──> ④回写 ──> ⑤重新 loop ──> 回到对应入口
@@ -61,7 +61,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### SPEC（AC-centric 澄清，对标 SDD）
 进入：拿到干系人需求。
-动作：三个 Perspective Writer 从 L0 各生成独立理解（互不可见）→ 交叉比对，分叉点逐条消解 → Spec Writer 产 L1（用户故事 + EARS 验收标准，≤2000 字）→ 澄清回合：AI 反审规格，未定项打 [NEEDS CLARIFICATION] 并以选择题升级，人答后回写 → 每条 R 打变更维度标签（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION）→ Spec Auditor 独立自检 → 归桶就地修复 → 重跑，最多 5 次。
+动作：三个 Perspective Writer 从 L0 各生成独立理解（互不可见）→ 交叉比对，分叉点逐条消解 → Spec Writer 产 L1（用户故事 + EARS 验收标准，≤2000 字）→ 澄清回合：AI 反审规格，未定项打 [NEEDS CLARIFICATION] 并以选择题升级，人答后回写 → 每条 RS 打变更维度标签（D-VISUAL/D-DATA/D-DOMAIN/D-INTERFACE/D-INTERACTION）→ Spec Auditor 独立自检 → 归桶就地修复 → 重跑，至失败预算上限。
 退出条件（自检通过，默认自动放行）：
 - 三视角交叉比对无未消解分叉（消解须有依据：查 L0 原文 / CHARTER 约定 / 已升级）
 - 模糊词 Hunting 清单已清空，无残留 [NEEDS CLARIFICATION]
@@ -72,14 +72,14 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### SURVEY（AS-IS 现状勘察，DESIGN 强制前置）
 进入：L1 自检通过。
-动作：Surveyor 只读盘点代码 → 记录基线快照（commit + 全量测试命令 + 结果）→ 针对每条 L1 搜索现状并留 `文件:行号` 与命令证据 → 差距归入 C-xx 并标复用/新增/调整 → 对每个调整项做 R1–R6 影响半径 → 导出 REG-xx 索引 → Reality Auditor 独立复核 → 归桶修复 → 重跑，最多 5 次。
+动作：Surveyor 只读盘点代码 → 记录基线快照（commit + 全量测试命令 + 结果）→ 针对每条 L1 搜索现状并留 `文件:行号` 与命令证据 → 差距归入 C-xx 并标复用/新增/调整 → 对每个调整项做 R1–R6 影响半径 → 导出 REG-xx 索引 → Reality Auditor 独立复核 → 归桶修复 → 重跑，至失败预算上限。
 退出条件（自检通过，默认自动放行）：
 - 基线快照可复现，命令来自 CHARTER（且已被 `toolchain-probe.py` 实测确认可用）
 - 每个 C-xx 有 parent（RS-xx）、对应设计单元（DS-xx）、需求侧、现状侧定位、勘察证据
 - 复用项有具体位置；新增项有搜索记录；调整项有六层影响半径与 REG
-- **格式门禁**：`check_reality.py reality-audit.md gwt.md` 通过
+- **格式门禁**：`check_reality.py reality-audit.md` 通过（传 `gwt.md` 时另做 REG 交叉校验，但 SURVEY 阶段还没有 gwt.md，`gate` 只传前者）
 - **事实门禁**：`verify_evidence.py reality-audit.md <项目根> --test-log <基线日志>` 通过——把文档声称的文件:行号、命中数、可见性、基线数字回译到真实代码库核对。实证中前者放行而后者抓出 5 项造假的案例，说明**两道门必须都过**
-- 基线测试日志落盘（`/tmp/baseline_tests.txt`），供 VERIFY 的 replay_gate 使用
+- 基线测试日志落盘（`baseline_tests.txt`，落在 `.trustee/SURVEY/`），供 VERIFY 的 `replay_gate` 使用
 升级条件：现状与需求严重不符（需要重新定义需求边界）、改动会触及安全/资金/不可逆数据且人需拍板。**"不知道现状"不是升级理由——去读代码；读不到才升级。****"grep 一下说没有"也不是证据——verify_evidence 会重跑你的搜索命令。**
 纪律：Surveyor 只读，不改代码；L0 与代码现状都是只读锚。
 
@@ -95,14 +95,14 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### IMPLEMENT
 进入：G2 通过。
-动作：一次会话只做一个 task。先写失败测试 → 实现 → 跑绿 → 留证据片段。
-每个 task 的自动门禁：
-- 失败测试先于实现存在（否则退回本 task 重来）
+动作：一次会话只做一个设计单元。先写失败测试 → 实现 → 跑绿 → 留证据片段。
+每个设计单元的自动门禁：
+- 失败测试先于实现存在（否则退回本单元重来）
 - 相关 build/test 全绿
 - diff 在 workorders.md 声明的"改动边界"内，无范围外改动
 - 每个 REG-xx 对应的回归测试已执行且 PASS（不只是本设计单元的新测试）
 - 全量测试结果与 reality-audit.md 的基线快照对比，无新增 FAIL
-全部 task 通过后执行 **① 自主 diff**（Diff Auditor 独立看 diff，检查范围/夹带/约定/测试同步/新规则检测），结论写进 `evidence.md` 的「改动边界」一节，通过后进入 VERIFY 的 ② 独立 review。
+全部设计单元通过后执行 **① 自主 diff**（Diff Auditor 独立看 diff，检查范围/夹带/约定/测试同步/新规则检测），结论写进 `evidence.md` 的「改动边界」一节，通过后进入 VERIFY 的 ② 独立 review。
 
 > 五个流程（自主 diff / 独立 review / 验证 / 回写 / 重新 loop）的输入输出与门禁详见 `crosscut/execution-flows.md`；本文件只定义状态转换。
 
@@ -113,7 +113,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 - **需求闭合**：`rollup_coverage.py traceability.md reality-audit.md` 覆盖缺口=0、回归缺口=0
 - **行为闭合**：`review.md` 无未处置的 P0/P1、无 self 证据
 - **现状闭合**：`check_reality.py` + `verify_evidence.py` 通过、每个 REG 有 auto/review 证据、全量测试结果 = 基线快照
-- **批准闸门**：`replay_gate.py /tmp/baseline_tests.txt /tmp/current_tests.txt` 退出码 0——受保护行为零回归。Gatekeeper 持批准权，AI 自述不算数
+- **批准闸门**：`replay_gate.py .trustee/SURVEY/baseline_tests.txt .trustee/VERIFY/current_tests.txt` 退出码 0——受保护行为零回归。Gatekeeper 持批准权，AI 自述不算数
 - 理解侧：无未消解分叉、`backcheck.md` 确认交付物与 L0 原文无偏差、L0→L1→L2 逐层承接完整
 - loop 侧：至少一轮有信息增量、最近 2 轮无 no-op（由 `check_convergence.py` 判定）；关键判据重复采样（pass^k，k=3）
 升级条件：连败超限、分叉消解不了、回看发现交付物偏离原文、连续空转、触及安全/资金/不可逆操作。
@@ -121,10 +121,10 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### DONE
 进入：VERIFY 自检通过 **且 replay_gate 闸门放行**。
-动作：归档本次所有产物（spec / workorders / gwt / evidence / review / convergence / backcheck），作为下次的上下文资产；若本轮发生过人工升级，把人的回答沉淀为 CHARTER/L1 模板/Gotchas 条目。
+动作：本轮产物留在原处作为下次的上下文资产（`.trustee/archive/` 只放**上一轮**整套产物，不由 DONE 自动搬）；若本轮发生过人工升级，把人的回答沉淀为 CHARTER/L1 模板/Gotchas 条目。
 **沉淀前的批准闸门**：任何候选规则/修复要写回 CHARTER 或长期记忆成为"以后所有任务的隐形前提"之前，必须过 `replay_gate.py`——提案权归 AI，批准权归闸门。实证：UIC+Capital One 数据中 55% 的自我修复是"修好触发失败、弄坏原本正常功能"，没有这道闸门，这些回归会被沉淀成污染后续所有任务的错误前提。闸门否决时，本次修复连同其候选规则一并驳回，重新归因后再试。
 注意：归档是"代码数字孪生"的一部分——把隐性知识结构化留存，避免重复思考。沉淀这一步是升级次数单调下降的前提，不可省略；但**未经闸门批准的沉淀比不沉淀更危险**。
 
 ## 状态文件
 
-主 Agent 通过 `scripts/control/loopctl.py` 把状态写入 `.trustee/state.json`（**唯一载体**，任何文档不得另造别名），记录：当前状态、当前 task、各层自检结果、失败次数计数器、返工归桶记录、**人工升级记录及沉淀去向**。计数器跨返工累计，触发三振时据此判断。禁止把状态只存在对话上下文里——上下文会腐烂，文件不会。
+主 Agent 通过 `scripts/control/loopctl.py` 把状态写入 `.trustee/state.json`（**唯一载体**，任何文档不得另造别名），记录：当前状态、当前设计单元、各层自检结果、失败次数计数器、返工归桶记录、**人工升级记录及沉淀去向**。计数器按「同层连续未通过」累计，触发三振时据此判断。禁止把状态只存在对话上下文里——上下文会腐烂，文件不会。
