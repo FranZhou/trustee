@@ -259,6 +259,329 @@ def check_interaction(rid: str, segment: str) -> list[str]:
     return problems
 
 
+# ── 用户旅程（J, User Journey）：从「这句话」到「这件事的意义」 ────────
+# 条款账本保证「每句原文有人管」，交互闭环保证「每个控件有去向」。两者合起来仍然
+# 只覆盖了「原文说了什么」——它管不到「原文为什么这么说、用户这一趟怎么走完」。
+# 真实漏掉的正是这一层：点一下图片就把数据回调回去（旅程的终点被当成了起点）、
+# banner 上加了确认按钮却没接响应（旅程里没有那一步的终点）。
+#
+# 可判形态：把「想没想过」落成四个必须填的格子 + 一份候选需求账本。
+#   目标     用户从什么状态到达什么状态（必须是用户视角，不能是系统动作）
+#   旅程     起点 / 中段 / 终点 / 中断 —— 少一段就说明有一类离场没想过
+#   候选需求 我分析出、原文没有的，每条必须有处置：进 RS / 不做 + 代价 / 待确认
+# 候选需求合计为 0 是允许的，但那等于声明「这份需求字面上就完整」——极罕见，
+# 所以 0 条要单独说明理由，不能默认沉默。
+JOURNEY_TITLE = "用户旅程"
+JOURNEY_PHASES = ("起点", "中段", "终点", "中断")
+PHASE_MIN_CHARS = 6
+JOURNEY_MIN_CANDIDATES = 1
+# 推导必须有尽头：候选需求超过这个数，说明它已经跑出了本次改动的影响面。
+# 与 BR_MAX_ROWS 同一个理由——不是"不许想得多"，是"想得多了要拆 feature"。
+JOURNEY_MAX_CANDIDATES = 8
+# 影响面三行：本次实现 / 改动位置 / 关联功能。三者的并集就是推导的边界：
+# 面内的必须处置，面外的不许进。没有这三行，"该想到哪"就没有下限也没有上限。
+SCOPE_LABELS = ("本次实现", "改动位置", "关联功能")
+# 改动位置必须指得着：文件:行 / 文件.扩展名 / 函数()。写"选择器模块"等于没写。
+LOCATOR_RE = re.compile(r"[\w/.-]+\.(?:py|ts|tsx|js|jsx|mjs|go|rs|java|kt|kts|swift|m|mm|"
+                        r"sql|sh|json|ya?ml|toml|xml|vue|dart)(?::\d+)?|\w+\(\)")
+IMPACT_WORDS = ("影响", "不受影响", "沿用", "需改", "需同步", "复用", "不变")
+# 目标写的是用户终态。出现系统视角的词，说明这一格被写成了验收标准，
+# 而验收标准在 RS 里已经有一份了——重复一遍等于这条旅程没写。
+SYSTEM_VIEW = ["the system shall", "接口返回", "写入数据库", "落库", "调用接口",
+               "返回 200", "返回200", "字段值"]
+DISPOSITION_RE = re.compile(
+    r"→\s*(?:RS-\d+|(?:本轮)?不做[:：]\s*.{4,}|待确认[:：]\s*.{4,}|待问[:：]\s*.{4,})")
+
+
+def journey_section(text: str) -> str:
+    m = re.search(rf"^##\s*{JOURNEY_TITLE}[^\n]*\n(.*?)(?=^##\s|\Z)", text, flags=re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def journey_blocks(text: str) -> list[tuple[str, str]]:
+    """按 `### J-xx` 切块；返回 [(id, 正文)]。"""
+    chunk = journey_section(text)
+    if not chunk:
+        return []
+    parts = re.split(r"^###\s*(J-\d+)[^\n]*\n", chunk, flags=re.M)
+    return [(parts[i], parts[i + 1]) for i in range(1, len(parts) - 1, 2)]
+
+
+def field_line(block: str, name: str) -> str:
+    # 名字后面允许续写（`- 原文没说、必须有的：`），所以不要求紧跟冒号：
+    # 否则「原文没说」这一格永远读不到，账本恒为空，报错也恒为「0 条」。
+    m = re.search(rf"^[-*]\s*{name}[^\n：:]*[：:]\s*(.+)$", block, flags=re.M)
+    return (m.group(1) or "").strip() if m else ""
+
+
+def field_items(block: str, name: str) -> list[str]:
+    """取字段行（含）之后、下一个顶层字段之前的子弹条目。
+
+    两种写法都认：条目内联在字段行上（`- 覆盖：RS-01、RS-02`），
+    或缩进成子条目（`- 旅程：` 后接 `  - 起点：…`）。
+    """
+    lines = block.splitlines()
+    for i, line in enumerate(lines):
+        if re.match(rf"^[-*]\s*{name}[^\n：:]*[：:]", line):
+            items = []
+            inline = re.sub(rf"^[-*]\s*{name}[^\n：:]*[：:]\s*", "", line).strip()
+            if inline:
+                items.append(inline)
+            for nxt in lines[i + 1:]:
+                if not nxt.strip():
+                    continue
+                if re.match(r"^[-*]\s", nxt) and not nxt.startswith((" ", "\t")):
+                    break          # 下一个顶层字段
+                if re.match(r"^\s+[-*]\s+", nxt):
+                    items.append(re.sub(r"^\s+[-*]\s+", "", nxt).strip())
+            return [x for x in items if x]
+    return []
+
+
+def phase_text(block: str, phase: str) -> str:
+    for item in field_items(block, "旅程"):
+        m = re.match(rf"^[-*]?\s*{phase}[：:]\s*(.*)$", item)
+        if m:
+            return m.group(1).strip()
+    return ""
+
+
+def check_journey(text: str) -> list[str]:
+    """意图与旅程：目标、四段旅程、候选需求账本，缺一不可。"""
+    section = journey_section(text)
+    if not section:
+        return [f"缺少「## {JOURNEY_TITLE}」小节 — 条款账本只证明原文每句话有人管，"
+                "证明不了这句话背后的事被想清楚了。点一下就回调、加了按钮没接响应，"
+                "都是这一层没写：没有终点就没有「什么时候算选完」，没有中断就没有"
+                "「怎么退出」。每个功能切片一节，写目标、四段旅程、候选需求"]
+    blocks = journey_blocks(text)
+    if not blocks:
+        return [f"「{JOURNEY_TITLE}」节里没有 `### J-01 — {切片名}` 条目 — "
+                "这一节要按功能切片分，不是一段总述"]
+
+    problems: list[str] = []
+    covered: set[str] = set()
+    all_rs = set(re.findall(r"^###\s*((?<![A-Za-z])RS-\d+)", text, re.M))
+
+    for jid, block in blocks:
+        # 1. 覆盖：这一节讲的是哪几条 RS 的事
+        cover = " ".join(field_items(block, "覆盖"))
+        rs_ids = set(re.findall(r"\bRS-\d+\b", cover))
+        if not rs_ids:
+            problems.append(f"{jid} 没写「覆盖：RS-xx」— 这一节讲的是哪条需求的事？"
+                            "不写就没法核对有没有 RS 落在旅程之外")
+        else:
+            covered |= rs_ids
+            for rid in sorted(rs_ids - all_rs):
+                problems.append(f"{jid} 的覆盖指向了不存在的 {rid}")
+
+        # 2. 目标：用户视角的终态，不是系统动作
+        goal = field_line(block, "目标")
+        if not goal:
+            problems.append(f"{jid} 没写「目标」— 不知道用户做完这件事之后什么变了，"
+                            "就无法判断「选完」是哪一刻")
+        else:
+            low = goal.lower()
+            hit = next((w for w in SYSTEM_VIEW if w.lower() in low), None)
+            if hit:
+                problems.append(f"{jid} 的目标写成了系统动作（出现「{hit}」）— "
+                                "目标要写用户从什么状态到达什么状态；系统行为属于 RS 的 AC")
+            elif len(goal) < PHASE_MIN_CHARS:
+                problems.append(f"{jid} 的目标太短（{goal}）— 说不出终态就等于没写")
+
+        # 3. 成功判据：怎么算做成了
+        if not field_line(block, "成功判据"):
+            problems.append(f"{jid} 没写「成功判据」— 没有判据，「做完」只能靠感觉，"
+                            "而交付后最常被追加的正是「这算做完了吗」")
+
+        # 4. 四段旅程
+        for phase in JOURNEY_PHASES:
+            val = phase_text(block, phase)
+            if not val:
+                hint = {"起点": "用户从哪进来的、进来前在干什么（决定返回时回到哪）",
+                        "终点": "用户在哪一刻算完成、完成后落在哪（决定要不要二次确认）",
+                        "中断": "取消/手势退出/进程被杀之后去哪、原处留没留下痕迹"}
+                problems.append(f"{jid} 的旅程缺「{phase}」— {hint.get(phase, '这一段不能空')}")
+            elif len(val) < PHASE_MIN_CHARS:
+                problems.append(f"{jid} 的「{phase}」只写了「{val}」— 太短，"
+                                "写清具体动作与落到哪里")
+
+        # 4.5 影响面：推导的范围。没有它，「该想到哪」既无下限也无上限——
+        #     要么一条不想，要么把整个产品线都推一遍。
+        scope = {}
+        for label in SCOPE_LABELS:
+            items = field_items(block, label)
+            scope[label] = " ".join(items)
+            if not items:
+                problems.append(
+                    f"{jid} 没写「{label}」— 影响面三行是推导的边界：本次实现（这一趟"
+                    "自己）、改动位置（动到的入口/接口及调用方）、关联功能（谁依赖它）。"
+                    "没有边界，推导只能靠「想全」，而「想全」既判不了也做不到")
+        loc = scope.get("改动位置", "")
+        if loc and not LOCATOR_RE.search(loc):
+            problems.append(
+                f"{jid} 的「改动位置」没指到具体位置（{loc[:30]}）— 写文件:行、"
+                "文件.扩展名或函数()。写模块名等于说「我大概改了那儿」，"
+                "复核的人没法确认影响面对不对")
+        rel = scope.get("关联功能", "")
+        if rel and not any(w in rel for w in IMPACT_WORDS):
+            problems.append(
+                f"{jid} 的「关联功能」只列了功能名，没说会不会受影响 — "
+                "每个关联项都要给一句结论（影响 / 不受影响 / 沿用 / 需改），"
+                "否则「结合已有功能」只是嘴上说说")
+
+        # 5. 候选需求账本：原文没说的，想过没有
+        cands = field_items(block, "原文没说") + field_items(block, "考虑过但不做")
+        cands = [c for c in cands if c and c not in CELL_EMPTY]
+        if len(cands) > JOURNEY_MAX_CANDIDATES:
+            problems.append(
+                f"{jid} 的候选需求 {len(cands)} 条 > {JOURNEY_MAX_CANDIDATES} — "
+                "这不是「想得全」，是推导跑出了影响面。先把超出影响面的写进"
+                "「另一轮」（条款账本的去向），或把这条需求拆成两个 feature")
+        if len(cands) < JOURNEY_MIN_CANDIDATES:
+            problems.append(
+                f"{jid} 的「原文没说、必须有的」与「考虑过但不做」合计 0 条 — "
+                "这等于声明这份需求字面上就完整。真如此就写一条「0 条：已按 "
+                "空/边界/权限/失败/离场 五项核过，确实没有」并说明怎么核的")
+        for c in cands:
+            if not DISPOSITION_RE.search(c):
+                problems.append(
+                    f"{jid} 的候选需求「{c[:24]}」没给处置 — 每条都要落到 "
+                    "`→ RS-03`（做）、`→ 不做：代价是什么`（不做）、"
+                    "`→ 待确认：要人定什么`（问用户）。分析了却不处置，等于没分析")
+
+    orphan = sorted(all_rs - covered)
+    if orphan:
+        problems.append("这些 RS 不在任何旅程里：" + "、".join(orphan) +
+                        " — 每条需求都应该服务于用户走完的某一趟；落不进任何一趟，"
+                        "要么它其实是个技术动作（那就写清服务于哪趟），要么它是多余的")
+    return problems
+
+
+# ── 元素生命周期：从已经写下的句子自己推出「点了怎么办」 ──────────────
+# 这条检查不是"要求更仔细"，是**句子本身欠了一笔账**：
+#   「When 部分授权时，展示末尾的修改 cell」
+# 这句话引入了一个新元素、给了它出现条件，却没有给它任何后续动作。脚本可以机械地
+# 发现这个欠账——不需要猜意图，也不需要 AI 自觉。用户的原话：「你没有想到加一个
+# 当显示 cell 时，点击如何处理呢？」缺口就在写法里，只是没人去数。
+#
+# 范围限定在 AC / 交互这两个字段：它们是行为描述，提到元素就是行为的一部分；
+# 别处（非目标、约束登记）提到按钮不算。
+# 控件（用户会去操作它，必须有动作去向）与容器（只承载内容，有出现/消失就够）。
+# 容器不该要求"点击处理"：弹窗本身不被点，点的是里面的按钮——把弹窗算成控件，
+# 「点取消，关闭弹窗」这种正确写法反而会被判成漏写。
+# ── 用户故事的价值从句：为什么这件事值得做 ────────────────────────────
+# 「作为会员，我想要看到续费按钮，以便能点续费按钮」——这句在语法上是用户故事，
+# 在信息量上等于零：它没有回答这件事成立之后用户多了什么。价值写成能力的复述，
+# 就是"只把字面需求做了一遍"的另一种形状。
+STORY_VALUE_MARKERS = ("以便", "从而", "这样", "使得", "好让")
+STORY_RE = re.compile(r"作为(.+?)[，,]?\s*我想要(.+?)[，,]?\s*(?:以便|从而|这样|使得|好让)(.+)$")
+
+
+def bigrams(text: str) -> set[str]:
+    return {text[i:i + 2] for i in range(len(text) - 1)} if len(text) > 1 else {text}
+
+
+def check_story_value(rid: str, segment: str) -> list[str]:
+    m = re.search(r"^[-*]\s*故事[：:]\s*(.+)$", segment, re.M)
+    if not m:
+        return []          # 故事缺失由别处管，这里只管价值写没写、是不是复述
+    line = m.group(1).strip()
+    if not any(w in line for w in STORY_VALUE_MARKERS):
+        return [f"{rid} 的用户故事没有价值从句（以便…）— 「我想要 X」只说了要什么，"
+                "没说这件事成立之后多了什么。价值写不出来，通常说明这条需求是"
+                "从原文里抄来的，不是想明白的"]
+    mm = STORY_RE.search(line)
+    if not mm:
+        return []
+    ability, value = squash(mm.group(2)), squash(mm.group(3))
+    if not value:
+        return [f"{rid} 的价值从句是空的 — 写了「以便」就要说清是什么"]
+    shared = bigrams(ability) & bigrams(value)
+    ratio = len(shared) / max(1, len(bigrams(value)))
+    if value in ability or ability in value or ratio > 0.6:
+        return [f"{rid} 的「以便{mm.group(3).strip()}」在复述能力 — 这不是价值，"
+                "是同义反复。写清成立之后用户多了什么：能做什么、少做什么、"
+                "省了多少时间/多少误操作"]
+    return []
+
+
+CONTROL_ELEMENTS = ("cell", "banner", "按钮", "入口", "列表项", "开关",
+                    "输入框", "选项", "标签页", "菜单项", "头像")
+CONTAINER_ELEMENTS = ("弹窗", "浮层", "toast", "提示条", "蒙层")
+# 交代去向的词：要么有动作（点/长按/滑/选/输入），要么明确说它不可交互。
+ELEMENT_USE_WORDS = ("点", "长按", "轻点", "滑", "拖", "选", "输入", "按",
+                     "不可交互", "只展示", "纯展示", "无点击", "不响应")
+CLAUSE_SPLIT = re.compile(r"[，,、；;。\n]")
+# 动作对象：动作词后面这一段里出现了某个控件，就算那个控件「有动作」。
+# 「点修改 cell 进有限库管理」→ cell 有动作；「点取消」→ 取消不是控件，不算。
+ACTION_OBJECT_RE = re.compile(r"(?:点|长按|轻点|滑|拖|选|输入|按)击?\s*([\u4e00-\u9fa5A-Za-z ]{1,10})")
+
+
+NEGATION_SECTIONS = ("非目标",)
+
+
+def lifecycle_lines(text: str) -> str:
+    """整份规格里「在描述行为」的文字——不只是 AC 字段。
+
+    元素被引入的地方不限于 AC：用户旅程里写「末尾展示修改 cell」、枝干里写
+    「banner 跳转失败」、验收摘要里写「部分授权时展示修改 cell」，欠的都是同一笔账。
+    只扫 AC 会漏掉一半——上一版真正的漏点就写在旅程那一节里。
+
+    剔除两类：`## 非目标`（那里提到按钮是在排除它，不是要用它），以及
+    `strip_code` 本来就会去掉的门禁清单/歧义记录（它们在「谈论」缺陷，不是「犯」缺陷）。
+    """
+    # 不能直接复用 strip_code：它会连行内代码一起删掉，而 `` `banner` `` 正是
+    # 常见的写法——剥掉就等于漏检。这里只剥围栏代码块、引用块与排除性章节。
+    body = re.sub(r"^```[^\n]*\n.*?^```", "", text, flags=re.M | re.S)
+    body = re.sub(r"^>.*$", "", body, flags=re.M)
+    for title in NEGATION_SECTIONS + ("门禁", "歧义狩猎"):
+        body = re.sub(rf"^##\s*{title}[^\n]*\n.*?(?=^##\s|\Z)", "", body,
+                      flags=re.M | re.S)
+    return body
+
+
+def lifecycle_context(text: str) -> tuple[str, set[str]]:
+    """全局上下文：所有行为字段 + 所有已登记的动作对象。
+
+    必须看全篇而不是单条 RS：元素在一条 RS 里出现、动作写在另一条里，是常见且
+    合理的事（limited 入口出现在展示需求里，点击行为写在「入口动作真实生效」里）。
+    按单条判会把这种正确写法全判成漏写。
+    """
+    intro = lifecycle_lines(text)
+    handled: set[str] = set()
+    for m in ACTION_OBJECT_RE.finditer(intro):
+        tail = m.group(1).lower()
+        for el in CONTROL_ELEMENTS:
+            if el in tail:
+                handled.add(el)
+    return intro, handled
+
+
+def check_element_lifecycle(rid: str, segment: str,
+                            handled: set[str], registered: str) -> list[str]:
+    intro = lifecycle_lines(segment)
+    if not intro:
+        return []
+    problems: list[str] = []
+    low = intro.lower()
+    for el in CONTROL_ELEMENTS:
+        if el not in low:
+            continue
+        if el in registered or el in handled:
+            continue
+        # 同一子句里写了「不可交互」之类的表态，也算交代过
+        if any(el in c.lower() and any(w in c for w in ELEMENT_USE_WORDS)
+               for c in CLAUSE_SPLIT.split(intro)):
+            continue
+        problems.append(
+            f"{rid} 的 AC 里出现了「{el}」，全篇没说它被点了/选了之后怎么办 — "
+            f"「展示 X」只给了它出现的条件，没给它任何去向。补一行交互闭环"
+            f"（元素写「{el}」，触发写点击/选中等）；确实不可交互就写"
+            f"「不可交互：原因」。这类缺口正是「加了按钮没人接」的来源")
+    return problems
+
+
 def squash(text: str) -> str:
     return re.sub(r"[\s，。；：、,.;:!?？！（）()「」『』`\"']", "", text or "")
 
@@ -341,6 +664,10 @@ def main() -> int:
     lines = text.splitlines()
     problems: list[str] = []
 
+    # 0. 意图与旅程先查：它是最上游的一格。缺了它，后面所有「这条需求怎么写」
+    #    的报错都会淹没在噪音里，而真正的问题（这件事没被想过）反而不显眼。
+    problems.extend(check_journey(text))
+
     # 1. 散文规则：Vale 优先（跳过代码块、带行列号），未安装时退回内置词表
     vale_hits, vale_note = run_vale(path)
     if vale_note:
@@ -383,6 +710,12 @@ def main() -> int:
         if not defined:
             problems.append("未发现 '### RS-<数字>' 格式的需求条目标题")
         else:
+            # 元素生命周期要的全篇上下文：动作写在别的 RS 里也算交代过。
+            _, lc_handled = lifecycle_context(text)
+            lc_registered = " ".join(
+                (r.get("元素") or "")
+                for header, rows in tables_in(text) if "元素" in header for r in rows
+            ).lower()
             # 正文每个需求应有 AC（GWT 或 EARS）、维度标签、证据
             for rid in sorted(defined):
                 segment = unit_segment(text, rid)
@@ -420,6 +753,12 @@ def main() -> int:
                     # 交互维度：控件清单 + 每个控件的五条命，缺一格就问一次。
                     if INTERACTION_DIMS & set(dims):
                         problems.extend(check_interaction(rid, segment))
+
+                    # 元素生命周期：与维度无关。一句「展示末尾的修改 cell」里
+                    # 已经欠了「点了怎么办」，没有交互表也照样欠着。
+                    problems.extend(check_element_lifecycle(
+                        rid, segment, lc_handled, lc_registered))
+                    problems.extend(check_story_value(rid, segment))
 
                 # 枝干覆盖：主路径之外的异常面是需求的一半。只写主路径的需求，
                 # UT 能全绿，交付照样不达标——因为分母里根本没有那些格子。
@@ -546,7 +885,11 @@ def main() -> int:
     # 11. 规模纪律（见 SPEC_MAX_CHARS 的注释）
     #     枝干清单是结构化条目，不是散文：它越长越说明需求被想清楚了，不该被字数惩罚。
     #     膨胀风险由 BR_MAX_ROWS 单独兜住。
+    #     意图与旅程同理：四段旅程 + 候选需求账本是"想过"的痕迹，按字数惩罚只会
+    #     逼人把它写短，而它正是这一版要补的那一层。
     size_prose = re.sub(r"^##\s*枝干清单[^\n]*\n.*?(?=^##\s|\Z)", "", prose,
+                        flags=re.M | re.S)
+    size_prose = re.sub(rf"^##\s*{JOURNEY_TITLE}[^\n]*\n.*?(?=^##\s|\Z)", "", size_prose,
                         flags=re.M | re.S)
     size = len(re.sub(r"\s", "", size_prose))
     if size > SPEC_MAX_CHARS:

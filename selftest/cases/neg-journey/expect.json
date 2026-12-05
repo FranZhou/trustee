@@ -1,0 +1,115 @@
+{
+  "why": "条款账本证明「原文每句话有人管」，证明不了「这件事对用户意味着什么」。点一下就回调 = 旅程的终点被当成起点；加了按钮没接响应 = 旅程里没有那一步的终点。四段旅程 + 候选需求账本把这两类映射成可判的格子，缺一格就拒。 影响面三行是推导的边界：没有它，「该想到哪」既无下限也无上限；候选超过 8 条说明已经跑出影响面，该拆 feature 而不是继续想。 价值从句是「为什么值得做」的唯一落点：复述能力等于没写意义，缺了则说明这条需求是从原文抄来的。",
+  "checks": [
+    {
+      "script": "check_spec.py",
+      "args": [
+        "no-journey.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "缺少「## 用户旅程」"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "sys-goal.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "目标写成了系统动作"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "no-exit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "旅程缺「中断」"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "no-disp.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "没给处置"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "zero-candidate.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "合计 0 条"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "orphan-rs.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "不在任何旅程里"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "no-scope.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "没写「本次实现」"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "vague-locator.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "没指到具体位置"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "too-many.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "推导跑出了影响面"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "value-tautology.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "在复述能力"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "value-missing.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "没有价值从句"
+      ]
+    }
+  ]
+}

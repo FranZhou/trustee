@@ -138,7 +138,7 @@ AI 收到后固定六步：
 1. **规格是唯一事实来源，且必须可验证。** 不可验证的规格等于没有规格。变更先改规格，再改代码。
 2. **写的人与验的人必须分离。** 验证由全新上下文的独立角色执行，只看规格和 diff，不看作者的推理过程。
 3. **返工必须归桶回流，不许在对话里打补丁。** 每一类返工回到它该去的那一层文档，让同类错误只犯一次。
-4. **完成度必须可反推，且分母不能由自己写。** 未承接即遗漏，未证明即未完成；AI 自报不计入。分母来自上游的**原文句子**（条款账本）与**交付面控件清单**（交互闭环），不来自 AI 刚写的那张 RQ 表——分母若由被漏掉的一方定义，漏一条需求的缺口恒等于 0。任何一层有缺口，就不能声称上游需求已完成。
+4. **完成度必须可反推，且分母不能由自己写。** 未承接即遗漏，未证明即未完成；AI 自报不计入。分母来自上游的**原文句子**（条款账本）、**用户这一趟的每一步**（旅程四段）与**交付面控件清单**（交互闭环），不来自 AI 刚写的那张 RQ 表——分母若由被漏掉的一方定义，漏一条需求的缺口恒等于 0。任何一层有缺口，就不能声称上游需求已完成。
 5. **验证左移，人工只在异常时介入。** 默认自动放行，仅机制检测出的异常升级给人；人的成本必须随需求积累单调下降，否则 loop 不成立。
 6. **loop 不得用自己的输出当自己的验证基准。** 理解须经三视角交叉比对，审查须换一个没有实现者推理的上下文，交付前须拿 `raw.md` 原文回看一遍，无信息增量的轮次不算收敛。没有外部锚点的"无分叉"是自欺。
 7. **每层都是上一层的解释与补充。** 下层条目挂 parent ID 并标 `[解释]`/`[补充]`/`[新增]`；新增必须先回写上层。禁止静默扩大需求。
@@ -189,11 +189,11 @@ IMPLEMENT 产代码
 | 状态 | 工件层级 | 产出物 | 自检（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
 | CHARTER | 横切 | charter.md（目标 / 不做清单 / 验收口径）+ raw.md（原文只读锚）+ **命令契约（五槽位，写进 AGENTS.md / CLAUDE.md）** | `toolchain-probe.py` 把 build / test / **test-log** / lint / coverage **真跑一遍**；没契约退出码 2，把三个必答问题摆到人面前 | 无 |
-| SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS + 枝干清单 BR + 交互闭环表，≤2000 字**）+ traceability（**原文条款账本**） | `check_spec.py`（含交互闭环空格）+ `check_l0.py`（条款覆盖 + L0 承接）+ `check_granularity.py`（层位） | 分叉无法消解、意图冲突、业务取舍 |
+| SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS + 用户旅程 J（目标/四段旅程/影响面/候选需求）+ 枝干清单 BR + 交互闭环表，≤2000 字**）+ traceability（**原文条款账本**） | `check_spec.py`（用户旅程四段 + 影响面 + 元素生命周期 + 价值不复述 + 交互闭环空格）+ `check_l0.py`（条款覆盖 + L0 承接）+ `check_granularity.py`（层位） | 分叉无法消解、意图冲突、业务取舍 |
 | **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + **逐 case 基线日志** + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引），**与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式 + 基线 case 数属实）+ `verify_evidence.py`（回译核对文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | workorders.md（结构/组织，**引用 C-xx**）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接） | `check_units.py` 各查一遍 + `check_granularity.py`（层位）+ L1/L2 覆盖缺口=0 + 依赖无环 + 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
 | IMPLEMENT | L4 代码 | 代码 + 测试（改动边界落进 evidence.md 的「改动边界」一节） | 失败测试先行、build/test 全绿、改动范围内 | 连败超限 |
-| VERIFY | L4 证据 | evidence.md + review.md（② 独立审查，含「需求侧发现」：spec 少写了什么）+ convergence + **backcheck.md（拿原文回看交付物 + assumed 枝干收敛）** | `check_evidence.py` + `check_review.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、review 有未处置的 P0/P1、连续空转、越红线、回看发现缺口未回写 |
+| VERIFY | L4 证据 | evidence.md + review.md（② 独立审查，含「需求侧发现」：spec 少写了什么）+ convergence + **backcheck.md（拿原文回看交付物 + 旅程回放 + assumed 枝干收敛）** | `check_evidence.py` + `check_review.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、review 有未处置的 P0/P1、连续空转、越红线、回看发现缺口未回写 |
 
 > **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` 都指 `loopctl.py gate SPEC pass --artifact spec.md`——**gate 自己跑 check_spec**，并绑定产物版本指纹。**人不签字**，只在视图上否决默认值或回答升级问题。
 
@@ -253,7 +253,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 288 条检查 / 66 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 301 条检查 / 68 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |

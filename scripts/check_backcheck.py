@@ -269,7 +269,62 @@ def check(backcheck: Path, traceability: Path, source: Path | None,
                 problems.append(f"「回看结论」缺『{key}：』一栏 — "
                                 "允许写无，但不能不回答")
 
+    problems += journey_problems(blocks, conclusion)
     problems += assumption_problems(spec, text)
+    return problems
+
+
+def journey_problems(blocks: list[tuple[str, list[str]]],
+                     conclusion: list[str] | None) -> list[str]:
+    """旅程回放：逐条 RQ 回答「这条需求做到了吗」，回答不了「用户这一趟走得通吗」。
+
+    两者不等价，而且不等价的方向很固定：每条 RQ 都成立，旅程仍可能断在中间——
+    点了没反应（那一步没有终点）、回来了发现要重选（那一步的起点没保住）。
+    上一版的「点一下就回调」正是这样：每条 RQ 拿出来看都做到了，用户那一趟是断的。
+
+    这一节要求从 raw 自己写一遍路（不看 spec：看 spec 会照抄它的旅程，那就成了
+    自己核自己），再逐步给交付物里的落点。
+    """
+    found = next(((t, b) for t, b in blocks if "旅程回放" in t), None)
+    if found is None:
+        return ["缺少「旅程回放」小节 — 逐条 RQ 回答的是「这条需求做到了吗」，"
+                "回答不了「用户这一趟走得通吗」。每条 RQ 都成立，旅程仍可能断在中间"
+                "（点了没反应、回来发现要重选）。从 raw 自己写一遍这一趟："
+                "起点 → 怎么走 → 在哪结束，逐步给交付物里的落点"]
+    _, body = found
+    lines = [l for l in body if l.strip().startswith("|")]
+
+    def is_sep(row: str) -> bool:
+        cells = [c.strip() for c in row.strip().strip("|").split("|") if c.strip()]
+        return bool(cells) and all(re.fullmatch(r":?-{2,}:?", c) for c in cells)
+
+    # 表头 + 分隔行都要跳过：分隔行 `|---|---|` 剥掉 | 之后仍是 `---`，
+    # 早先的 strip("-: ") 只看首尾，会把它当成一行数据，报出「--- 的旅程结论」。
+    data = [l for l in lines[1:] if not is_sep(l)]
+    if not data:
+        return ["「旅程回放」是空表 — 至少走一趟（三步也行），空表等于没走"]
+
+    problems: list[str] = []
+    broken: list[str] = []
+    for row in data:
+        cells = [c.strip() for c in row.strip().strip("|").split("|")]
+        if len(cells) < 3:
+            problems.append(f"「旅程回放」有一行缺列（{row.strip()[:36]}）— "
+                            "要写 旅程 / 走通了吗 / 依据")
+            continue
+        jid, verdict, basis = cells[0], cells[1], " ".join(cells[2:])
+        if len(basis) < 4:
+            problems.append(f"{jid} 的旅程结论没有依据 — 写清看了哪个文件:行、"
+                            "跑了什么命令、或哪张截图；没有落点的「走通了」不算回过看")
+        if any(w in verdict for w in ("断", "不通", "失败", "没走通", "缺")):
+            broken.append(jid)
+
+    if broken and conclusion is not None:
+        new = field_of(conclusion, "新增需求") or ""
+        if is_none(new):
+            problems.append(
+                f"旅程在 {'、'.join(broken)} 断了，但『回看结论』的新增需求写的是无 — "
+                "断点就是「原文没说但必须有」的东西，至少回写一条并说明去向")
     return problems
 
 
