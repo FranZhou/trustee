@@ -87,15 +87,9 @@ VETO_WINDOW_H = 24
 DOC_STATES = {"SPEC", "SURVEY", "DESIGN", "VERIFY"}
 # 每个状态由哪些产物共同担保：gate 逐份裁决，enter 逐份核对，缺一份就不许推进。
 # 这是「一个阶段有几份产物」的唯一来源——提示语也从这里生成，不再另抄一份。
-GATE_REQUIRED_ARTIFACTS = {
-    "SPEC": ["spec.md"],
-    "SURVEY": ["reality-audit.md"],
-    "DESIGN": ["workorders.md", "gwt.md"],
-    # VERIFY 由四份产物共同担保：证据、独立审查、收敛判定、交付前拿原文的回看。
-    # 前三份都建立在「spec 已经把原文说全了」这个前提上；回看是唯一回到原文的检查。
-    # 审查单独成一份，是因为另外三份都是作者自己写的——自己验自己，偏差同源。
-    "VERIFY": ["evidence.md", "review.md", "convergence.md", "backcheck.md"],
-}
+# 必交工件表的唯一定义在 paths.py（索引表要标「必交」，而 loopctl 依赖 paths，
+# 常量只能住在上游）。这里只别名，不复制。
+GATE_REQUIRED_ARTIFACTS = paths.GATE_REQUIRED_ARTIFACTS
 
 
 # 每个阶段落笔前必须先读到的工件。读者为 `ai` 的工件必须出现在这里——
@@ -148,20 +142,86 @@ def run_root() -> Path:
     return STATE_FILE.parent.parent
 
 
-def existing_artifacts() -> list[str]:
-    """只列这个项目真实存在的文件。
+READER_LABEL = {"human": "人", "machine": "机器", "ai": "AI"}
 
-    用户问「我该看哪个」时，答案只能是「现在有的这几个」，给一张 21 行的全量表
-    等于把问题退回去。所谓「必交」一列直接从 GATE_REQUIRED_ARTIFACTS 来。
+
+def existing_artifacts() -> list[str]:
+    """本轮真实存在的工件，按 读者 → 层 → 阶段 排。
+
+    用户问「我该看哪个」时，答案只能是「现在有的这几个」，给一张全量表等于把
+    问题退回去。但只按阶段列还不够——他接着要问「这份是谁看的」，所以读者与层
+    必须同表出现：读者决定要不要打开，层决定出问题时回到哪一层改。
+
+    「location」用 `paths/` 而不是绝对路径：项目根会变，目录不会。
     """
-    lines = ["| 阶段 | 已产出 | 本阶段必交 |", "|---|---|---|"]
-    for st in STATES[:-2]:
-        arts = sorted(a for a, s in paths.STAGE_OF.items() if s == st)
-        have = [a for a in arts if paths.resolve(a, run_root()).exists()]
-        need = GATE_REQUIRED_ARTIFACTS.get(st, [])
-        cell = lambda xs: "、".join(f"`{x}`" for x in xs) or "—"  # noqa: E731
-        lines.append(f"| {st} | {cell(have)} | {cell(need)} |")
+    rows = [r for r in paths.artifact_rows(existing_only=True, root=run_root())
+            if paths.resolve(r["name"], run_root()).exists()]
+    if not rows:
+        return ["（还没有任何工件）"]
+    lines = ["| 读者 | 层 | 阶段 | 文件 | 必交 |", "|---|---|---|---|---|"]
+    for r in rows:
+        lines.append(f"| {READER_LABEL.get(r['reader'], r['reader'])} | {r['layer']} "
+                     f"| {r['stage']} | `{r['where']}{r['name']}` "
+                     f"| {'是' if r['required'] else '—'} |")
     return lines
+
+
+def stray_files(root: Path | None = None) -> list[str]:
+    """`.trustee/` 里不属于本轮的文件。
+
+    以前这里没有答案，于是 agent 会自己发明一个 `_previous_run_v2/` 把上一轮的
+    工件挪进去——十二个文件就这么混进了运行目录，人打开 `.trustee/` 看到三十份，
+    分不清哪些是这一轮的。归档不是罪，"归档了但没人知道它不是本轮"才是。
+    所以不禁止，只点名：不参与任何门禁的文件必须显式可见。
+
+    判定只看结构，不看内容：
+      - `.trustee/<阶段>/<已登记工件名>` → 本轮
+      - `.trustee/<已登记工件名>`        → v1/v2 旧位置，读取时会回退，不报
+      - 其它（含 `L0/` 这类旧布局目录、任意子目录）→ 报
+    """
+    base = (root or run_root()) / paths.TRUSTEE_DIR
+    if not base.is_dir():
+        return []
+    out: list[str] = []
+    for p in sorted(base.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(base)
+        parts = rel.parts
+        if len(parts) == 1 and rel.name in (paths.STATE_NAME, paths.HUMAN_DOC, "feedback.md"):
+            continue
+        if len(parts) == 1 and rel.name in paths.ARTIFACT_NAMES:
+            continue
+        if len(parts) == 2 and parts[0] in STATES and rel.name in paths.ARTIFACT_NAMES:
+            continue
+        # 测试日志的来源戳 sidecar（runtests.py 写）：属于同名日志，不是另一份文档。
+        if len(parts) == 2 and parts[0] in STATES and rel.name.endswith(".meta.json"):
+            if rel.name[:-len(".meta.json")] in paths.ARTIFACT_NAMES:
+                continue
+        # v2 层号目录（L0..L4）是旧布局，resolve 仍会读到，不当作散落文件。
+        if parts[0] in ("L0", "L1", "L2", "L3", "L4", "SURVEY"):
+            continue
+        out.append("/".join(parts))
+    return out
+
+
+def stray_block() -> list[str]:
+    """视图里的「不是本轮的文件」。空的时候整块不出现，不留一句"暂无"。"""
+    strays = stray_files()
+    if not strays:
+        return []
+    head = strays[:8]
+    more = len(strays) - len(head)
+    return [
+        "",
+        "### 不是本轮的文件",
+        "",
+        "> 下面这些不参与任何门禁（旧的归档、临时备份、手放的笔记）。"
+        "要留就留着，但先知道它们不算数；拿不准就删。",
+        "",
+        *[f"- `{s}`" for s in head],
+        *([f"- …另有 {more} 个" ] if more > 0 else []),
+    ]
 
 
 def render_view(state: dict) -> str:
@@ -281,10 +341,14 @@ def render_view(state: dict) -> str:
         "",
         "## 四、工件在哪",
         "",
+        "> 按 **读者 → 层 → 阶段** 定位：**人** 只看本页；**机器** = 脚本读它并据此拒绝；"
+        "**AI** = 下一阶段落笔前先读。",
+        "",
         *existing_artifacts(),
         "",
-        "完整清单（阶段 × 层 × 门禁，含尚未产出的）见 `references/ARTIFACT-MAP.md`。",
-        f"目录约定：`{paths.TRUSTEE_DIR}/<阶段>/`，与 `loopctl.py` 的状态名逐字一致。",
+        "完整清单（含尚未产出的）见 `references/ARTIFACT-MAP.md`；"
+        f"目录约定 `{paths.TRUSTEE_DIR}/<阶段>/`，与状态名逐字一致。",
+        *stray_block(),
         "",
     ])
 
@@ -633,6 +697,9 @@ def cmd_status(args) -> int:
                 print(f"  [{_label(i)}] {opt}")
     if state.get("rules"):
         print(f"rules   : {len(state['rules'])} 条已沉淀")
+    strays = stray_files()
+    if strays:
+        print(f"stray   : {len(strays)} 个非本轮文件（view 看清单）— 不参与门禁")
     return 0
 
 

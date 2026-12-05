@@ -5,8 +5,13 @@
 
 ## 审查输入
 
-- 看了：`spec.md` 的 RS-01/RS-02、`gwt.md` 的 AC-01..AC-04、`src/schedule.py` 的 diff（38 行）
+- 看了：`raw.md` 原文、`spec.md` 的 RS-01/RS-02、`gwt.md` 的 AC-01..AC-04、`src/schedule.py` 的 diff（38 行）
 - 没看：作者的实现推理、`evidence.md` 的自评、上一轮 review 结论
+
+## 需求侧发现
+
+- spec 没写的需求：0 条
+- 理由：对着 `raw.md` 逐条核过交付物，三段原话都有对应行为，没有额外要求
 
 ## 发现
 

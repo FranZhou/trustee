@@ -39,10 +39,15 @@ PLACEHOLDERS = {"", "-", "—", "–", "无", "none", "n/a", "na", "待定", "�
 
 REQUIRED_SECTIONS = {
     "审查输入": ("审查输入", "输入"),
+    "需求侧发现": ("需求侧发现", "需求侧", "需求发现"),
     "发现": ("发现", "findings"),
     "处置": ("处置", "disposition", "处理"),
     "裁决": ("裁决", "结论", "verdict"),
 }
+
+# `- spec 没写的需求：2` / `：0`。这个数字不必是真的，但必须存在——
+# 存在就必须回答"为什么是 0"，而回答本身会迫使人回头看一眼原文。
+REQ_GAP_RE = re.compile(r"spec\s*没写[^：:\n]*[：:]\s*(\d+)")
 
 
 def parse_sections(text: str) -> list[tuple[str, list[str]]]:
@@ -63,6 +68,14 @@ def parse_sections(text: str) -> list[tuple[str, list[str]]]:
 
 
 def find_section(sections: list[tuple[str, list[str]]], aliases: tuple[str, ...]):
+    """先精确匹配标题，再退回包含匹配。
+
+    只做包含匹配会串味：`需求侧发现` 含「发现」，位置在前就把真正的『发现』小节
+    顶掉了——于是"没写发现"和"小节不存在"两件事被混成一件。
+    """
+    for title, lines in sections:
+        if any(a.lower() == title.lower() for a in aliases):
+            return title, lines
     for title, lines in sections:
         if any(a.lower() in title.lower() for a in aliases):
             return title, lines
@@ -160,6 +173,35 @@ def check(path: Path) -> list[str]:
             problems.append("『审查输入』里没有具体路径 — 写「相关代码」等于没写")
         if not unseen:
             problems.append("『审查输入』没写没看什么 — 说不出边界的输入，通常是无边界的")
+        # 审查者只看 spec 时，"spec 漏掉的需求"这一整类问题不在他的视野里：
+        # 他能证明"实现符合契约"，证明不了"契约符合用户原话"。
+        if "raw.md" not in saw and "原文" not in saw:
+            problems.append("『审查输入』没列需求原文（`raw.md`）— 只看契约的审查，"
+                            "查不出「契约本身漏了一条需求」。这条只有对着原话才看得见")
+
+    # ---- 2.5 需求侧发现：必须回答「spec 少写了什么」 ----
+    if "需求侧发现" in found:
+        body = [strip_marks(ln) for ln in found["需求侧发现"][1] if strip_marks(ln)]
+        joined = "\n".join(body)
+        m = REQ_GAP_RE.search(joined)
+        if not m:
+            problems.append("『需求侧发现』没写「spec 没写的需求：N 条」— "
+                            "这一节存在的唯一目的就是这个数字；不写等于没看原文")
+        else:
+            n = int(m.group(1))
+            # 计数行本身也是 `- ` 开头，必须排掉，否则「说有 N 条」这句话自己就充当了清单。
+            bullets = [b for b in body
+                       if b.lstrip().startswith(("-", "*"))
+                       and REQ_GAP_RE.search(b) is None
+                       and len(b) > 4]
+            if n > 0 and not bullets:
+                problems.append(f"『需求侧发现』说有 {n} 条 spec 漏写的需求，却没列出来 — "
+                                "列一条也好，否则这个数字只是装饰")
+            if n == 0:
+                reason = next((b for b in body if b.startswith("理由") or b.startswith("- 理由")), "")
+                if len(reason) < 10:
+                    problems.append("『需求侧发现』说 0 条，但没写理由 — "
+                                    "「我看过原文，没有漏」这个结论本身就是判断，要说依据")
 
     # ---- 3. 发现：编号、定位、事实 ----
     findings: list[dict] = []

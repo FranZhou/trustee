@@ -44,6 +44,133 @@ APPROVED = {"agreed", "approved", "已裁决"}
 CN_DIGIT = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
             "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
+# ── 原文条款账本 ──────────────────────────────────────────────────
+# 为什么要它：L0 表的分母是 AI 自己起的 RQ。少一条需求时，「覆盖缺口」仍然是 0——
+# 因为没被写进 RQ 的那句话，根本不在分母里。这不是漏检，是分母由被漏掉的一方定义。
+# 所以这里补一个**脚本侧分母**：脚本自己把 raw.md 切成句子，要求每一句都在账本里
+# 有一个去向（承接成 RQ / 本轮不做 / 另一轮 / 非需求）。切分不看 AI 的自述，只读原文。
+CLAUSE_TITLE = "原文条款"
+CLAUSE_COLS = ("条款", "原文片段", "去向", "依据")
+CLAUSE_SKIP = ("本轮不做", "另一轮", "非需求")
+CLAUSE_MIN_CHARS = 8
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[\s`*_>「」【】()（）]+", "", text or "")
+
+
+def split_clauses(text: str) -> list[str]:
+    """把原文切成句子。跳过标题、引用、表格、代码块——它们是结构不是需求。"""
+    out: list[str] = []
+    fence = False
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("```"):
+            fence = not fence
+            continue
+        if fence or not line:
+            continue
+        if line.startswith(("#", ">", "|", "---", "***")):
+            continue
+        line = re.sub(r"^(?:[-*+]|\d+[.)])\s+", "", line)
+        line = line.strip("*_ ")
+        for part in re.split(r"[。！？；;]+", line):
+            part = part.strip()
+            if len(_norm(part)) >= CLAUSE_MIN_CHARS:
+                out.append(part)
+    return out
+
+
+def table_with_header(lines: list[str]) -> tuple[list[str], list[dict[str, str]]]:
+    """返回 (表头, 行)。check_l0 的 parse_table 只回行，账本要判列名，所以多这一个。"""
+    header: list[str] = []
+    for raw in lines:
+        line = raw.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if all(re.fullmatch(r":?-{2,}:?", c) for c in cells):
+            continue
+        if not header:
+            header = cells
+    return header, parse_table(lines)
+
+
+def clause_problems(sections: dict[str, list[str]], raw_text: str,
+                    l0_ids: set[str]) -> list[str]:
+    chunk = next((v for k, v in sections.items() if k.startswith(CLAUSE_TITLE)), None)
+    if chunk is None:
+        return [f"缺少「## {CLAUSE_TITLE}」小节 — 原文有几句话、每句去哪，必须先列出来。"
+                "没有这张账本，漏掉的需求不会出现在任何分母里："
+                "RQ 表少一条，覆盖缺口照样是 0"]
+    header, rows = table_with_header(chunk)
+    if not rows:
+        return [f"「## {CLAUSE_TITLE}」表是空的 — 至少把原文拆成条款再填去向"]
+    missing = [c for c in CLAUSE_COLS if c not in header]
+    if missing:
+        return ["原文条款缺列：" + "、".join(missing) +
+                " — 应为 | 条款 | 原文片段 | 去向 | 依据 |"]
+
+    problems: list[str] = []
+    seen: set[str] = set()
+    raw_norm = _norm(raw_text)
+    for row in rows:
+        cid = (row.get("条款") or "").strip("` ")
+        anchor = (row.get("原文片段") or "").strip("` ")
+        dest = (row.get("去向") or "").strip("` ")
+        basis = (row.get("依据") or "").strip()
+        if not re.fullmatch(r"CL-\d+[a-z]?", cid):
+            problems.append(f"条款 ID 非法: {cid!r} — 用 CL-01 形式")
+            continue
+        if cid in seen:
+            problems.append(f"{cid} 重复 — 一条原文只能有一个去向")
+        seen.add(cid)
+        a = _norm(anchor)
+        if len(a) < CLAUSE_MIN_CHARS:
+            problems.append(f"{cid} 的原文片段太短（{anchor or '空'}）— 至少引一个能定位的句子")
+        elif a not in raw_norm:
+            problems.append(f"{cid} 的原文片段没有逐字出现在原文 — 『{anchor}』找不到")
+        if not dest:
+            problems.append(f"{cid} 没写去向 — 每条原文必须落到 RQ-xx / "
+                            f"{'/'.join(CLAUSE_SKIP)}")
+        elif dest.startswith("RQ-"):
+            if dest not in l0_ids:
+                problems.append(f"{cid} 指向 {dest}，但 L0 表里没有这条 — 悬空去向")
+        elif not any(dest.startswith(k) for k in CLAUSE_SKIP):
+            problems.append(f"{cid} 的去向『{dest}』不认识 — 只能是 RQ-xx 或 "
+                            f"{'/'.join(CLAUSE_SKIP)}")
+        if len(basis) < 6:
+            problems.append(f"{cid} 没写依据 — 「为什么归到这条」不写，"
+                            "账本就只是把原文又抄了一遍")
+
+    # 分母侧：原文里的每个句子都必须被某个条款覆盖。
+    # 覆盖按字符算而不是按"包含"算：一句话里常有两个要求，只摘前半句当锚点，
+    # 后半句就静默消失了。允许漏 6 个字或 10%（引文常略去"排班列表里，"这类引子），
+    # 再多就是摘半句；把长句拆成两行条款仍然合法（两行合计覆盖）。
+    if raw_norm:
+        anchors = [_norm((r.get("原文片段") or "")) for r in rows]
+        uncovered = []
+        for clause in split_clauses(raw_text):
+            c = _norm(clause)
+            hit: set[int] = set()
+            for a in anchors:
+                if not a or a not in c:
+                    continue
+                start = 0
+                while (i := c.find(a, start)) >= 0:
+                    hit.update(range(i, i + len(a)))
+                    start = i + 1
+            if len(c) - len(hit) > max(6, len(c) * 0.1):
+                uncovered.append(clause)
+        if uncovered:
+            problems.append(
+                f"原文有 {len(uncovered)} 句没进条款账本：" +
+                "；".join(f"『{u[:24]}』" for u in uncovered[:3]) +
+                ("…" if len(uncovered) > 3 else "") +
+                " — 这些句子没被任何人承诺，也没被任何人拒绝。"
+                "要么给它一条 RQ，要么在账本里写明本轮不做/另一轮")
+    return problems
+
 
 def base_id(raw: str) -> str:
     raw = (raw or "").strip().strip("`")
@@ -212,6 +339,14 @@ def check_artifact(trace_path: Path, source: str | None, spec_path: str | None,
                     problems.append(f"{rid} 数字未承接: 原文 {fid} 在 RS/spec 中找不到 — 疑似 30%→300% 式漂移")
         if has_neg(snippet) and has_pos(rs) and not has_neg(rs):
             problems.append(f"{rid} 否定词漂移: 原文是禁止/不得，RS 只写可以/允许 — 反例被改丢了")
+
+    # 分母侧检查：原文自己说了几句，每句去哪。放在最后，因为它给出的问题是
+    # 「整份原文还有没人管的句子」，与单条 RQ 无关。
+    raw_path = Path(source) if source else paths.resolve("raw.md", root or trace_path.parent)
+    if raw_path.is_file():
+        l0_ids = {base_id(r.get("ID")) for r in l0_rows} - {""}
+        problems.extend(clause_problems(
+            sections, raw_path.read_text(encoding="utf-8", errors="ignore"), l0_ids))
     return problems
 
 

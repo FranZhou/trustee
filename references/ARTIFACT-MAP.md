@@ -1,9 +1,12 @@
-# 工件索引：阶段 × 层 × 读者 × 门禁
+# 工件索引：读者 → 层 → 阶段
 
 > 表格由 `python3 scripts/paths.py --write-artifact-map` 生成，**不要手改**——
 > `check_release.py` 会逐行比对，改了下一次自检就红。
 > 判断依据在 `scripts/paths.py` 的四张表里：`STAGE_OF`（目录命名）、`LAYER_OF`（写入属性）、
 > `READER_OF`（读者）、`GATE_OF`（门禁归属）。
+>
+> 排序即主序：**读者**决定要不要打开，**层**决定出问题回到哪一层改，**阶段**只决定它落在哪个目录。
+> 项目里同一份数据投影成 `.trustee/README.md` 的工件表（`loopctl.py view` 渲染），两处同源。
 
 ## 为什么要这张表
 
@@ -21,26 +24,27 @@
 ## 总表
 
 <!-- table:begin 由 paths.py --write-artifact-map 生成 -->
-| 阶段 | 工件 | 层 | 读者 | 门禁 |
-|---|---|---|---|---|
-| CHARTER | `change-log.md` | L0 | machine | `toolchain-probe.py` |
-|  | `charter.md` | 横切 | ai |  |
-|  | `constraints.md` | 横切 | ai |  |
-|  | `intake.md` | L0 | machine |  |
-|  | `raw.md` | L0 | machine |  |
-| SPEC | `requirements-checklist.md` | L1 | ai | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
-|  | `spec.md` | L1 | machine |  |
-|  | `traceability.md` | L1→L4 | machine |  |
-| SURVEY | `baseline_tests.txt` | AS-IS | machine | `check_reality.py` + `verify_evidence.py` |
-|  | `reality-audit.md` | AS-IS | machine |  |
-| DESIGN | `gwt.md` | L3 | machine | `check_units.py` + `check_granularity.py` |
-|  | `workorders.md` | L2 | machine |  |
-| IMPLEMENT | （无独立工件） | — | — | `replay_gate.py` |
-| VERIFY | `backcheck.md` | L0 | machine | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
-|  | `convergence.md` | L4 | machine |  |
-|  | `current_tests.txt` | AS-IS | machine |  |
-|  | `evidence.md` | L4 | machine |  |
-|  | `review.md` | L4 | machine |  |
+| 读者 | 层 | 阶段 | 工件 | 位置 | 门禁 |
+|---|---|---|---|---|---|
+| human | 横切 | 全阶段 | `README.md` | `.trustee/` | — |
+| machine | L0 | CHARTER | `change-log.md` | `.trustee/CHARTER/` | `toolchain-probe.py` |
+| machine | L0 | CHARTER | `intake.md` | `.trustee/CHARTER/` | `toolchain-probe.py` |
+| machine | L0 | CHARTER | `raw.md` | `.trustee/CHARTER/` | `toolchain-probe.py` |
+| machine | L0 | VERIFY | `backcheck.md` | `.trustee/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| machine | L1 | SPEC | `spec.md` | `.trustee/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
+| machine | L1→L4 | SPEC | `traceability.md` | `.trustee/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
+| machine | AS-IS | SURVEY | `baseline_tests.txt` | `.trustee/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
+| machine | AS-IS | SURVEY | `reality-audit.md` | `.trustee/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
+| machine | AS-IS | VERIFY | `current_tests.txt` | `.trustee/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| machine | L2 | DESIGN | `workorders.md` | `.trustee/DESIGN/` | `check_units.py` + `check_granularity.py` |
+| machine | L3 | DESIGN | `gwt.md` | `.trustee/DESIGN/` | `check_units.py` + `check_granularity.py` |
+| machine | L4 | VERIFY | `convergence.md` | `.trustee/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| machine | L4 | VERIFY | `evidence.md` | `.trustee/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| machine | L4 | VERIFY | `review.md` | `.trustee/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| ai | L1 | SPEC | `requirements-checklist.md` | `.trustee/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
+| ai | 横切 | CHARTER | `charter.md` | `.trustee/CHARTER/` | `toolchain-probe.py` |
+| ai | 横切 | CHARTER | `constraints.md` | `.trustee/CHARTER/` | `toolchain-probe.py` |
+| — | — | IMPLEMENT | （无独立工件：代码在项目里） | — | `replay_gate.py` |
 
 <!-- table:end -->
 

@@ -174,7 +174,7 @@
 | 本文件 `granularity-ladder.md` | **每层要消解什么、消解到什么程度、错位怎么判** |
 | `layer-model.md` | 为什么必须是五层（信息类型正交、变更频率、追溯粒度） |
 | `naming-system.md` | 每层叫什么、owns / does-not-own、交接契约 |
-| `document-architecture.md` | 人轨 / 机轨怎么分、谁写谁审 |
+| `document-architecture.md` | 三类读者怎么分、谁写谁审 |
 | `execution-flows.md` | 每个流程的输入输出与失败路径 |
 
 一句话记住：**layer-model 说"为什么分"，本文件说"分到多细"，naming-system 说"叫什么、归谁"。**

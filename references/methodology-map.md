@@ -26,7 +26,7 @@
 | 横向追溯 | RTM horizontal traceability；构建图环检测（build graph cycle detection） |
 | Harness 纪律 | 2026 共识 Agent = Model + Harness（同模型改 harness 51.8%→80.7%）；eval-driven development |
 | 提案权/批准权分离 | UIC+Capital One 自我修复研究；PR review 制度的 AI 化 |
-| 人轨/机轨双轨 | Spec Kit 的 spec↔视图分离；Kiro 的 human-in-the-loop 审核点 |
+| 人/机器/AI 三类读者 | Spec Kit 的 spec↔视图分离；Kiro 的 human-in-the-loop 审核点 |
 
 ## 采纳原则（防止盲目追新）
 

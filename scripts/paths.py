@@ -17,14 +17,14 @@
              横切契约；SURVEY 是与 L0 并列的第二只读锚。
              把层号硬塞成目录名，这三样就无处安放。
   GATE_OF    阶段 → 门禁脚本。用于 next/status 与 README 索引表，不再各处手抄。
-  READER_OF  工件 → 读者（machine / ai）。用于回答"这份文档到底谁看"：
+  READER_OF  工件 → 读者（human / machine / ai）。用于回答"这份文档到底谁看"：
              没有这一列，AI 每轮都在写没人读的文件，而且没人发现。
 
 **人没有自己的工件。** 给人看的东西是 `loopctl.py view` 渲染的 `.trustee/README.md`
-——它是 state.json 的投影，删掉会自动重建。1.13 之前有一份手工维护的
+——它是 state.json 的投影，删掉会自动重建。这一版之前有一份手工维护的
 `human-cards.md`（H1/H2/H3 三张卡），内容与视图逐格重复，却没人刷新它：
-跑通到 enter DONE 的夹具里它一次都没被生成过。手写的人轨必然腐烂，所以这里
-只留 machine / ai 两类读者。
+跑通到 enter DONE 的夹具里它一次都没被生成过。手写的人读文档必然腐烂，所以
+human 这一档只剩那份投影（见 artifact_rows 的首行），没有第二份要同步的文件。
 """
 
 from __future__ import annotations
@@ -35,6 +35,10 @@ TRUSTEE_DIR = ".trustee"
 
 # 状态文件收进 .trustee/ 之后，机器状态与工件同根，不再另开 .trustee/。
 STATE_NAME = "state.json"
+
+# 人唯一需要打开的文件。它不是工件（不进 STAGE_OF），因为它不承载事实——
+# 它是 state.json 的投影，由 render_view 每次状态变更重写。
+HUMAN_DOC = "README.md"
 
 # 阶段顺序 = loopctl 状态机的推进顺序。每个阶段都产工件：返工不占一格，
 # 它是对已有阶段的一次重新进入（`rework <目标>`），不产生新的目录或状态。
@@ -97,12 +101,13 @@ LAYER_OF = {
 
 # ── 读者轴：工件 → 谁真的会读它 ──────────────────────────────────
 # 为什么必须有这一列：工件一多，最容易长出来的是"看起来该交"的文档——脚本不读、
-# 人也不看，AI 每轮照写。1.13 之前正是如此：20 份工件里 11 份没有任何读者，其中
+# 人也不看，AI 每轮照写。这一版之前正是如此：20 份工件里 11 份没有任何读者，其中
 # convergence-spec.md 连模板都没有。读者不进表，"没人读"就只能靠感觉发现。
 #   machine  脚本读内容并据此拒绝。check_release 会核对确实有脚本提到它。
 #   ai       下一轮 AI 落笔前要读。必须在 loopctl.STAGE_READS 里被 next 点名——
 #            "AI 会记得翻文档"不是机制，next 的输出才是。
-# 没有 human：给人看的那一页由 render_view 现算，不落成需要维护的工件。
+# human 只有一个成员：`.trustee/README.md`（由 render_view 现算的视图）。它不是工件，
+# 所以不进 STAGE_OF——但它必须有读者标记，否则"人该看哪份"又回到靠猜。
 READER_OF = {
     "intake.md": "machine",            # kickoff.py 解析条件表
     "raw.md": "machine",               # check_l0 / check_backcheck 逐字比对原文锚点
@@ -123,7 +128,15 @@ READER_OF = {
     "backcheck.md": "machine",         # check_backcheck
 }
 
-READERS = ("machine", "ai")
+# 三类读者，排序即人打开页面时的默认顺序：先看我该看哪份，再看脚本读什么，
+# 最后才是 AI 落笔前读什么。human 只有一行（`.trustee/README.md`），它不落成
+# 需要维护的工件——由 render_view 每次状态变更重写，所以它不是"又一份要同步的文档"。
+READERS = ("human", "machine", "ai")
+
+# 层在表里的先后。L1→L4 是追溯矩阵（横跨四层），紧挨 L1；AS-IS 是与 L0 并列的
+# 第二只读锚，排在 L1 之后；横切（charter/constraints）最后。
+LAYER_RANK = {"L0": 0, "L1": 1, "L1→L4": 1, "AS-IS": 2,
+              "L2": 3, "L3": 4, "L4": 5, "横切": 6}
 
 # ── 阶段 → 门禁（单一来源，供 next/status/README 索引复用） ─────────
 GATE_OF = {
@@ -134,6 +147,19 @@ GATE_OF = {
     "IMPLEMENT": ["replay_gate.py"],
     "VERIFY": ["check_evidence.py", "check_review.py", "rollup_coverage.py",
                "check_convergence.py", "check_backcheck.py", "replay_gate.py"],
+}
+
+# ── 阶段 → 必须被裁决的工件（enter 的准入条件） ───────────────────
+# 放在这里而不是 loopctl：索引表（index_table）要标出哪份是必交，
+# 而 loopctl 反向依赖 paths，常量只能住在上游。
+GATE_REQUIRED_ARTIFACTS = {
+    "SPEC": ["spec.md"],
+    "SURVEY": ["reality-audit.md"],
+    "DESIGN": ["workorders.md", "gwt.md"],
+    # VERIFY 由四份产物共同担保：证据、独立审查、收敛判定、交付前拿原文的回看。
+    # 前三份都建立在「spec 已经把原文说全了」这个前提上；回看是唯一回到原文的检查。
+    # 审查单独成一份，是因为另外三份都是作者自己写的——自己验自己，偏差同源。
+    "VERIFY": ["evidence.md", "review.md", "convergence.md", "backcheck.md"],
 }
 
 # v2 布局的层号目录（已随 SKILL.md 发布过，必须继续可读、可迁移）
@@ -242,8 +268,43 @@ def ensure_layout(root: Path | None = None) -> None:
             (root / TRUSTEE_DIR / stage).mkdir(parents=True, exist_ok=True)
 
 
+def artifact_rows(existing_only: bool = False, root: Path | None = None) -> list[dict]:
+    """三轴定位的唯一样本：读者 → 层 → 阶段。
+
+    为什么是这三轴而不是"按目录"：目录只回答"文件在哪"，回答不了人真正会问的两个
+    问题——「这份我要不要看」和「它管哪一层」。读者决定要不要打开，层决定出了问题
+    该回到哪一层改，阶段只决定它落在哪个目录。所以索引以读者为主序，层为次序，
+    阶段降为属性（与目录名同字，不额外增加映射成本）。
+
+    目录名承载阶段、`LAYER_OF` 承载层、`READER_OF` 承载读者，三者互不推断——
+    这正是本模块开头说的"四张表各司其职"。本函数只做投影，不新增事实。
+    """
+    rows: list[dict] = [{
+        "reader": "human", "layer": "横切", "stage": "全阶段",
+        "name": HUMAN_DOC, "where": f"{TRUSTEE_DIR}/",
+        "gates": "—", "required": False,
+    }]
+    for name, stage in STAGE_OF.items():
+        if existing_only and not resolve(name, root).exists():
+            continue
+        rows.append({
+            "reader": READER_OF.get(name, "ai"),
+            "layer": LAYER_OF.get(name, "—"),
+            "stage": stage,
+            "name": name,
+            "where": f"{TRUSTEE_DIR}/{stage}/",
+            "gates": " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—",
+            "required": name in GATE_REQUIRED_ARTIFACTS.get(stage, []),
+        })
+    rows.sort(key=lambda r: (READERS.index(r["reader"]),
+                             LAYER_RANK.get(r["layer"], 99),
+                             STAGES.index(r["stage"]) if r["stage"] in STAGES else -1,
+                             r["name"]))
+    return rows
+
+
 def index_table() -> str:
-    """渲染「阶段 × 工件 × 层 × 读者 × 门禁」总表。
+    """渲染「读者 × 层 × 阶段 × 工件 × 位置 × 门禁」总表。
 
     存在的理由：层号不再出现在目录名里，但层的归属必须一眼可查——否则"按阶段
     找文档"的收益要以"查不到这份文档属于哪一层"为代价。本函数是唯一出处：
@@ -253,23 +314,17 @@ def index_table() -> str:
     「读者」列同理：没有这一列，"这份文档到底谁看"只能靠人猜，而猜错的代价是
     AI 每轮白写一份没人读的文件。
     """
-    lines = ["| 阶段 | 工件 | 层 | 读者 | 门禁 |", "|---|---|---|---|---|"]
-    by_stage: dict[str, list[str]] = {s: [] for s in STAGES}
-    for art, stage in STAGE_OF.items():
-        by_stage[stage].append(art)
-    for stage in STAGES:
-        arts = sorted(by_stage[stage])
+    lines = ["| 读者 | 层 | 阶段 | 工件 | 位置 | 门禁 |", "|---|---|---|---|---|---|"]
+    for r in artifact_rows():
+        lines.append(f"| {r['reader']} | {r['layer']} | {r['stage']} | `{r['name']}` "
+                     f"| `{r['where']}` | {r['gates']} |")
+    by_stage = {s: [n for n, st in STAGE_OF.items() if st == s] for s in STAGES}
+    empty = [s for s in STAGES if not by_stage[s]]
+    for stage in empty:
+        # IMPLEMENT 不产独立工件（代码就在项目里，改动边界并入 evidence.md）。
+        # 缺行会让人以为这张表漏了它，所以留一行占位。
         gates = " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—"
-        if not arts:
-            # IMPLEMENT 不产独立工件（代码就在项目里，改动边界并入 evidence.md）。
-            # 但仍要出一行：阶段缺行会让人以为这张表漏了它。
-            lines.append(f"| {stage} | （无独立工件） | — | — | {gates} |")
-            continue
-        for i, art in enumerate(arts):
-            lines.append(
-                f"| {stage if i == 0 else ''} | `{art}` | {LAYER_OF.get(art, '—')} "
-                f"| {READER_OF.get(art, '—')} | {gates if i == 0 else ''} |"
-            )
+        lines.append(f"| — | — | {stage} | （无独立工件：代码在项目里） | — | {gates} |")
     return "\n".join(lines)
 
 

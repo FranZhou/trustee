@@ -194,6 +194,71 @@ def parse_md_table(chunk: str) -> tuple[list[str], list[dict[str, str]]]:
     return header, rows
 
 
+# ── 交互闭环：把"没写"变成表格里的空格 ────────────────────────────
+# 为什么不再只查「四态」关键词：写一句「四态有图/空/失败/成功」就能过，而真实
+# 漏掉的是控件自己的离场条件——点图片是不是立刻回调、点了 banner 有没有反应、
+# 确认之后弹窗关不关、能不能取消。这些不是四态，是每个控件的五条命。
+# 关键词可以糊过去，空格不能：一眼看得出哪一格没填。
+INTERACTION_DIMS = {"D-INTERACTION", "D-UI"}
+INTERACTION_COLS = ("元素", "触发", "成功反馈", "取消/离场", "失败")
+CELL_EMPTY = {"", "-", "—", "–", "待补", "tbd", "todo", "…", "...", "n/a", "na"}
+EXIT_WORDS = {"无", "没有", "不需要", "不适用", "n/a"}
+
+
+def tables_in(text: str) -> list[tuple[list[str], list[dict[str, str]]]]:
+    """切出正文里所有表格（按连续 | 行分块）。"""
+    blocks: list[list[str]] = []
+    cur: list[str] = []
+    for line in text.splitlines():
+        if line.strip().startswith("|"):
+            cur.append(line)
+        elif cur:
+            blocks.append(cur)
+            cur = []
+    if cur:
+        blocks.append(cur)
+    return [parse_md_table("\n".join(b)) for b in blocks]
+
+
+def check_interaction(rid: str, segment: str) -> list[str]:
+    """交互维度的需求必须有一张「元素 × 五条命」的表，且不许留空格。"""
+    found = None
+    for header, rows in tables_in(segment):
+        if "元素" in header and any(("取消" in h or "离场" in h) for h in header):
+            found = (header, rows)
+            break
+    if not found:
+        return [f"{rid} 标了交互维度却没有「交互闭环」表 — 至少要有 "
+                "| 元素 | 触发 | 成功反馈 | 取消/离场 | 失败 | 五列，一行一个控件。"
+                "没有这张表，控件漏了响应、弹窗没有出口这类缺口在文档里是不可见的"]
+    header, rows = found
+    missing = [c for c in INTERACTION_COLS if c not in header]
+    if missing:
+        return [f"{rid} 的交互闭环缺列：" + "、".join(missing) +
+                " — 按 | 元素 | 触发 | 成功反馈 | 取消/离场 | 失败 | 补齐"]
+    if not rows:
+        return [f"{rid} 的交互闭环是空表 — 一个控件都没列，等于没做"]
+
+    problems: list[str] = []
+    for row in rows:
+        el = (row.get("元素") or "").strip().strip("`")
+        if not el or el in CELL_EMPTY:
+            problems.append(f"{rid} 交互闭环有一行的『元素』是空的 — 先说是哪个控件")
+            continue
+        for col in INTERACTION_COLS:
+            v = (row.get(col) or "").strip().strip("`")
+            if v.lower() in CELL_EMPTY:
+                problems.append(
+                    f"{rid} 控件『{el}』的『{col}』没填 — 空格就是没想过。"
+                    "确实不适用也要写一句「不适用：原因」，不能留白")
+        exit_cell = (row.get("取消/离场") or "").strip().strip("`")
+        if exit_cell in EXIT_WORDS:
+            problems.append(
+                f"{rid} 控件『{el}』的取消/离场只写了『{exit_cell}』— "
+                "不可取消的控件也要说清为什么（如「常驻 banner，随权限变化消失」）")
+    return problems
+
+
 def squash(text: str) -> str:
     return re.sub(r"[\s，。；：、,.;:!?？！（）()「」『』`\"']", "", text or "")
 
@@ -351,6 +416,10 @@ def main() -> int:
                             "「谁能查到什么」。写明过滤/查询条件怎么变；确认不受影响就写"
                             "「不影响查询范围」。不确定就写 "
                             "[NEEDS CONFIRMATION: 查询范围] 并升级给人")
+
+                    # 交互维度：控件清单 + 每个控件的五条命，缺一格就问一次。
+                    if INTERACTION_DIMS & set(dims):
+                        problems.extend(check_interaction(rid, segment))
 
                 # 枝干覆盖：主路径之外的异常面是需求的一半。只写主路径的需求，
                 # UT 能全绿，交付照样不达标——因为分母里根本没有那些格子。

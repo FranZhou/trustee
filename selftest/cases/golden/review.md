@@ -5,8 +5,13 @@
 
 ## 审查输入
 
-- 看了：`spec.md` 的 RS-01/RS-02 与 BR-01、`gwt.md` 的 AC-01a/AC-01b/AC-02a、`docs/` 下实现的 diff（约 90 行）
+- 看了：`raw.md` 原文、`spec.md` 的 RS-01/RS-02 与 BR-01、`gwt.md` 的 AC-01a/AC-01b/AC-02a、`docs/` 下实现的 diff（约 90 行）
 - 没看：作者的实现推理、`evidence.md` 的自评
+
+## 需求侧发现
+
+- spec 没写的需求：0 条
+- 理由：对过 `traceability.md` 的原文条款账本，两句话各有承接；续费入口与到期判定都只落在原文写明的范围内
 
 ## 发现
 

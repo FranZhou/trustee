@@ -148,7 +148,8 @@ def resolve_source(raw: str, base: Path, root: Path) -> tuple[str, str]:
     return "（内联，见 intake.md）", raw
 
 
-def build_charter(feature: str, fields: dict, source: str, source_text: str) -> str:
+def build_charter(feature: str, fields: dict, source: str, source_text: str,
+                  origin: str = "") -> str:
     constraints = bullets(fields.get("约束", ""))
     no_do = bullets(fields.get("不做清单", ""))
     redlines = fields.get("授权红线") or OPTIONAL_DEFAULTS["授权红线"]
@@ -180,7 +181,7 @@ def build_charter(feature: str, fields: dict, source: str, source_text: str) -> 
 ## 需求来源（L0，只读）
 
 - 原文：`{source}`
-- 摘要：{summary}
+{f"- 原始出处：{origin}" + chr(10) if origin else ""}- 摘要：{summary}
 
 L0 一经确认即只读。后续任何一层发现需求本身要改，都必须先回到这里并把变更记入下方「变更记录」。
 
@@ -315,6 +316,9 @@ def main() -> int:
     ap.add_argument("--redline", default="", help="--from 用：授权红线（留空取默认）")
     ap.add_argument("--command-policy", default="", help="--from 用：命令/工具约束，如「用 Xcodebuild MCP，不用 xcodebuild CLI」")
     ap.add_argument("--intake-out", default="", help="--from 生成的条件表路径，默认 .trustee/CHARTER/intake.md")
+    ap.add_argument("--origin", default="",
+                    help="--from 用：原文出处（Confluence 链接 / Jira 工单号）。"
+                         "只记元数据，不做实时同步——快照仍是本地那份文件")
     ap.add_argument("--feature", default="", help="功能名；默认取 intake 的 H1 或文件名")
     ap.add_argument("--root", default=".", help="项目根（生成 .trustee/ 的位置）")
     ap.add_argument("--force", action="store_true", help="覆盖已有 state.json / intake.md")
@@ -327,6 +331,16 @@ def main() -> int:
         if args.intake:
             print("[ERROR] --from 与 intake 路径只能二选一：\n"
                   "        --from 从原文生成条件表；给 intake 路径则直接判定那份表。", file=sys.stderr)
+            return 2
+        # 不抓网页：启动时联网会让这次运行不可复现（权限、改版、离线都变数），
+        # 而 L0 的全部价值恰恰是"每一轮读到的都是同一份字节"。所以只认本地快照，
+        # Jira/Confluence 的出处用 --origin 记在 charter 里，供人回溯到原文。
+        if re.match(r"^https?://", args.from_doc.strip()):
+            print("[ERROR] --from 只接受本地文件，不抓网址：\n"
+                  "        先把需求导出成文件（如 docs/req.md），再\n"
+                  f"        kickoff.py --from docs/req.md --origin '{args.from_doc.strip()}'\n"
+                  "        快照进 raw.md，出处记进 charter——同一轮才能重放出同样的字节。",
+                  file=sys.stderr)
             return 2
         doc = Path(args.from_doc).expanduser()
         if not doc.is_absolute() and not doc.exists():
@@ -436,7 +450,8 @@ def main() -> int:
         "bytes": len(raw_path.read_bytes()),
     }
 
-    charter = build_charter(feature, fields, source, source_text)
+    charter = build_charter(feature, fields, source, source_text,
+                            (args.origin or "").strip())
 
     if args.dry_run:
         print(f"[DRY-RUN] {feature}：必答项齐备，将生成 3 个文件")

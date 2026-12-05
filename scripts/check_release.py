@@ -220,7 +220,7 @@ def main() -> int:
         n_docs = len(list((root / "references").rglob("*.md"))) if (root / "references").is_dir() else 0
         stages_dir = root / "references" / "stages"
         n_stages = len([d for d in stages_dir.iterdir() if d.is_dir()]) if stages_dir.is_dir() else 0
-        # 模板数：1.13 删掉 human-cards.template.md 后，README 两处「13 个」原地不动，
+        # 模板数：本版删掉 human-cards.template.md 后，README 两处「13 个」原地不动，
         # 而 check_release 当时不数模板——数字漂了整整一个版本没人发现。数量类断言
         # 一律从目录读，不从人写的文字里读。
         n_templates = len(list((root / "assets").glob("*.template.md"))) if (root / "assets").is_dir() else 0
@@ -244,7 +244,7 @@ def main() -> int:
                     "读者按错误的数量估算成本")
 
     # 6b. 每份工件必须声明读者，而且声明要能兑现。
-    #     「这份文档谁看」以前没人回答，于是 1.13 之前 20 份工件里有 11 份没有任何读者：
+    #     「这份文档谁看」以前没人回答，于是 这一版之前 20 份工件里有 11 份没有任何读者：
     #     脚本不读、人也不看，AI 每轮照写。这批文件贵的不是磁盘，是它们让
     #     "这一轮到底交了什么"失去边界——写完的门禁全绿，却有一半文档从未被打开。
     #     所以读者的每一种取值都要绑一条可验证的兑现路径。
@@ -396,7 +396,7 @@ def main() -> int:
             doc_artifact_names = set(STAGE_OF_NAMES)
             DOC_NAME_EXEMPT = doc_artifact_names | {
                 "plan.md", "tasks.md", "requirements.md",          # Spec Kit 三件套
-                "human-cards.md", "diff-audit.md", "convergence-spec.md",  # 1.13 删除史
+                "human-cards.md", "diff-audit.md", "convergence-spec.md",  # 本版删除史
             }
             existing_md = {p.name for p in root.rglob("*.md")}
             for name in set(re.findall(r"`([A-Za-z0-9_\-]+\.md)`", text)):

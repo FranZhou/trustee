@@ -11,8 +11,9 @@
 
 四条规则都只判「有没有真的回去看」，不判「看得准不准」:
   1. 每条 RQ 都要有结论，RQ 集合与追溯矩阵一致 —— 少一条就是漏看了。
-  2. 「原文锚点」必须逐字出现在 raw.md。这是「读过原文」唯一的机器证据；
-     凭印象转述的句子会在这一步露出来。
+  2. 「原文锚点」必须逐字出现在 raw.md + change-log.md。这是「读过原文」唯一的
+     机器证据；凭印象转述的句子会在这一步露出来。变更记录也算原文，因为 amend
+     追加的需求同样是「人给的」，只是给得更晚。
   3. 「成立」与「有缺口」互相矛盾；「部分/不成立」必须写回写去向 —— 否则
      发现的问题只停在文档里，进度条照样绿。
   4. 「验证方式」必须有具体指针（真实存在的路径或命令），「已实现/符合需求」
@@ -194,7 +195,13 @@ def check(backcheck: Path, traceability: Path, source: Path | None,
     if not raw_path.exists():
         return [f"找不到需求原文 {paths.display('raw.md')} — 回看必须对着原文，"
                 "转述即改写；旧项目用 --source <原文路径> 指定"]
-    raw_norm = norm(raw_path.read_text(encoding="utf-8"))
+    # L0 原文 = raw.md + append-only 变更记录。amend 写入的新需求也属于原文，
+    # 否则追加需求在回看阶段永远找不到锚点，只能靠伪造 raw.md 引用来过关。
+    l0_text = raw_path.read_text(encoding="utf-8")
+    change_log = raw_path.with_name("change-log.md")
+    if change_log.exists():
+        l0_text += "\n" + change_log.read_text(encoding="utf-8")
+    raw_norm = norm(l0_text)
 
     expected = rq_ids_of(traceability.read_text(encoding="utf-8"))
     if not expected:

@@ -1,0 +1,17 @@
+{
+  "why": "去向只能是 RQ-xx / 本轮不做 / 另一轮 / 非需求。写「待定」等于把一句原文悬空——它既没被承诺，也没被拒绝。",
+  "checks": [
+    {
+      "script": "check_l0.py",
+      "args": [
+        "traceability.md",
+        "--source",
+        "docs/requirements/scheduling.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "不认识"
+      ]
+    }
+  ]
+}

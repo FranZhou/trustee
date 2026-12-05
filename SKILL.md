@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 1.13.0
+version: 1.11.0
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .trustee/state.json，门禁 pass 才推进，同层连败到上限强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/业务取舍/连败超限/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 user-invocable: true
@@ -113,7 +113,21 @@ AI 收到后固定六步：
   VERIFY/            ← evidence.md、review.md、convergence.md、backcheck.md、current_tests.txt
 ```
 
-目录名与 `loopctl.py` 的状态名**逐字一致**（`enter DESIGN` 对应 `.trustee/DESIGN/`），零映射成本；层的归属降级为工件属性，由 `references/ARTIFACT-MAP.md`（与 `scripts/paths.py` 同源生成）承载。同一张表还给出**读者**（`machine` / `ai`）：`check_release.py` 核对 `machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名——两者都兑不了现的工件，就是每轮白写一份没人打开的文件。返工不是阶段，是对已有阶段的一次重新进入（`rework <目标>`），不建目录、不占状态。基线日志归 SURVEY、当前日志归 VERIFY——两份日志是不同阶段的产物。
+目录名与 `loopctl.py` 的状态名**逐字一致**（`enter DESIGN` 对应 `.trustee/DESIGN/`），零映射成本；层的归属降级为工件属性，由 `references/ARTIFACT-MAP.md`（与 `scripts/paths.py` 同源生成）承载。
+
+**找文档按三轴，不按目录**：读者 → 层 → 阶段。目录只回答「文件在哪」，回答不了人真正会问的两个问题——「这份我要不要看」「它管哪一层」。所以索引以读者为主序：
+
+| 读者 | 含义 | 有几份 |
+|---|---|---|
+| 人 | 只看 `.trustee/README.md` 一页，它是 state 的视图 | 1 |
+| 机器 | 脚本读它内容并据此拒绝（`check_*`） | 14 |
+| AI | 下一阶段落笔前先读，由 `next` 点名 | 3 |
+
+同一张表给出**位置**（`.trustee/<阶段>/`）与**门禁**（谁裁决它）。`check_release.py` 核对两件事：`machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名——两者都兑不了现的工件，就是每轮白写一份没人打开的文件。
+
+**不是本轮的文件会被点名**：`.trustee/` 里任何不落在「阶段目录 × 已登记工件名」的文件（旧归档、临时备份），`loopctl.py view` 单列一节、`status` 报数量。上一轮就有个 agent 自己发明 `.trustee/_previous_run_v2/` 塞了 12 个旧工件，人打开看到 30 份，分不清哪些算数——归档不是错，"归档了但没人知道它不是本轮"才是。
+
+返工不是阶段，是对已有阶段的一次重新进入（`rework <目标>`），不建目录、不占状态。基线日志归 SURVEY、当前日志归 VERIFY——两份日志是不同阶段的产物。
 
 **只有一个写入位置**：路径一律由 `scripts/paths.py` 给出，脚本不许自己拼路径；读取按 v3 阶段目录 → v2 层号目录 → v1 项目根 回退，升级布局不会让存量项目失联。**裸文件名同样走解析**：`gate --test-log baseline_tests.txt` 在 v3 项目里落到 `.trustee/SURVEY/`，在旧项目里仍读项目根。
 
@@ -124,7 +138,7 @@ AI 收到后固定六步：
 1. **规格是唯一事实来源，且必须可验证。** 不可验证的规格等于没有规格。变更先改规格，再改代码。
 2. **写的人与验的人必须分离。** 验证由全新上下文的独立角色执行，只看规格和 diff，不看作者的推理过程。
 3. **返工必须归桶回流，不许在对话里打补丁。** 每一类返工回到它该去的那一层文档，让同类错误只犯一次。
-4. **完成度必须可反推，分母用上层节点总数。** 未承接即遗漏，未证明即未完成；AI 自报不计入。任何一层有缺口，就不能声称上游需求已完成。
+4. **完成度必须可反推，且分母不能由自己写。** 未承接即遗漏，未证明即未完成；AI 自报不计入。分母来自上游的**原文句子**（条款账本）与**交付面控件清单**（交互闭环），不来自 AI 刚写的那张 RQ 表——分母若由被漏掉的一方定义，漏一条需求的缺口恒等于 0。任何一层有缺口，就不能声称上游需求已完成。
 5. **验证左移，人工只在异常时介入。** 默认自动放行，仅机制检测出的异常升级给人；人的成本必须随需求积累单调下降，否则 loop 不成立。
 6. **loop 不得用自己的输出当自己的验证基准。** 理解须经三视角交叉比对，审查须换一个没有实现者推理的上下文，交付前须拿 `raw.md` 原文回看一遍，无信息增量的轮次不算收敛。没有外部锚点的"无分叉"是自欺。
 7. **每层都是上一层的解释与补充。** 下层条目挂 parent ID 并标 `[解释]`/`[补充]`/`[新增]`；新增必须先回写上层。禁止静默扩大需求。
@@ -132,14 +146,25 @@ AI 收到后固定六步：
 9. **文档声称的事实必须回译核对，不能只验格式。** AI 写"命中 3 处""复用某文件:42""基线 128 passed"都必须能被机器核对。只验格式的门禁等于让嫌疑人自己写不在场证明。
 10. **提案权与批准权分离。** AI 可发现问题、起草修复、回写文档，但不能自己批准转正；写回契约/长期记忆前必须由独立重放闸门裁决——实证中 55% 的自我修复是"修好一个弄坏一个"。
 
-## 文档双轨：谁看什么
+## 文档三轴：谁看、管哪层、落在哪
 
-| 轨道 | 文档 | 读者 | 目标 |
-|---|---|---|---|
-| 人轨 | `.trustee/README.md` 一页视图 | 人 | 一屏看完：现在在哪、读到了什么、哪些默认值等着否决 |
-| 机轨 | spec / workorders / gwt / traceability / evidence / review / convergence / reality-audit | AI | 无歧义、可执行、可验证、可追溯 |
+同一份文档有两个坐标：它在**方法**里管哪一层（L0–L4 / 横切 / AS-IS），和它在**项目**里落在哪。两件事都要能一眼查到，否则「按阶段找文档」的代价是「查不到它属于哪一层」。
 
-**人轨是机轨的视图，不是文件**：它由 `render_view()` 在每次 `save` 时从 `state.json` 现算重写，删掉会自动重建，因此不存在「忘了刷新」。人要看就打开这一页，要做的事只有三条命令（`veto` / `answer` / `enter DONE`）。规则见 `references/document-architecture.md`。
+| 读者 | 文档 | 层 | 生成后落在哪 | 谁生成 |
+|---|---|---|---|---|
+| 人 | `.trustee/README.md` | 横切 | `.trustee/` | `loopctl.py` 每次状态变更重写 |
+| 机器 | `raw.md` / `change-log.md` / `intake.md` | L0 | `.trustee/CHARTER/` | `kickoff.py` / `amend` |
+| 机器 | `spec.md` | L1 | `.trustee/SPEC/` | AI 按 `spec.template.md` 填 |
+| 机器 | `traceability.md` | L1→L4 | `.trustee/SPEC/` | AI 按 `traceability.template.md` 填 |
+| 机器 | `reality-audit.md` / `baseline_tests.txt` | AS-IS | `.trustee/SURVEY/` | AI + `runtests.py` |
+| 机器 | `workorders.md` / `gwt.md` | L2 / L3 | `.trustee/DESIGN/` | AI |
+| 机器 | `evidence.md` / `review.md` / `convergence.md` / `backcheck.md` | L4（`backcheck` 记 L0） | `.trustee/VERIFY/` | AI（review 由独立上下文） |
+| AI | `charter.md` / `constraints.md` | 横切 | `.trustee/CHARTER/` | `kickoff.py` |
+| AI | `requirements-checklist.md` | L1 | `.trustee/SPEC/` | AI |
+
+**人只有一份文件，且它不是工件**：`README.md` 由 `render_view()` 在每次 `save` 时从 `state.json` 现算重写，删掉会自动重建，因此不存在「忘了刷新」。人要看就打开这一页，要做的事只有三条命令（`veto` / `answer` / `enter DONE`）。规则见 `references/document-architecture.md`。
+
+**skill 自己的文档也按阶段分**：`references/stages/<阶段>/` 是这一阶段开工必读的方法，`references/` 根下是跨阶段被多次引用的规则。两者与 `.trustee/<阶段>/` 的对应关系在下节「加载哪些文档」的「本阶段产出」列——同一行就是「读这份方法 → 写这几份产物 → 落在那个目录」。
 
 ## 五流程：从代码到收敛
 
@@ -164,11 +189,11 @@ IMPLEMENT 产代码
 | 状态 | 工件层级 | 产出物 | 自检（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
 | CHARTER | 横切 | charter.md（目标 / 不做清单 / 验收口径）+ raw.md（原文只读锚）+ **命令契约（五槽位，写进 AGENTS.md / CLAUDE.md）** | `toolchain-probe.py` 把 build / test / **test-log** / lint / coverage **真跑一遍**；没契约退出码 2，把三个必答问题摆到人面前 | 无 |
-| SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS 验收标准 + 枝干清单 BR，≤2000 字**）+ traceability | `check_spec.py` + `check_l0.py` + `check_granularity.py`（层位）+ L0 覆盖缺口=0 | 分叉无法消解、意图冲突、业务取舍 |
+| SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS + 枝干清单 BR + 交互闭环表，≤2000 字**）+ traceability（**原文条款账本**） | `check_spec.py`（含交互闭环空格）+ `check_l0.py`（条款覆盖 + L0 承接）+ `check_granularity.py`（层位） | 分叉无法消解、意图冲突、业务取舍 |
 | **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + **逐 case 基线日志** + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引），**与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式 + 基线 case 数属实）+ `verify_evidence.py`（回译核对文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | workorders.md（结构/组织，**引用 C-xx**）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接） | `check_units.py` 各查一遍 + `check_granularity.py`（层位）+ L1/L2 覆盖缺口=0 + 依赖无环 + 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
 | IMPLEMENT | L4 代码 | 代码 + 测试（改动边界落进 evidence.md 的「改动边界」一节） | 失败测试先行、build/test 全绿、改动范围内 | 连败超限 |
-| VERIFY | L4 证据 | evidence.md + review.md（② 独立审查）+ convergence + **backcheck.md（拿原文回看交付物 + assumed 枝干收敛）** | `check_evidence.py` + `check_review.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、review 有未处置的 P0/P1、连续空转、越红线、回看发现缺口未回写 |
+| VERIFY | L4 证据 | evidence.md + review.md（② 独立审查，含「需求侧发现」：spec 少写了什么）+ convergence + **backcheck.md（拿原文回看交付物 + assumed 枝干收敛）** | `check_evidence.py` + `check_review.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、review 有未处置的 P0/P1、连续空转、越红线、回看发现缺口未回写 |
 
 > **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` 都指 `loopctl.py gate SPEC pass --artifact spec.md`——**gate 自己跑 check_spec**，并绑定产物版本指纹。**人不签字**，只在视图上否决默认值或回答升级问题。
 
@@ -228,7 +253,7 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 279 条检查 / 60 个用例集，正向必须放行、负向必须拦截
+python3 scripts/selftest.py        # 287 条检查 / 65 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -300,14 +325,14 @@ python3 scripts/selftest.py        # 279 条检查 / 60 个用例集，正向必
 
 分组规则：**只在单个阶段加载**的进 `stages/<阶段>/`（目录名取六个状态之一，与 `loopctl.py`、`.trustee/` 三者逐字一致）；**跨阶段会被多次引用**的留在根目录。禁止在 stages 里复制根目录文档。某工件属于哪个阶段、哪一层、归哪个门禁，查 `ARTIFACT-MAP.md`，不靠目录名猜。
 
-| 阶段 | 开工必读 | 按需（触发条件在括号里） |
-|---|---|---|
-| CHARTER | `one-shot.md`（第一次用）→ `stages/CHARTER/contract.md` | `command-contract.md`（要写 AGENTS.md、五槽位怎么填） |
-| SPEC | `stages/SPEC/spec.md` + `change-dimensions.md` | `layer-model.md`（争 L2/L3 边界）、`granularity-ladder.md`（写不下去） |
-| SURVEY | `stages/SURVEY/codebase-reality.md` | `layered-traceability.md`（质疑完成度）、`harness-discipline.md`（结论站不住） |
-| DESIGN | `stages/DESIGN/design.md` | `granularity-ladder.md`、`document-architecture.md`（人机分工） |
-| IMPLEMENT | `stages/IMPLEMENT/implement.md` | `execution-flows.md`（不知道现在该做什么） |
-| VERIFY | `stages/VERIFY/verify.md` | `stages/VERIFY/rework-routing.md`（判了 fail，要决定退回哪层）、`understanding-fidelity.md`（review 准不准）、`metrics.md` |
+| 阶段 | 开工必读 | 按需（触发条件在括号里） | 本阶段产出（落点） |
+|---|---|---|---|
+| CHARTER | `one-shot.md`（第一次用）→ `stages/CHARTER/contract.md` | `command-contract.md`（要写 AGENTS.md、五槽位怎么填） | `.trustee/CHARTER/`：`charter.md`、`raw.md`、`intake.md`、`constraints.md`、`change-log.md` |
+| SPEC | `stages/SPEC/spec.md` + `change-dimensions.md` | `layer-model.md`（争 L2/L3 边界）、`granularity-ladder.md`（写不下去） | `.trustee/SPEC/`：`spec.md`、`traceability.md`、`requirements-checklist.md` |
+| SURVEY | `stages/SURVEY/codebase-reality.md` | `layered-traceability.md`（质疑完成度）、`harness-discipline.md`（结论站不住） | `.trustee/SURVEY/`：`reality-audit.md`、`baseline_tests.txt` |
+| DESIGN | `stages/DESIGN/design.md` | `granularity-ladder.md`、`document-architecture.md`（人机分工） | `.trustee/DESIGN/`：`workorders.md`、`gwt.md` |
+| IMPLEMENT | `stages/IMPLEMENT/implement.md` | `execution-flows.md`（不知道现在该做什么） | 无独立工件：代码在项目里，改动边界写进 `VERIFY/evidence.md` |
+| VERIFY | `stages/VERIFY/verify.md` | `stages/VERIFY/rework-routing.md`（判了 fail，要决定退回哪层）、`understanding-fidelity.md`（review 准不准）、`metrics.md` | `.trustee/VERIFY/`：`evidence.md`、`review.md`、`convergence.md`、`backcheck.md`、`current_tests.txt` |
 
 跨阶段文档（`references/` 根目录）：
 
@@ -318,7 +343,7 @@ python3 scripts/selftest.py        # 279 条检查 / 60 个用例集，正向必
 | `naming-system.md` | **命名或 ID 前缀有分歧时以它为准** | 五层正式名、ID 前缀、owns / does-not-own、四维命名、旧名迁移表 |
 | `granularity-ladder.md` | 觉得「这层写完了但其实没法执行」 | 四类不确定性各 7 项必答、下沉不足与过度的判别、DoR 判据、合法跳层 |
 | `layer-model.md` | 争「L2 与 L3 各写什么」 | GWT 为什么不能当拆解/设计文档、五层划分、变更频率差异 |
-| `document-architecture.md` | 拿不准某内容进机轨还是人轨视图 | 双轨分工、视图由谁现算、新内容必须回写上层 |
+| `document-architecture.md` | 拿不准某内容给谁看、落在哪一层 | 三类读者、读者×层×阶段三轴、视图由谁现算 |
 | `change-dimensions.md` | **写 SPEC 前打维度标签时必读** | 四维度分类信号、分维度 AC 模板、组合拆条、与 SURVEY 交叉印证 |
 | `command-contract.md` | **写或改 AGENTS.md 命令契约时读** | 五槽位定义、三条取值路径、`test` 为何唯一必填 |
 | `execution-flows.md` | **不知道「现在该做什么」时查这里** | 五流程的输入、输出、门禁、失败路径、视图对应 |
