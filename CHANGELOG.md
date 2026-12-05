@@ -242,6 +242,10 @@ v1 的真实形状是 `.ai-workflow/<层号>/<工件>`，而搬迁器只认 `.ai
 - **相对链接（8a）**：第 8 条正则只认 `references/` 开头的写法，`../crosscut/x.md` 一条都匹配不到，
   于是 1.11.0 里 5 条断链静默活了一整版。新增按文档自身目录解析的守卫，并把它加进
   `neg-doc-broken-link` 用例（改前该用例只覆盖带前缀与裸名两种）。
+- **第 8 条的扫描面从「文档」改成「会写路径的文件」**：`gates.yml` 里还写着
+  `scripts/selftest.py` 与 `scripts/check_release.py`，分片后这两个路径不存在，
+  CI 从 1.11.0 起每次都在第一步 `can't open file` —— 而本地全绿，没人会去看 Actions。
+  `.md` + `.yml` + `.sh` 一起扫。
 - **表 C 唯一性**：见上节。这条必须在表与生成器**一致**时才有意义，所以不能并进三表比对。
 - **脚本里写死的仓库路径（9b）**：修第 9 项时才发现它自己早就空转了——`loopctl.py` 搬进
   `scripts/control/`、`loop-controller.md` 搬进 `references/control/`，两处写死的路径

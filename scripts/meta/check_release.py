@@ -363,8 +363,17 @@ def main() -> int:
         r"[A-Za-z0-9_\-./]*[A-Za-z0-9_\-]"
         r"\.(?:md|py|txt|json|jsonl|sh|ini|yml|toml|cfg))(?![A-Za-z0-9])")
     skip_files = {"CHANGELOG.md"}
+    # 扫描面不止 .md：CI 工作流（.github/workflows/gates.yml）与 install.sh 同样
+    # 逐字写着脚本路径。资料按层分片后 selftest.py 搬进 scripts/dev/、check_release.py
+    # 搬进 scripts/meta/，两处 YAML 没跟着改，CI 从此每次都在第一步报
+    # "can't open file 'scripts/selftest.py'"——而本地全绿，谁也不会去看 Actions。
+    # 路径引用不跟着搬，是这一版最高频的缺陷，所以扫描面按「会写路径的文件」定，
+    # 而不是按「文档」定。
+    scan_files = sorted(root.rglob("*.md"))
+    for pat in ("*.yml", "*.yaml", "*.sh"):
+        scan_files += sorted(root.rglob(pat))
     if True:
-        for md in sorted(root.rglob("*.md")):
+        for md in scan_files:
             rel = md.relative_to(root).as_posix()
             # 排除条件必须对"根相对路径"成立：rel 形如 selftest/cases/x/SKILL.md，
             # 开头没有前导斜杠，所以不能用 "/selftest/cases/" in rel —— 那样永远
