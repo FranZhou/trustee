@@ -30,6 +30,7 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timedelta
@@ -175,11 +176,14 @@ def stray_files(root: Path | None = None) -> list[str]:
     以前这里没有答案，于是 agent 会自己发明一个 `_previous_run_v2/` 把上一轮的
     工件挪进去——十二个文件就这么混进了运行目录，人打开 `.trustee/` 看到三十份，
     分不清哪些是这一轮的。归档不是罪，"归档了但没人知道它不是本轮"才是。
-    所以不禁止，只点名：不参与任何门禁的文件必须显式可见。
+
+    所以现在给了一个**固定归档位** `archive/<label>/`：它不是散落文件，是唯一
+    合法的"上一轮存放处"。剩下的乱放才会被点名。
 
     判定只看结构，不看内容：
       - `.trustee/<阶段>/<已登记工件名>` → 本轮
       - `.trustee/<已登记工件名>`        → v1/v2 旧位置，读取时会回退，不报
+      - `.trustee/archive/…`             → 归档位，不参与门禁但不算散落
       - 其它（含 `L0/` 这类旧布局目录、任意子目录）→ 报
     """
     base = (root or run_root()) / paths.TRUSTEE_DIR
@@ -191,6 +195,8 @@ def stray_files(root: Path | None = None) -> list[str]:
             continue
         rel = p.relative_to(base)
         parts = rel.parts
+        if parts[0] == paths.ARCHIVE_DIR:
+            continue
         if len(parts) == 1 and rel.name in (paths.STATE_NAME, paths.HUMAN_DOC, "feedback.md"):
             continue
         if len(parts) == 1 and rel.name in paths.ARTIFACT_NAMES:
@@ -219,11 +225,16 @@ def stray_block() -> list[str]:
         "",
         "### 不是本轮的文件",
         "",
-        "> 下面这些不参与任何门禁（旧的归档、临时备份、手放的笔记）。"
-        "要留就留着，但先知道它们不算数；拿不准就删。",
+        f"> 下面这些不参与任何门禁（上一轮的整套产物、临时备份、手放的笔记）。"
+        f"统一收进 `{paths.TRUSTEE_DIR}/{paths.ARCHIVE_DIR}/`——"
+        "同一个文件名出现两份时，改错版本会让整轮返工。",
         "",
         *[f"- `{s}`" for s in head],
-        *([f"- …另有 {more} 个" ] if more > 0 else []),
+        *([f"- …另有 {more} 个"] if more > 0 else []),
+        "",
+        "```",
+        "python3 scripts/control/loopctl.py archive <上面某个路径>",
+        "```",
     ]
 
 
@@ -703,6 +714,9 @@ def cmd_status(args) -> int:
     strays = stray_files()
     if strays:
         print(f"stray   : {len(strays)} 个非本轮文件（view 看清单）— 不参与门禁")
+        # 只报数会让人以为"知道就行"。真正要堵的是它们挡住运行目录：
+        # 同一个 spec.md 出现两份时，改错版本的代价是整轮返工。
+        print(f"          收进归档位: loopctl.py archive <路径>  → {paths.TRUSTEE_DIR}/{paths.ARCHIVE_DIR}/")
     return 0
 
 
@@ -1692,6 +1706,64 @@ def cmd_rework(args) -> int:
     return 0
 
 
+def cmd_archive(args) -> int:
+    """把上一轮留下的一整套产物挪进 `.trustee/archive/<label>/`。
+
+    为什么需要这个命令，而不是只在 view 里列表：列表只让人"知道"有一堆额外文件，
+    不告诉他放哪。没有固定去处，下一轮又会发明第三个目录名（`_previous_run_v2`
+    就是这么来的）。给一个位，乱放才成为可以拒绝的行为。
+
+    拒绝的情况都只讲一件事——**别让归档挡住运行目录**：
+    搬阶段目录会把本轮的工件搬走；搬 state.json 等于把状态机存档。
+    """
+    base = run_root() / paths.TRUSTEE_DIR
+    if not base.is_dir():
+        print(f"[ERROR] 没有 {paths.TRUSTEE_DIR}/，先 kickoff")
+        return 1
+
+    raw = Path(args.path)
+    src = (raw if raw.is_absolute() else base / raw)
+    try:
+        rel = src.resolve().relative_to(base.resolve())
+    except ValueError:
+        print(f"[DENY] {args.path} 不在 {paths.TRUSTEE_DIR}/ 里，归档只处理这一处")
+        return 1
+    if not src.exists():
+        print(f"[ERROR] 找不到 {rel.as_posix()}")
+        return 1
+    if rel.parts[0] in STATES:
+        print(f"[DENY] {rel.as_posix()} 是阶段目录，搬走它等于把本轮工件归档。"
+              "要整轮存档，先 `init` 新 feature")
+        return 1
+    if rel.as_posix() in (paths.STATE_NAME, paths.HUMAN_DOC):
+        print(f"[DENY] {rel.as_posix()} 是运行态文件，不能归档")
+        return 1
+    if rel.parts[0] == paths.ARCHIVE_DIR:
+        print(f"[DENY] {rel.as_posix()} 已经在 {paths.ARCHIVE_DIR}/ 里")
+        return 1
+
+    label = args.label or _archive_label(rel.name)
+    dst = base / paths.ARCHIVE_DIR / label
+    if dst.exists():
+        print(f"[DENY] {paths.ARCHIVE_DIR}/{label} 已存在；换个 --label 或先清理")
+        return 1
+
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(src), str(dst))
+    state = load()
+    log(state, "archive", src=rel.as_posix(), dst=f"{paths.ARCHIVE_DIR}/{label}")
+    save(state)
+    print(f"[OK] {rel.as_posix()} → {paths.TRUSTEE_DIR}/{paths.ARCHIVE_DIR}/{label}/"
+          "（归档位不参与门禁，但仍在 .trustee/ 一处）")
+    return 0
+
+
+def _archive_label(name: str) -> str:
+    """`_previous_run_v2` → `previous_run_v2`：去掉前导分隔符就够了，
+    不必追问用户"这一轮叫什么"——名字是给人认路的，不是给人起名的。"""
+    return name.lstrip("_.-") or name
+
+
 def cmd_reset(args) -> int:
     # reset 不验链：它正是"状态已经被改坏了"时唯一的合法出口。
     state = load(verify=False)
@@ -1801,6 +1873,11 @@ def main() -> int:
 
     p = sub.add_parser("rework"); p.add_argument("target"); p.add_argument("--reason", required=True)
     p.set_defaults(func=cmd_rework)
+
+    p = sub.add_parser("archive", help="把上一轮的产物收进 .trustee/archive/<label>/")
+    p.add_argument("path", help="相对 .trustee/ 的路径，如 _previous_run_v2")
+    p.add_argument("--label", default="", help="归档名，缺省取目录名去掉前导 _ . -")
+    p.set_defaults(func=cmd_archive)
 
     sub.add_parser("reset").set_defaults(func=cmd_reset)
 

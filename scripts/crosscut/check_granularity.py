@@ -129,13 +129,28 @@ def pick_layer(path: Path, forced, text=""):
 
 
 def blocks_with_lines(text):
-    """按 ID 标题切块，返回 [(id, [(lineno, line), ...]), ...]；无 ID 时给一个整篇块。"""
+    """按 ID 标题切块，返回 [(id, [(lineno, line), ...]), ...]；无 ID 时给一个整篇块。
+
+    块尾取「下一个 ID」与「下一个章标题」中更早的那个。只认下一个 ID 会让最后一条
+    需求的块一路吃到文件末尾——于是写在 `## 用户旅程` 里的 `改动位置：
+    ImagePickerViewModel.swift` 被算成 L1 泄漏，报在 RS-10 头上。
+
+    边界只认一级/二级标题，不认三级：`### DS-01` 段内部本来就有 `### 接口契约`
+    这类三级小节，按三级切会把段切碎，段里的「待定」就再也扫不到。
+    """
     marks = [(m.start(), m.group(1)) for m in ID_RE.finditer(text)]
     if not marks:
         return [("(全文)", list(enumerate(text.splitlines(), 1)))]
     out = []
+    head_re = re.compile(r"^#{1,2}\s", re.M)
     for i, (pos, uid) in enumerate(marks):
         end = marks[i + 1][0] if i + 1 < len(marks) else len(text)
+        # 从本块标题行的下一行开始找，免得把 `### RS-10` 自己当成边界。
+        body_at = text.find("\n", pos)
+        body_at = len(text) if body_at < 0 else body_at + 1
+        nxt_head = head_re.search(text, body_at)
+        if nxt_head and nxt_head.start() < end:
+            end = nxt_head.start()
         start_line = text[:pos].count("\n") + 1
         lines = list(enumerate(text[pos:end].splitlines(), start_line))
         out.append((uid, lines))

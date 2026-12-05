@@ -46,8 +46,8 @@ LEGACY_DIR_OF = {
 def collect(root: Path) -> list[tuple[Path, Path, str]]:
     """返回 (源, 目标, 来源代) 三元组，按 v2 → v1 → 旧 state 的顺序。"""
     moves: list[tuple[Path, Path, str]] = []
-    seen: set[Path] = set()
 
+    legacy_root = root / paths.LEGACY_ROOT_DIR
     for name in paths.STAGE_OF:
         new = paths.target(name, root)
         # v2：.trustee/<层号>/<工件>。目标一律取 paths.target()——L4 的分流也是它算的，
@@ -56,17 +56,35 @@ def collect(root: Path) -> list[tuple[Path, Path, str]]:
             old = root / paths.TRUSTEE_DIR / legacy / name
             if old.is_file() and old != new:
                 moves.append((old, new, f"v2:{legacy}"))
-                seen.add(old)
+        # v1：项目的 `.ai-workflow/<层号>/<工件>`（1.6–1.9 的真实形状，
+        # 不是"只有 state.json"）。漏这一条，目录永远非空、永远删不掉。
+        for legacy in LEGACY_DIR_OF:
+            old = legacy_root / legacy / name
+            if old.is_file() and old != new:
+                moves.append((old, new, f"v1:.ai-workflow/{legacy}"))
         # v1：项目根
         old = root / name
         if old.is_file() and old != new:
             moves.append((old, new, "v1:root"))
 
     # 机器状态：与工件同根，不再另开 .ai-workflow/
-    old_state = root / ".ai-workflow" / paths.STATE_NAME
+    old_state = legacy_root / paths.STATE_NAME
     if old_state.is_file():
         moves.append((old_state, paths.state_file(root), "v1/v2:.ai-workflow"))
     return moves
+
+
+def leftovers(root: Path) -> list[Path]:
+    """搬完之后 `.ai-workflow/` 里还剩什么。
+
+    这个函数存在的理由：老版收尾是 `rmdir` 一个"应该是空的"目录，删不掉就静默跳过。
+    而真正该报的不是"删不掉"，是"还有东西没搬走"——这两件事被合成一句
+    「沙箱不让删目录」，把一个真 bug 盖了整整一版。
+    """
+    legacy = root / paths.LEGACY_ROOT_DIR
+    if not legacy.is_dir():
+        return []
+    return sorted(p for p in legacy.rglob("*") if p.is_file())
 
 
 def main() -> int:
@@ -104,19 +122,32 @@ def main() -> int:
             new.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(old), str(new))
 
-    if not args.dry_run and skipped == 0 and done:
-        # 旧状态目录搬空后收掉，避免留下一个空壳让人以为还有第二处状态
-        stale = root / ".ai-workflow"
-        if stale.is_dir() and not any(stale.iterdir()):
-            # 空壳收掉是尽力而为：沙箱/只读文件系统上 rmdir 会被拦，而留下一个
-            # 空目录不影响正确性（内容已搬走）。为这个失败整批搬迁不划算。
-            try:
-                stale.rmdir()
-            except OSError as exc:
-                print(f"[WARN] 旧状态目录没删掉（{exc.strerror or exc}），内容已搬空")
+    rc = 0
+    if not args.dry_run:
+        # 收尾只看一件事：`.ai-workflow/` 里还剩没剩下文件。全搬空了才收目录；
+        # 还剩东西就逐条列出来并返回非零——「删不掉」从来不是环境问题，
+        # 是「还有东西没搬」的另一种说法。
+        rest = leftovers(root)
+        if rest:
+            print(f"[INCOMPLETE] {paths.LEGACY_ROOT_DIR}/ 里还有 {len(rest)} 个文件没搬：")
+            for p in rest:
+                print(f"  - {p.relative_to(root)}")
+            print("  这些文件不属于当前工件表（可能已废弃，或有读者但没登记）。"
+                  f"确认后手工删除，或把它们登记进 paths.STAGE_OF 再跑一次。")
+            rc = 3
+        else:
+            stale = root / paths.LEGACY_ROOT_DIR
+            if stale.is_dir():
+                # 先深后浅删空目录：`.ai-workflow/L0/` 这类层目录搬空后本身还在。
+                for d in sorted((p for p in stale.rglob("*") if p.is_dir()),
+                                key=lambda p: len(p.parts), reverse=True):
+                    if not any(d.iterdir()):
+                        d.rmdir()
+                if not any(stale.iterdir()):
+                    stale.rmdir()
     print(f"合计搬迁 {done} 项，跳过 {skipped} 项"
           + ("（dry-run，未改动任何文件）" if args.dry_run else ""))
-    return 0
+    return rc
 
 
 if __name__ == "__main__":

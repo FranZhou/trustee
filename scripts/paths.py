@@ -310,6 +310,16 @@ SCRIPT_DIRS = ("",) + ("control", "L0", "L1", "L2", "L3", "L4", "AS-IS",
 # v2 布局的层号目录（已随 SKILL.md 发布过，必须继续可读、可迁移）
 _LEGACY_LAYER_DIRS = ("L0", "L1", "SURVEY", "L2", "L3", "L4")
 
+# 1.6–1.9 的根：工件与状态一起住在 `.ai-workflow/`，且同样按层号分目录。
+# 这一段曾经只按「单独一个 state.json」处理，于是 `.ai-workflow/L0/charter.md`
+# 这类文件全被漏搬——目录永远非空，收尾的 rmdir 从来不执行，而报告说「搬迁完成」。
+LEGACY_ROOT_DIR = ".ai-workflow"
+
+# 归档位：上一轮跑完留下的一整套产物放这里，而不是让 agent 自己发明
+# `_previous_run_v2/` 之类的新目录名。`.trustee/` 根下因此只有四种东西：
+# state.json、README.md、六个阶段目录、archive/。
+ARCHIVE_DIR = "archive"
+
 
 def stage_for(name: str) -> str | None:
     """工件属于哪个阶段（目录命名的依据）。"""
@@ -345,12 +355,15 @@ def target(name: str, root: Path | None = None) -> Path:
 
 
 def _legacy_candidates(p: Path, root: Path) -> list[Path]:
-    """回退候选：v2 层号目录 → v1 项目根。顺序即优先级。"""
+    """回退候选：v2 层号目录 → v1 项目根 → v1 的 `.ai-workflow/`。顺序即优先级。"""
     out: list[Path] = []
     for d in _LEGACY_LAYER_DIRS:
         out.append(root / TRUSTEE_DIR / d / p.name)
     out.append(root / p)          # v1：全部堆在项目根
-    out.append(root / ".ai-workflow" / p.name)  # v1/v2 的状态文件旧位置
+    legacy = root / LEGACY_ROOT_DIR
+    out.append(legacy / p.name)   # v1：状态与根级工件
+    for d in _LEGACY_LAYER_DIRS:  # v1：`.ai-workflow/L0/charter.md` 这一代
+        out.append(legacy / d / p.name)
     return out
 
 
@@ -391,11 +404,22 @@ def trustee_file(name: str, root: Path | None = None) -> Path:
 
 
 def layout_report(root: Path | None = None) -> dict:
-    """自检用：当前项目实际躺在哪一代布局上。"""
+    """自检用：当前项目实际躺在哪一代布局上。
+
+    三代的分界不是「路径长什么样」，而是**工件住哪个根**：
+    v3 `.trustee/<阶段>/`、v2 `.trustee/<层号>/`、v1 项目根或 `.ai-workflow/<层号>/`。
+    """
     root = root or Path.cwd()
-    v3 = any((root / TRUSTEE_DIR / s / n).exists() for s in STAGES for n in ARTIFACT_NAMES)
-    v2 = any((root / TRUSTEE_DIR / d / n).exists() for d in _LEGACY_LAYER_DIRS for n in ARTIFACT_NAMES)
-    v1 = any((root / n).exists() for n in ARTIFACT_NAMES)
+
+    def has(base: Path, dirs) -> bool:
+        return any((base / d / n).exists() for d in dirs for n in ARTIFACT_NAMES)
+
+    legacy = root / LEGACY_ROOT_DIR
+    v3 = has(root / TRUSTEE_DIR, STAGES)
+    v2 = has(root / TRUSTEE_DIR, _LEGACY_LAYER_DIRS)
+    v1 = (any((root / n).exists() for n in ARTIFACT_NAMES)
+          or any((legacy / n).exists() for n in ARTIFACT_NAMES)
+          or has(legacy, _LEGACY_LAYER_DIRS))
     gen = "v3" if v3 else ("v2" if v2 else ("v1" if v1 else "empty"))
     return {"generation": gen, "v3": v3, "v2": v2, "v1": v1}
 

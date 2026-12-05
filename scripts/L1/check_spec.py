@@ -903,6 +903,11 @@ def main() -> int:
                         flags=re.M | re.S)
     size_prose = re.sub(rf"^##\s*{JOURNEY_TITLE}[^\n]*\n.*?(?=^##\s|\Z)", "", size_prose,
                         flags=re.M | re.S)
+    # 表格行不算散文：交互闭环表、约束表、歧义表都是一行一个判断，与枝干清单同性质。
+    # 它们膨胀由各自的上限兜住（一个 RS 一张表、BR_MAX_ROWS），不该再被字数惩罚。
+    # 不剔掉的话，一条交互维度需求的五列表约 180 字，六七条就吃掉上限的一半——
+    # 于是"按门禁要求补齐"和"规格 ≤ 2000 字"直接互斥，模型只能二选一。
+    size_prose = re.sub(r"(?m)^\s*\|.*\|\s*$", "", size_prose)
     size = len(re.sub(r"\s", "", size_prose))
     if size > SPEC_MAX_CHARS:
         problems.append(

@@ -111,7 +111,10 @@ AI 收到后固定六步：
   IMPLEMENT/         ← 无独立工件：代码与测试在项目里，改动边界记进 VERIFY/evidence.md
                        （该目录不会被建出来——空目录只会让人以为这一层有东西没写）
   VERIFY/            ← evidence.md、review.md、convergence.md、backcheck.md、current_tests.txt
+  archive/           ← 上一轮的一整套产物（`loopctl.py archive <路径>`）；不参与门禁
 ```
+
+`.trustee/` 根下只有四种东西：`state.json`、`README.md`、六个阶段目录、`archive/`。多出来的任何东西都是"第二份同名文档"的种子——`spec.md` 出现两次时，改错版本就是整轮返工。
 
 目录名与 `loopctl.py` 的状态名**逐字一致**（`enter DESIGN` 对应 `.trustee/DESIGN/`），零映射成本；层的归属降级为工件属性，由 `references/ARTIFACT-MAP.md`（与 `scripts/paths.py` 同源生成）承载。
 
@@ -125,7 +128,7 @@ AI 收到后固定六步：
 
 同一张表给出**位置**（`.trustee/<阶段>/`）与**门禁**（谁裁决它）。`check_release.py` 核对两件事：`machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名——两者都兑不了现的工件，就是每轮白写一份没人打开的文件。
 
-**不是本轮的文件会被点名**：`.trustee/` 里任何不落在「阶段目录 × 已登记工件名」的文件（旧归档、临时备份），`loopctl.py view` 单列一节、`status` 报数量。上一轮就有个 agent 自己发明 `.trustee/_previous_run_v2/` 塞了 12 个旧工件，人打开看到 30 份，分不清哪些算数——归档不是错，"归档了但没人知道它不是本轮"才是。
+**不是本轮的文件会被点名，并被要求收进一个固定位置**：`.trustee/` 里任何不落在「阶段目录 × 已登记工件名」的文件（旧归档、临时备份），`loopctl.py view` 单列一节、`status` 报数量，同时给出 `archive <路径>` 的用法。上一轮就有个 agent 自己发明 `.trustee/_previous_run_v2/` 塞了 12 个旧工件，人打开看到 30 份，分不清哪些算数——归档不是错，"归档了但没人知道它不是本轮、放在哪"才是。所以现在有唯一归档位 `.trustee/archive/<名字>/`：仍在 `.trustee` 一处，但不混在运行目录里；阶段目录、`state.json`、越界路径、重名都拒绝。
 
 返工不是阶段，是对已有阶段的一次重新进入（`rework <目标>`），不建目录、不占状态。基线日志归 SURVEY、当前日志归 VERIFY——两份日志是不同阶段的产物。
 
@@ -253,7 +256,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT  # 只有门禁 pa
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/dev/selftest.py        # 301 条检查 / 68 个用例集，正向必须放行、负向必须拦截
+python3 scripts/dev/selftest.py        # 303 条检查 / 70 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
