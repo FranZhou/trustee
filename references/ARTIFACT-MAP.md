@@ -76,4 +76,4 @@
 
 读取顺序固定为 v3 → v2 → v1（`paths.resolve()`），因此"新布局优先"是确定的：
 不会因为旧位置存在一份副本，就静默改变 loop 的输入。
-搬迁用 `python3 scripts/migrate_layout.py --dry-run` 先看，再去掉 `--dry-run` 执行。
+搬迁用 `python3 scripts/control/migrate_layout.py --dry-run` 先看，再去掉 `--dry-run` 执行。

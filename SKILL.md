@@ -18,7 +18,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 1. **AI 说"做完了"是陈述，不是证据。** 只有能被机器回译、重放、反证的东西才算数。
 2. **AI 现场要自己发明的东西越多，幻觉越多。** 所以五层工件不是为了"分得细"，而是把人能做决策的粒度一路写到 AI 不必再发明的深度——每层交出前必须能回答"下游还有几件事得自己拍板"，答案必须是零。
 
-五层：L0 干系人需求 `RQ-` → L1 需求规格 `RS-` → L2 实施设计 `DS-` → L3 验收契约 `AC-`/`REG-` → L4 实现证据 `EV-`。下层条目必须挂 parent ID 并标 `[解释]`/`[补充]`/`[新增]`，`[新增]` 先回写上层。为什么分五层、每层消解哪类不确定性，见 `references/layer-model.md` 与 `references/granularity-ladder.md`；这两篇只在争边界或写不下去时读。
+五层：L0 干系人需求 `RQ-` → L1 需求规格 `RS-` → L2 实施设计 `DS-` → L3 验收契约 `AC-`/`REG-` → L4 实现证据 `EV-`。下层条目必须挂 parent ID 并标 `[解释]`/`[补充]`/`[新增]`，`[新增]` 先回写上层。为什么分五层、每层消解哪类不确定性，见 `references/crosscut/layer-model.md` 与 `references/crosscut/granularity-ladder.md`；这两篇只在争边界或写不下去时读。
 
 ## 何时使用
 
@@ -77,7 +77,7 @@ AI 收到后固定六步：
 5. 门禁 fail → 归桶 → 自修 → 重跑；同层连败到上限才升级
 6. VERIFY 全过 → 给出收敛结论：`.trustee/README.md` 那一页 + 一句话说清交付了什么、哪里没做到
 
-仓库内跑 `python3 scripts/kickoff.py`；安装后用 `python3 "$TRUSTEE/scripts/kickoff.py"`。**两者都不能写成 `scripts/...` 而假设 cwd 是仓库**——那是把人送到一个不存在的路径上。
+仓库内跑 `python3 scripts/control/kickoff.py`；安装后用 `python3 "$TRUSTEE/scripts/control/kickoff.py"`。**两者都不能写成 `scripts/...` 而假设 cwd 是仓库**——那是把人送到一个不存在的路径上。
 
 **必答项只有四个**，恰好等于代码库里读不出来的东西：需求原文、目标、不做清单、验收口径。其余四项（范围边界 / 约束 / 已知现状 / 授权红线）都有保守默认值，因为都能由 SURVEY 勘察推出来。这不是把门禁调松，而是把人该答的题压缩到代码说不出来的那四件。`kickoff.py` 缺项时 **exit 1 且一个文件都不写**——启动时把该问的问完，因为中途打断的代价是启动时的十倍。
 
@@ -162,9 +162,9 @@ AI 收到后固定六步：
 | AI | `charter.md` / `constraints.md` | 横切 | `.trustee/CHARTER/` | `kickoff.py` |
 | AI | `requirements-checklist.md` | L1 | `.trustee/SPEC/` | AI |
 
-**人只有一份文件，且它不是工件**：`README.md` 由 `render_view()` 在每次 `save` 时从 `state.json` 现算重写，删掉会自动重建，因此不存在「忘了刷新」。人要看就打开这一页，要做的事只有三条命令（`veto` / `answer` / `enter DONE`）。规则见 `references/document-architecture.md`。
+**人只有一份文件，且它不是工件**：`README.md` 由 `render_view()` 在每次 `save` 时从 `state.json` 现算重写，删掉会自动重建，因此不存在「忘了刷新」。人要看就打开这一页，要做的事只有三条命令（`veto` / `answer` / `enter DONE`）。规则见 `references/crosscut/document-architecture.md`。
 
-**skill 自己的文档也按阶段分**：`references/stages/<阶段>/` 是这一阶段开工必读的方法，`references/` 根下是跨阶段被多次引用的规则。两者与 `.trustee/<阶段>/` 的对应关系在 `references/DOC-MAP.md` 表 A——一行就是「读这几篇方法 → 抄这份模板 → 写这几份产物 → 落在那个目录」。目录名与输出目录逐字同名，所以读 `stages/SPEC/spec.md` 与写 `.trustee/SPEC/spec.md` 用的是同一个词。
+**skill 自己的文档按层分**：`references/L0..L4/` 是单层方法，`AS-IS/` 是第二只读锚，`crosscut/`（跨层规则）、`control/`（跑流程）、`meta/`（维护方法）收那些服务不了单一层的东西。哪一篇进哪一层由一条判据决定——**它教人写某一层的产物吗**。文档的层与工件的层同号，但目录不共用：工件按阶段落 `.trustee/`（一个阶段产两层），方法按层落 `references/`。两者的对应关系在 `references/DOC-MAP.md` 表 A，一行就是「读这几篇 → 抄这份模板 → 写这几份产物 → 落在那个目录」。
 
 ## 五流程：从代码到收敛
 
@@ -180,7 +180,7 @@ IMPLEMENT 产代码
 
 ① 拦截范围越界、夹带、约定违反、测试缺失，是替代人肉看 diff 的主力；② 审查者与实现者不共享上下文，P0/P1 必须逐条处置；③ 证据、审查、收敛、回看四份产物齐备，覆盖缺口与重放闸门全过；④ 四要素（原因/影响面/版本号/关系标记）+ 标失效，**L0 只读**；⑤ 从受影响层重跑，信息增量检查防自洽空转。
 
-每一步的输入/输出/门禁/失败路径见 `references/execution-flows.md`。**人只在视图上的异常点被找**——这是减少人工介入且不失控的关键。
+每一步的输入/输出/门禁/失败路径见 `references/crosscut/execution-flows.md`。**人只在视图上的异常点被找**——这是减少人工介入且不失控的关键。
 
 ## 流水线状态机
 
@@ -203,11 +203,11 @@ L1 是"需求的初解释 + 设计约束"，**不写方案**；L2 回答怎么�
 `CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → ①diff → ②review → ③验证 → DONE`
 失败 → ④回写（归因到层、标失效、视图随之重建）→ ⑤重新 loop（只重跑受影响层）→ 收敛判定；连败超限或触发升级条件 → 视图上给选择题。
 
-**回写闭环**：AI 自动回写 L2 → 必要时回写 L1（带原因、影响面、版本号，append-only）→ 标记失效的追溯链接与证据 → 从受影响的层重跑整条链路，而不是在 L3 打补丁。**L0 永远只读**，发现 L0 自相矛盾只能升级给人。收敛判定用 `check_convergence.py`，须同时满足代码侧、理解侧、loop 侧三组条件，详见 `references/understanding-fidelity.md`。
+**回写闭环**：AI 自动回写 L2 → 必要时回写 L1（带原因、影响面、版本号，append-only）→ 标记失效的追溯链接与证据 → 从受影响的层重跑整条链路，而不是在 L3 打补丁。**L0 永远只读**，发现 L0 自相矛盾只能升级给人。收敛判定用 `check_convergence.py`，须同时满足代码侧、理解侧、loop 侧三组条件，详见 `references/L4/understanding-fidelity.md`。
 
 ## 命名与职责：唯一权威
 
-同一概念两个名字，AI 就会当成两件事；两个概念一个名字，验收就会串味。命名、ID 前缀、每层的 owns / does-not-own、层间交接契约全部收敛到 `references/naming-system.md`，其他文档只引用、不另造同义词。
+同一概念两个名字，AI 就会当成两件事；两个概念一个名字，验收就会串味。命名、ID 前缀、每层的 owns / does-not-own、层间交接契约全部收敛到 `references/crosscut/naming-system.md`，其他文档只引用、不另造同义词。
 
 | 层 | 正式名 | ID | 核心职责（只此一件） | 明确不负责 |
 |---|---|---|---|---|
@@ -226,13 +226,13 @@ L1 是"需求的初解释 + 设计约束"，**不写方案**；L2 回答怎么�
 SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、隔天继续，AI 就不知道上一轮卡在哪、试了几次、哪个门禁没过，只能靠人复述。解法是把状态外置：
 
 ```bash
-python3 "$TRUSTEE/scripts/loopctl.py" init <feature>   # 建 .trustee/state.json
-python3 "$TRUSTEE/scripts/loopctl.py" next             # 新会话第一句：我该做什么
-python3 "$TRUSTEE/scripts/loopctl.py" gate DESIGN pass --artifact workorders.md --artifact gwt.md
-python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才允许推进
+python3 "$TRUSTEE/scripts/control/loopctl.py" init <feature>   # 建 .trustee/state.json
+python3 "$TRUSTEE/scripts/control/loopctl.py" next             # 新会话第一句：我该做什么
+python3 "$TRUSTEE/scripts/control/loopctl.py" gate DESIGN pass --artifact workorders.md --artifact gwt.md
+python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才允许推进
 ```
 
-`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`）。**不要写成 `scripts/loopctl.py`**——cwd 是你的项目，那里没有这个文件。
+`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`）。**不要写成 `scripts/control/loopctl.py`**——cwd 是你的项目，那里没有这个文件。
 
 | 机制 | 规则 |
 |---|---|
@@ -246,14 +246,14 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter IMPLEMENT  # 只有门禁 pass 才�
 | 断点续跑 | 任何新会话先跑 `next`，不需要复述历史 |
 | 规则沉淀 | `answer --rule` 把人的选择写成规则；不带 `--rule` 会显式警告 |
 
-这九个机制合起来，才使"尽可能无人值守"成立：脚本能判的自动放行，脚本判不了的才找人，且找人的形式是选择题。完整语义与命令对照见 `references/loop-controller.md`。
+这九个机制合起来，才使"尽可能无人值守"成立：脚本能判的自动放行，脚本判不了的才找人，且找人的形式是选择题。完整语义与命令对照见 `references/control/loop-controller.md`。
 
 ## 门禁自身的可靠性
 
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/selftest.py        # 301 条检查 / 68 个用例集，正向必须放行、负向必须拦截
+python3 scripts/dev/selftest.py        # 301 条检查 / 68 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -317,7 +317,7 @@ python3 scripts/selftest.py        # 301 条检查 / 68 个用例集，正向必
 
 **加了字段就要回答「谁能查到什么」**：只写「字段能存能返回」不算完——1.8.0 就是这样加 `groupIds` 的，迁移做了、接口模型加了，过滤逻辑没跟着改，也没人问。`check_spec.py` 现在要求 D-DATA 的 AC 表态到查询范围一级；确实不影响就明写「不影响查询范围」。
 
-多维拆不了按最高风险验收（D-DATA > D-DOMAIN > D-INTERACTION > D-VISUAL）；**碰存量数据却标"新增/D-DOMAIN"是最危险的伪装**，SURVEY 交叉印证拦截。RS 的维度标签由 `check_spec.py` 强制，GWT 的维度×证据兼容由 `check_units.py` 强制。详见 `references/change-dimensions.md`。
+多维拆不了按最高风险验收（D-DATA > D-DOMAIN > D-INTERACTION > D-VISUAL）；**碰存量数据却标"新增/D-DOMAIN"是最危险的伪装**，SURVEY 交叉印证拦截。RS 的维度标签由 `check_spec.py` 强制，GWT 的维度×证据兼容由 `check_units.py` 强制。详见 `references/L1/change-dimensions.md`。
 
 ## 加载哪些文档
 
@@ -325,12 +325,15 @@ python3 scripts/selftest.py        # 301 条检查 / 68 个用例集，正向必
 
 | 我要做什么 | 打开 |
 |---|---|
-| 第一次用 | `references/one-shot.md` |
+| 第一次用 | `references/control/one-shot.md` |
 | 这个阶段读什么、写什么、抄哪份模板、落在哪 | `references/DOC-MAP.md` 表 A（层 → 阶段 → 文档） |
 | 某份工件属于哪层、谁读、归哪个门禁 | `references/ARTIFACT-MAP.md` |
 | 跨阶段规则（命名、粒度、维度、归桶……） | `references/DOC-MAP.md` 表 B，按「服务于 / 什么时候读」挑 |
 
-分组规则：**只在单个阶段加载**的进 `stages/<阶段>/`（目录名取六个状态之一，与 `loopctl.py`、`.trustee/` 三者逐字一致）；**跨阶段会被多次引用**的留在根目录。禁止在 stages 里复制根目录文档。
+分目录规则：**教某一层怎么写工件的进 `L0`–`L4`**；代码现状进 `AS-IS`；落不进单一层的进三个桶——
+`crosscut/`（管多层，如 `layer-model.md` 管 L1–L3）、`control/`（管流程，服务机器）、`meta/`（管方法自身）。
+`scripts/` 同理：根只放 `paths.py` 与 `cli.py`，每层门禁进自己的层目录，调用点一律写裸名（`paths.script()` 负责找）。
+每个文档 / 脚本 / 模板属于哪一层，见 `DOC-MAP.md` **表 C**——一张按层排的总账，60 行。
 
 两张索引都由 `scripts/paths.py` 生成，`check_release.py` 逐行比对，并核对 `references/` 下没有未登记的文档。所以「新写了一篇但没人会读到」会被门禁抓住——它不靠记性，也不靠这份清单同步。
 

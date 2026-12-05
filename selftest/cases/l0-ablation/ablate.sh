@@ -3,7 +3,7 @@
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 export PYTHONPATH="$ROOT/scripts${PYTHONPATH:+:$PYTHONPATH}"
-cp "$ROOT/scripts/check_l0.py" check_l0_ablated.py
+cp "$ROOT/scripts/L0/check_l0.py" check_l0_ablated.py
 python3 - <<'PY'
 from pathlib import Path
 p = Path("check_l0_ablated.py")

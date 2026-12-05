@@ -35,7 +35,7 @@ export TRUSTEE="$(./install.sh --where)"
 展开成命令时只给原文与验收，条件表由脚本生成：
 
 ```bash
-python3 "$TRUSTEE/scripts/kickoff.py" --from docs/requirements/renewal.md \
+python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.md \
   --goal "付费用户在宽限期内续费后能拿回完整 30 天" \
   --not-do "不动发票流程" \
   --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
@@ -74,7 +74,7 @@ L4 实现证据   EV   代码 + 测试 + 可复核记录    ← 不能改判据�
 | 结果 | 超时自动采纳，交付时逐条列给你 | 不给答复就不动 |
 
 ```bash
-python3 "$TRUSTEE/scripts/loopctl.py" escalate "空 groupIds 怎么归类" --reversible \
+python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归类" --reversible \
   --option "A|视为公共数据" --option "B|视为无权访问"
 # → [PENDING] 不阻塞，按 A 继续；窗口内可用 veto Q-01 --choose B 推翻
 ```
@@ -112,10 +112,10 @@ python3 "$TRUSTEE/scripts/loopctl.py" escalate "空 groupIds 怎么归类" --rev
 不想走一句话入口，也可以直接驱动状态机：
 
 ```bash
-python3 "$TRUSTEE/scripts/loopctl.py" init membership-renewal   # 在项目根执行
-python3 "$TRUSTEE/scripts/loopctl.py" next                      # 新会话第一句：我该做什么
-python3 "$TRUSTEE/scripts/loopctl.py" gate SPEC pass --artifact spec.md
-python3 "$TRUSTEE/scripts/loopctl.py" enter SURVEY              # 门禁过了才准推进
+python3 "$TRUSTEE/scripts/control/loopctl.py" init membership-renewal   # 在项目根执行
+python3 "$TRUSTEE/scripts/control/loopctl.py" next                      # 新会话第一句：我该做什么
+python3 "$TRUSTEE/scripts/control/loopctl.py" gate SPEC pass --artifact spec.md
+python3 "$TRUSTEE/scripts/control/loopctl.py" enter SURVEY              # 门禁过了才准推进
 ```
 
 `next` 永远告诉你下一步该跑什么、落笔前该先读哪几份，或卡在哪。状态外置在 `state.json`，换会话不必复述历史。
@@ -138,8 +138,8 @@ python3 "$TRUSTEE/scripts/loopctl.py" enter SURVEY              # 门禁过了�
 门禁自己也要有回归测试，否则误报和漏报都不会被发现：
 
 ```bash
-python3 "$TRUSTEE/scripts/selftest.py"
-python3 "$TRUSTEE/scripts/check_release.py" --root "$TRUSTEE"   # 发布前：版本与数字跨文件一致
+python3 "$TRUSTEE/scripts/dev/selftest.py"
+python3 "$TRUSTEE/scripts/meta/check_release.py" --root "$TRUSTEE"   # 发布前：版本与数字跨文件一致
 ```
 
 ```
@@ -154,32 +154,48 @@ gate-formats      replay_gate.py ...           1     PASS(拦截)
 
 ## 资料怎么找
 
-目录只有一套分片规则：**按阶段**。`references/stages/<阶段>/` 与 `.trustee/<阶段>/` 逐字同名——读 `stages/SPEC/spec.md`、写 `.trustee/SPEC/spec.md`，用的是同一个词。
+`references/` 的目录名就是**层号**：
 
-层不建目录，因为层是多对多：`spec.md` 是 L1、`traceability.md` 横跨 L0→L4，一篇 `layer-model.md` 同时管 L1–L3。按层分目录，同一篇方法文档要么被拆成副本，要么挑一层放、另一层的人永远找不到。**层降级成索引里的一列**，与工件侧"目录名只装阶段、层写进 `LAYER_OF`"是同一个决定。
+```
+L0/ L1/ L2/ L3/ L4/     单层方法：这一层的产物怎么写才对
+AS-IS/                  代码现状——与 L0 并列的第二只读锚
+crosscut/               跨层规则：管 L1–L3、判全链下沉，塞进任何单层都错
+control/                跑流程：状态机、loop、度量，服务的是机器不是某一层
+meta/                   维护方法：改这套 skill 的人才读
+```
 
-三种问法，三条路径：
+后三桶不是"分层失败的残渣"：一篇 `crosscut/layer-model.md` 同时管 L1–L3，硬标层号才会出现"半张表分不出层"的假象。判据只有一条——**这篇文档教人写某一层的产物吗？**是就进那一层，不是就进三个桶之一。
+
+层与阶段是两件事：**一个阶段产两层工件**（`DESIGN` 出 L2 的 `workorders.md` 与 L3 的 `gwt.md`），所以 `.trustee/` 按阶段建目录、`references/` 按层建目录，两者的对应关系由表 A 一行一行给出来。
+
+四种问法，四条路径：
 
 | 我在想什么 | 打开 |
 |---|---|
 | 这个阶段读什么、写什么、抄哪份模板、落在哪 | `references/DOC-MAP.md` 表 A |
-| 跨阶段的规则：服务于什么、什么时候读 | `DOC-MAP.md` 表 B（按触发条件挑，不要通读） |
+| 某个跨阶段规则什么时候该读 | `DOC-MAP.md` 表 B（按触发条件挑，不要通读） |
+| **每个文档 / 脚本 / 模板属于哪一层** | `DOC-MAP.md` 表 C（60 行，按层排） |
 | 某份工件属于哪层、谁读、归哪个门禁 | `references/ARTIFACT-MAP.md` |
 
-两张索引都由 `scripts/paths.py` 生成，`check_release.py` 逐行比对，并核对 `references/` 下没有未登记的文档。所以新写一篇不会被漏掉，也不会变成没人读得到的孤儿。
+三张表同源于 `scripts/paths.py`，`check_release.py` 逐行比对，并核对目录里没有未登记的文件、没有躺错层的文件。所以「新写了一篇没人读得到」和「表里写 L1、文件躺在 crosscut」都会被抓住。
 
 ## 仓库结构
 
 ```
 SKILL.md                  # 技能入口（何时用、原则、状态机、四条导航）
 install.sh                # 安装程序（探测客户端与解释器 / 自检后原子替换）
-references/               # 方法论正文，按需加载（one-shot.md 是第一次该读的那篇）
-  DOC-MAP.md              # 资料索引：层 → 阶段 → 读什么 / 写什么（paths.py --write-doc-map 生成）
-  ARTIFACT-MAP.md         # 工件索引：读者 → 层 → 阶段 → 门禁（paths.py --write-artifact-map 生成）
-  naming-system.md        # 术语与职责的唯一权威
-  stages/                 # 6 个阶段目录：目录名 = loopctl 状态名 = .trustee/ 输出目录名
-assets/                   # 12 个可复制模板 + 术语规则集配置
-scripts/                  # 23 个脚本（含 install.sh）：门禁 + 状态机 + 启动器 + 自检，纯标准库
+references/               # 方法论正文，按层分目录
+  DOC-MAP.md              # 三张表：阶段读什么 / 跨阶段读什么 / 每个文件属于哪层
+  ARTIFACT-MAP.md         # 工件索引：读者 → 层 → 阶段 → 门禁
+  L0/ L1/ L2/ L3/ L4/     # 单层方法，目录名 = 工件层号
+  AS-IS/                  # 代码现状（第二只读锚）
+  crosscut/ control/ meta/  # 跨层规则 / 跑流程 / 维护方法
+assets/                   # 12 个可复制模板（目录同 references/）+ vale/ 词表规则
+scripts/                  # 23 个脚本（含 install.sh）：根只放 paths.py 与 cli.py
+  L0/ L1/ L2/ L4/         # 每层门禁；L3 没有独立脚本，验收契约由 check_units 兼判
+  AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
+  control/                # 启动器、状态机、布局迁移、AGENTS 注入
+  dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
 selftest/                 # 门禁自身的回归矩阵（68 个用例集 / 301 条检查）
 ```
 

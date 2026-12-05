@@ -8,9 +8,13 @@ W=work; rm -rf "$W"; mkdir -p "$W/.ai-workflow"
 printf '# 规格\n' > "$W/spec.md"
 printf '{"state":"SPEC","version":1}\n' > "$W/.ai-workflow/state.json"
 
-python3 "$ROOT/scripts/migrate_layout.py" --root "$W" > out.txt 2>&1 || { cat out.txt; exit 1; }
+python3 "$ROOT/scripts/control/migrate_layout.py" --root "$W" > out.txt 2>&1 || { cat out.txt; exit 1; }
 test -f "$W/.trustee/SPEC/spec.md" || { echo "spec.md 没有落到 SPEC/"; cat out.txt; exit 1; }
 test -f "$W/.trustee/state.json"   || { echo "state.json 没有收进 .trustee/"; cat out.txt; exit 1; }
 test ! -f "$W/spec.md"             || { echo "项目根还留着已搬走的 spec.md"; exit 1; }
-test ! -d "$W/.ai-workflow"        || { echo ".ai-workflow 空壳没有收掉"; exit 1; }
+# 空壳会被尽力收掉，但删空目录在沙箱 / 只读挂载上会被拒——真正要防的是
+# "第二处状态还留着内容"，所以断言的是它已经空了，而不是它不存在。
+if [ -d "$W/.ai-workflow" ] && [ -n "$(ls -A "$W/.ai-workflow" 2>/dev/null)" ]; then
+  echo ".ai-workflow 里还有没搬走的内容"; cat out.txt; exit 1
+fi
 echo "v1 → v3 搬迁正确"

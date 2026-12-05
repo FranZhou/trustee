@@ -252,7 +252,7 @@ if [ "$DO_UNINSTALL" -eq 1 ]; then
     _is_our_install "$TARGET" \
         || die "$TARGET 不是 ${SKILL_NAME} 的安装目录（安装元数据与 SKILL.md 的 name 均对不上），拒绝删除"
     if [ "$DRY_RUN" -eq 1 ]; then say "[dry-run] 将删除 $TARGET"; exit 0; fi
-    REMOVE_HOOK="$TARGET/scripts/agents_hook.py"
+    REMOVE_HOOK="$TARGET/scripts/control/agents_hook.py"
     if [ "$WITH_AGENTS" -eq 1 ] && [ -f "$REMOVE_HOOK" ]; then
         "$PY" "$REMOVE_HOOK" remove "${AGENTS_DIR:-$(pwd)}/AGENTS.md" || true
     fi
@@ -308,7 +308,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
     say "[dry-run] 将执行:"
     info "1. 复制技能文件到临时目录（排除 __pycache__/.git/.github）"
     info "2. 写入安装元数据 _user_meta.json"
-    info "3. 在临时目录跑 scripts/selftest.py 自检"
+    info "3. 在临时目录跑 scripts/dev/selftest.py 自检"
     info "4. 自检通过后原子替换 $TARGET"
     if [ "$WITH_AGENTS" -eq 1 ]; then info "5. 往 ${AGENTS_DIR}/AGENTS.md 注入入口块"; fi
     exit 0
@@ -350,7 +350,7 @@ info "_user_meta.json (source=userImport)"
 
 step "运行门禁自检"
 SELFTEST_LOG="${STAGE}/selftest.log"
-if ! "$PY" "${STAGE}/${SKILL_NAME}/scripts/selftest.py" > "$SELFTEST_LOG" 2>&1; then
+if ! "$PY" "${STAGE}/${SKILL_NAME}/scripts/dev/selftest.py" > "$SELFTEST_LOG" 2>&1; then
     sed 's/^/    /' "$SELFTEST_LOG" | tail -20 >&2
     die "自检未通过，已放弃安装（目标目录未改动）"
 fi
@@ -372,8 +372,8 @@ info "已就位: $TARGET"
 
 if [ "$WITH_AGENTS" -eq 1 ]; then
     step "写入常驻入口"
-    if "$PY" "$TARGET/scripts/agents_hook.py" inject "$AGENTS_DIR/AGENTS.md" --skill-root "$TARGET"; then
-        info "校验: $("$PY" "$TARGET/scripts/agents_hook.py" check "$AGENTS_DIR/AGENTS.md" 2>&1 | head -1)"
+    if "$PY" "$TARGET/scripts/control/agents_hook.py" inject "$AGENTS_DIR/AGENTS.md" --skill-root "$TARGET"; then
+        info "校验: $("$PY" "$TARGET/scripts/control/agents_hook.py" check "$AGENTS_DIR/AGENTS.md" 2>&1 | head -1)"
     else
         info "入口注入失败——不影响技能安装，可稍后手动重跑 --with-agents"
     fi
@@ -416,9 +416,9 @@ else
     say "     想让入口更稳（不依赖语义检索），重跑: ./install.sh --with-agents"
 fi
 say "  2) 在项目里起步（有需求文档走 kickoff，它同时生成人轨入口 README）:"
-say "     ${PY} ${TARGET}/scripts/kickoff.py --feature <名字> --from <需求文档路径> --goal \"...\" --not-do \"...\" --accept \"...\"" 
-say "     没有文档才用: ${PY} ${TARGET}/scripts/loopctl.py init <feature-name>"
+say "     ${PY} ${TARGET}/scripts/control/kickoff.py --feature <名字> --from <需求文档路径> --goal \"...\" --not-do \"...\" --accept \"...\"" 
+say "     没有文档才用: ${PY} ${TARGET}/scripts/control/loopctl.py init <feature-name>"
 say "  3) 之后每个新会话的第一句:"
-say "     ${PY} ${TARGET}/scripts/loopctl.py next"
+say "     ${PY} ${TARGET}/scripts/control/loopctl.py next"
 say ""
 say "卸载: ./install.sh --uninstall --target ${TARGET}"

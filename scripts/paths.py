@@ -29,6 +29,7 @@ human 这一档只剩那份投影（见 artifact_rows 的首行），没有第�
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 TRUSTEE_DIR = ".trustee"
@@ -171,81 +172,140 @@ GATE_REQUIRED_ARTIFACTS = {
 # 与 STAGE_OF（写）成对：一个阶段读哪几篇、写哪几份，必须在同一行里闭合。
 # 分成 must / maybe 两档，是因为"一次会话通常只读 2 篇"这条纪律要能被执行——
 # 把 5 篇都写成必读，等于没有必读。
-# 路径相对 references/；根下的文档跨阶段复用，不进这张表（见 CROSS_DOCS）。
+# 路径相对 references/，第一段就是层目录；不服务任何单一层的进 crosscut / control / meta
+# 三个桶，见 CROSS_DOCS。
 GUIDE_OF = {
     "CHARTER": {
-        "must": ["one-shot.md", "stages/CHARTER/contract.md"],
-        "maybe": ["command-contract.md"],
+        "must": ["control/one-shot.md", "L0/contract.md"],
+        "maybe": ["L0/command-contract.md"],
     },
     "SPEC": {
-        "must": ["stages/SPEC/spec.md", "change-dimensions.md"],
-        "maybe": ["layer-model.md", "granularity-ladder.md"],
+        "must": ["L1/spec.md", "L1/change-dimensions.md"],
+        "maybe": ["crosscut/layer-model.md", "crosscut/granularity-ladder.md"],
     },
     "SURVEY": {
-        "must": ["stages/SURVEY/codebase-reality.md"],
-        "maybe": ["layered-traceability.md", "harness-discipline.md"],
+        "must": ["AS-IS/codebase-reality.md"],
+        "maybe": ["crosscut/layered-traceability.md", "AS-IS/harness-discipline.md"],
     },
     "DESIGN": {
-        "must": ["stages/DESIGN/design.md"],
-        "maybe": ["granularity-ladder.md", "document-architecture.md"],
+        "must": ["L2/design.md"],
+        "maybe": ["crosscut/granularity-ladder.md", "crosscut/document-architecture.md"],
     },
     "IMPLEMENT": {
-        "must": ["stages/IMPLEMENT/implement.md"],
-        "maybe": ["execution-flows.md"],
+        "must": ["L3/implement.md"],
+        "maybe": ["crosscut/execution-flows.md"],
     },
     "VERIFY": {
-        "must": ["stages/VERIFY/verify.md"],
-        "maybe": ["stages/VERIFY/rework-routing.md",
-                  "understanding-fidelity.md", "metrics.md"],
+        "must": ["L4/verify.md"],
+        "maybe": ["L4/rework-routing.md",
+                  "L4/understanding-fidelity.md", "control/metrics.md"],
     },
 }
 
-# ── 跨阶段文档：文件名 → (服务于什么动作, 层, 什么时候读) ─────────────
-# 第一列是这一版补上的关键修正：**分类维度不是"层"，而是"服务于哪个动作"**。
-#  写工件   教你怎么把某一层的产物写对。只有这一组有层号。
-#  跑流程   教 loop 怎么推进、怎么升级、怎么度量。服务的是"这台机器"，
-#           不是某一层工件——硬给它一个层号，才会出现"一半文档无法分层"的假象。
-#  维护方法 这套方法自身的定义、对标、选型、实证记录。改 skill 的人才需要。
+# ── 跨阶段文档：路径（相对 references/） → (层, 什么时候读) ──────────
+# 目录名就是这道分界线：**能落到单一层的进 L0–L4/，落不进去的必须有个诚实的名字**。
 #
-# 层在多对多这件事上仍然成立（一篇 layer-model.md 管 L1–L3），所以层不能进目录名；
-# 但"服务哪一层"在写工件组里是单值的，这正是层轴有效的地方。
+#   crosscut/  跨层规则。一篇 hand 管 L0–L4，塞进任何一层都是错的：`layer-model.md`
+#              管 L1–L3 的边界，`granularity-ladder.md` 判全链下沉程度。
+#   control/   跑流程。服务的是 loop 这台机器，不是某一层工件——硬给层号，才会
+#              出现"一半文档无法分层"的假象。
+#   meta/      维护方法。改 skill 的人才读。
 #
-# 目录只按阶段分，与工件侧同一个决定。
+# 这三组不是"分层失败的残渣"，是层轴不适用时的三个正当归属。判据只有一条：
+# 这篇文档教人写**某一层**的产物吗？是 → 进那一层；不是 → 进上面三个桶之一。
 CROSS_DOCS = {
-    # 写工件：教某一层的产物怎么写
-    "naming-system.md": ("写工件", "全层", "命名、ID 前缀、owns / does-not-own 有分歧"),
-    "document-architecture.md": ("写工件", "全层", "拿不准某内容给谁看、落在哪一层"),
-    "granularity-ladder.md": ("写工件", "L0–L4", "觉得写完了，但下游还是没法执行"),
-    "layered-traceability.md": ("写工件", "L0–L4", "要算完成度反推、质疑覆盖缺口"),
-    "command-contract.md": ("写工件", "L0", "要写 AGENTS.md 的命令契约五槽位"),
-    "change-dimensions.md": ("写工件", "L1", "给 RS 打维度标签、判多维度按哪条验收"),
-    "layer-model.md": ("写工件", "L1–L3", "争 L2 与 L3 的边界：结构 vs 验收"),
-    "execution-flows.md": ("写工件", "L2–L4", "不知道五流程现在走到第几步"),
-    "understanding-fidelity.md": ("写工件", "L4", "review 判得准不准、收敛判据怎么定"),
-    "harness-discipline.md": ("写工件", "AS-IS", "SURVEY 的结论站不住、证据强度不够"),
-    # 跑流程：教 loop 怎么运行
-    "one-shot.md": ("跑流程", "—", "第一次用本 skill，只读这一篇"),
-    "state-machine.md": ("跑流程", "—", "状态能不能推进/跳过、角色职责怎么分"),
-    "loop-controller.md": ("跑流程", "—", "loopctl 子命令语义、状态怎么落盘"),
-    "autonomous-loop.md": ("跑流程", "—", "无人值守的边界、什么时候必须找人"),
-    "metrics.md": ("跑流程", "—", "要度量流程是不是真的变好了"),
-    # 维护方法：改这套 skill 的人才需要
-    "methodology-map.md": ("维护方法", "—", "每层对标谁、下一步往哪演进"),
-    "tooling-map.md": ("维护方法", "—", "某项检查该自建还是用现成工具"),
-    "harness-survey.md": ("维护方法", "—", "调研能借的 harness 轮子，别自己造"),
-    "e2e-validation-findings.md": ("维护方法", "—", "查两轮实证踩过的坑，避免重复"),
+    "crosscut/naming-system.md": ("全层", "命名、ID 前缀、owns / does-not-own 有分歧"),
+    "crosscut/document-architecture.md": ("全层", "拿不准某内容给谁看、落在哪一层"),
+    "crosscut/granularity-ladder.md": ("L0–L4", "觉得写完了，但下游还是没法执行"),
+    "crosscut/layered-traceability.md": ("L0–L4", "要算完成度反推、质疑覆盖缺口"),
+    "crosscut/layer-model.md": ("L1–L3", "争 L2 与 L3 的边界：结构 vs 验收"),
+    "crosscut/execution-flows.md": ("L2–L4", "不知道五流程现在走到第几步"),
+    "control/one-shot.md": ("—", "第一次用本 skill，只读这一篇"),
+    "control/state-machine.md": ("—", "状态能不能推进/跳过、角色职责怎么分"),
+    "control/loop-controller.md": ("—", "loopctl 子命令语义、状态怎么落盘"),
+    "control/autonomous-loop.md": ("—", "无人值守的边界、什么时候必须找人"),
+    "control/metrics.md": ("—", "要度量流程是不是真的变好了"),
+    "meta/methodology-map.md": ("—", "每层对标谁、下一步往哪演进"),
+    "meta/tooling-map.md": ("—", "某项检查该自建还是用现成工具"),
+    "meta/harness-survey.md": ("—", "调研能借的 harness 轮子，别自己造"),
+    "meta/e2e-validation-findings.md": ("—", "查两轮实证踩过的坑，避免重复"),
 }
 
-# 三组的先后就是读者打开文件时的默认顺序：先干活，再跑流程，最后才改方法。
-DOC_GROUPS = ("写工件", "跑流程", "维护方法")
+# 非层桶的读者含义：打开文件前先知道这一桶是给谁的。
+DIR_GLOSS = {
+    "crosscut": "跨层规则（写工件）",
+    "control": "跑流程（这台机器）",
+    "meta": "维护方法（改 skill 的人）",
+}
+DIR_ORDER = ("crosscut", "control", "meta")
 
 # 两张索引自身不是"被触发才读"的方法文档，登记在册但不算覆盖层。
 INDEX_DOCS = ("ARTIFACT-MAP.md", "DOC-MAP.md")
 
-# 模板命名是机械对应：`spec.md` ↔ `assets/spec.template.md`。
-# 不加第六张表，是因为加模板只要按规矩命名，索引自动长出来；
-# workorders 是历史遗留的复数差异，单独记一笔而不是重命名文件（会牵动引用）。
-TEMPLATE_ALIAS = {"workorders.md": "workorder"}
+# 工件 → 模板（相对 skill 根）。第一段是层目录，所以模板不必再回答"我属于哪一层"。
+# 独立一张表而不是按名字拼，是因为层目录不能从工件名推：`traceability.md` 的层是
+# "L1→L4"，落点是 L1；`workorders.md` 是复数，文件名与模板名不同。猜错的代价是
+# 门禁去一个不存在的位置找模板，然后静默放行。
+TEMPLATE_OF = {
+    "intake.md": "assets/L0/intake.template.md",
+    "spec.md": "assets/L1/spec.template.md",
+    "traceability.md": "assets/L1/traceability.template.md",
+    "requirements-checklist.md": "assets/L1/requirements-checklist.template.md",
+    "workorders.md": "assets/L2/workorder.template.md",
+    "gwt.md": "assets/L3/gwt.template.md",
+    "evidence.md": "assets/L4/evidence.template.md",
+    "review.md": "assets/L4/review.template.md",
+    "convergence.md": "assets/L4/convergence.template.md",
+    "backcheck.md": "assets/L4/backcheck.template.md",
+    "reality-audit.md": "assets/AS-IS/reality-audit.template.md",
+}
+
+# ── 脚本的层归属：只服务单一层门禁的进层目录，其余进四个桶 ─────────────
+# 为什么不按文件名推：`check_backcheck.py` 判的是 L0 兑现，不是 L4 证据；`rollup_coverage`
+# 算的是 L1→L4 全链。名字里的动词（check / rollup / replay）跟层没有对应关系。
+# 这张表同时是目录的声明：`check_release.py` 会核对每个脚本真躺在自己声明的目录里，
+# 搬了文件忘了改表，或改了表忘了搬文件，都会红。
+SCRIPT_LAYER = {
+    # L0：契约与原文保真
+    "check_l0.py": "L0",
+    "toolchain-probe.py": "L0",
+    "check_backcheck.py": "L0",
+    # L1–L4：每层一道门
+    "check_spec.py": "L1",
+    "check_units.py": "L2",
+    "check_evidence.py": "L4",
+    "check_review.py": "L4",
+    "check_convergence.py": "L4",
+    "rollup_coverage.py": "L4",
+    "replay_gate.py": "L4",
+    # AS-IS：第二只读锚
+    "check_reality.py": "AS-IS",
+    "verify_evidence.py": "AS-IS",
+    # 跨层：判的是层间关系，不属于任何单层
+    "check_granularity.py": "crosscut",
+    # 流程控制：状态机与启动
+    "kickoff.py": "control",
+    "loopctl.py": "control",
+    "migrate_layout.py": "control",
+    "agents_hook.py": "control",
+    # 开发：跑自检与测试
+    "selftest.py": "dev",
+    "runtests.py": "dev",
+    # 元：检查 skill 自身
+    "check_release.py": "meta",
+}
+
+# 被所有层共用的两个模块，留在 scripts/ 根：它们不判任何东西，只提供路径与 --help。
+SCRIPT_SHARED = ("paths.py", "cli.py")
+
+# 有模板、但不对应单一工件的：AGENTS.md 的命令契约不落 `.trustee/`，
+# 它是项目根的一份常驻契约，模板因此没有工件可挂。
+TEMPLATE_STANDALONE = ("assets/L0/AGENTS.template.md",)
+
+# 查找顺序：先根，再按层目录。脚本按裸名互相调用（loopctl 找 gate、selftest 找门禁），
+# 有了这张表，搬迁不需要改调用方。
+SCRIPT_DIRS = ("",) + ("control", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                       "crosscut", "dev", "meta")
 
 # v2 布局的层号目录（已随 SKILL.md 发布过，必须继续可读、可迁移）
 _LEGACY_LAYER_DIRS = ("L0", "L1", "SURVEY", "L2", "L3", "L4")
@@ -419,11 +479,63 @@ def index_table() -> str:
 
 
 def template_of(name: str) -> str | None:
-    """工件 → 可复制模板。命名是机械对应，不需要为模板再开一张表：
-    `spec.md` ↔ `assets/spec.template.md`，加了模板文件索引就自动长出来。"""
-    stem = TEMPLATE_ALIAS.get(name, Path(name).stem)
-    rel = f"assets/{stem}.template.md"
-    return rel if (SKILL_ROOT / rel).exists() else None
+    """工件 → 可复制模板（相对 skill 根，第一段是层目录）。"""
+    rel = TEMPLATE_OF.get(name)
+    return rel if rel and (SKILL_ROOT / rel).exists() else None
+
+
+def script(name: str) -> Path | None:
+    """按裸名找脚本。调用方一律用名字，不用路径——脚本躺在哪一层目录里，
+    是索引的事，不该让每个调用点跟着搬。"""
+    for d in SCRIPT_DIRS:
+        p = SKILL_ROOT / "scripts" / d / name if d else SKILL_ROOT / "scripts" / name
+        if p.exists():
+            return p
+    return None
+
+
+def doc_layer(rel: str) -> str:
+    """文档路径（相对 references/）的第一段就是它的层目录。"""
+    return rel.split("/")[0]
+
+
+def layer_dir_mismatch() -> list[str]:
+    """声明与实际目录不一致的文件。
+
+    这是"目录就是结构"这句话的兑现方式：表里写 L1 而文件躺在 crosscut/，
+    或脚本被搬了却没改表，都必须红。没有这条守卫，目录与索引过两版就会各说各话。
+    """
+    ref = SKILL_ROOT / "references"
+    probs: list[str] = []
+    declared = set(CROSS_DOCS)
+    for g in GUIDE_OF.values():
+        declared |= set(g.get("must", [])) | set(g.get("maybe", []))
+    for rel in sorted(declared):
+        if not (ref / rel).exists():
+            probs.append(f"references/{rel} 在索引里但文件不存在")
+    for p in sorted(ref.rglob("*.md")):
+        rel = p.relative_to(ref).as_posix()
+        if rel not in INDEX_DOCS and rel not in declared:
+            probs.append(f"references/{rel} 没有登记（CROSS_DOCS / GUIDE_OF）")
+    for name, layer in SCRIPT_LAYER.items():
+        p = script(name)
+        if p is None:
+            probs.append(f"scripts/{name} 在 SCRIPT_LAYER 里但找不到文件")
+        elif p.parent.name != layer:
+            probs.append(f"scripts/{name} 声明 {layer}，实际在 {p.parent.name}/")
+    for p in (SKILL_ROOT / "scripts").glob("*.py"):
+        if p.name not in SCRIPT_SHARED:
+            probs.append(f"scripts/{p.name} 留在根目录——根只放共用的 "
+                         f"{'、'.join(SCRIPT_SHARED)}，其余按层进子目录")
+    for name, rel in TEMPLATE_OF.items():
+        if not (SKILL_ROOT / rel).exists():
+            probs.append(f"{name} 的模板 {rel} 不存在")
+    listed = set(TEMPLATE_OF.values()) | set(TEMPLATE_STANDALONE)
+    for p in (SKILL_ROOT / "assets").rglob("*.template.md"):
+        rel = p.relative_to(SKILL_ROOT).as_posix()
+        if rel not in listed:
+            probs.append(f"{rel} 没有对应的工件，也没登记为独立模板")
+    return probs
 
 
 def stage_layers(stage: str) -> str:
@@ -443,7 +555,7 @@ def stage_layers(stage: str) -> str:
 def stage_read_table() -> str:
     """表 A：一个阶段一行——读什么、写什么、抄哪份模板、谁裁决。"""
     lines = ["| 层 | 阶段 | 开工必读（`references/`） | 按需（触发才读） "
-             "| 产出 → 落点 | 模板（`assets/`） | 门禁 |",
+             "| 产出 → 落点 | 模板 | 门禁 |",
              "|---|---|---|---|---|---|---|"]
     sep = "<br>"
     for stage in STAGES:
@@ -465,52 +577,73 @@ def stage_read_table() -> str:
     return "\n".join(lines)
 
 
-def _doc_rank(entry: tuple[str, str, str]) -> tuple[int, float]:
-    """表 B 的排序键：先按服务动作（写工件 → 跑流程 → 维护方法），
-    写工件组内再按层（全层最前，因为每层都用）；其余两组层为空，
-    排序退化到 0，于是保持 CROSS_DOCS 的登记顺序。"""
-    group, layer, _ = entry
-    gi = DOC_GROUPS.index(group)
+def _doc_rank(rel: str) -> tuple[int, float]:
+    """表 B 的排序键：先按桶（跨层规则 → 跑流程 → 维护方法），桶内再按层；
+    control / meta 的层是「—」，排序退化到 0，于是保持登记顺序。"""
+    layer = CROSS_DOCS[rel][0]
+    di = DIR_ORDER.index(rel.split("/")[0]) if rel.split("/")[0] in DIR_ORDER else 99
     if layer == "—":
-        return gi, 0.0
+        return di, 0.0
     if layer == "全层":
-        return gi, -1.0
-    return gi, float(LAYER_RANK.get(layer.split("–")[0], 99))
+        return di, -1.0
+    return di, float(LAYER_RANK.get(layer.split("–")[0], 99))
 
 
 def cross_doc_table() -> str:
-    """表 B：不绑阶段的文档——先答"它服务于什么"，再答"什么时候读"。
+    """表 B：不绑阶段的文档——先答"它落在哪个桶"，再答"什么时候读"。
 
-    为什么第一列不是层：见 CROSS_DOCS 上方注释。给"跑流程"的文档硬标层号，
-    会让半张表看起来像分层失败的残渣，而实际是分类维度选错了。
+    桶名就是目录名，所以这张表和 `ls references/` 对得上；层列只在这篇文档确实
+    服务某一层时才有值。"""
+    counts = {d: sum(1 for rel in CROSS_DOCS if rel.startswith(d + "/")) for d in DIR_ORDER}
+    head = " · ".join(f"**`{d}/`** {DIR_GLOSS[d]} {counts[d]} 篇"
+                      for d in DIR_ORDER if counts[d])
+    lines = [head, "",
+             "| 文档（`references/`） | 层 | 什么时候读 |", "|---|---|---|"]
+    for rel in sorted(CROSS_DOCS, key=_doc_rank):
+        layer, when = CROSS_DOCS[rel]
+        lines.append(f"| `{rel}` | {layer} | {when} |")
+    return "\n".join(lines)
+
+
+def file_layer_table() -> str:
+    """表 C：每个文档、每个脚本、每份模板属于哪一层、躺在哪。
+
+    这张表回答的是用户的原话——"每个文档每个脚本属于哪一层的"。表 A 是按阶段查
+    读什么，表 B 是按需查读不读，表 C 是按层查"这一层到底有哪些东西"。
+    三个视图同源于同一批表，所以不会有第三份需要手工同步的清单。
     """
-    counts = {g: sum(1 for e in CROSS_DOCS.values() if e[0] == g) for g in DOC_GROUPS}
-    lines = [" · ".join(f"**{g}** {counts[g]} 篇" for g in DOC_GROUPS if counts[g]), "",
-             "| 文档（`references/`） | 服务于 | 层 | 什么时候读 |", "|---|---|---|---|"]
-    for name, entry in sorted(CROSS_DOCS.items(), key=lambda kv: _doc_rank(kv[1])):
-        group, layer, when = entry
-        lines.append(f"| `{name}` | {group} | {layer} | {when} |")
+    rows: list[tuple[str, str, str, str]] = []
+    ref = SKILL_ROOT / "references"
+    for g in GUIDE_OF.values():
+        for d in list(g.get("must", [])) + list(g.get("maybe", [])):
+            rows.append((doc_layer(d), "文档", os.path.basename(d), f"references/{d}"))
+    for rel in CROSS_DOCS:
+        rows.append((doc_layer(rel), "文档", os.path.basename(rel), f"references/{rel}"))
+    for name in INDEX_DOCS:
+        rows.append(("—", "索引", name, f"references/{name}"))
+    for name, layer in SCRIPT_LAYER.items():
+        rows.append((layer, "脚本", name, f"scripts/{layer}/{name}"))
+    for name in SCRIPT_SHARED:
+        rows.append(("—", "脚本", name, f"scripts/{name}"))
+    for art, rel in TEMPLATE_OF.items():
+        rows.append((rel.split("/")[1], "模板", os.path.basename(rel), rel))
+    for rel in TEMPLATE_STANDALONE:
+        rows.append((rel.split("/")[1], "模板", os.path.basename(rel), rel))
+    rows.sort(key=lambda r: (LAYER_RANK.get(r[0], 90 if r[0] == "—" else 99),
+                             {"文档": 0, "脚本": 1, "模板": 2, "索引": 3}[r[1]], r[2]))
+    lines = ["| 层 | 种类 | 文件 | 位置 |", "|---|---|---|---|"]
+    for layer, kind, name, where in rows:
+        lines.append(f"| {layer} | {kind} | `{name}` | `{where}` |")
     return "\n".join(lines)
 
 
 def unregistered_docs() -> dict[str, list[str]]:
-    """references 下没进索引的文档。两类分开报，因为修法不同：
-    根下的补进 `CROSS_DOCS`，`stages/` 下的补进对应阶段的 `GUIDE_OF`。
+    """索引与目录不一致的地方（残留的旧入口，保留给调用方）。
 
-    存在的理由：新写一篇文档时，"记得去更新索引"靠的是记性；索引一旦落后，
-    按索引加载的人就永远读不到新文档——它等于没写。
+    现在两边都靠 `layer_dir_mismatch()` 一句话核对：它扫的是真实目录。
     """
-    ref = SKILL_ROOT / "references"
-    if not ref.is_dir():
-        return {}
-    known = set(CROSS_DOCS) | set(INDEX_DOCS)
-    root_extra = sorted(p.name for p in ref.glob("*.md") if p.name not in known)
-    listed = {d for g in GUIDE_OF.values()
-              for d in list(g.get("must", [])) + list(g.get("maybe", []))}
-    stage_extra = sorted(
-        p.relative_to(ref).as_posix() for p in (ref / "stages").rglob("*.md")
-        if p.relative_to(ref).as_posix() not in listed)
-    return {"root": root_extra, "stages": stage_extra}
+    probs = layer_dir_mismatch()
+    return {"root": probs, "stages": []}
 
 
 # ── 标记块读写：一张表一个块，写入即重新生成 ────────────────────────
@@ -568,13 +701,16 @@ def write_doc_map(doc: Path | None = None) -> tuple[bool, str]:
     ok_a, where = _write_block(doc, "a", "--write-doc-map", stage_read_table())
     if not ok_a:
         return False, where
-    return _write_block(doc, "b", "--write-doc-map", cross_doc_table())
+    ok_b, where = _write_block(doc, "b", "--write-doc-map", cross_doc_table())
+    if not ok_b:
+        return False, where
+    return _write_block(doc, "c", "--write-doc-map", file_layer_table())
 
 
-def doc_map_tables(doc: Path | None = None) -> tuple[str, str]:
-    """读出 DOC-MAP 两张表现存内容，供自检比对（顺序：表 A、表 B）。"""
+def doc_map_tables(doc: Path | None = None) -> tuple[str, str, str]:
+    """读出 DOC-MAP 三张表现存内容，供自检比对（顺序：A、B、C）。"""
     doc = doc or SKILL_ROOT / "references" / "DOC-MAP.md"
-    return _read_block(doc, "a"), _read_block(doc, "b")
+    return _read_block(doc, "a"), _read_block(doc, "b"), _read_block(doc, "c")
 
 
 if __name__ == "__main__":

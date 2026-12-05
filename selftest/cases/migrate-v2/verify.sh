@@ -12,7 +12,7 @@ printf '# 证据\n'      > "$W/.trustee/L4/evidence.md"
 printf '# 审查\n'      > "$W/.trustee/L4/review.md"
 printf '# 变更审计\n'  > "$W/.trustee/L4/diff-audit.md"
 
-python3 "$ROOT/scripts/migrate_layout.py" --root "$W" > out.txt 2>&1 || { cat out.txt; exit 1; }
+python3 "$ROOT/scripts/control/migrate_layout.py" --root "$W" > out.txt 2>&1 || { cat out.txt; exit 1; }
 test -f "$W/.trustee/DESIGN/workorders.md" || { echo "L2 没有并入 DESIGN/"; cat out.txt; exit 1; }
 test -f "$W/.trustee/DESIGN/gwt.md"        || { echo "L3 没有并入 DESIGN/"; cat out.txt; exit 1; }
 test -f "$W/.trustee/VERIFY/evidence.md"   || { echo "L4 的 evidence.md 没按阶段分到 VERIFY/"; cat out.txt; exit 1; }

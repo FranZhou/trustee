@@ -18,7 +18,7 @@ PY
 }
 
 run() {
-  python3 "$ROOT/scripts/check_release.py" --root "$1" 2>&1
+  python3 "$ROOT/scripts/meta/check_release.py" --root "$1" 2>&1
 }
 
 # 1) 基线。干净副本必须全过：否则下面两个"拦住了"可能只是副本本身有问题，
@@ -36,7 +36,7 @@ fi
 d2=$(new_copy)
 printf '# 孤儿文档\n\n没登记进 CROSS_DOCS。\n' > "$d2/references/orphan-note.md"
 out=$(run "$d2" || true)
-if echo "$out" | grep -q "没有登记在 CROSS_DOCS 里"; then
+if echo "$out" | grep -q "没有登记（CROSS_DOCS / GUIDE_OF）"; then
   echo "[OK] 未登记文档被拦"
 else
   echo "[FAIL] 未登记文档没被拦："
@@ -64,5 +64,31 @@ else
   fail=1
 fi
 
-rm -rf "$d1" "$d2" "$d3"
+# 4) 脚本躺错层。目录就是结构：表里写 L1，文件就必须在 L1/——否则"每层有哪些
+#    东西"这张表从第一行起就不可信，而人不会去逐个核对 22 个文件。
+d4=$(new_copy)
+mv "$d4/scripts/L1/check_spec.py" "$d4/scripts/L4/check_spec.py"
+out=$(run "$d4" || true)
+if echo "$out" | grep -q "声明 L1，实际在 L4"; then
+  echo "[OK] 脚本躺错层被拦"
+else
+  echo "[FAIL] 脚本躺错层没被拦："
+  echo "$out" | head -5
+  fail=1
+fi
+
+# 5) 文档躺错层。跨层规则被塞进单层目录，也是一种"表与实物分离"。
+d5=$(new_copy)
+mkdir -p "$d5/references/L2"
+mv "$d5/references/crosscut/layer-model.md" "$d5/references/L2/layer-model.md"
+out=$(run "$d5" || true)
+if echo "$out" | grep -q "没有登记（CROSS_DOCS / GUIDE_OF）"; then
+  echo "[OK] 文档躺错层被拦"
+else
+  echo "[FAIL] 文档躺错层没被拦："
+  echo "$out" | head -5
+  fail=1
+fi
+
+rm -rf "$d1" "$d2" "$d3" "$d4" "$d5"
 exit $fail
