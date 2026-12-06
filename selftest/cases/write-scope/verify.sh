@@ -27,13 +27,23 @@ python3 "$S/control/kickoff.py" --feature scope --from req.md --goal "导出报�
     --not-do "不做图表" --accept "能导出CSV" >/dev/null
 # 顺序要紧：amend / constrain 会把状态拉回 SPEC，之后再记 CHARTER 的门禁会被拒。
 python3 "$S/control/loopctl.py" gate CHARTER pass >/dev/null
-# --write 是 1.12 起停用的旧参数：老文档里还写着，跑起来必须不报错、不写文件。
+# --write 已停用：老文档里还写着，跑起来必须不报错、不写文件。
 python3 "$S/control/loopctl.py" rule "用 Xcodebuild MCP" --scope commands --write >/dev/null
 python3 "$S/control/loopctl.py" amend "导出要带表头" --reason "对话中补充" >/dev/null
 python3 "$S/control/loopctl.py" constrain "只读，不许写库" --reason "用户补充" >/dev/null
 python3 "$S/control/loopctl.py" advice "VERIFY 前先回放" >/dev/null
 python3 "$S/control/loopctl.py" status >/dev/null
 python3 "$S/control/loopctl.py" next >/dev/null
+# 命令契约也是产物：建模板必须落在 .trustee/ 里。它曾经写在项目根 AGENTS.md，
+# 是「只写一个家」唯一的例外——零例外的版本必须把这条路径也钉住。
+# 契约还没填，所以 --write 返回 2（绿地）；那不是失败，`set -e` 要放它过去。
+rc=0; python3 "$S/L0/toolchain-probe.py" --root . --write >/dev/null || rc=$?
+[ "$rc" -eq 2 ] || { echo "FAIL: --write 退回 $rc，期望 2（模板已写但契约未配置）"; exit 1; }
+
+[ -f .trustee/crosscut/CHARTER/commands.md ] \
+    || { echo "FAIL: 命令契约没落到 .trustee/crosscut/CHARTER/commands.md"; exit 1; }
+grep -q "commands.md" .trustee/README.md \
+    || { echo "FAIL: 说明书的表里没有命令契约这一行"; exit 1; }
 
 after=$(cksum AGENTS.md)
 if [ "$before" != "$after" ]; then

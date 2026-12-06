@@ -53,6 +53,13 @@ HUMAN_DOC = "README.md"
 # 各写一遍字面量就会各自漂。
 FEEDBACK_NAME = "feedback.md"
 
+# 命令契约（五槽位 build / test / test-log / lint / coverage）：CHARTER 的产出，
+# VERIFY 从这里取命令，所以它住 `.trustee/crosscut/CHARTER/commands.md`。
+# 1.11 及以前写进项目根 `AGENTS.md`——代价是「运行期只写 .trustee/」这句话
+# 必须带一个例外，而例外是会被复制的：先是一段命令契约，接着就会有人往里
+# 加「追加约束」。零例外的做法只有一个：让它成为普通工件，走同一张表。
+COMMANDS_NAME = "commands.md"
+
 # 阶段顺序 = loopctl 状态机的推进顺序。每个阶段都产工件：返工不占一格，
 # 它是对已有阶段的一次重新进入（`rework <目标>`），不产生新的目录或状态。
 STAGES = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY")
@@ -65,6 +72,7 @@ STAGE_OF = {
     "charter.md": "CHARTER",
     "change-log.md": "CHARTER",
     "constraints.md": "CHARTER",
+    "commands.md": "CHARTER",
     # SPEC：L1 需求规格 + 追溯矩阵 + 自检清单
     "spec.md": "SPEC",
     "traceability.md": "SPEC",
@@ -101,6 +109,7 @@ LAYER_OF = {
     "charter.md": "横切",
     "change-log.md": "L0",
     "constraints.md": "横切",
+    "commands.md": "横切",
     "spec.md": "L1",
     "traceability.md": "L1",
     "requirements-checklist.md": "L1",
@@ -137,6 +146,7 @@ READER_OF = {
     "charter.md": "ai",                # SPEC 落笔前要读：目标、不做清单、验收口径
     "change-log.md": "machine",        # check_l0 核对新增需求是否走过 amend
     "constraints.md": "ai",            # SPEC 落笔前要读：授权红线与硬约束
+    "commands.md": "machine",          # runtests 取槽位命令；toolchain-probe 逐条实测
     "spec.md": "machine",              # check_spec / check_granularity
     "traceability.md": "machine",      # check_units / check_l0 / check_backcheck
     "requirements-checklist.md": "ai",  # SPEC 自检清单，写完备查一遍
@@ -167,6 +177,7 @@ PURPOSE_OF = {
     "change-log.md": "对话里追加或改动过的需求与约束，每条都带来源与依据；没进这里的改动等于没发生",
     "charter.md": "这次运行的边界：目标、验收口径、不做清单、已知现状、授权红线",
     "constraints.md": "不可协商的约束（权限、合规、数据规则），后续每层落笔都要让开它",
+    "commands.md": "本次开发的 build / test / lint 取值。与项目级（AGENTS.md）不一致的槽位必须登记偏离，否则 CHARTER 不放行",
     "spec.md": "需求怎么被理解 + 设计约束。写「必须做成什么」，不写「怎么实现」",
     "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
     "requirements-checklist.md": "需求的单元测试：17 条问句逐条自查，打勾不等于功能做完",
@@ -298,6 +309,7 @@ INDEX_DOCS = ("ARTIFACT-MAP.md", "DOC-MAP.md")
 # 门禁去一个不存在的位置找模板，然后静默放行。
 TEMPLATE_OF = {
     "intake.md": "assets/L0/intake.template.md",
+    "commands.md": "assets/L0/commands.template.md",
     "spec.md": "assets/L1/spec.template.md",
     "traceability.md": "assets/L1/traceability.template.md",
     "requirements-checklist.md": "assets/L1/requirements-checklist.template.md",
@@ -348,9 +360,9 @@ SCRIPT_LAYER = {
 # 被所有层共用的两个模块，留在 scripts/ 根：它们不判任何东西，只提供路径与 --help。
 SCRIPT_SHARED = ("paths.py", "cli.py")
 
-# 有模板、但不对应单一工件的：AGENTS.md 的命令契约不落 `.trustee/`，
-# 它是项目根的一份常驻契约，模板因此没有工件可挂。
-TEMPLATE_STANDALONE = ("assets/L0/AGENTS.template.md",)
+# 每个工件都有一份模板；`assets/` 里出现没有工件挂靠的模板，说明有人想往项目里
+# 写一份"不是工件"的文档——那正是零例外要挡掉的东西。
+TEMPLATE_STANDALONE: tuple[str, ...] = ()
 
 # 查找顺序：先根，再按层目录。脚本按裸名互相调用（loopctl 找 gate、selftest 找门禁），
 # 有了这张表，搬迁不需要改调用方。

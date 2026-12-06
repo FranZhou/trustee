@@ -226,7 +226,7 @@ v1 的真实形状是 `.ai-workflow/<层号>/<工件>`，而搬迁器只认 `.ai
 
 - **第四节改成完整的说明书**：一行一份工件，写清**谁读**（人 / 机器 / AI）、**哪一层**、
   **哪个阶段产出**、**现在有没有**、**一句话它到底在讲什么**。说明文案统一收进
-  `paths.PURPOSE_OF`——十七份工件一人一句，判据是「读了这句能不能决定要不要打开它」。
+  `paths.PURPOSE_OF`——每份工件一句，判据是「读了这句能不能决定要不要打开它」。
 - **还没产出的工件也占一行**（「现在」列空着）。不提前摆出来，后面每多一份文件都是一次意外；
   占位还让表保持稳定，落盘只是把空格填上，读的人不用回头重读一遍。表里连 `.trustee/` 根下的
   三份（`README.md` / `state.json` / `feedback.md`）也在，因为用户看到的第一个文件就是它们。
@@ -235,14 +235,53 @@ v1 的真实形状是 `.ai-workflow/<层号>/<工件>`，而搬迁器只认 `.ai
 - **视图里的空行统一收口**：拼装式的页面（有才出现的小节各带前导空行）会出现连续三个换行，
   逐处判断该不该加必然出错——改为拼完压一次，结尾补换行。
 
-**「运行期只写 `.trustee/`」这句话以前是假的。** `rule --write` 会顺手往项目根 `AGENTS.md`
-追加一段「追加约束」：同一个项目里两处记规矩（`state.json` 一份、`AGENTS.md` 一份），重装
-skill 时没人说得清哪段该留、哪段是本轮的。现在 `rule` 只写 state，规矩由视图列在
-「现在在哪」下面；`--write` 保留为空参数（老文档还写着它，报错会让照着做的 AI 白跑一轮）。
-项目根仍会碰 `AGENTS.md`，但只碰两件**非产物**的事：安装时写入口块、CHARTER 时写实测过的
-命令契约——都是跨会话、跨工具复用的项目契约。
+**「运行期只写 `.trustee/`」这句话以前是假的，两处都是。** 一处是 `rule --write` 会顺手往
+项目根 `AGENTS.md` 追加「追加约束」段：同一个项目里两处记规矩（`state.json` 一份、
+`AGENTS.md` 一份），重装 skill 时没人说得清哪段该留。现在 `rule` 只写 state，规矩由视图
+列在「现在在哪」下面；`--write` 保留为空参数（老文档还写着它，报错会让照着做的 AI 白跑一轮）。
 
-新增用例 `write-scope`：跑完 kickoff / rule / amend / constrain / advice / gate / status / next
+另一处是**命令契约**（build / test / test-log / lint / coverage 五槽位）。最初的想法是
+整份搬进 `.trustee/`，但那样会把一个真实区别抹平：契约有两种生命周期。
+
+- `PROJECT` 级：跨会话、跨工具长期成立的事实。别的 agent 起手也要 build/test，
+  它不随本轮结束失效。**住在 `AGENTS.md`，项目自己维护，本 skill 只读不写。**
+- `RUN` 级：本次开发自己的取值。临时加的 `--run-tests`、换过的 scheme、
+  只在这台机器上成立的参数。**住在 `.trustee/crosscut/CHARTER/commands.md`，我们写。**
+
+于是「零例外」约束的是**写入**，不是读取：我们任何时候都不往 `AGENTS.md` 写命令契约；
+读取要看全两处。`runtests.py` 与 `toolchain-probe.py` 共用
+`runtests.contract_command()` 一个解析器，两套口径必然漂。
+
+**逐槽位合并，不是整份文件二选一。** `RUN` 往往只覆盖一两个槽位；整份覆盖会让
+「这次只改 test」顺手抹掉 `PROJECT` 的 build/lint，而没人会注意到。探针的每行输出
+都带来源标注（`〔PROJECT〕` / `〔RUN〕`）——下次有人把临时参数抄进 `AGENTS.md` 之前，
+能先看见它本来就是临时的。
+
+**覆盖必须登记，否则不放行。** `RUN` 与 `PROJECT` 对同一槽位给了不同命令，就是一次偏离，
+要在 `commands.md` 的「与 PROJECT 的偏离」表里写清：项目级是什么、本轮是什么、为什么改、
+影响面多大。没登记则 `toolchain-probe.py` 退出码 1，CHARTER 不放行。理由不是洁癖：
+**能跑不等于能验收**——两处命令不一致又没说明，"这条用例当时用哪条命令跑出来的"
+事后答不上来，VERIFY 的结论就和项目历史对不上。换过验收基准而没人知道，正是
+「影响不可控」的定义。
+
+- `--emit-agents` 改名 `--emit-contract`（旧名保留为别名——文档散在三个客户端里，
+  改名的当天一定有人照旧文档敲一次）。新增 `--write`：把待填模板落到 `RUN` 该在的位置，
+  已存在则不覆盖（那是人填过的）。模板自带偏离表，空表也要在——有位置才有人填。
+- `assets/L0/AGENTS.template.md` 删掉。它整份都是「往项目根写一份文档」的邀请，
+  而 `AGENTS.md` 该由项目自己维护。写法建议并入 `references/L0/agents-contract.md`
+  （附一份可抄的骨架），`assets/` 只留真正的工件模板，`commands.template.md` 顶上。
+- `AGENTS.md` 从此只剩一件事是我们碰的：`install.sh --with-agents` 写的
+  `trustee:begin/end` 入口标记，`--uninstall` 原样撤销。它是**安装钩子**（不装就没有），
+  不是本轮产物，不构成例外。
+
+新增三条用例：`contract-project-level`（只有 `PROJECT` 也能跑，升级 skill 不让老项目
+在 VERIFY 静默失效）、`contract-two-levels`（`build` 标 `〔PROJECT〕`、`test` 标 `〔RUN〕`，
+偏离已登记则放行）、`contract-divergence-unregistered`（覆盖未登记 → exit 1）。
+三条都做过反向验证：删掉逐槽位合并，`contract-two-levels` 立刻红在「缺少关键词 `〔项目〕`」；
+把合并改成整份文件二选一，同一句红。`write-scope` 另加两条断言：`--write` 建出的模板
+必须在 `.trustee/crosscut/CHARTER/`，且 `README.md` 的说明书里有它一行。
+
+用例 `write-scope`：跑完 kickoff / rule / amend / constrain / advice / gate / status / next
 之后做文件系统快照，断言 `.trustee/` 之外**零新增**、预置的 `AGENTS.md` **一字节未变**，
 同时规矩确实出现在人看的那一页上。反向验证过：把 `Path("AGENTS.md").write_text(...)` 加回
 `cmd_rule`，用例立刻红在「AGENTS.md 被改写了」。
@@ -291,6 +330,28 @@ skill 时没人说得清哪段该留、哪段是本轮的。现在 `rule` 只写
 `command-contract.md` 几乎不可区分，而标题早已不含「平台适配」（1.10.0 删的）；
 `workorder.template.md` → `workorders.template.md`：规则是「工件名去掉 `.md`」，
 原名靠别名特例兜住，本身就是命名不一致。
+
+### `J-xx` 与教科书里的 user journey 不是一回事
+
+`check_spec.py` 里的 `J-xx` 一直叫「用户旅程」，注释里也写着 `User Journey`，但两者范围不同，
+而文档此前只说「四段缺一不可」，没说**为什么只有四段**。结果按教科书理解 user journey 的人
+会把触点清单、情绪曲线、痛点与机会点全铺进来，然后被拦在「缺中断」上——它并不知道自己
+错在范围，只会以为自己漏了一段。
+
+写清边界：业内 user journey 指「一个人为达成目标，随时间跨触点、跨渠道经历的过程」，
+构成要素是 persona + goal、stages、touchpoints、actions、emotions / pain points、
+opportunities；可视化的那张图叫 **user journey map**，它与 **user flow** 的分界在于后者只覆盖
+产品内的界面步骤。`J-xx` 只取其中**与验收相关**的一段：范围是一个功能切片，结构固定为
+**起点 / 中段 / 终点 / 中断**，不要求写情绪与触点。
+
+但这不代表 journey map 没用——它在**需求分析阶段值得铺一遍**。从上往下走一遍
+「用户怎么走到这一步、每一步会发生什么」，经常问得出直接写 `J-xx` 时想不到的场景：
+空状态、中途取消、权限变化、进程被杀后重进。所以模板里加了一张可选的
+「阶段 × 触点/动作 → 可能发生的场景 → 收敛」表，**最后一列必须落到 `J-xx` / `RS-xx` /
+`BR-xx`**。收敛不到任何一格的场景说明它不在本轮，进「考虑过但不做」并写明代价。
+
+判据没变，变的是**别再让 AI 拿教科书去猜**：铺图有位置，收敛有去处，不收敛的会被
+「候选需求三选一」接住——图铺得再全，也落不到门禁读的地方。
 
 ### 门禁自身：能被误报与漏报的方向都要堵
 
@@ -358,15 +419,20 @@ skill 时没人说得清哪段该留、哪段是本轮的。现在 `rule` 只写
 - **产物目录换成「层 / 阶段」两级**：已有项目的 `.trustee/DESIGN/`、`.trustee/SPEC/` 等旧位置
   仍能读（v4 → v3 → v2 → v1 回退），但要看到整齐的目录就跑一次
   `python3 scripts/control/migrate_layout.py --root <项目>`；不跑也能继续工作。
+- **命令契约分两级**：`AGENTS.md` 的那份继续有效（`PROJECT`，本 skill 只读不写），
+  本次开发的取值另写 `.trustee/crosscut/CHARTER/commands.md`（`RUN`）。只有 `AGENTS.md`
+  契约的项目不用改任何东西，行为与以前一致。
+- **`RUN` 覆盖 `PROJECT` 的槽位必须登记偏离**，否则 `toolchain-probe.py` 退出码 1、
+  CHARTER 不放行。这是新增的准入条件：以前两处并存时，谁生效靠读代码猜。
 - 两处文件改名：`references/L0/contract.md` → `agents-contract.md`、
   `assets/L2/workorder.template.md` → `workorders.template.md`。项目侧若有按旧路径的引用
   （`AGENTS.md`、自己的脚本），要跟着改——这两个名字此前一直是最容易被认错的两个。
 
 ### 验证
 
-`selftest` **306 checks / 72 用例集 / 0 unexpected**；`check_release` exit 0；`py_compile` 全通过。
-用例集较上一轮多三个：`gate-formats` 补了 unittest 3.9/3.10 短格式那一对，
-新增 `layout-v4` 与 `write-scope`。
+`selftest` **309 checks / 75 用例集 / 0 unexpected**；`check_release` exit 0；`py_compile` 全通过。
+用例集较上一轮多六个：`gate-formats` 补了 unittest 3.9/3.10 短格式那一对；新增 `layout-v4`、
+`write-scope`、`contract-project-level`、`contract-two-levels`、`contract-divergence-unregistered`。
 
 **`layout-v4` 是这次布局改动的定盘星**：所有写入方都走 `paths.target()`，所以布局整个搬错位、
 或者某一层的值写反，现有用例照样全绿——它们只是"跟着 paths 走"。这条用例不跟着，它把 17 份

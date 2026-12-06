@@ -32,7 +32,7 @@
 <!-- table:a:begin 由 paths.py --write-doc-map 生成 -->
 | 层 | 阶段 | 开工必读（`references/`） | 按需（触发才读） | 产出 → 落点 | 模板 | 门禁 |
 |---|---|---|---|---|---|---|
-| L0、横切 | **CHARTER** | `control/one-shot.md`<br>`L0/agents-contract.md` | `L0/command-contract.md` | `.trustee/L0/CHARTER/`<br>`intake.md`<br>`raw.md`<br>`change-log.md`<br>`.trustee/crosscut/CHARTER/`<br>`charter.md`<br>`constraints.md` | `assets/L0/intake.template.md` | `toolchain-probe.py` |
+| L0、横切 | **CHARTER** | `control/one-shot.md`<br>`L0/agents-contract.md` | `L0/command-contract.md` | `.trustee/L0/CHARTER/`<br>`intake.md`<br>`raw.md`<br>`change-log.md`<br>`.trustee/crosscut/CHARTER/`<br>`charter.md`<br>`constraints.md`<br>`commands.md` | `assets/L0/intake.template.md`<br>`assets/L0/commands.template.md` | `toolchain-probe.py` |
 | L1 | **SPEC** | `L1/spec.md`<br>`L1/change-dimensions.md` | `crosscut/layer-model.md`<br>`crosscut/granularity-ladder.md` | `.trustee/L1/SPEC/`<br>`spec.md`<br>`traceability.md`<br>`requirements-checklist.md` | `assets/L1/spec.template.md`<br>`assets/L1/traceability.template.md`<br>`assets/L1/requirements-checklist.template.md` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
 | AS-IS | **SURVEY** | `AS-IS/codebase-reality.md` | `crosscut/layered-traceability.md`<br>`AS-IS/harness-discipline.md` | `.trustee/AS-IS/SURVEY/`<br>`reality-audit.md`<br>`baseline_tests.txt` | `assets/AS-IS/reality-audit.template.md` | `check_reality.py` + `verify_evidence.py` |
 | L2、L3 | **DESIGN** | `L2/design.md` | `crosscut/granularity-ladder.md`<br>`crosscut/document-architecture.md` | `.trustee/L2/DESIGN/`<br>`workorders.md`<br>`.trustee/L3/DESIGN/`<br>`gwt.md` | `assets/L2/workorders.template.md`<br>`assets/L3/gwt.template.md` | `check_units.py` + `check_granularity.py` |
@@ -84,7 +84,7 @@
 | L0 | 脚本 | `check_backcheck.py` | `scripts/L0/check_backcheck.py` |
 | L0 | 脚本 | `check_l0.py` | `scripts/L0/check_l0.py` |
 | L0 | 脚本 | `toolchain-probe.py` | `scripts/L0/toolchain-probe.py` |
-| L0 | 模板 | `AGENTS.template.md` | `assets/L0/AGENTS.template.md` |
+| L0 | 模板 | `commands.template.md` | `assets/L0/commands.template.md` |
 | L0 | 模板 | `intake.template.md` | `assets/L0/intake.template.md` |
 | L1 | 文档 | `change-dimensions.md` | `references/L1/change-dimensions.md` |
 | L1 | 文档 | `spec.md` | `references/L1/spec.md` |

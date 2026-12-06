@@ -10,9 +10,9 @@
   ——replay 裁决、回归结论、放行——都建立在这个文件上，却没有任何东西证明它来自
   一次真实执行。把基线日志复制成当前日志，闸门照样放行。
 
-  本脚本是整条链里唯一真正执行测试的地方：命令从 AGENTS.md 的命令契约取
-  （`toolchain-probe.py --emit-agents` 写的那一段），输出由自己去捕获，
-  跑完写两个文件：
+  本脚本是整条链里唯一真正执行测试的地方：命令按「本轮 → 项目」逐槽位合并取
+  （本轮 = `.trustee/crosscut/CHARTER/commands.md`，项目 = `AGENTS.md` 的命令契约段），
+  输出由自己去捕获，跑完写两个文件：
      <out>            原始逐 case 输出（喂 replay_gate）
      <out>.meta.json  命令、退出码、HEAD、时间、日志的 sha256
 
@@ -53,16 +53,85 @@ def _strip_tee(command: str) -> str:
     return TEE_TAIL.sub("", command).strip()
 
 
-def contract_path_command(root: Path, slot: str) -> str | None:
-    """从 AGENTS.md 的命令契约里取一个槽位的命令。
+# 命令契约分两级，不是一个文件：
+#   PROJECT  项目根 `AGENTS.md` 的「命令契约」段——跨会话、跨工具，别的 agent 也要用。
+#            项目自己维护，本 skill **只读不写**。
+#   RUN      `.trustee/crosscut/CHARTER/commands.md`——本次开发自己的取值：临时加的
+#            `--run-tests`、换过的 scheme、只在这台机器上成立的参数。skill 产出，我们写。
+# 合并规则：逐槽位覆盖，RUN 有就用 RUN，RUN 没配就落回 PROJECT。「只写一个家」说的是
+# **写入**；读取要看全两处，否则本次的临时取值会顶掉项目长期事实，或者反过来。
+#
+# 覆盖必须登记。RUN 与 PROJECT 对同一槽位给了不同命令时，RUN 那份就是一次**偏离**，
+# 要在 `commands.md` 的「与 PROJECT 的偏离」表里写清为什么、影响面多大。没有登记表
+# 的偏离等于悄悄换了验收基准：VERIFY 的结论和项目历史对不上，事后没人解释得了。
+LEVEL_PROJECT = "PROJECT"
+LEVEL_RUN = "RUN"
+DIVERGENCE_HEADER = "与 PROJECT 的偏离"
 
-    只认 `- test-log：\\`命令\\`` 这种形态（探针的 --emit-agents 就产这个）。
-    契约没写、槽位标了「未配置」都返回 None——那时不该猜，应该升级。
+
+def contract_sources(root: Path) -> list[tuple[str, Path]]:
+    """(级别, 文件)，按覆盖优先级排。"""
+    return [(LEVEL_RUN, paths.target(paths.COMMANDS_NAME, root)),
+            (LEVEL_PROJECT, root / "AGENTS.md")]
+
+
+def contract_command(root: Path, slot: str) -> tuple[str | None, str]:
+    """取一个槽位的命令，连同它来自哪一级（`RUN` / `PROJECT` / 空串）。"""
+    for level, doc in contract_sources(root):
+        if not doc.is_file():
+            continue
+        cmd = _parse_slot(doc.read_text(encoding="utf-8", errors="ignore"), slot)
+        if cmd:
+            return cmd, level
+    return None, ""
+
+
+def contract_path_command(root: Path, slot: str) -> str | None:
+    """只要命令，不要来源。逐槽位合并：RUN 覆盖 PROJECT，RUN 没配落回 PROJECT。"""
+    return contract_command(root, slot)[0]
+
+
+def divergences(root: Path) -> list[dict]:
+    """RUN 覆盖了 PROJECT 且取值不同的槽位，连同是否已在偏离表里登记。
+
+    只比「两边都配了且不一样」的情况：RUN 独有某个槽位不算偏离（那是本次新增的
+    事实），PROJECT 独有也不算（本轮没动它）。
     """
-    agents = root / "AGENTS.md"
-    if not agents.is_file():
-        return None
-    text = agents.read_text(encoding="utf-8", errors="ignore")
+    run_doc = paths.target(paths.COMMANDS_NAME, root)
+    proj_doc = root / "AGENTS.md"
+    if not (run_doc.is_file() and proj_doc.is_file()):
+        return []
+    run_text = run_doc.read_text(encoding="utf-8", errors="ignore")
+    proj_text = proj_doc.read_text(encoding="utf-8", errors="ignore")
+    table = _divergence_section(run_text)
+    out: list[dict] = []
+    for slot in ("build", "test", "test-log", "lint", "coverage"):
+        run_cmd = _parse_slot(run_text, slot)
+        proj_cmd = _parse_slot(proj_text, slot)
+        if not (run_cmd and proj_cmd) or run_cmd == proj_cmd:
+            continue
+        # 按表格首格精确匹配：`test` 是 `test-log` 的前缀，`in` 会把后者当成前者。
+        registered = bool(re.search(rf"\|\s*{re.escape(slot)}\s*\|", table))
+        out.append({"slot": slot, "project": proj_cmd, "run": run_cmd,
+                    "registered": registered})
+    return out
+
+
+def _divergence_section(text: str) -> str:
+    """取「与 PROJECT 的偏离」小节正文。没有这一节就是空串——即"一条都没登记"。"""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith("#") and DIVERGENCE_HEADER in line:
+            body: list[str] = []
+            for nxt in lines[i + 1:]:
+                if nxt.lstrip().startswith("#"):
+                    break
+                body.append(nxt)
+            return "\n".join(body)
+    return ""
+
+
+def _parse_slot(text: str, slot: str) -> str | None:
     for line in text.splitlines():
         m = re.match(r"\s*[-*]\s*" + re.escape(slot) + r"\s*[：:]\s*(.+)$", line)
         if not m:
@@ -110,7 +179,7 @@ def main() -> int:
     ap.add_argument("--root", default=".")
     ap.add_argument("--slot", default="test-log", choices=SLOTS)
     ap.add_argument("--out", default="", help="日志路径；默认按槽位与阶段落 .trustee/ 下")
-    ap.add_argument("--cmd", default="", help="直接给命令，跳过 AGENTS.md 契约")
+    ap.add_argument("--cmd", default="", help="直接给命令，跳过命令契约")
     ap.add_argument("--timeout", type=int, default=3600)
     args = ap.parse_args()
 
@@ -121,9 +190,11 @@ def main() -> int:
     if not command and args.slot == "test-log":
         command = contract_path_command(root, "test")
     if not command:
-        print(f"[ERROR] AGENTS.md 里没有可用的 `{args.slot}` 命令 — 不猜命令")
-        print("        CHARTER 阶段先生成契约：")
-        print("          python3 <技能根>/scripts/L0/toolchain-probe.py --root . --emit-agents")
+        print(f"[ERROR] 两级契约里都没有可用的 `{args.slot}` 命令 — 不猜命令")
+        print(f"        本轮：{paths.target(paths.COMMANDS_NAME, root)}")
+        print(f"        项目：{root / 'AGENTS.md'} 的「命令契约」段")
+        print("        CHARTER 阶段先生成本轮契约：")
+        print("          python3 <技能根>/scripts/L0/toolchain-probe.py --root . --write")
         print("        或本次显式指定：runtests.py --cmd \"<你的测试命令>\"")
         return 2
 

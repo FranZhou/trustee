@@ -1,0 +1,13 @@
+{
+  "why": "RUN 覆盖 PROJECT 的同名槽位却不登记，等于悄悄换了验收基准：VERIFY 的结论和项目历史对不上，事后没人解释得了「这条用例当时用哪条命令跑出来的」。这条用例把「不登记就不放行」钉死（exit 1 + 明确的修法指引），否则下面的 contract-two-levels 只是在测一条自说自话的路。",
+  "isolate": true,
+  "keep_state": true,
+  "checks": [
+    {
+      "script": "toolchain-probe.py",
+      "args": ["--root", "."],
+      "exit": 1,
+      "contains": ["未登记", "与 PROJECT 的偏离", "影响不可控"]
+    }
+  ]
+}

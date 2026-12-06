@@ -152,7 +152,7 @@ OpenFastTrace（OFT）是 Java 写的需求追溯套件，2026-08 发布 4.7.0�
 2. OFT 是 JVM 工具：非 JVM 技术栈（iOS / Go / Node / Rust 等）要为它引入 JVM 运行时与构建集成，成本不低；
 3. 我们还需要 OFT 没有的层位检查（`check_granularity`）与自证防护（`verify_evidence` / `replay_gate`），换掉反而要拼两套。
 
-**决策**：轻量/单人项目继续用 `rollup_coverage.py`；**多人协作、需要交付审计或进入受监管行业的项目，直接整接 OFT**，我们只保留层位与自证两道自建闸门。已在 `toolchain-probe.py` 加入探测，装了就在 AGENTS.md 里登记。
+**决策**：轻量/单人项目继续用 `rollup_coverage.py`；**多人协作、需要交付审计或进入受监管行业的项目，直接整接 OFT**，我们只保留层位与自证两道自建闸门。已在 `toolchain-probe.py` 加入探测，装了就在 `.trustee/crosscut/CHARTER/commands.md` 里登记。
 
 **立刻可做的借鉴**（已记入待办）：把 `duplicate`、`unwanted`、`transitive defect` 三个检查维度补进 `rollup_coverage.py` 的报告段——不需要换引擎，加上检查项即可。
 
@@ -204,7 +204,7 @@ toolchain-probe.py 探测 → 装了 → 门禁调用外部工具
 
 外部工具是**增强**，不是依赖。理由很实际：三个工具都没有本地实测命中率之前，把它设成必需项会让整个流水线在新机器上直接跑不起来——这正是我们批评过的"工具链隐性边界"。
 
-`toolchain-probe.py` 已加入 `vale` / `muter` / `oft` / `swiftlint` 四项探测，结果写进 AGENTS.md，AI 后续按实际可用性选择路径。
+`toolchain-probe.py` 已加入 `vale` / `muter` / `oft` / `swiftlint` 四项探测，结果写进 `commands.md` 与 `state.json`，AI 后续按实际可用性选择路径。
 
 ## 六、什么时候明确**不要**用现成的
 

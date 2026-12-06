@@ -2,7 +2,7 @@
 
 **把整件事交给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-306%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.11.0-blue)
+![selftest](https://img.shields.io/badge/gates-309%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.11.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 
@@ -89,7 +89,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 
 | 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
-| **CHARTER** | `charter.md` + `raw.md` + `AGENTS.md` | `toolchain-probe.py`（实测 test 槽位，含 smoke test） |
+| **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约） | `toolchain-probe.py`（实测 test 槽位，含 smoke test） |
 | **SPEC** | `spec.md`（含枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本） | `check_spec.py` + `check_granularity.py` + `check_l0.py`（条款覆盖 = 0） |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `check_reality.py` + `verify_evidence.py`（要基线日志） |
 | **DESIGN** | `workorders.md` + `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒 |
@@ -110,7 +110,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
   AS-IS/SURVEY/  # 现状审计与基线日志    AS-IS/VERIFY/  # 当前测试日志
   L2/DESIGN/     # 实施设计              L3/DESIGN/     # 验收契约
   L4/VERIFY/     # 证据、审查、收敛
-  crosscut/CHARTER/  # 常驻契约与约束
+  crosscut/CHARTER/  # 章程、约束、命令契约
   archive/       # 上一轮整套产物
 ```
 
@@ -118,7 +118,9 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 
 `README.md` 第四节就是**这个目录的说明书**：一张表，每行写清一份文件**谁读**（人 / 机器 / AI）、**哪一层**、**哪个阶段产出**、**现在有没有**、**一句话它到底在讲什么**——还没产出的工件也占一行（「现在」空着），免得后面每多一份文件都是一次意外。`status` 另行报出「不属于本轮的文件」，旧归档、临时备份混进来时你能看出哪些不算数。
 
-**本轮产物只写 `.trustee/`**。项目根只碰一个非产物文件 `AGENTS.md`：安装时写入口块、CHARTER 时写实测过的命令契约——两件都是跨会话、跨工具复用的项目契约，不是本轮文档。
+**本轮产物只写 `.trustee/`，零例外。** `AGENTS.md` 是你自己的文件：本 skill 只在 `install.sh --with-agents` 被显式要求时写一段入口标记（`--uninstall` 可撤销），那是安装钩子，不是产物。
+
+**但「只写一个家」不等于「只读一个家」**——命令契约有两种生命周期：`PROJECT` 级在 `AGENTS.md` 的命令契约段（跨会话、跨工具，项目自己维护，本 skill 只读不写），`RUN` 级在 `.trustee/crosscut/CHARTER/commands.md`（本次开发的取值）。读取逐槽位合并，`RUN` 优先。`RUN` 覆盖了 `PROJECT` 的槽位必须在「与 PROJECT 的偏离」表里登记，否则 CHARTER 不放行。
 
 不想走一句话入口，也可以直接驱动状态机：
 
@@ -138,8 +140,8 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter SURVEY              # 门禁
 ```bash
 1. 问用户三件事：怎么构建 / 测试怎么跑 / 结果怎么看到逐条用例
 2. 不答就读 package.json·pyproject.toml·go.mod·Cargo.toml·pom.xml·*.xcodeproj 试出来
-3. 写进 AGENTS.md 的「命令契约」五槽位（build / test / test-log / lint / coverage）
-4. toolchain-probe.py --root .   # 逐条真跑一遍，跑不通就改到能跑
+3. 写进 .trustee/crosscut/CHARTER/commands.md 的五槽位（build / test / test-log / lint / coverage）
+4. toolchain-probe.py --root . --write   # 建模板；填完再 --root . 逐条真跑一遍
 ```
 
 `test-log` 可留空，退回 `test` 槽位。`replay_gate.py` 认九种日志格式，认不出时明确报错，不静默放行。
@@ -158,7 +160,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-306 checks, 0 unexpected
+309 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -207,7 +209,7 @@ scripts/                  # 23 个脚本（含 install.sh）：根只放 paths.p
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、布局迁移、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（72 个用例集 / 306 条检查）
+selftest/                 # 门禁自身的回归矩阵（75 个用例集 / 309 条检查）
 ```
 
 ## 原则

@@ -421,9 +421,15 @@ def render_view(state: dict) -> str:
         "而同一阶段在不同层的产物不一样（`VERIFY` 在 L4 留证据、在 L0 记欠账、在 AS-IS 存测试日志）。"
         "所以找文件先想「哪一层的问题」，比想「哪个阶段」省一次翻找。",
         "",
-        f"**本轮产物只写 `{paths.TRUSTEE_DIR}/`**。项目根只碰一个非产物文件 `AGENTS.md`："
-        "安装时（`install.sh --with-agents`）写入口块，CHARTER 时写实测过的命令契约——"
-        "两件都是跨会话、跨工具复用的项目契约，不是本轮文档。除此之外不往项目里写第二个目录。",
+        f"**本轮产物只写 `{paths.TRUSTEE_DIR}/`，没有第二处。** `AGENTS.md` 是**你自己**"
+        "维护的文件：本 skill 只在 `install.sh --with-agents` 被显式要求时往它首尾写一段"
+        "入口标记（`--uninstall` 原样撤销）——那是安装钩子，不是本轮产物。",
+        "",
+        f"命令契约分两级：`PROJECT` 在 `AGENTS.md` 的「命令契约」段（项目自己维护，"
+        f"本 skill 只读不写），`RUN` 在 `{paths.TRUSTEE_DIR}/crosscut/CHARTER/"
+        f"{paths.COMMANDS_NAME}`（本次开发的取值）。读取逐槽位合并，`RUN` 优先。"
+        "`RUN` 覆盖了 `PROJECT` 的槽位必须在 `commands.md` 的「与 PROJECT 的偏离」里登记，"
+        "没登记的偏离 CHARTER 不放行。",
         *stray_block(),
         "",
     ])
@@ -1878,7 +1884,7 @@ def main() -> int:
     p.add_argument("--test-log", default="",
                    help="SURVEY 记基线日志；IMPLEMENT/VERIFY 记当前日志（replay_gate 的输入）")
     p.add_argument("--run-tests", action="store_true",
-                   help="先真跑一遍测试并产出带来源戳的日志（推荐；AGENTS.md 的 test-log 槽位）")
+                   help="先真跑一遍测试并产出带来源戳的日志（推荐；命令契约的 test-log 槽位）")
     p.add_argument("--trust-log", action="store_true",
                    help="显式降级：承认日志不是本机执行产生的（必须配 --note，会显示在 status）")
     p.set_defaults(func=cmd_gate)
@@ -1931,7 +1937,7 @@ def main() -> int:
     p.add_argument("text")
     p.add_argument("--scope", default="general", help="范围，如 commands / domain")
     p.add_argument("--write", action="store_true",
-                   help="已废弃（1.12 起运行期只写 .trustee/）：保留仅为不打断老调用")
+                   help="已停用（运行期只写 .trustee/）：保留仅为不打断照旧文档敲命令的人")
     p.set_defaults(func=cmd_rule)
 
     p = sub.add_parser("constrain", help="约束变化：写 L0 约束台账并回到 SPEC")

@@ -113,7 +113,7 @@ AI 收到后固定六步：
   L2/DESIGN/           ← workorders.md
   L3/DESIGN/           ← gwt.md
   L4/VERIFY/           ← evidence.md、review.md、convergence.md
-  crosscut/CHARTER/    ← charter.md、constraints.md
+  crosscut/CHARTER/    ← charter.md、constraints.md、commands.md（命令契约，VERIFY 从这里取命令）
   archive/             ← 上一轮的一整套产物（`loopctl.py archive <路径>`）；不参与门禁
 ```
 
@@ -121,7 +121,18 @@ AI 收到后固定六步：
 
 **`README.md` 就是"这个目录里每份文件是干嘛的"的说明书**，不需要另找：它第四节是一张表，每行写清**谁读**（人 / 机器 / AI）、**哪一层**、**哪个阶段产出**、**现在有没有**、以及**一句话它到底在讲什么**。还没产出的工件也占一行（「现在」空着），免得后面每多一份文件都是一次意外；表是稳定的，落盘只是把空格填上。所以这份说明只有一处，不在 `references/` 里另存一份——两处清单迟早走散。
 
-**本轮产出的文档只落 `.trustee/`**，没有第二处。项目根只碰一个**非产物**文件 `AGENTS.md`，而且只碰两件事：① `install.sh --with-agents` 在**安装时**写入口块（客户端每次会话都读，语义检索失灵时唯一不依赖检索的通道）；② CHARTER 时把实测过的**命令契约**写进去（跨会话、跨 agent 复用，别的 agent 也要能 build/test）。除此之外不写它——`rule` 只进 state 与上面那页视图，不代笔改 `AGENTS.md`：一个文件里塞两种生命周期的东西，重装时就没人说得清哪段该留。
+**本轮产出的文档只落 `.trustee/`，零例外。** `AGENTS.md` 是**你自己**维护的文件：本 skill 只在 `install.sh --with-agents` 被显式要求时往它首尾写一段 `trustee:begin/end` 入口标记（`--uninstall` 原样撤销）——那是**安装钩子**，不是本轮产物，不构成例外。
+
+**但「只写一个家」不等于「只读一个家」**：命令契约有两种生命周期，读的时候两级都要看。
+
+| 级别 | 位置 | 谁维护 | 管什么 |
+|---|---|---|---|
+| `PROJECT` | 项目根 `AGENTS.md` 的「命令契约」段 | 项目自己（本 skill 只读不写） | 跨会话、跨工具长期成立的事实 |
+| `RUN` | `.trustee/crosscut/CHARTER/commands.md` | 本 skill | 本次开发的取值：临时参数、换过的 scheme |
+
+逐槽位合并：`RUN` 有就用 `RUN`，没配就落回 `PROJECT`。所以 `RUN` 只写这次要改的槽位。
+
+**覆盖必须登记。** `RUN` 与 `PROJECT` 对同一槽位给了不同命令时，要在 `commands.md` 的「与 PROJECT 的偏离」表里写清「项目级是什么、本轮是什么、为什么改、影响面多大」。没登记就 `exit 1`、CHARTER 不放行——能跑不等于能验收，换过基准而没人知道正是「影响不可控」。
 
 **为什么是两级，不是只按层或只按阶段**：只按阶段（v3）会丢掉"这份工件管哪一层"，而层正是出问题时该回去改的地方；只按层（v2）会让 `L0/` 与 `AS-IS/` 各自混着两个阶段的产物，看目录说不出"现在走到哪"。
 
@@ -198,7 +209,7 @@ IMPLEMENT 产代码
 
 | 状态 | 工件层级 | 产出物 | 自检（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
-| CHARTER | 横切 | charter.md（目标 / 不做清单 / 验收口径）+ raw.md（原文只读锚）+ **命令契约（五槽位，写进 AGENTS.md / CLAUDE.md）** | `toolchain-probe.py` 把 build / test / **test-log** / lint / coverage **真跑一遍**；没契约退出码 2，把三个必答问题摆到人面前 | 无 |
+| CHARTER | 横切 | charter.md（目标 / 不做清单 / 验收口径）+ raw.md（原文只读锚）+ **commands.md（命令契约五槽位，落 `.trustee/crosscut/CHARTER/`）** | `toolchain-probe.py` 把 build / test / **test-log** / lint / coverage **真跑一遍**；没契约退出码 2，把三个必答问题摆到人面前 | 无 |
 | SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS + 用户旅程 J（目标/四段旅程/影响面/候选需求）+ 枝干清单 BR + 交互闭环表，≤2000 字**）+ traceability（**原文条款账本**） | `check_spec.py`（用户旅程四段 + 影响面 + 元素生命周期 + 价值不复述 + 交互闭环空格）+ `check_l0.py`（条款覆盖 + L0 承接）+ `check_granularity.py`（层位） | 分叉无法消解、意图冲突、业务取舍 |
 | **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + **逐 case 基线日志** + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引），**与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式 + 基线 case 数属实）+ `verify_evidence.py`（回译核对文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | workorders.md（结构/组织，**引用 C-xx**）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接） | `check_units.py` 各查一遍 + `check_granularity.py`（层位）+ L1/L2 覆盖缺口=0 + 依赖无环 + 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
@@ -263,7 +274,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT  # 只有门禁 pa
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/dev/selftest.py        # 306 条检查 / 72 个用例集，正向必须放行、负向必须拦截
+python3 scripts/dev/selftest.py        # 309 条检查 / 75 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -306,7 +317,7 @@ python3 scripts/dev/selftest.py        # 306 条检查 / 72 个用例集，正�
 
 命令只有三条来源，依次降级：
 
-1. **用户写/说的**。CHARTER 阶段直接问三个问题：怎么构建；测试怎么跑（完整命令、带参数）；结果怎么看到逐条用例。回答即写入项目 `AGENTS.md` 的「命令契约」段——最可信的来源。
+1. **用户写/说的**。CHARTER 阶段直接问三个问题：怎么构建；测试怎么跑（完整命令、带参数）；结果怎么看到逐条用例。回答即写进 `.trustee/crosscut/CHARTER/commands.md`——最可信的来源。
 2. **用户口述、AI 转写**。落点同样是契约，不是聊天记录。
 3. **用户不答，AI 自己探索**。读 `package.json` / `pyproject.toml` / `go.mod` / `Cargo.toml` / `pom.xml` / `*.xcodeproj`，试命令，把试通的写进契约，行尾标 `← agent 探测，未确认`。人写的与没人确认的可信度不同，标注让这个差别一直可见。
 
@@ -358,7 +369,7 @@ python3 scripts/dev/selftest.py        # 306 条检查 / 72 个用例集，正�
 - `reality-audit.template.md`：基线快照 + C-xx 差距矩阵 + 三分法 + 六层影响半径 + REG 索引。
 - `convergence.template.md`：三视角比对、回写四要素、Loop 轮次与收敛签字。
 - `requirements-checklist.template.md`：**需求的单元测试**，17 条问句，每条都对应一个脚本判据；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
-- `AGENTS.template.md`：项目常驻契约；命令契约段用 `toolchain-probe.py --emit-agents` 打出，填完再实测一遍。
+- `commands.template.md`：命令契约五槽位；`toolchain-probe.py --root . --write` 落成 `.trustee/crosscut/CHARTER/commands.md`，填完再实测一遍。
 - `vale/`：Vale 配置与中文规则集（`.vale.ini` + `styles/DomainSpec/`），把 INCOSE R7–R10 做成声明式规则。用法：`vale --config assets/vale/.vale.ini spec.md`。
 
 **scripts/**（确定性检查交给脚本）

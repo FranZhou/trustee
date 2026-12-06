@@ -1,6 +1,7 @@
 {
-  "why": "命令从 AGENTS.md 来，探针只负责实测。这里同时锁住两件事：test 槽位能跑出可解析用例才算 AVAILABLE；test-log 没单独配置时必须退到 test，而不是逼用户再维护一个导出槽位",
+  "why": "命令契约是 CHARTER 的工件，住在 .trustee/crosscut/CHARTER/commands.md——不是项目根 AGENTS.md。这里同时锁住两件事：test 槽位能跑出可解析用例才算 AVAILABLE；test-log 没单独配置时必须退到 test，而不是逼用户再维护一个导出槽位。keep_state 是必需的：isolate 默认丢掉 .trustee/，而夹具本身就是一份契约。",
   "isolate": true,
+  "keep_state": true,
   "checks": [
     {
       "script": "toolchain-probe.py",
