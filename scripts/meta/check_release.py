@@ -17,6 +17,9 @@
      README 的 checks 徽章 = selftest/cases/*/expect.json 的 checks 总数。
      这两个数字每次发布都会变，却是纯手写——用例涨到 130 条、首页还挂着
      "89 checks"，就是本 skill 自己定义的"声明存在，机制缺失"。
+  6. CHANGELOG 最新条目四段齐备（为什么改 / 改了什么 / 升级要做什么 / 验证）。
+     写起来最省力的是「当时怎么想的」，于是没有裁决者的 CHANGELOG 一定会漂成
+     设计说明书——而那些推导在 references/ 里已经有了第二份。
 
 退出码: 0 = 可发布；1 = 有阻塞项
 """
@@ -74,6 +77,32 @@ def _script_exists(root: Path, name: str) -> bool:
     """脚本按层分目录后，裸名必须递归找一遍——只查 scripts/ 根会把所有真实脚本
     都判成「已删除」，于是这条守卫永远在报假警，直到有人把它关掉。"""
     return next(iter((root / "scripts").rglob(name)), None) is not None
+
+
+def changelog_sections(text: str, version: str) -> list[str]:
+    """CHANGELOG 最新条目必须有固定四段，缺哪个报哪个。
+
+    为什么值得一道门禁：CHANGELOG 的读者只有一种——从上一版升上来的人。他要的是
+    「我要动什么」，而写起来最顺手的永远是「当时怎么想的」。1.4.0 曾经 520 行讲设计
+    推导，升级清单一个字没有，而那些推导在 references/ 里全都有第二份。没有裁决者的
+    文档，形状一定会漂回写起来最省力的那个。
+    """
+    order = re.findall(r"^## \[([0-9.]+)\]", text, flags=re.M)
+    if version not in order:
+        return []
+    body = text.split(f"## [{version}]", 1)[1]
+    nxt = re.search(r"^## \[", body, flags=re.M)
+    if nxt:
+        body = body[:nxt.start()]
+    need = ["### 为什么改", "### 改了什么", "### 验证"]
+    if order[-1] != version:
+        # 首版没有「从哪升上来」，要求它交代升级路径等于逼人写空话。
+        need.insert(2, "### 升级要做什么")
+    missing = [h[4:] for h in need if h not in body]
+    if not missing:
+        return []
+    return [f"CHANGELOG 的 [{version}] 缺「{'」「'.join(missing)}」小节 — "
+            "读者只有从上一版升上来的人，四段各答一问；设计推导属于 references/"]
 
 
 def main() -> int:
@@ -157,8 +186,13 @@ def main() -> int:
                 f"README 徽章版本 {badge_version.group(1)} ≠ SKILL.md 版本 {version} — "
                 "用户按徽章找 CHANGELOG 会翻到错误的一段")
     changelog = root / "CHANGELOG.md"
-    if changelog.exists() and version and f"## [{version}]" not in changelog.read_text(encoding="utf-8"):
-        problems.append(f"CHANGELOG.md 没有 [{version}] 条目 — 版本升了但没写动机/改动/证据")
+    if changelog.exists() and version:
+        changelog_text = changelog.read_text(encoding="utf-8")
+        if f"## [{version}]" not in changelog_text:
+            problems.append(
+                f"CHANGELOG.md 没有 [{version}] 条目 — 版本升了但没写为什么改/改了什么/升级要做什么")
+        else:
+            problems.extend(changelog_sections(changelog_text, version))
 
     # install.sh 的版本也向 SKILL.md 对齐。这里原先只校验 install.sh 的 SKILL_NAME，
     # 于是 1.2.0 发版时 install.sh 还写着上一版，而 CI 全绿——安装器会向用户报出

@@ -218,7 +218,11 @@ selftest/                 # 门禁自身的回归矩阵（77 个用例集 / 319 
 
 ## 贡献
 
-改动走仓库自己的门禁：先改规格，再改脚本，最后跑 `selftest.py` 与 `check_release.py`。CHANGELOG 记录动机 → 改动 → 验证证据。
+改动走仓库自己的门禁：先改规格，再改脚本，最后跑 `selftest.py` 与 `check_release.py`。
+
+四份文档分工不重叠：`README.md` 讲它是什么、怎么用；`SKILL.md` 讲执行协议与原则；
+`references/` 是规格正文；`CHANGELOG.md` 只写给**从上一版升上来的人**——为什么改、
+要动什么、怎么确认改对了。设计推导属于 `references/`，写两处必然有一处不同步。
 
 ## License
 
