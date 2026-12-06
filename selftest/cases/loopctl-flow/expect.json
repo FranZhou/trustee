@@ -280,6 +280,7 @@
       "args": [
         "escalate",
         "改不改契约",
+        "--one-way",
         "--option",
         "A|改契约：代价一",
         "--option",
@@ -337,7 +338,8 @@
       "script": "loopctl.py",
       "args": [
         "escalate",
-        "还改不改"
+        "还改不改",
+        "--one-way"
       ],
       "exit": 0,
       "contains": [
@@ -370,6 +372,7 @@
       "args": [
         "escalate",
         "要不要动规格",
+        "--one-way",
         "--option",
         "A|回退规格层|rework",
         "--option",
@@ -387,6 +390,7 @@
       "args": [
         "escalate",
         "要不要动规格",
+        "--one-way",
         "--option",
         "A|回退规格层|rework",
         "--option",

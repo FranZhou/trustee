@@ -1,5 +1,5 @@
 {
-  "why": "四类输入意图必须分别落盘：需求 amend 回 SPEC、约束 constrain 回 SPEC、项目规范 rule 写 AGENTS.md、执行建议 advice 只记录不回退。禁止关键词硬匹配。",
+  "why": "四类输入意图必须分别落盘：需求 amend 回 SPEC、约束 constrain 回 SPEC、项目规范 rule 进 state 并出现在视图、执行建议 advice 只记录不回退。禁止关键词硬匹配。rule 自 1.12 起不再写项目根 AGENTS.md——运行期只写 .trustee/。",
   "isolate": true,
   "checks": [
     {
@@ -92,8 +92,10 @@
       ],
       "exit": 0,
       "contains": [
-        "AGENTS.md"
-      ]
+        "已沉淀",
+        "README.md"
+      ],
+      "file_contains": ".trustee/README.md::不要用 xcodebuild CLI"
     },
     {
       "script": "loopctl.py",

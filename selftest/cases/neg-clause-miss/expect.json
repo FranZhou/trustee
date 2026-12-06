@@ -1,0 +1,17 @@
+{
+  "why": "原文条款账本是分母侧检查：脚本自己切句，AI 少写一条 RQ 时覆盖缺口不再恒为 0。漏一句、或给一句一个含糊的去向，都必须被拦。",
+  "checks": [
+    {
+      "script": "check_l0.py",
+      "args": [
+        "traceability.md",
+        "--source",
+        "docs/requirements/scheduling.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "没进条款账本"
+      ]
+    }
+  ]
+}

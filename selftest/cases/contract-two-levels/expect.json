@@ -1,0 +1,22 @@
+{
+  "why": "契约分两级：PROJECT（AGENTS.md，跨会话跨工具，项目自己维护）与 RUN（.trustee/crosscut/CHARTER/commands.md，本次开发的取值）。合并必须**逐槽位**，不是整份文件二选一——RUN 往往只覆盖一两个槽位，整份覆盖会让「这次只改 test」顺手抹掉 PROJECT 的 build/lint，而没人会注意到。同时钉住来源标注：build 必须标〔PROJECT〕、test 必须标〔RUN〕，否则下次有人把临时参数抄进 AGENTS.md，它就变成了长期契约。偏离已在「与 PROJECT 的偏离」表里登记，所以放行。",
+  "isolate": true,
+  "keep_state": true,
+  "checks": [
+    {
+      "script": "toolchain-probe.py",
+      "args": [
+        "--root",
+        "."
+      ],
+      "exit": 0,
+      "contains": [
+        "〔PROJECT〕",
+        "〔RUN〕",
+        "已实测",
+        "2 个 case",
+        "已登记"
+      ]
+    }
+  ]
+}

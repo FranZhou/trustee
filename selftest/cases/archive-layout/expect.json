@@ -1,0 +1,7 @@
+{
+  "why": "上一轮的整套产物必须有唯一去处。没有固定归档位时，agent 会自己发明 _previous_run_v2 这种目录，把 12 份旧工件混进运行目录——同一个 spec.md 两份，改错版本就整轮返工。这条用例守住三件事：stray 可见、archive 收得进去、阶段目录/状态文件/越界一律拒绝",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/archive-layout/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["归档位收敛正确"]}
+  ]
+}

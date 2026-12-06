@@ -1,0 +1,7 @@
+test_contains_inclusive_bounds (tests.test_core.TestInterval) ... ok
+test_snaps_to_grid (tests.test_core.TestGrid) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+OK

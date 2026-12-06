@@ -3,7 +3,7 @@
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 export PYTHONPATH="$ROOT/scripts${PYTHONPATH:+:$PYTHONPATH}"
-cp "$ROOT/scripts/check_l0.py" check_l0_ablated.py
+cp "$ROOT/scripts/L0/check_l0.py" check_l0_ablated.py
 python3 - <<'PY'
 from pathlib import Path
 p = Path("check_l0_ablated.py")
@@ -12,6 +12,7 @@ subs = [
  ('problems.extend(f"{rid} {p}" for p in anchor_problems)', 'pass  # ablated: anchor'),
  ('problems.append(f"{rid} 解释契约未裁决（evaluator 裁决须为 agreed/approved）")', 'pass  # ablated: contract'),
  ('problems.append(f"{rid} 无 L1 承接 — 链接 L0→L1 缺这一行")', 'pass  # ablated: coverage'),
+ ('if len(c) - len(hit) > max(6, len(c) * 0.1):', 'if False:  # ablated: clause-ledger'),
 ]
 for old, new in subs:
     assert old in t, old
@@ -19,7 +20,7 @@ for old, new in subs:
 p.write_text(t, encoding="utf-8")
 PY
 fail=0
-for f in bad_anchor.md bad_contract.md bad_coverage.md; do
+for f in bad_anchor.md bad_contract.md bad_coverage.md bad_clause.md; do
   if python3 check_l0_ablated.py "$f" --source docs/requirements/scheduling.md >/dev/null 2>&1; then
     echo "[ABLATION] $f 通过（该检查已移除）"
   else

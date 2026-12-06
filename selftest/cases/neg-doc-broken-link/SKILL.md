@@ -7,3 +7,5 @@ description: 按需求文档实现完整功能，五层工件逐层消灭不确�
 # trustee
 
 阶段编排说明见 `references/nonexistent-playbook.md`。
+
+归桶表见 `triage.md`。

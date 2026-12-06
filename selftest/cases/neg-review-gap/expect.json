@@ -1,0 +1,25 @@
+{
+  "why": "「0 条漏写需求」也是判断，不是事实；说 N 条却不列，等于只给了个漂亮的数字。两种都要拦。",
+  "checks": [
+    {
+      "script": "check_review.py",
+      "args": [
+        "review.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "没写理由"
+      ]
+    },
+    {
+      "script": "check_review.py",
+      "args": [
+        "review-nolist.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "却没列出来"
+      ]
+    }
+  ]
+}

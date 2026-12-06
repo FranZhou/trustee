@@ -1,0 +1,1115 @@
+#!/usr/bin/env python3
+"""静态检查规格的可验证性。成功静默，失败才输出问题列表。
+
+用法: python3 check_spec.py <spec.md>
+
+设计目标: 在 G1 门禁前拦截"不可验证的规格"。不做语义理解，只做确定性检查。
+
+散文类规则（模糊词/逃生条款/开放结尾/未决标记/术语替换）优先交给 Vale：
+  - 它带 Markdown 解析器，会跳过围栏代码块与行内代码，我们的正则会误伤代码里的词；
+  - 规则可维护在 assets/vale/styles/DomainSpec/*.yml，改词不用改代码；
+  - Vale 不可用时自动退回内置词表，不阻塞（装了才跑，没装也能用）。
+"""
+
+
+from __future__ import annotations
+import sys
+from pathlib import Path
+
+# 脚本按层分了目录，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
+# 探针用 runtests 的契约读取）。把 scripts/ 与其下各层目录一起放进 sys.path，
+# 于是"谁在哪一层"只影响阅读，不影响 import。
+_SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
+                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                          "crosscut", "control", "dev", "meta")]
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SKILL_ROOT = Path(__file__).resolve().parents[2]
+VALE_INI = SKILL_ROOT / "assets" / "vale" / ".vale.ini"
+VALE_CANDIDATES = [
+    os.environ.get("VALE_BIN", ""),
+    shutil.which("vale") or "",
+    str(SKILL_ROOT / ".tools" / "vale"),
+]
+
+
+# 中文 + 英文模糊词：这些词出现即要求人工确认是否可量化
+VAGUE_TERMS = [
+    "尽快", "友好", "大概", "尽量", "适当", "合理", "若干", "常见",
+    "较好", "良好", "高效", "流畅", "少量", "大量", "尽快", "及时",
+    "as soon as possible", "reasonable", "appropriate", "several",
+    "user-friendly", "fast", "good enough", "etc.", "and so on",
+]
+
+ACCEPTANCE_MARKERS = ["Given ", "When ", "While ", "The ", "- [RS-", "- [R-"]
+CONFIRMATION_RE = re.compile(r"\[NEEDS CONFIRMATION[^\]]*\]", re.I)
+# 规模纪律：SKILL.md 与 references/L1/spec.md 都写着"单份规格 ≤ 2000 字"。
+# 1.2.0 及之前这句话没有任何裁决者——文档声明、脚本不管，正是本 skill 自己定义的
+# F12（声明存在，机制缺失）。口径：剥掉代码块/行内代码/引用块后按非空白字符计，
+# 否则表格分割线与代码符号会被算成"字"，逼人为了过闸门去删格式。
+SPEC_MAX_CHARS = 2000
+EVIDENCE_MARKER = "证据"
+# D-DATA 的读侧必须表态到「查询范围」这一级：只写"能读到/接口返回"不够，
+# 那正是 groupIds 那次漏掉过滤逻辑时的措辞。
+READ_SCOPE_WORDS = ["过滤", "查询条件", "查询范围", "检索条件", "访问路径", "读取点",
+                    "命中范围", "排序依据", "分页口径", "不影响查询"]
+
+# ---- 枝干（BR）：原文没写的条件分支必须有来源，否则无法与幻觉区分 ----
+# 判别不看 AI 自述的把握，只看两件可外部核查的事：
+#   来源（锚在原文 / 锚在现状 / 两处都没有）× 可逆性（判错了能不能低成本改回来）
+# 只有「无锚 × 不可逆」才允许停下等人；其余一律由 AI 自主决定，这是减少人工的唯一途径。
+BR_SOURCES = {"derived", "observed", "assumed", "escalated"}
+BR_REVERSIBILITY = {"reversible", "one-way"}
+BR_STATES = {"confirmed", "assumed", "rejected", "pending"}
+BR_COLS = ["ID", "适用 RS", "对象", "触发", "期望行为", "来源", "锚点", "可逆性", "状态"]
+BR_MAX_ROWS = 30
+TRIGGER_CLASSES = {
+    "空": ["为空", "空值", "null", "空列表", "不存在", "无值", "缺省", "没有值", "未填"],
+    "边界": ["边界", "极值", "上限", "下限", "最大", "最小", "超出", "超过", "刚好", "临界", "满"],
+    "重复": ["重复", "幂等", "再次", "二次", "重放", "多次"],
+    "并发": ["并发", "同时", "竞态", "并行"],
+    "超时": ["超时", "中断", "断网", "重试", "网络失败"],
+    "越权": ["越权", "权限", "无权", "跨组", "跨租户", "未授权", "其他用户", "他人", "别的账号"],
+    "失败": ["失败", "异常", "报错", "回滚", "降级", "错误码", "拒绝", "抛"],
+}
+# 各维度的必答异常面。不是"所有格都要填"，而是"这几格不许空着"——
+# 触发类由维度机械决定，不要求 AI 自己判断"这条需求适不适用"，那会退回用词判词的老路。
+MUST_TRIGGERS = {
+    "D-DATA": {"空", "越权"},
+    "D-DOMAIN": {"失败"},
+    "D-LOGIC": {"失败"},
+    "D-INTERACTION": {"空"},
+    "D-UI": {"空"},
+    "D-VISUAL": {"空"},
+    "D-DESIGN": {"空"},
+    "D-INTERFACE": {"失败"},
+}
+# 空断言：只有「成功/正常」而没有可观测结果。它无法区分对错，UT 全绿也证明不了交付达标。
+EMPTY_ASSERT = ["返回成功", "正常返回", "不报错", "功能正常", "符合预期", "工作正常",
+                "一切正常", "可用", "没有问题"]
+OBSERVABLE_ASSERT = ["状态码", "退出码", "403", "400", "401", "409", "422", "500", "为空",
+                     "不为空", "重试", "幂等", "降级", "回滚", "抛", "记录", "提示", "跳转",
+                     "重定向", "等于", "大于", "小于", "不超过", "不写入", "不返回", "只延长",
+                     "条数", "计数", "耗时", "p95", "毫秒", "秒内", "字段值", "日志", "拒绝"]
+
+# 正式名 + 旧名兼容（旧名见 references/crosscut/naming-system.md 迁移表）
+# 各维度的强制关键词：AC 正文必须出现其一
+DIMENSION_REQUIRED = {
+    "D-DATA": ["迁移", "存量", "兼容", "回滚", "回填"],
+    "D-VISUAL": ["标注", "色值", "间距", "字号", "设计稿", "走查"],
+    "D-DESIGN": ["标注", "色值", "间距", "字号", "设计稿", "走查"],
+    "D-INTERACTION": ["加载", "空", "失败", "成功", "四态", "导航", "键盘"],
+    "D-UI": ["加载", "空", "失败", "成功", "四态", "导航", "键盘"],
+    # 程序化接口（CLI / HTTP / 库 API）：交互态同样是"加载/空/失败/成功"，
+    # 但它的形态是退出码、stderr、状态码，不是页面。两者证据强度也不同：
+    # 界面要人看，接口可由机器断言。混在一个维度里，CLI 项目只能伪造走查。
+    "D-INTERFACE": ["退出码", "stderr", "状态码", "响应", "返回码", "参数"],
+    "D-DOMAIN": [],   # 领域规则无强制关键词，失败路径由边界检查覆盖
+    "D-LOGIC": [],
+}
+# 横切标签：X-NFR 必须量化，X-INTERFACE 必须有兼容性交代
+NFR_WORDS = ["性能", "耗时", "延迟", "响应时间", "冷启动", "内存", "包体积",
+             "功耗", "吞吐", "加密", "无障碍", "VoiceOver"]
+QUANTIFIED = re.compile(r"\d+(?:\.\d+)?\s*(?:ms|毫秒|s\b|秒|MB|KB|GB|%|次|个|fps)")
+INTERFACE_WORDS = ["协议变更", "接口变更", "破坏性变更", "breaking", "字段兼容",
+                   "序列化格式", "跨端契约"]
+
+
+def find_vale() -> str | None:
+    """按 VALE_BIN → PATH → 仓库内 .tools 顺序查找可执行文件。"""
+    for cand in VALE_CANDIDATES:
+        if cand and Path(cand).is_file() and os.access(cand, os.X_OK):
+            return cand
+    return None
+
+
+def run_vale(spec: Path) -> tuple[list[str], str | None]:
+    """跑 Vale 散文规则。返回 (["第 N 行：消息", ...], 跳过原因)。
+
+    任意 cwd 都可用：StylesPath 相对 .vale.ini 所在目录解析，因此配置必须走绝对路径。
+    """
+    binary = find_vale()
+    if not binary or not VALE_INI.exists():
+        return [], None          # 未安装视为"未启用"，静默，不算失败
+    try:
+        proc = subprocess.run(
+            [binary, f"--config={VALE_INI}", "--output=line", str(spec)],
+            capture_output=True, text=True, timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return [], f"Vale 调用失败（{exc}）— 已退回内置词表"
+
+    hits: list[str] = []
+    for line in proc.stdout.splitlines():
+        m = re.match(r"^(.+?):(\d+):(\d+):(.+)$", line)
+        if not m:
+            continue
+        msg = re.sub(r"^DomainSpec\.\w+:", "", m.group(4)).strip()
+        hits.append(f"第 {m.group(2)} 行{m.group(3)} 列：{msg}")
+    return hits, None
+
+
+def unit_segment(text: str, rid: str) -> str:
+    """取一条需求的正文：到下一个 ## 或 ### 为止。
+
+    只按 '### ' 切会让最后一条需求吞掉其后的所有 ## 章节（门禁清单里的
+    X-NFR/CON 说明会污染它），造成"最后一条永远报错"的假阳性。
+    """
+    m = re.search(rf"^###\s*{re.escape(rid)}(?!\d)[^\n]*\n(.*?)(?=^##\s|^###\s|\Z)",
+                  text, flags=re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def strip_code(text: str) -> str:
+    """剥掉围栏代码块、行内代码、引用块与元信息章节。
+
+    前三者是示例、命令或说明；『门禁』是自检清单（会提到标记名本身），
+    『歧义狩猎记录』会列出已被消解的模糊词本身。这几处都在"谈论"缺陷，
+    不是在"犯"缺陷；不剥离就会造成自指悖论——合规文档永远无法通过。
+    """
+    text = re.sub(r"^```[^\n]*\n.*?^```", "", text, flags=re.M | re.S)
+    text = re.sub(r"`[^`\n]*`", "", text)
+    text = re.sub(r"^>.*$", "", text, flags=re.M)
+    for title in ("门禁", "歧义狩猎"):
+        text = re.sub(rf"^##\s+{title}[^\n]*\n.*?(?=^##\s|\Z)", "", text,
+                      flags=re.M | re.S)
+    return text
+
+
+def branch_section(text: str) -> str:
+    m = re.search(r"^##\s*枝干清单[^\n]*\n(.*?)(?=^##\s|\Z)", text, flags=re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def parse_md_table(chunk: str) -> tuple[list[str], list[dict[str, str]]]:
+    """只吃以 | 开头的行；引用块（> |）里的说明表因此不会混进来。"""
+    header: list[str] = []
+    rows: list[dict[str, str]] = []
+    for raw in chunk.splitlines():
+        line = raw.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if all(re.fullmatch(r":?-{2,}:?", c) for c in cells):
+            continue
+        if not header:
+            header = cells
+            continue
+        rows.append({k: v for k, v in zip(header, cells)})
+    return header, rows
+
+
+# ── 交互闭环：把"没写"变成表格里的空格 ────────────────────────────
+# 为什么不再只查「四态」关键词：写一句「四态有图/空/失败/成功」就能过，而真实
+# 漏掉的是控件自己的离场条件——点图片是不是立刻回调、点了 banner 有没有反应、
+# 确认之后弹窗关不关、能不能取消。这些不是四态，是每个控件的五条命。
+# 关键词可以糊过去，空格不能：一眼看得出哪一格没填。
+INTERACTION_DIMS = {"D-INTERACTION", "D-UI"}
+INTERACTION_COLS = ("元素", "触发", "成功反馈", "取消/离场", "失败")
+CELL_EMPTY = {"", "-", "—", "–", "待补", "tbd", "todo", "…", "...", "n/a", "na"}
+EXIT_WORDS = {"无", "没有", "不需要", "不适用", "n/a"}
+
+
+def tables_in(text: str) -> list[tuple[list[str], list[dict[str, str]]]]:
+    """切出正文里所有表格（按连续 | 行分块）。"""
+    blocks: list[list[str]] = []
+    cur: list[str] = []
+    for line in text.splitlines():
+        if line.strip().startswith("|"):
+            cur.append(line)
+        elif cur:
+            blocks.append(cur)
+            cur = []
+    if cur:
+        blocks.append(cur)
+    return [parse_md_table("\n".join(b)) for b in blocks]
+
+
+def check_interaction(rid: str, segment: str) -> list[str]:
+    """交互维度的需求必须有一张「元素 × 五条命」的表，且不许留空格。"""
+    found = None
+    for header, rows in tables_in(segment):
+        if "元素" in header and any(("取消" in h or "离场" in h) for h in header):
+            found = (header, rows)
+            break
+    if not found:
+        return [f"{rid} 标了交互维度却没有「交互闭环」表 — 至少要有 "
+                "| 元素 | 触发 | 成功反馈 | 取消/离场 | 失败 | 五列，一行一个控件。"
+                "没有这张表，控件漏了响应、弹窗没有出口这类缺口在文档里是不可见的"]
+    header, rows = found
+    missing = [c for c in INTERACTION_COLS if c not in header]
+    if missing:
+        return [f"{rid} 的交互闭环缺列：" + "、".join(missing) +
+                " — 按 | 元素 | 触发 | 成功反馈 | 取消/离场 | 失败 | 补齐"]
+    if not rows:
+        return [f"{rid} 的交互闭环是空表 — 一个控件都没列，等于没做"]
+
+    problems: list[str] = []
+    for row in rows:
+        el = (row.get("元素") or "").strip().strip("`")
+        if not el or el in CELL_EMPTY:
+            problems.append(f"{rid} 交互闭环有一行的『元素』是空的 — 先说是哪个控件")
+            continue
+        for col in INTERACTION_COLS:
+            v = (row.get(col) or "").strip().strip("`")
+            if v.lower() in CELL_EMPTY:
+                problems.append(
+                    f"{rid} 控件『{el}』的『{col}』没填 — 空格就是没想过。"
+                    "确实不适用也要写一句「不适用：原因」，不能留白")
+        exit_cell = (row.get("取消/离场") or "").strip().strip("`")
+        if exit_cell in EXIT_WORDS:
+            problems.append(
+                f"{rid} 控件『{el}』的取消/离场只写了『{exit_cell}』— "
+                "不可取消的控件也要说清为什么（如「常驻 banner，随权限变化消失」）")
+    return problems
+
+
+# ── 用户旅程（J, User Journey）：从「这句话」到「这件事的意义」 ────────
+# 条款账本保证「每句原文有人管」，交互闭环保证「每个控件有去向」。两者合起来仍然
+# 只覆盖了「原文说了什么」——它管不到「原文为什么这么说、用户这一趟怎么走完」。
+# 真实漏掉的正是这一层：点一下图片就把数据回调回去（旅程的终点被当成了起点）、
+# banner 上加了确认按钮却没接响应（旅程里没有那一步的终点）。
+#
+# 可判形态：把「想没想过」落成四个必须填的格子 + 一份候选需求账本。
+#   目标     用户从什么状态到达什么状态（必须是用户视角，不能是系统动作）
+#   旅程     起点 / 中段 / 终点 / 中断 —— 少一段就说明有一类离场没想过
+#   候选需求 我分析出、原文没有的，每条必须有处置：进 RS / 不做 + 代价 / 待确认
+# 候选需求合计为 0 是允许的，但那等于声明「这份需求字面上就完整」——极罕见，
+# 所以 0 条要单独说明理由，不能默认沉默。
+JOURNEY_TITLE = "用户旅程"
+JOURNEY_PHASES = ("起点", "中段", "终点", "中断")
+PHASE_MIN_CHARS = 6
+JOURNEY_MIN_CANDIDATES = 1
+# 推导必须有尽头：候选需求超过这个数，说明它已经跑出了本次改动的影响面。
+# 与 BR_MAX_ROWS 同一个理由——不是"不许想得多"，是"想得多了要拆 feature"。
+JOURNEY_MAX_CANDIDATES = 8
+# 影响面三行：本次实现 / 改动位置 / 关联功能。三者的并集就是推导的边界：
+# 面内的必须处置，面外的不许进。没有这三行，"该想到哪"就没有下限也没有上限。
+SCOPE_LABELS = ("本次实现", "改动位置", "关联功能")
+# 改动位置必须指得着：文件:行 / 文件.扩展名 / 函数()。写"选择器模块"等于没写。
+LOCATOR_RE = re.compile(r"[\w/.-]+\.(?:py|ts|tsx|js|jsx|mjs|go|rs|java|kt|kts|swift|m|mm|"
+                        r"sql|sh|json|ya?ml|toml|xml|vue|dart)(?::\d+)?|\w+\(\)")
+IMPACT_WORDS = ("影响", "不受影响", "沿用", "需改", "需同步", "复用", "不变")
+# 目标写的是用户终态。出现系统视角的词，说明这一格被写成了验收标准，
+# 而验收标准在 RS 里已经有一份了——重复一遍等于这条旅程没写。
+SYSTEM_VIEW = ["the system shall", "接口返回", "写入数据库", "落库", "调用接口",
+               "返回 200", "返回200", "字段值"]
+DISPOSITION_RE = re.compile(
+    r"→\s*(?:RS-\d+|(?:本轮)?不做[:：]\s*.{4,}|待确认[:：]\s*.{4,}|待问[:：]\s*.{4,})")
+
+
+def journey_section(text: str) -> str:
+    m = re.search(rf"^##\s*{JOURNEY_TITLE}[^\n]*\n(.*?)(?=^##\s|\Z)", text, flags=re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def journey_blocks(text: str) -> list[tuple[str, str]]:
+    """按 `### J-xx` 切块；返回 [(id, 正文)]。"""
+    chunk = journey_section(text)
+    if not chunk:
+        return []
+    parts = re.split(r"^###\s*(J-\d+)[^\n]*\n", chunk, flags=re.M)
+    return [(parts[i], parts[i + 1]) for i in range(1, len(parts) - 1, 2)]
+
+
+def field_line(block: str, name: str) -> str:
+    # 名字后面允许续写（`- 原文没说、必须有的：`），所以不要求紧跟冒号：
+    # 否则「原文没说」这一格永远读不到，账本恒为空，报错也恒为「0 条」。
+    m = re.search(rf"^[-*]\s*{name}[^\n：:]*[：:]\s*(.+)$", block, flags=re.M)
+    return (m.group(1) or "").strip() if m else ""
+
+
+def field_items(block: str, name: str) -> list[str]:
+    """取字段行（含）之后、下一个顶层字段之前的子弹条目。
+
+    两种写法都认：条目内联在字段行上（`- 覆盖：RS-01、RS-02`），
+    或缩进成子条目（`- 旅程：` 后接 `  - 起点：…`）。
+    """
+    lines = block.splitlines()
+    for i, line in enumerate(lines):
+        if re.match(rf"^[-*]\s*{name}[^\n：:]*[：:]", line):
+            items = []
+            inline = re.sub(rf"^[-*]\s*{name}[^\n：:]*[：:]\s*", "", line).strip()
+            if inline:
+                items.append(inline)
+            for nxt in lines[i + 1:]:
+                if not nxt.strip():
+                    continue
+                if re.match(r"^[-*]\s", nxt) and not nxt.startswith((" ", "\t")):
+                    break          # 下一个顶层字段
+                if re.match(r"^\s+[-*]\s+", nxt):
+                    items.append(re.sub(r"^\s+[-*]\s+", "", nxt).strip())
+            return [x for x in items if x]
+    return []
+
+
+def phase_text(block: str, phase: str) -> str:
+    for item in field_items(block, "旅程"):
+        m = re.match(rf"^[-*]?\s*{phase}[：:]\s*(.*)$", item)
+        if m:
+            return m.group(1).strip()
+    return ""
+
+
+def check_journey(text: str) -> list[str]:
+    """意图与旅程：目标、四段旅程、候选需求账本，缺一不可。"""
+    section = journey_section(text)
+    if not section:
+        return [f"缺少「## {JOURNEY_TITLE}」小节 — 条款账本只证明原文每句话有人管，"
+                "证明不了这句话背后的事被想清楚了。点一下就回调、加了按钮没接响应，"
+                "都是这一层没写：没有终点就没有「什么时候算选完」，没有中断就没有"
+                "「怎么退出」。每个功能切片一节，写目标、四段旅程、候选需求"]
+    blocks = journey_blocks(text)
+    if not blocks:
+        return [f"「{JOURNEY_TITLE}」节里没有 `### J-01 — {切片名}` 条目 — "
+                "这一节要按功能切片分，不是一段总述"]
+
+    problems: list[str] = []
+    covered: set[str] = set()
+    all_rs = set(re.findall(r"^###\s*((?<![A-Za-z])RS-\d+)", text, re.M))
+
+    for jid, block in blocks:
+        # 1. 覆盖：这一节讲的是哪几条 RS 的事
+        cover = " ".join(field_items(block, "覆盖"))
+        rs_ids = set(re.findall(r"\bRS-\d+\b", cover))
+        if not rs_ids:
+            problems.append(f"{jid} 没写「覆盖：RS-xx」— 这一节讲的是哪条需求的事？"
+                            "不写就没法核对有没有 RS 落在旅程之外")
+        else:
+            covered |= rs_ids
+            for rid in sorted(rs_ids - all_rs):
+                problems.append(f"{jid} 的覆盖指向了不存在的 {rid}")
+
+        # 2. 目标：用户视角的终态，不是系统动作
+        goal = field_line(block, "目标")
+        if not goal:
+            problems.append(f"{jid} 没写「目标」— 不知道用户做完这件事之后什么变了，"
+                            "就无法判断「选完」是哪一刻")
+        else:
+            low = goal.lower()
+            hit = next((w for w in SYSTEM_VIEW if w.lower() in low), None)
+            if hit:
+                problems.append(f"{jid} 的目标写成了系统动作（出现「{hit}」）— "
+                                "目标要写用户从什么状态到达什么状态；系统行为属于 RS 的 AC")
+            elif len(goal) < PHASE_MIN_CHARS:
+                problems.append(f"{jid} 的目标太短（{goal}）— 说不出终态就等于没写")
+
+        # 3. 成功判据：怎么算做成了
+        if not field_line(block, "成功判据"):
+            problems.append(f"{jid} 没写「成功判据」— 没有判据，「做完」只能靠感觉，"
+                            "而交付后最常被追加的正是「这算做完了吗」")
+
+        # 4. 四段旅程
+        for phase in JOURNEY_PHASES:
+            val = phase_text(block, phase)
+            if not val:
+                hint = {"起点": "用户从哪进来的、进来前在干什么（决定返回时回到哪）",
+                        "终点": "用户在哪一刻算完成、完成后落在哪（决定要不要二次确认）",
+                        "中断": "取消/手势退出/进程被杀之后去哪、原处留没留下痕迹"}
+                problems.append(f"{jid} 的旅程缺「{phase}」— {hint.get(phase, '这一段不能空')}")
+            elif len(val) < PHASE_MIN_CHARS:
+                problems.append(f"{jid} 的「{phase}」只写了「{val}」— 太短，"
+                                "写清具体动作与落到哪里")
+
+        # 4.5 影响面：推导的范围。没有它，「该想到哪」既无下限也无上限——
+        #     要么一条不想，要么把整个产品线都推一遍。
+        scope = {}
+        for label in SCOPE_LABELS:
+            items = field_items(block, label)
+            scope[label] = " ".join(items)
+            if not items:
+                problems.append(
+                    f"{jid} 没写「{label}」— 影响面三行是推导的边界：本次实现（这一趟"
+                    "自己）、改动位置（动到的入口/接口及调用方）、关联功能（谁依赖它）。"
+                    "没有边界，推导只能靠「想全」，而「想全」既判不了也做不到")
+        loc = scope.get("改动位置", "")
+        if loc and not LOCATOR_RE.search(loc):
+            problems.append(
+                f"{jid} 的「改动位置」没指到具体位置（{loc[:30]}）— 写文件:行、"
+                "文件.扩展名或函数()。写模块名等于说「我大概改了那儿」，"
+                "复核的人没法确认影响面对不对")
+        rel = scope.get("关联功能", "")
+        if rel and not any(w in rel for w in IMPACT_WORDS):
+            problems.append(
+                f"{jid} 的「关联功能」只列了功能名，没说会不会受影响 — "
+                "每个关联项都要给一句结论（影响 / 不受影响 / 沿用 / 需改），"
+                "否则「结合已有功能」只是嘴上说说")
+
+        # 5. 候选需求账本：原文没说的，想过没有
+        cands = field_items(block, "原文没说") + field_items(block, "考虑过但不做")
+        cands = [c for c in cands if c and c not in CELL_EMPTY]
+        if len(cands) > JOURNEY_MAX_CANDIDATES:
+            problems.append(
+                f"{jid} 的候选需求 {len(cands)} 条 > {JOURNEY_MAX_CANDIDATES} — "
+                "这不是「想得全」，是推导跑出了影响面。先把超出影响面的写进"
+                "「另一轮」（条款账本的去向），或把这条需求拆成两个 feature")
+        if len(cands) < JOURNEY_MIN_CANDIDATES:
+            problems.append(
+                f"{jid} 的「原文没说、必须有的」与「考虑过但不做」合计 0 条 — "
+                "这等于声明这份需求字面上就完整。真如此就写一条「0 条：已按 "
+                "空/边界/权限/失败/离场 五项核过，确实没有」并说明怎么核的")
+        for c in cands:
+            if not DISPOSITION_RE.search(c):
+                problems.append(
+                    f"{jid} 的候选需求「{c[:24]}」没给处置 — 每条都要落到 "
+                    "`→ RS-03`（做）、`→ 不做：代价是什么`（不做）、"
+                    "`→ 待确认：要人定什么`（问用户）。分析了却不处置，等于没分析")
+
+    orphan = sorted(all_rs - covered)
+    if orphan:
+        problems.append("这些 RS 不在任何旅程里：" + "、".join(orphan) +
+                        " — 每条需求都应该服务于用户走完的某一趟；落不进任何一趟，"
+                        "要么它其实是个技术动作（那就写清服务于哪趟），要么它是多余的")
+    return problems
+
+
+# ── 主路径流程（F）：把「这一趟」拆成可数的步 ──────────────────────
+# 四段旅程只说「从哪到哪、中途走了留下什么」，说不清「第几步做什么、这一步之后
+# 看到什么」。真实的失败就在这里：付完款返回 App 应该看到什么？如果实现成「仍
+# 显示已到期、3 秒后才刷新」，AC 是过的（最终有效期变了），用户看到的是「付了钱
+# 没生效」。四段是散文，散文没有「步」这个单位，就没法数、也没法比对。
+#
+# 所以把 J 下沉成一张表：一行一步，四列 = 阶段 / 用户动作 / 期望可观测状态 / 去向。
+# 只拦四类确实可机械发现的欠账：
+#   1. 步数跑出 3–7：太少说明这趟不该独立成 J，太多说明两趟被塞进了一条；
+#   2. 期望状态是感受（流畅/及时/友好）或没有可观测动词——无法判断做没做对；
+#   3. 某一步没有需求承接（去向不是 RS/BR）——这一步由谁定义就成了空话；
+#   4. 终点与「成功判据」没有一个共同词——流程走完了，走的却不是判据说的那件事。
+# 外加两条交叉核对：覆盖了却没步骤的要显式登记，交互需求不许用「无用户操作」豁免。
+#
+# 不做的事：不写分支（异常进 BR）、不画图（图无法被门禁读）、不新增工件文件
+# （flow 是 J 的子结构，拆出去必然与 J 不同步）。
+FLOW_MIN_STEPS = 3
+FLOW_MAX_STEPS = 7
+FLOW_STATE_MIN = 6
+# 阶段列只认这四个值（允许带「点/段」后缀）。写「准备」「收尾」就等于自造了一个
+# 与四段旅程对不上的坐标，四段与流程的交叉核对也就失去了共同语言。
+FLOW_PHASES = {"起", "起点", "中", "中段", "终", "终点", "断", "中断"}
+# 可观测动词：状态列必须至少出现一个，否则「等结果」「处理完成」这类写法无法判断。
+FLOW_OBSERVABLE = (
+    "出现", "显示", "消失", "关闭", "打开", "跳转", "置灰", "可见", "可点", "不可点",
+    "变为", "弹出", "收起", "刷新", "提示", "加载", "恢复", "保留", "清空", "进入",
+    "返回", "回到", "不再", "只剩", "置为", "高亮", "收到", "重绘", "移除", "响应",
+)
+# 感受词：写在这里就是把「状态」写成了主观评价，实现时做成什么样都算对。
+FLOW_FEELING = ("流畅", "顺滑", "友好", "清晰", "快速", "稳定", "自然", "合理",
+                "正常", "良好", "满意", "及时", "丝滑", "方便")
+FLOW_DEST_RE = re.compile(r"^(?:(?:RS|BR)-\d+(?:\s*[、,，]\s*(?:RS|BR)-\d+)*|无[:：].{4,})$")
+FLOW_EXEMPT_RE = re.compile(r"^[-*]\s*主路径[^：:]*[：:]\s*无用户操作[：:]\s*(.{6,})$", re.M)
+FLOW_GAP_RE = re.compile(r"^[-*]\s*不落在步骤里[^：:]*[：:]\s*(.+)$", re.M)
+
+
+def flow_table(block: str) -> list[dict[str, str]]:
+    """J 块里的主路径表。用列名认，不用位置认——顺序可以换，语义不能丢。"""
+    for header, rows in tables_in(block):
+        if any("动作" in h for h in header) and any("状态" in h for h in header):
+            return rows
+    return []
+
+
+def flow_gaps(block: str) -> dict[str, str]:
+    """覆盖了但没有对应步骤的 RS：必须在这里显式登记原因，沉默不算。"""
+    m = FLOW_GAP_RE.search(block)
+    if not m:
+        return {}
+    return {rid: why.strip()
+            for rid, why in re.findall(r"(RS-\d+)\s*[（(]([^）)]*)[）)]", m.group(1))}
+
+
+def interactive_rs(text: str) -> set[str]:
+    """标了交互 / 视觉维度的 RS——它们不可能没有用户步骤。"""
+    out: set[str] = set()
+    for rid in re.findall(r"^###\s*((?<![A-Za-z])RS-\d+)", text, re.M):
+        dim = field_line(unit_segment(text, rid), "维度")
+        if any(d in dim for d in ("D-INTERACTION", "D-UI", "D-VISUAL")):
+            out.add(rid)
+    return out
+
+
+def check_flow(text: str) -> list[str]:
+    """主路径流程：一趟走完的每一步，必须能数、能看、能落到规格。"""
+    problems: list[str] = []
+    blocks = journey_blocks(text)
+    if not blocks:
+        return []          # 没有 J 由 check_journey 报，这里不重复
+    interactive = interactive_rs(text)
+
+    for jid, block in blocks:
+        cover = set(re.findall(r"RS-\d+", " ".join(field_items(block, "覆盖"))))
+        rows = flow_table(block)
+
+        if not rows:
+            if FLOW_EXEMPT_RE.search(block):
+                bad = sorted(cover & interactive)
+                if bad:
+                    problems.append(
+                        f"{jid} 声明「无用户操作」，但它覆盖了 {'、'.join(bad)}"
+                        "（交互 / 视觉维度）— 交互需求不可能没有用户步骤，"
+                        "这是把豁免当成了跳过")
+                continue
+            problems.append(
+                f"{jid} 没有主路径流程表 — 四段旅程只说「这一趟从哪到哪」，"
+                "说不出「第几步做什么、这一步之后看到什么」。补一张表"
+                "（# / 阶段 / 用户动作 / 期望可观测状态 / 去向），确实没有用户"
+                "动作才写「- 主路径（F）：无用户操作：{原因}」")
+            continue
+
+        n = len(rows)
+        if n < FLOW_MIN_STEPS:
+            problems.append(
+                f"{jid} 的主路径只有 {n} 步 < {FLOW_MIN_STEPS} — 一趟真正的用户"
+                "操作不可能两步走完。这种情况应该合并进相邻的 J，而不是单开一条")
+        elif n > FLOW_MAX_STEPS:
+            problems.append(
+                f"{jid} 的主路径 {n} 步 > {FLOW_MAX_STEPS} — 流程过长通常是两趟"
+                "被塞进了一条 J：按用户目标拆开，而不是把每一步都写进来")
+
+        phases = [(r.get("阶段") or "").strip() for r in rows]
+        for p in phases:
+            if p and p not in FLOW_PHASES:
+                problems.append(
+                    f"{jid} 的主路径阶段列写了「{p}」— 只认 起 / 中 / 终 / 断"
+                    "（可带「点」「段」后缀）。自造坐标没法与四段旅程对齐")
+        for need, hint in (("起", "从哪进来、进来前在干什么"),
+                           ("终", "哪一刻算完成、完成后落在哪"),
+                           ("断", "取消/退出/进程被杀之后去哪")):
+            if not any(need in p for p in phases):
+                problems.append(
+                    f"{jid} 的主路径没有一行标「{need}」— 四段旅程写了「{hint}」，"
+                    "但流程里找不到对应的那一步，说明那一段是凭印象写的")
+
+        dests: set[str] = set()
+        for i, row in enumerate(rows, 1):
+            action = (row.get("用户动作") or "").strip()
+            state = (row.get("期望可观测状态") or "").strip()
+            dest = (row.get("去向") or "").strip()
+
+            if not action:
+                problems.append(f"{jid} 第 {i} 步没有「用户动作」— 这一步谁做了什么？")
+            if not state:
+                problems.append(
+                    f"{jid} 第 {i} 步没有「期望可观测状态」— 没有它，这一步做成"
+                    "什么样都算对")
+            elif len(re.sub(r"\s", "", state)) < FLOW_STATE_MIN:
+                problems.append(
+                    f"{jid} 第 {i} 步的期望状态只写了「{state}」— 太短，写清用户"
+                    "看到的具体变化")
+            else:
+                feel = next((w for w in FLOW_FEELING if w in state), None)
+                if feel:
+                    problems.append(
+                        f"{jid} 第 {i} 步的期望状态出现「{feel}」— 这是感受不是状态。"
+                        "要写用户看得见的变化：出现/显示/消失/置灰/跳转")
+                elif not any(w in state for w in FLOW_OBSERVABLE):
+                    problems.append(
+                        f"{jid} 第 {i} 步的期望状态「{state[:18]}」没有一个可观测"
+                        "动词 —「等结果」「处理完成」这类写法无法判断做没做对")
+
+            if not dest:
+                problems.append(
+                    f"{jid} 第 {i} 步没有「去向」— 这一步由哪条需求或枝干承接？")
+            elif not FLOW_DEST_RE.match(dest):
+                problems.append(
+                    f"{jid} 第 {i} 步的去向「{dest}」不合法 — 只能是 RS-xx / BR-xx，"
+                    "或「无：{为什么这一步不需要规格}」。整表都写「无」等于这趟"
+                    "没有需求")
+            else:
+                dests |= set(re.findall(r"(?:RS|BR)-\d+", dest))
+
+        rs_in_flow = {d for d in dests if d.startswith("RS-")}
+        for rid in sorted(rs_in_flow - cover):
+            problems.append(
+                f"{jid} 的流程引用了 {rid}，但「覆盖」里没登记 — 要么补进覆盖，"
+                "要么这一步根本不属于这趟旅程")
+        gaps = flow_gaps(block)
+        for rid in sorted(cover - rs_in_flow):
+            if rid in gaps and len(gaps[rid]) >= 4:
+                continue
+            problems.append(
+                f"{jid} 覆盖了 {rid}，但没有任何一步指向它 — 要么补上这一步，"
+                f"要么在「- 不落在步骤里：{rid}（{{为什么没有用户步骤}}）」登记。"
+                "沉默等于这条需求在这一趟里没有落点")
+
+        # 终点与成功判据必须说同一件事：否则流程能走完，但走完的不是判据要的结果。
+        # 这类「僵尸流程」每行都合规、合起来什么都没说，只有这一步能把它照出来。
+        criterion = field_line(block, "成功判据")
+        end_rows = [r for r in rows if "终" in (r.get("阶段") or "")]
+        if criterion and end_rows:
+            end_state = (end_rows[-1].get("期望可观测状态") or "").strip()
+            if end_state and not (bigrams(squash(criterion)) & bigrams(squash(end_state))):
+                problems.append(
+                    f"{jid} 的终点状态「{end_state[:18]}」与「成功判据」"
+                    f"「{criterion[:18]}」没有一个共同词 — 流程走完了，但走的不是"
+                    "成功判据说的那件事。要么终点写错了，要么成功判据本身不可观测，"
+                    "两边至少改一边")
+
+    return problems
+
+
+# ── 元素生命周期：从已经写下的句子自己推出「点了怎么办」 ──────────────
+# 这条检查不是"要求更仔细"，是**句子本身欠了一笔账**：
+#   「When 部分授权时，展示末尾的修改 cell」
+# 这句话引入了一个新元素、给了它出现条件，却没有给它任何后续动作。脚本可以机械地
+# 发现这个欠账——不需要猜意图，也不需要 AI 自觉。用户的原话：「你没有想到加一个
+# 当显示 cell 时，点击如何处理呢？」缺口就在写法里，只是没人去数。
+#
+# 范围限定在 AC / 交互这两个字段：它们是行为描述，提到元素就是行为的一部分；
+# 别处（非目标、约束登记）提到按钮不算。
+# 控件（用户会去操作它，必须有动作去向）与容器（只承载内容，有出现/消失就够）。
+# 容器不该要求"点击处理"：弹窗本身不被点，点的是里面的按钮——把弹窗算成控件，
+# 「点取消，关闭弹窗」这种正确写法反而会被判成漏写。
+# ── 用户故事的价值从句：为什么这件事值得做 ────────────────────────────
+# 「作为会员，我想要看到续费按钮，以便能点续费按钮」——这句在语法上是用户故事，
+# 在信息量上等于零：它没有回答这件事成立之后用户多了什么。价值写成能力的复述，
+# 就是"只把字面需求做了一遍"的另一种形状。
+STORY_VALUE_MARKERS = ("以便", "从而", "这样", "使得", "好让")
+STORY_RE = re.compile(r"作为(.+?)[，,]?\s*我想要(.+?)[，,]?\s*(?:以便|从而|这样|使得|好让)(.+)$")
+
+
+def bigrams(text: str) -> set[str]:
+    return {text[i:i + 2] for i in range(len(text) - 1)} if len(text) > 1 else {text}
+
+
+def check_story_value(rid: str, segment: str) -> list[str]:
+    m = re.search(r"^[-*]\s*故事[：:]\s*(.+)$", segment, re.M)
+    if not m:
+        return []          # 故事缺失由别处管，这里只管价值写没写、是不是复述
+    line = m.group(1).strip()
+    if not any(w in line for w in STORY_VALUE_MARKERS):
+        return [f"{rid} 的用户故事没有价值从句（以便…）— 「我想要 X」只说了要什么，"
+                "没说这件事成立之后多了什么。价值写不出来，通常说明这条需求是"
+                "从原文里抄来的，不是想明白的"]
+    mm = STORY_RE.search(line)
+    if not mm:
+        return []
+    ability, value = squash(mm.group(2)), squash(mm.group(3))
+    if not value:
+        return [f"{rid} 的价值从句是空的 — 写了「以便」就要说清是什么"]
+    shared = bigrams(ability) & bigrams(value)
+    ratio = len(shared) / max(1, len(bigrams(value)))
+    if value in ability or ability in value or ratio > 0.6:
+        return [f"{rid} 的「以便{mm.group(3).strip()}」在复述能力 — 这不是价值，"
+                "是同义反复。写清成立之后用户多了什么：能做什么、少做什么、"
+                "省了多少时间/多少误操作"]
+    return []
+
+
+CONTROL_ELEMENTS = ("cell", "banner", "按钮", "入口", "列表项", "开关",
+                    "输入框", "选项", "标签页", "菜单项", "头像")
+CONTAINER_ELEMENTS = ("弹窗", "浮层", "toast", "提示条", "蒙层")
+# 交代去向的词：要么有动作（点/长按/滑/选/输入），要么明确说它不可交互。
+ELEMENT_USE_WORDS = ("点", "长按", "轻点", "滑", "拖", "选", "输入", "按",
+                     "不可交互", "只展示", "纯展示", "无点击", "不响应")
+CLAUSE_SPLIT = re.compile(r"[，,、；;。\n]")
+# 动作对象：动作词后面这一段里出现了某个控件，就算那个控件「有动作」。
+# 「点修改 cell 进有限库管理」→ cell 有动作；「点取消」→ 取消不是控件，不算。
+ACTION_OBJECT_RE = re.compile(r"(?:点|长按|轻点|滑|拖|选|输入|按)击?\s*([\u4e00-\u9fa5A-Za-z ]{1,10})")
+
+
+NEGATION_SECTIONS = ("非目标",)
+
+
+def lifecycle_lines(text: str) -> str:
+    """整份规格里「在描述行为」的文字——不只是 AC 字段。
+
+    元素被引入的地方不限于 AC：用户旅程里写「末尾展示修改 cell」、枝干里写
+    「banner 跳转失败」、验收摘要里写「部分授权时展示修改 cell」，欠的都是同一笔账。
+    只扫 AC 会漏掉一半——上一版真正的漏点就写在旅程那一节里。
+
+    剔除两类：`## 非目标`（那里提到按钮是在排除它，不是要用它），以及
+    `strip_code` 本来就会去掉的门禁清单/歧义记录（它们在「谈论」缺陷，不是「犯」缺陷）。
+    """
+    # 不能直接复用 strip_code：它会连行内代码一起删掉，而 `` `banner` `` 正是
+    # 常见的写法——剥掉就等于漏检。这里只剥围栏代码块、引用块与排除性章节。
+    body = re.sub(r"^```[^\n]*\n.*?^```", "", text, flags=re.M | re.S)
+    body = re.sub(r"^>.*$", "", body, flags=re.M)
+    for title in NEGATION_SECTIONS + ("门禁", "歧义狩猎"):
+        body = re.sub(rf"^##\s*{title}[^\n]*\n.*?(?=^##\s|\Z)", "", body,
+                      flags=re.M | re.S)
+    return body
+
+
+def lifecycle_context(text: str) -> tuple[str, set[str]]:
+    """全局上下文：所有行为字段 + 所有已登记的动作对象。
+
+    必须看全篇而不是单条 RS：元素在一条 RS 里出现、动作写在另一条里，是常见且
+    合理的事（limited 入口出现在展示需求里，点击行为写在「入口动作真实生效」里）。
+    按单条判会把这种正确写法全判成漏写。
+    """
+    intro = lifecycle_lines(text)
+    handled: set[str] = set()
+    for m in ACTION_OBJECT_RE.finditer(intro):
+        tail = m.group(1).lower()
+        for el in CONTROL_ELEMENTS:
+            if el in tail:
+                handled.add(el)
+    return intro, handled
+
+
+def check_element_lifecycle(rid: str, segment: str,
+                            handled: set[str], registered: str) -> list[str]:
+    intro = lifecycle_lines(segment)
+    if not intro:
+        return []
+    problems: list[str] = []
+    low = intro.lower()
+    for el in CONTROL_ELEMENTS:
+        if el not in low:
+            continue
+        if el in registered or el in handled:
+            continue
+        # 同一子句里写了「不可交互」之类的表态，也算交代过
+        if any(el in c.lower() and any(w in c for w in ELEMENT_USE_WORDS)
+               for c in CLAUSE_SPLIT.split(intro)):
+            continue
+        problems.append(
+            f"{rid} 的 AC 里出现了「{el}」，全篇没说它被点了/选了之后怎么办 — "
+            f"「展示 X」只给了它出现的条件，没给它任何去向。补一行交互闭环"
+            f"（元素写「{el}」，触发写点击/选中等）；确实不可交互就写"
+            f"「不可交互：原因」。这类缺口正是「加了按钮没人接」的来源")
+    return problems
+
+
+def squash(text: str) -> str:
+    return re.sub(r"[\s，。；：、,.;:!?？！（）()「」『』`\"']", "", text or "")
+
+
+def check_br_rows(rows: list[dict[str, str]]) -> list[str]:
+    problems: list[str] = []
+    if len(rows) > BR_MAX_ROWS:
+        problems.append(f"枝干清单 {len(rows)} 条 > {BR_MAX_ROWS} — 枝干过密通常说明"
+                        "这条需求该拆 feature，而不是继续加分支")
+    seen: set[str] = set()
+    for i, r in enumerate(rows, 1):
+        bid = (r.get("ID") or "").strip().strip("`* ")
+        if not re.fullmatch(r"BR-\d{2,}", bid):
+            problems.append(f"枝干清单第 {i} 行 ID「{bid}」不合法 — 必须是 BR-01 形式，"
+                            "没有稳定 ID 就无法被 backcheck 引用、也无法标记收敛")
+            continue
+        if bid in seen:
+            problems.append(f"{bid} 重复出现 — 枝干 ID 不复用不重号")
+        seen.add(bid)
+        for col in ("适用 RS", "对象", "触发", "期望行为"):
+            if not (r.get(col) or "").strip():
+                problems.append(f"{bid} 的『{col}』为空 — 枝干必须说清作用在谁身上、什么条件下、"
+                                "产生什么可观测结果")
+
+        src = (r.get("来源") or "").strip().strip("`")
+        rev = (r.get("可逆性") or "").strip().strip("`")
+        state = (r.get("状态") or "").strip().strip("`")
+        anchor = r.get("锚点") or ""
+        if src not in BR_SOURCES:
+            problems.append(f"{bid} 来源「{src}」非法 — 只能是 derived/observed/assumed/escalated")
+        if rev not in BR_REVERSIBILITY:
+            problems.append(f"{bid} 可逆性「{rev}」非法 — 只能是 reversible/one-way")
+        if state not in BR_STATES:
+            problems.append(f"{bid} 状态「{state}」非法 — 只能是 confirmed/assumed/rejected/pending")
+
+        if src == "derived":
+            frag = re.search(r"原文[:：]\s*(.+)", anchor)
+            if not frag or len(re.sub(r"\s", "", frag.group(1))) < 6:
+                problems.append(f"{bid} 标 derived 但没写原文片段 — 补『原文：<逐字片段>』；"
+                                "指不出原句的推导，就不是推导")
+            elif squash(frag.group(1)) == squash(r.get("期望行为", "")):
+                problems.append(f"{bid} 的原文片段与期望行为一模一样 — 这是复述，不是枝干，"
+                                "它没有为需求增加任何条件或可观测行为")
+        elif src == "observed":
+            # 只允许引用 C-xx，不许把文件路径/类名写进 L1：那是 L2 的东西，
+            # check_granularity.py 会判层位错配。C-xx 在 reality-audit.md 里指向真实位置，
+            # 于是「现状继承」既锚得住，又不把方案泄漏到需求层。
+            if "现状" not in anchor or not re.search(r"C-\d{2,}", anchor):
+                problems.append(f"{bid} 标 observed 但没指到现状 — 补『现状：C-01』"
+                                "（C-xx 来自 reality-audit.md 的变更项，指向具体代码/数据）；"
+                                "指不到具体变更项，就说明它是记忆不是现状")
+        elif src == "assumed":
+            if "默认值" not in anchor or "反向代价" not in anchor:
+                problems.append(f"{bid} 标 assumed 但没写『默认值：… ｜ 反向代价：…』— "
+                                "不写反向代价的默认值，等于没意识到自己在猜")
+        elif src == "escalated":
+            if "问题" not in anchor:
+                problems.append(f"{bid} 标 escalated 但没写『问题：<问人的原话>』— "
+                                "升级必须留下到底问了什么，否则事后无法核对人答的是不是这个")
+
+        if rev == "one-way" and (src == "assumed" or state == "assumed"):
+            problems.append(
+                f"{bid} 是不可逆枝干（one-way）却由 AI 自定默认值 — 迁移、对外契约、删除、"
+                "计费、法务口径必须有人拍板：改 escalated 并升级，不许自己拿主意")
+    return problems
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print("用法: python3 check_spec.py <spec.md>")
+        return 2
+
+    path = Path(sys.argv[1])
+    if not path.exists():
+        print(f"[ERROR] 文件不存在: {path}")
+        return 2
+
+    text = path.read_text(encoding="utf-8")
+    prose = strip_code(text)          # 词汇类检查只看散文，跳过代码块与行内代码
+    lines = text.splitlines()
+    problems: list[str] = []
+
+    # 0. 意图与旅程先查：它是最上游的一格。缺了它，后面所有「这条需求怎么写」
+    #    的报错都会淹没在噪音里，而真正的问题（这件事没被想过）反而不显眼。
+    problems.extend(check_journey(text))
+    # 0.5 主路径：J 的四段是定性（这一趟存在吗、从哪到哪），流程是定量（几步、
+    #     每步看到什么、哪一步算完成）。四段齐全但流程是空的，等于只有意图没有路径。
+    problems.extend(check_flow(text))
+
+    # 1. 散文规则：Vale 优先（跳过代码块、带行列号），未安装时退回内置词表
+    vale_hits, vale_note = run_vale(path)
+    if vale_note:
+        print(f"[WARN] {vale_note}", file=sys.stderr)
+    if vale_hits:
+        problems.append(
+            f"散文规则命中 {len(vale_hits)} 处（Vale，已跳过代码块）: "
+            + "；".join(vale_hits))
+    else:
+        lower = prose.lower()
+        found = [t for t in VAGUE_TERMS if t.lower() in lower]
+        if found:
+            problems.append(f"发现模糊词: {', '.join(sorted(set(found)))} — "
+                            "请量化或加入歧义狩猎记录")
+
+    # 2. 枝干清单（BR）：来源 × 可逆性决定处置，触发类覆盖决定"想全没有"
+    br_chunk = branch_section(text)
+    br_rows: list[dict[str, str]] = []
+    if not br_chunk.strip():
+        problems.append(
+            "缺少『枝干清单（BR）』章节 — 原文没写的条件分支必须逐条登记来源，"
+            "否则无法区分「推导出来的需求」和「AI 编的假设」；两者在文本上完全同形")
+    else:
+        header, br_rows = parse_md_table(br_chunk)
+        missing_cols = [c for c in BR_COLS if c not in header]
+        if missing_cols:
+            problems.append("枝干清单缺列：" + "、".join(missing_cols) +
+                            " — 按 spec.template.md 的列名补齐")
+        else:
+            problems.extend(check_br_rows(br_rows))
+
+    # 3. 需求 ID 检查（正式前缀 RS-，兼容旧 R-）
+    ids = re.findall(r"(?<![A-Za-z])(?:RS|R)-\d{2,}", text)
+    req_ids = set(ids)
+    if not req_ids:
+        problems.append("未发现任何 RS-<数字> 需求 ID")
+    else:
+        # 验收映射表中引用的 ID 必须在正文定义
+        defined = set(re.findall(r"^### ((?:RS|R)-\d+)", text, re.M))
+        if not defined:
+            problems.append("未发现 '### RS-<数字>' 格式的需求条目标题")
+        else:
+            # 元素生命周期要的全篇上下文：动作写在别的 RS 里也算交代过。
+            _, lc_handled = lifecycle_context(text)
+            lc_registered = " ".join(
+                (r.get("元素") or "")
+                for header, rows in tables_in(text) if "元素" in header for r in rows
+            ).lower()
+            # 正文每个需求应有 AC（GWT 或 EARS）、维度标签、证据
+            for rid in sorted(defined):
+                segment = unit_segment(text, rid)
+                has_acceptance = any(m in segment for m in ACCEPTANCE_MARKERS)
+                if not has_acceptance:
+                    problems.append(f"{rid} 缺少验收标准（Given/When/Then 或 EARS）")
+                if EVIDENCE_MARKER not in segment:
+                    problems.append(f"{rid} 未写明验收证据")
+
+                # 维度标签检查（正式名 + 旧名兼容）
+                dims = re.findall(r"D-(?:VISUAL|DATA|DOMAIN|INTERACTION|INTERFACE|DESIGN|LOGIC|UI)", segment)
+                if not dims:
+                    problems.append(f"{rid} 缺少变更维度标签"
+                                    "（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION/D-INTERFACE）")
+                else:
+                    for d in set(dims):
+                        req = DIMENSION_REQUIRED[d]
+                        if req and not any(k in segment for k in req):
+                            problems.append(
+                                f"{rid} 标了 {d} 但缺少该维度的强制 AC 内容"
+                                f"（需出现 {'/'.join(req)} 之一）")
+                    # 数据类改动最容易漏「查询/读取路径」：加了字段却没改过滤逻辑。
+                    # 1.2.0 的真实事故：加 groupIds 只做了迁移与接口模型，查询过滤
+                    # 没跟着改，也没人发现——因为它"看起来做完了"（字段通了、库通了）。
+                    # 早先的口径是"出现 读/查询/读取 之一即放行"，而「查询接口返回
+                    # groupIds」恰好命中这三个字，于是原样漏掉。现在要求**表态查询
+                    # 范围是否受影响**：不受影响也要写出来，沉默不算回答。
+                    if "D-DATA" in dims and not any(k in segment for k in READ_SCOPE_WORDS):
+                        problems.append(
+                            f"{rid} 标了 D-DATA 但没说查询范围 — 新增字段会改变"
+                            "「谁能查到什么」。写明过滤/查询条件怎么变；确认不受影响就写"
+                            "「不影响查询范围」。不确定就写 "
+                            "[NEEDS CONFIRMATION: 查询范围] 并升级给人")
+
+                    # 交互维度：控件清单 + 每个控件的五条命，缺一格就问一次。
+                    if INTERACTION_DIMS & set(dims):
+                        problems.extend(check_interaction(rid, segment))
+
+                    # 元素生命周期：与维度无关。一句「展示末尾的修改 cell」里
+                    # 已经欠了「点了怎么办」，没有交互表也照样欠着。
+                    problems.extend(check_element_lifecycle(
+                        rid, segment, lc_handled, lc_registered))
+                    problems.extend(check_story_value(rid, segment))
+
+                # 枝干覆盖：主路径之外的异常面是需求的一半。只写主路径的需求，
+                # UT 能全绿，交付照样不达标——因为分母里根本没有那些格子。
+                mine = [r for r in br_rows if rid in (r.get("适用 RS") or "")]
+                if not mine:
+                    problems.append(
+                        f"{rid} 没有任何枝干（BR）— 只有主路径的需求不算需求，"
+                        "至少补空值/失败/边界中的两类，并标清来源")
+                else:
+                    covered: set[str] = set()
+                    for r in mine:
+                        blob = (r.get("触发") or "")
+                        for cls, words in TRIGGER_CLASSES.items():
+                            if any(w in blob for w in words):
+                                covered.add(cls)
+                    need: set[str] = set()
+                    for d in set(dims):
+                        need |= MUST_TRIGGERS.get(d, set())
+                    if "X-NFR" in segment:
+                        need |= {"边界"}
+                    if len(covered) < 2:
+                        problems.append(
+                            f"{rid} 的枝干只覆盖 {len(covered)} 类触发 — 至少 2 类不同异常面"
+                            "（空/边界/重复/并发/超时/越权/失败），否则与「只有主路径」没有区别")
+                    missing = need - covered
+                    if missing:
+                        problems.append(
+                            f"{rid} 的枝干没覆盖 " + "、".join(sorted(missing)) +
+                            " 类异常（该维度必答）— 目前只有：" +
+                            ("、".join(sorted(covered)) or "无") +
+                            "。这类漏枝正是「UT 全绿也不代表交付达标」的入口")
+
+                # 空断言：只有「成功/正常」而没有可观测结果，等于没写验收。
+                for line in segment.splitlines():
+                    if not re.search(r"(AC|边界|When|If)\s*[:：]", line):
+                        continue
+                    weak = next((w for w in EMPTY_ASSERT if w in line), "")
+                    if weak and not any(w in line for w in OBSERVABLE_ASSERT):
+                        problems.append(
+                            f"{rid} 有一条验收标准只写到「{weak}」而无任何可观测结果 — "
+                            "状态码/字段值/条数/日志/异常都没有，这种断言无法区分对错")
+
+
+                if "X-NFR" in segment and not QUANTIFIED.search(segment):
+                    problems.append(f"{rid} 标了 X-NFR 但无可量化阈值（数字+单位）— "
+                                    "「快/稳定/省电」不可验收")
+                # 横切标签 X-INTERFACE：契约变更必须交代兼容与回归
+                if "X-INTERFACE" in segment and not (
+                        "兼容" in segment or "REG-" in segment or "版本" in segment):
+                    problems.append(f"{rid} 标了 X-INTERFACE 但无兼容性 AC / REG 回归契约 — "
+                                    "跨端契约变更必须证明旧调用方不破")
+                # 未打标签但正文出现接口/性能信号：提示补标签（不算失败，避免误伤）
+                if "X-INTERFACE" not in segment and any(w in segment for w in INTERFACE_WORDS):
+                    if "兼容" not in segment and "REG-" not in segment:
+                        problems.append(f"{rid} 提到接口/协议变更但未标 X-INTERFACE 且无兼容性 AC")
+                if "X-NFR" not in segment and any(w in segment for w in NFR_WORDS):
+                    if not QUANTIFIED.search(segment):
+                        problems.append(f"{rid} 提到质量属性（性能/安全/无障碍等）但无量化阈值 — "
+                                        "请补数字+单位并标 X-NFR")
+
+    # 3. 非目标检查
+    if "非目标" not in text:
+        problems.append("缺少『非目标』章节 — 明确不做什么是最有效的降歧义手段")
+
+    # 4. 验收映射表检查
+    if "验收映射表" not in text:
+        problems.append("缺少『验收映射表』")
+
+    # 5. 边界场景检查
+    boundary_words = ["边界", "异常", "并发", "超时", "重复", "权限"]
+    if not any(w in text for w in boundary_words):
+        problems.append("未发现边界/异常场景描述")
+
+    # 6. 空白门禁检查
+    if "- [ ]" in text:
+        problems.append("存在未勾选的门禁项 — G1 放行前必须全部完成")
+
+    # 7. 未消解的澄清标记
+    open_marks = re.findall(r"\[NEEDS CLARIFICATION[^\]]*\]", prose)
+    if open_marks:
+        problems.append(f"存在 {len(open_marks)} 个未消解的 [NEEDS CLARIFICATION] — "
+                        "澄清回合未完成，G1 不放行")
+    confirm_marks = CONFIRMATION_RE.findall(prose)
+    if confirm_marks:
+        problems.append(f"存在 {len(confirm_marks)} 个未消解的 [NEEDS CONFIRMATION] — "
+                        "影响面或查询路径需要人来拍板，禁止自行填空")
+
+    # 8. 维度合法性（正文出现非法维度写法）
+    bad_dims = re.findall(
+        r"D-(?!VISUAL\b|DATA\b|DOMAIN\b|INTERACTION\b|INTERFACE\b|DESIGN\b|LOGIC\b|UI\b)[A-Z]{3,}", prose)
+    if bad_dims:
+        problems.append(f"存在非法维度标签: {', '.join(sorted(set(bad_dims)))} — "
+                        "必须是 D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION/D-INTERFACE 之一")
+
+    # 9. 设计约束登记（CON-xx）：定义与引用双向一致
+    #    旧文档无 CON 时不检查，保证兼容。
+    con_defined = set(re.findall(r"\bCON-\d{2,}\b", text))
+    if con_defined:
+        con_rows = re.findall(r"^\|\s*(CON-\d{2,})\s*\|(.+)$", text, re.M)
+        if not con_rows:
+            problems.append(
+                "正文引用了 CON-xx 但未找到约束登记表 — "
+                "约束必须登记为『| CON-01 | 约束内容 | 来源 | 可判定方式 | 被哪些 RS 引用 |』")
+        else:
+            defined_ids = {cid for cid, _ in con_rows}
+            # 引用了但没定义
+            for missing in sorted(con_defined - defined_ids):
+                problems.append(f"引用了未登记的约束 {missing} — 先补进约束登记表")
+            # 定义了但没人引用（或引用列写了不存在的 RS）
+            rs_defined = set(re.findall(r"^###\s*((?<![A-Za-z])(?:RS|R)-\d{2,})", text, re.M))
+            for cid, row in con_rows:
+                cells = [c.strip() for c in row.strip().strip("|").split("|")]
+                refs = cells[-1] if cells else ""
+                ref_ids = set(re.findall(r"\b(?<![A-Za-z])(?:RS|R)-\d{2,}\b", refs))
+                if not ref_ids:
+                    problems.append(
+                        f"{cid} 未被任何 RS 引用 — 约束是需求的一部分，"
+                        "没人引用说明它多余或漏了对应需求")
+                else:
+                    for rid in sorted(ref_ids - rs_defined):
+                        problems.append(
+                            f"{cid} 引用了不存在的需求 {rid} — 约束指向了未定义条目")
+
+    # 11. 规模纪律（见 SPEC_MAX_CHARS 的注释）
+    #     枝干清单是结构化条目，不是散文：它越长越说明需求被想清楚了，不该被字数惩罚。
+    #     膨胀风险由 BR_MAX_ROWS 单独兜住。
+    #     意图与旅程同理：四段旅程 + 候选需求账本是"想过"的痕迹，按字数惩罚只会
+    #     逼人把它写短，而它正是这一版要补的那一层。
+    size_prose = re.sub(r"^##\s*枝干清单[^\n]*\n.*?(?=^##\s|\Z)", "", prose,
+                        flags=re.M | re.S)
+    size_prose = re.sub(rf"^##\s*{JOURNEY_TITLE}[^\n]*\n.*?(?=^##\s|\Z)", "", size_prose,
+                        flags=re.M | re.S)
+    # 表格行不算散文：交互闭环表、约束表、歧义表都是一行一个判断，与枝干清单同性质。
+    # 它们膨胀由各自的上限兜住（一个 RS 一张表、BR_MAX_ROWS），不该再被字数惩罚。
+    # 不剔掉的话，一条交互维度需求的五列表约 180 字，六七条就吃掉上限的一半——
+    # 于是"按门禁要求补齐"和"规格 ≤ 2000 字"直接互斥，模型只能二选一。
+    size_prose = re.sub(r"(?m)^\s*\|.*\|\s*$", "", size_prose)
+    size = len(re.sub(r"\s", "", size_prose))
+    if size > SPEC_MAX_CHARS:
+        problems.append(
+            f"规格 {size} 字 > {SPEC_MAX_CHARS} — 规格越长，模型注意力越散、越容易自相矛盾。"
+            "先拆 feature，或把实现细节下沉到 workorders.md（L2 才是它的位置）")
+
+    if not problems:
+        return 0
+
+    print(f"[SPEC CHECK FAILED] {path} — {len(problems)} 项需要修复:")
+    for i, p in enumerate(problems, 1):
+        print(f"  {i}. {p}")
+    return 1
+
+
+if __name__ == "__main__":
+    from cli import guard_help  # --help 不当作输入文件去裁决，见 cli.py
+    guard_help(__doc__)
+    sys.exit(main())

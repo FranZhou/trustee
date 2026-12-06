@@ -1,0 +1,12 @@
+{
+  "why": "项目级契约住在项目根 AGENTS.md：跨会话、跨工具，别的 agent 起手也要 build/test，所以它属于项目，本 skill 只读不写。这条用例钉住「本轮还没建契约时，项目级仍然可用」——否则升级 skill 会让老项目在 VERIFY 静默失效。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "toolchain-probe.py",
+      "args": ["--root", "."],
+      "exit": 0,
+      "contains": ["已实测", "2 个 case", "〔PROJECT〕"]
+    }
+  ]
+}

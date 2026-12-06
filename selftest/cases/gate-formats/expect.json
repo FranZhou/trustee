@@ -1,5 +1,5 @@
 {
-  "why": "批准权闸门必须跨测试框架工作：只认 XCTest 时，非 Apple 项目会被永久否决（闸门退化成路障），且认不出格式时绝不能静默放行。九个解析器都要有一对 base/reg 夹具——最该被保护的 xctest 恰好是唯一实证载体的日志格式，1.2.0 时它零用例",
+  "why": "批准权闸门必须跨测试框架工作：只认 XCTest 时，非 Apple 项目会被永久否决（闸门退化成路障），且认不出格式时绝不能静默放行。九个解析器都要有一对 base/reg 夹具——最该被保护的 xctest 恰好是唯一实证载体的日志格式，1.2.0 时它零用例；unittest 用的是 3.9/3.10 的短格式（括号里只到类，不带方法名），只取括号里的串当 key 会让同一个类的用例塌成一个键——删掉一个测试也看不出来。这一对夹具就是那个洞的反例",
   "checks": [
     {
       "script": "replay_gate.py",
@@ -148,6 +148,18 @@
       ],
       "exit": 1,
       "contains": []
+    },
+    {
+      "script": "replay_gate.py",
+      "args": [
+        "unittest_base.txt",
+        "unittest_cur.txt"
+      ],
+      "exit": 1,
+      "contains": [
+        "否决",
+        "test_rejects_inverted_bounds"
+      ]
     }
   ]
 }
