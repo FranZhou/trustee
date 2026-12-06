@@ -173,10 +173,83 @@ v1 的真实形状是 `.ai-workflow/<层号>/<工件>`，而搬迁器只认 `.ai
 - **搬迁器补两路**：`.ai-workflow/<层>/<工件>` 与项目根平铺都要认。收尾改成**先看还剩什么**：
   搬空了才删目录；还剩文件就逐条列出并 exit 3（`INCOMPLETE`），不再静默留一个空壳。
 - **归档位 `.trustee/archive/<label>/`**：`.trustee/` 根下从此只有 `state.json`、`README.md`、
-  六个阶段目录、`archive/`。上一轮的一整套产物有唯一去处，`loopctl.py archive <路径>` 负责搬；
-  阶段目录、`state.json`、越界路径、重名一律拒绝。`stray` 从「只点名」改成「点名 + 给命令」——
-  没有固定去处时，agent 自己发明的 `_previous_run_v2/` 就是必然结果，而同一个 `spec.md` 两份、
-  改错版本就是整轮返工。
+  层目录、`archive/`。上一轮的一整套产物有唯一去处，`loopctl.py archive <路径>` 负责搬；
+  层目录或 `层/阶段/` 目录、`state.json`、越界路径、重名一律拒绝。`stray` 从「只点名」改成
+  「点名 + 给命令」——没有固定去处时，agent 自己发明的 `_previous_run_v2/` 就是必然结果，
+  而同一个 `spec.md` 两份、改错版本就是整轮返工。
+
+### 产物布局改成「层 / 阶段」两级
+
+资料按层分完了，产物却还是纯阶段目录——**skill 内部一套心智模型，跑出来的东西另一套**。
+这一版把产物也按层排，并且是两级：
+
+```
+.trustee/<层>/<阶段>/<工件>     L0|L1|L2|L3|L4|AS-IS|crosscut
+```
+
+**为什么两级都要进路径。** 只按阶段（上一版）会丢掉"这份工件管哪一层"，而层正是出问题时
+该回去改的地方；只按层（v2）会让 `L0/` 与 `AS-IS/` 各自混着两个阶段的产物，看目录说不出
+"现在走到哪"。更关键的是**同一个阶段在不同层的产物本来就不一样**：
+
+| 阶段 | 落进的层 | 各自产出 |
+|---|---|---|
+| CHARTER | L0、crosscut | 原文与变更账本 / 常驻契约与约束 |
+| DESIGN | L2、L3 | 实施设计 / 验收契约 |
+| VERIFY | L4、L0、AS-IS | 证据·审查·收敛 / 回看欠账 / 当前测试日志 |
+
+`VERIFY` 从来不是"一个阶段一个产物"：它同时回答这次改动有没有证据、原文里欠的账补上没有、
+代码现状有没有变坏。压进一个 `VERIFY/` 就得靠文件名猜，现在目录自己说清了。
+
+- **落点由 `paths.target()` 算**：`STAGE_OF` 给阶段、`LAYER_OF` 给层、`DIR_OF_LAYER` 给目录名
+  （横切的目录叫 `crosscut`，与 `references/crosscut/` 同一个词）。`LAYER_OF` 因此改成**单层**：
+  `traceability.md` 从 L1 填到 L4，但建立与主要编辑在 SPEC，目录归 L1——跨层是它内容里的事。
+- **阶段不再等于目录名**：`enter DESIGN` 落在 `L2/DESIGN/` 与 `L3/DESIGN/` 两处。「现在走到
+  哪个阶段」只由 `state.json` 回答，目录只回答「这份东西属于哪一层、哪个阶段产的」。
+- **`init` 不预建空目录**：`ensure_layout()` 改为按工件建父目录，没工件的层（如 IMPLEMENT）
+  不会被建出来。空目录会让人以为"这一层有东西没写"。
+- **`stray` 判定改为反查**：以前是手写 `len(parts)==1/2`，加一代布局就多一处漏判；现在合法
+  路径集合由 `paths.target()` 生成，旧代际位置（v3 阶段目录 / v2 层号目录 / v1 根）一并豁免。
+- **`archive` 拒绝判据补两级**：只认 `parts[0] in STATES` 会放过 `L0/` 与 `L2/DESIGN/`——
+  `archive L0` 能一次搬走 CHARTER 的原文和 VERIFY 的回看，而这两份正是门禁要读的。
+- **搬迁器认 v3 来源**：v3 `.trustee/DESIGN/` 里的两份工件现在要按层拆到 `L2/DESIGN/` 与
+  `L3/DESIGN/`（上一版是把 L2/L3 并进同一个目录，方向相反）。搬完清掉空目录；某些环境
+  拒绝删目录时逐条列出，不谎报「已清理」。
+- **索引跟着变**：表 A 的「产出 → 落点」按目录分组写——一个阶段落几个层目录就写几段，
+  `ARTIFACT-MAP` 的落点列同步。`check_release` 第 8 条此前会把 `.trustee/L0/...` 当成本仓库
+  路径报 404，现在按前缀豁免（产物目录名与 `references/` 的层目录同名，必然撞）。
+
+### 说明书就在 `.trustee/` 里：谁读、哪层、这份在讲什么
+
+目录按两级排好之后，人打开 `.trustee/` 仍然要问三句：这份谁看、它管哪一层、不要行不行。
+答案此前散在两处——`references/ARTIFACT-MAP.md`（在 skill 里，项目里解析不了这个路径）和
+`SKILL.md` 正文。**项目里的这一页必须能独立回答**，否则它就是一张指路牌指向别人的书架。
+
+- **第四节改成完整的说明书**：一行一份工件，写清**谁读**（人 / 机器 / AI）、**哪一层**、
+  **哪个阶段产出**、**现在有没有**、**一句话它到底在讲什么**。说明文案统一收进
+  `paths.PURPOSE_OF`——十七份工件一人一句，判据是「读了这句能不能决定要不要打开它」。
+- **还没产出的工件也占一行**（「现在」列空着）。不提前摆出来，后面每多一份文件都是一次意外；
+  占位还让表保持稳定，落盘只是把空格填上，读的人不用回头重读一遍。表里连 `.trustee/` 根下的
+  三份（`README.md` / `state.json` / `feedback.md`）也在，因为用户看到的第一个文件就是它们。
+- **不再引用 `references/ARTIFACT-MAP.md`**：那是 skill 侧的索引，项目里没有这个路径。
+  两份清单并存迟早走散，走散之后维护的是两份都不是真的。
+- **视图里的空行统一收口**：拼装式的页面（有才出现的小节各带前导空行）会出现连续三个换行，
+  逐处判断该不该加必然出错——改为拼完压一次，结尾补换行。
+
+**「运行期只写 `.trustee/`」这句话以前是假的。** `rule --write` 会顺手往项目根 `AGENTS.md`
+追加一段「追加约束」：同一个项目里两处记规矩（`state.json` 一份、`AGENTS.md` 一份），重装
+skill 时没人说得清哪段该留、哪段是本轮的。现在 `rule` 只写 state，规矩由视图列在
+「现在在哪」下面；`--write` 保留为空参数（老文档还写着它，报错会让照着做的 AI 白跑一轮）。
+项目根仍会碰 `AGENTS.md`，但只碰两件**非产物**的事：安装时写入口块、CHARTER 时写实测过的
+命令契约——都是跨会话、跨工具复用的项目契约。
+
+新增用例 `write-scope`：跑完 kickoff / rule / amend / constrain / advice / gate / status / next
+之后做文件系统快照，断言 `.trustee/` 之外**零新增**、预置的 `AGENTS.md` **一字节未变**，
+同时规矩确实出现在人看的那一页上。反向验证过：把 `Path("AGENTS.md").write_text(...)` 加回
+`cmd_rule`，用例立刻红在「AGENTS.md 被改写了」。
+
+顺带修掉三处会把人指错地方的旧说法：`ARTIFACT-MAP` 的代际表还把 v3 标成「当前代」、
+`loop-controller.md` 仍写「工件路径按 `.trustee/<阶段>/` 组织」、两篇文档把「我读到了什么」
+称作「第一节」（它其实是第二节，现在改成不带编号——编号会漂，标题不会）。
 
 ### 一致性体检：同一件事，几处不同的说法
 
@@ -280,14 +353,27 @@ v1 的真实形状是 `.ai-workflow/<层号>/<工件>`，而搬迁器只认 `.ai
 - 上一轮产物请用 `loopctl.py archive <路径>` 收进 `.trustee/archive/<label>/`。旧的
   `.trustee/_previous_run_v2/` 这类目录仍会被 `status` 报为 stray（不参与门禁），但不再有
   「放哪都行」的模糊地带。
+- **`rule --write` 不再写项目根 `AGENTS.md`**：参数仍可传（不报错），规矩只落 `state.json`
+  并出现在 `.trustee/README.md`。要跨轮保留的规范，自己写进项目 `AGENTS.md`——我们不代笔。
+- **产物目录换成「层 / 阶段」两级**：已有项目的 `.trustee/DESIGN/`、`.trustee/SPEC/` 等旧位置
+  仍能读（v4 → v3 → v2 → v1 回退），但要看到整齐的目录就跑一次
+  `python3 scripts/control/migrate_layout.py --root <项目>`；不跑也能继续工作。
 - 两处文件改名：`references/L0/contract.md` → `agents-contract.md`、
   `assets/L2/workorder.template.md` → `workorders.template.md`。项目侧若有按旧路径的引用
   （`AGENTS.md`、自己的脚本），要跟着改——这两个名字此前一直是最容易被认错的两个。
 
 ### 验证
 
-`selftest` **304 checks / 70 用例集 / 0 unexpected**；`check_release` exit 0；`py_compile` 全通过。
-新增一条 `gate-formats` 用例（unittest 3.9/3.10 短格式），其余不变。
+`selftest` **306 checks / 72 用例集 / 0 unexpected**；`check_release` exit 0；`py_compile` 全通过。
+用例集较上一轮多三个：`gate-formats` 补了 unittest 3.9/3.10 短格式那一对，
+新增 `layout-v4` 与 `write-scope`。
+
+**`layout-v4` 是这次布局改动的定盘星**：所有写入方都走 `paths.target()`，所以布局整个搬错位、
+或者某一层的值写反，现有用例照样全绿——它们只是"跟着 paths 走"。这条用例不跟着，它把 17 份
+工件的期望路径逐字写死，再断言三件事：同一个阶段跨层时落在不同目录（VERIFY 三层、DESIGN 两层、
+CHARTER 两层）、v4 优先于 v3（存量项目不迁移也能跑）、`init` 之后除 `state.json` 与 `README.md`
+不落任何目录。反向验证：把 `backcheck.md` 的层从 L0 改成 L4，用例立刻报
+「期望 `.trustee/L0/VERIFY/backcheck.md`，实得 `.trustee/L4/VERIFY/backcheck.md`」。
 
 三条新守卫都做了反向验证（改坏 → 报错 → 还原 → 放行），因为「新加的检查恒为绿」与
 「没加检查」在输出上无法区分：相对链接（把 `design.md` 一条改回搬目录前的旧路径）、
@@ -304,6 +390,7 @@ v1 的真实形状是 `.ai-workflow/<层号>/<工件>`，而搬迁器只认 `.ai
 `neg-branch-source`（一份规格踩五种枝干缺陷）、`loopctl-veto-window`（不表态被拒 / 可逆不阻塞 /
 窗口 0 自动采纳 / veto 清空下游门禁）、`neg-doc-broken-link`、
 `doc-index-guard`（干净副本放行 / 漏登被拦 / 手改表被拦 / 脚本躺错层 / 文档躺错层）、
+`layout-v4`（17 份工件落点写死 / 阶段跨层分流 / v4 优先 v3 / init 不建空目录）、
 `loopctl-enter-done`（第一份跑到 `enter DONE` 的完整夹具，顺带撞出「回看分母重复」）、
 `archive-layout`（stray 可见 / 归档进固定位 / 阶段目录与状态文件被拒 / 重名被拒 / 根白名单）、
 `spec-segment-size`（旅程里的源码路径不算 RS 泄漏 / 大表格不计字数 / 同内容改散文即超限）、
@@ -319,7 +406,12 @@ v1 的真实形状是 `.ai-workflow/<层号>/<工件>`，而搬迁器只认 `.ai
 正是这条暴露了「交互表算散文」的规则缺陷。
 
 产物收拢同样在该项目上实测：`_previous_run_v2/` 12 份旧工件 → `archive/previous_run_v2/`，
-`.trustee/` 根下只剩 `state.json`、`README.md`、五个阶段目录、`archive/`，`stray` 归零。
+`.trustee/` 根下只剩 `state.json`、`README.md`、层目录、`archive/`，`stray` 归零。
+
+布局两级的实测也回到这个项目（它当时停在 v3，五个阶段目录）：`migrate_layout.py` 搬了 19 项
+（含两个 `.meta.json` 来源戳），搬完 `layout_report` 报 v4、`stray` 为 0、`chain` 完好
+（54 条事件）、六份抽样工件的 `paths.resolve()` 全部命中新位置、`status` 仍是 `DONE`。
+迁前把整个 `.trustee/` 备份到 `/tmp/picker-trustee-backup-*`——它不是 git 仓库，没有第二层保险。
 
 迁移器修复前在真实 v1 形状上只搬了 `state.json`，8 个层内工件留在原地；修复后 9 个文件全部落到
 `.trustee/<阶段>/`，`.ai-workflow/` 一并收掉——「删不掉」至此证明与沙箱权限无关。

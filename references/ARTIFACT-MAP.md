@@ -27,23 +27,23 @@
 | 读者 | 层 | 阶段 | 工件 | 位置 | 门禁 |
 |---|---|---|---|---|---|
 | human | 横切 | 全阶段 | `README.md` | `.trustee/` | — |
-| machine | L0 | CHARTER | `change-log.md` | `.trustee/CHARTER/` | `toolchain-probe.py` |
-| machine | L0 | CHARTER | `intake.md` | `.trustee/CHARTER/` | `toolchain-probe.py` |
-| machine | L0 | CHARTER | `raw.md` | `.trustee/CHARTER/` | `toolchain-probe.py` |
-| machine | L0 | VERIFY | `backcheck.md` | `.trustee/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
-| machine | L1 | SPEC | `spec.md` | `.trustee/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
-| machine | L1→L4 | SPEC | `traceability.md` | `.trustee/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
-| machine | AS-IS | SURVEY | `baseline_tests.txt` | `.trustee/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
-| machine | AS-IS | SURVEY | `reality-audit.md` | `.trustee/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
-| machine | AS-IS | VERIFY | `current_tests.txt` | `.trustee/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
-| machine | L2 | DESIGN | `workorders.md` | `.trustee/DESIGN/` | `check_units.py` + `check_granularity.py` |
-| machine | L3 | DESIGN | `gwt.md` | `.trustee/DESIGN/` | `check_units.py` + `check_granularity.py` |
-| machine | L4 | VERIFY | `convergence.md` | `.trustee/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
-| machine | L4 | VERIFY | `evidence.md` | `.trustee/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
-| machine | L4 | VERIFY | `review.md` | `.trustee/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
-| ai | L1 | SPEC | `requirements-checklist.md` | `.trustee/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
-| ai | 横切 | CHARTER | `charter.md` | `.trustee/CHARTER/` | `toolchain-probe.py` |
-| ai | 横切 | CHARTER | `constraints.md` | `.trustee/CHARTER/` | `toolchain-probe.py` |
+| machine | L0 | CHARTER | `change-log.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` |
+| machine | L0 | CHARTER | `intake.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` |
+| machine | L0 | CHARTER | `raw.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` |
+| machine | L0 | VERIFY | `backcheck.md` | `.trustee/L0/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| machine | L1 | SPEC | `spec.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
+| machine | L1 | SPEC | `traceability.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
+| machine | AS-IS | SURVEY | `baseline_tests.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
+| machine | AS-IS | SURVEY | `reality-audit.md` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
+| machine | AS-IS | VERIFY | `current_tests.txt` | `.trustee/AS-IS/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| machine | L2 | DESIGN | `workorders.md` | `.trustee/L2/DESIGN/` | `check_units.py` + `check_granularity.py` |
+| machine | L3 | DESIGN | `gwt.md` | `.trustee/L3/DESIGN/` | `check_units.py` + `check_granularity.py` |
+| machine | L4 | VERIFY | `convergence.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| machine | L4 | VERIFY | `evidence.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| machine | L4 | VERIFY | `review.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| ai | L1 | SPEC | `requirements-checklist.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
+| ai | 横切 | CHARTER | `charter.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` |
+| ai | 横切 | CHARTER | `constraints.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` |
 | — | — | IMPLEMENT | （无独立工件：代码在项目里） | — | `replay_gate.py` |
 
 <!-- table:end -->
@@ -70,10 +70,15 @@
 
 | 代 | 布局 | 现状 |
 |---|---|---|
-| v3 | `.trustee/<阶段>/<工件>`，含 `.trustee/state.json` | 当前代，写入只认这里 |
+| v4 | `.trustee/<层>/<阶段>/<工件>`，含 `.trustee/state.json` | 当前代，写入只认这里 |
+| v3 | `.trustee/<阶段>/<工件>` | 已发布过，读取继续回退、可搬迁 |
 | v2 | `.trustee/L0..L4/<工件>`，状态在 `.ai-workflow/` | 已发布过，读取继续回退、可搬迁 |
 | v1 | 工件全部堆在项目根 | 最早期，读取继续回退、可搬迁 |
 
-读取顺序固定为 v3 → v2 → v1（`paths.resolve()`），因此"新布局优先"是确定的：
+为什么要两级：层回答「出问题回哪一层改」，阶段回答「谁产出的」。同一个阶段跨层时
+产物不同（`VERIFY` 在 L4 留证据、在 L0 记欠账、在 AS-IS 存测试日志），只按阶段分目录
+会把这个事实藏进索引表的注解里。
+
+读取顺序固定为 v4 → v3 → v2 → v1（`paths.resolve()`），因此"新布局优先"是确定的：
 不会因为旧位置存在一份副本，就静默改变 loop 的输入。
 搬迁用 `python3 scripts/control/migrate_layout.py --dry-run` 先看，再去掉 `--dry-run` 执行。

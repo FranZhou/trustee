@@ -107,7 +107,7 @@ def main() -> int:
             else:
                 log_path = Path(m.group(1))
                 if not log_path.is_absolute():
-                    # 文档里写的是裸文件名：老项目在文档旁边，v3 布局在 .trustee/SURVEY/。
+                    # 文档里写的是裸文件名：老项目在文档旁边，v4 在 .trustee/AS-IS/SURVEY/，v3 在 .trustee/SURVEY/。
                     # 只在文档旁边找，会把"按新布局写的项目"判成"基线不存在"——
                     # 而人看到这句话会去补一份重复的日志文件，问题反而被掩盖。
                     cand = path.parent / log_path

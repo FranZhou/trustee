@@ -1,0 +1,15 @@
+{
+  "why": "「skill 产出的文档全在 .trustee/ 里，没有特例」是布局的承诺，但承诺没有用例就只是注释。历史上第二处写入口是 rule --write 往项目根 AGENTS.md 追加一段：同一个项目里两处记规矩，重装 skill 时没人说得清哪段该留。这条用例跑完整一轮命令后做文件系统快照，断言 .trustee/ 之外零新增、AGENTS.md 一字节未变，同时规矩确实出现在人看的那一页上。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/write-scope/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "运行期只写 .trustee/"
+      ]
+    }
+  ]
+}

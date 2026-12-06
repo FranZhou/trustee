@@ -71,8 +71,8 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 AI 收到后固定六步：
 
 1. `kickoff.py --from <原文> --goal ... --not-do ... --accept ...`——条件表由脚本生成，**不要手抄模板**（抄错标题会被判成缺必答项，把格式问题误诊成内容问题）
-2. 缺项则 exit 1，只列出真缺的那几项与对应参数；齐备则生成 `.trustee/CHARTER/charter.md` + `raw.md` + `.trustee/state.json`，并由 state 渲染出 `.trustee/README.md`
-3. 把 `.trustee/README.md` 第一节「我读到了什么」念给人，十秒确认
+2. 缺项则 exit 1，只列出真缺的那几项与对应参数；齐备则生成 `.trustee/crosscut/CHARTER/charter.md` + `.trustee/L0/CHARTER/raw.md` + `.trustee/state.json`，并由 state 渲染出 `.trustee/README.md`
+3. 把 `.trustee/README.md` 的「我读到了什么」一节念给人，十秒确认
 4. 按 `loopctl.py next` 逐层推进，每层记一次门禁（**门禁自己跑裁决脚本**，不需要先手跑一遍再报告通过）
 5. 门禁 fail → 归桶 → 自修 → 重跑；同层连败到上限才升级
 6. VERIFY 全过 → 给出收敛结论：`.trustee/README.md` 那一页 + 一句话说清交付了什么、哪里没做到
@@ -87,9 +87,9 @@ AI 收到后固定六步：
 
 | 意图 | 判定问题 | 落点 | 是否回退 |
 |---|---|---|---|
-| 需求变化 | 交付物要不要多做/少做/改行为？ | `loopctl.py amend "..." --reason "..."` → `.trustee/CHARTER/change-log.md` | 回到 SPEC |
-| 约束变化 | 什么不可协商的规则变了？（权限边界、合规、数据规则） | `loopctl.py constrain "..." --reason "..."` → `.trustee/CHARTER/constraints.md` | 回到 SPEC |
-| 项目规范 | 以后在这个项目里怎么做事？（命令、工具、目录、风格） | `loopctl.py rule "..." --scope commands --write` → AGENTS.md | 不回退 |
+| 需求变化 | 交付物要不要多做/少做/改行为？ | `loopctl.py amend "..." --reason "..."` → `.trustee/L0/CHARTER/change-log.md` | 回到 SPEC |
+| 约束变化 | 什么不可协商的规则变了？（权限边界、合规、数据规则） | `loopctl.py constrain "..." --reason "..."` → `.trustee/crosscut/CHARTER/constraints.md` | 回到 SPEC |
+| 项目规范 | 以后在这个项目里怎么做事？（命令、工具、目录、风格） | `loopctl.py rule "..." --scope commands` → `state.json` + 视图 | 不回退 |
 | 执行建议 | 这次 loop 怎么做得更好？不改交付物与约束 | `loopctl.py advice "..." --scope ...` → `.trustee/feedback.md` | 不回退 |
 
 `advice` 记下的建议由 `enter DONE` 报出条数——它是唯一会看这类记录的时刻，写完不读等于没写。
@@ -98,31 +98,50 @@ AI 收到后固定六步：
 
 **红线**：任何一句话只要改变了交付物范围，就必须先 `amend`。没跑就继续写代码，等于这个需求在系统里从未存在——`change-log.md` 里没有它、SPEC 没重跑、VERIFY 也不会为它准备证据，而所有门禁照样全绿。代价不对称：多跑一次 `amend` 是多一轮 SPEC，漏一次是无提示的返工。
 
-## 产物布局：一次运行只有一个家
+## 产物布局：一次运行只有一个家，家按「层 / 阶段」分两层
 
 ```
-.trustee/                    ← 全部输出只落在这里，项目根不散落任何工件
-  README.md          ← 人只看这一页：现在在哪、读到了什么、何时打断你（由 state 渲染，每次状态变更自动重写）
-  state.json         ← 机器状态：loop 的唯一状态源，只有 loopctl.py 能改
-  CHARTER/           ← raw.md（原文只读锚）、charter.md、change-log.md、constraints.md、intake.md
-  SPEC/              ← spec.md、traceability.md、requirements-checklist.md
-  SURVEY/            ← reality-audit.md、baseline_tests.txt（+ 同名 .meta.json 来源戳）
-  DESIGN/            ← workorders.md（L2 实施设计）、gwt.md（L3 验收契约）
-  IMPLEMENT/         ← 无独立工件：代码与测试在项目里，改动边界记进 VERIFY/evidence.md
-                       （该目录不会被建出来——空目录只会让人以为这一层有东西没写）
-  VERIFY/            ← evidence.md、review.md、convergence.md、backcheck.md、current_tests.txt
-  archive/           ← 上一轮的一整套产物（`loopctl.py archive <路径>`）；不参与门禁
+.trustee/                          ← 全部输出只落在这里，项目根不散落任何工件
+  README.md            ← 人只看这一页：现在在哪、读到了什么、何时打断你、目录里每份文件干什么（由 state 渲染，每次状态变更自动重写）
+  state.json           ← 机器状态：loop 的唯一状态源，只有 loopctl.py 能改
+  feedback.md          ← 执行建议：改 loop 本身，不改交付物（append-only，不进门禁）
+  L0/CHARTER/          ← raw.md（原文只读锚）、intake.md、change-log.md
+  L0/VERIFY/           ← backcheck.md（交付前回看原文，欠账记在 L0）
+  L1/SPEC/             ← spec.md、traceability.md、requirements-checklist.md
+  AS-IS/SURVEY/        ← reality-audit.md、baseline_tests.txt（+ 同名 .meta.json 来源戳）
+  AS-IS/VERIFY/        ← current_tests.txt
+  L2/DESIGN/           ← workorders.md
+  L3/DESIGN/           ← gwt.md
+  L4/VERIFY/           ← evidence.md、review.md、convergence.md
+  crosscut/CHARTER/    ← charter.md、constraints.md
+  archive/             ← 上一轮的一整套产物（`loopctl.py archive <路径>`）；不参与门禁
 ```
 
-`.trustee/` 根下只有四种东西：`state.json`、`README.md`、六个阶段目录、`archive/`。多出来的任何东西都是"第二份同名文档"的种子——`spec.md` 出现两次时，改错版本就是整轮返工。
+`.trustee/` 根下只有五类东西：`state.json`、`README.md`、`feedback.md`、层目录、`archive/`。多出来的任何东西都是"第二份同名文档"的种子——`spec.md` 出现两次时，改错版本就是整轮返工。
 
-目录名与 `loopctl.py` 的状态名**逐字一致**（`enter DESIGN` 对应 `.trustee/DESIGN/`），零映射成本；层的归属降级为工件属性，由 `references/ARTIFACT-MAP.md`（与 `scripts/paths.py` 同源生成）承载。
+**`README.md` 就是"这个目录里每份文件是干嘛的"的说明书**，不需要另找：它第四节是一张表，每行写清**谁读**（人 / 机器 / AI）、**哪一层**、**哪个阶段产出**、**现在有没有**、以及**一句话它到底在讲什么**。还没产出的工件也占一行（「现在」空着），免得后面每多一份文件都是一次意外；表是稳定的，落盘只是把空格填上。所以这份说明只有一处，不在 `references/` 里另存一份——两处清单迟早走散。
 
-**不是本轮的文件会被点名，并被要求收进一个固定位置**：`.trustee/` 里任何不落在「阶段目录 × 已登记工件名」的文件（旧归档、临时备份），`loopctl.py view` 单列一节、`status` 报数量，同时给出 `archive <路径>` 的用法。上一轮就有个 agent 自己发明 `.trustee/_previous_run_v2/` 塞了 12 个旧工件，人打开看到 30 份，分不清哪些算数——归档不是错，"归档了但没人知道它不是本轮、放在哪"才是。所以现在有唯一归档位 `.trustee/archive/<名字>/`：仍在 `.trustee` 一处，但不混在运行目录里；阶段目录、`state.json`、越界路径、重名都拒绝。
+**本轮产出的文档只落 `.trustee/`**，没有第二处。项目根只碰一个**非产物**文件 `AGENTS.md`，而且只碰两件事：① `install.sh --with-agents` 在**安装时**写入口块（客户端每次会话都读，语义检索失灵时唯一不依赖检索的通道）；② CHARTER 时把实测过的**命令契约**写进去（跨会话、跨 agent 复用，别的 agent 也要能 build/test）。除此之外不写它——`rule` 只进 state 与上面那页视图，不代笔改 `AGENTS.md`：一个文件里塞两种生命周期的东西，重装时就没人说得清哪段该留。
 
-返工不是阶段，是对已有阶段的一次重新进入（`rework <目标>`），不建目录、不占状态。基线日志归 SURVEY、当前日志归 VERIFY——两份日志是不同阶段的产物。
+**为什么是两级，不是只按层或只按阶段**：只按阶段（v3）会丢掉"这份工件管哪一层"，而层正是出问题时该回去改的地方；只按层（v2）会让 `L0/` 与 `AS-IS/` 各自混着两个阶段的产物，看目录说不出"现在走到哪"。
 
-**只有一个写入位置**：路径一律由 `scripts/paths.py` 给出，脚本不许自己拼路径；读取按 v3 阶段目录 → v2 层号目录 → v1 项目根 回退，升级布局不会让存量项目失联。**裸文件名同样走解析**：`gate --test-log baseline_tests.txt` 在 v3 项目里落到 `.trustee/SURVEY/`，在旧项目里仍读项目根。
+**同一个阶段出现在多个层，产物是不一样的**——这正是两级要表达的东西：
+
+| 阶段 | 落进的层 | 各自产出 |
+|---|---|---|
+| CHARTER | L0、crosscut | 原文与变更账本 / 常驻契约与约束 |
+| DESIGN | L2、L3 | 实施设计 / 验收契约 |
+| VERIFY | L4、L0、AS-IS | 证据·审查·收敛 / 回看欠账 / 当前测试日志 |
+
+`VERIFY` 不是"一个阶段一个产物"，它同时回答三件事：这次改动有没有证据（L4）、原文里欠的账补上没有（L0）、代码现状有没有变坏（AS-IS）。压进一个目录就得靠文件名去猜，现在目录自己就说清了。
+
+**阶段不再等于目录名**：`enter DESIGN` 落在 `L2/DESIGN/` 与 `L3/DESIGN/` 两处，所以「我现在走到哪个阶段」只由 `state.json` 回答——目录只回答「这份东西属于哪一层、哪个阶段产出的」。少一层映射，也少一个"目录名与状态名对不上"的坑。
+
+**不是本轮的文件会被点名，并被要求收进一个固定位置**：`.trustee/` 里任何不落在「`<层>/<阶段>/<工件>`」或旧代际豁免位置上的文件（旧归档、临时备份），`loopctl.py view` 单列一节、`status` 报数量，同时给出 `archive <路径>` 的用法。上一轮就有个 agent 自己发明 `.trustee/_previous_run_v2/` 塞了 12 个旧工件，人打开看到 30 份，分不清哪些算数——归档不是错，"归档了但没人知道它不是本轮、放在哪"才是。所以现在有唯一归档位 `.trustee/archive/<名字>/`：仍在 `.trustee` 一处，但不混在运行目录里；越界路径、重名、`state.json` 都拒绝。
+
+返工不是阶段，是对已有阶段的一次重新进入（`rework <目标>`），不建目录、不占状态。基线日志归 `AS-IS/SURVEY/`、当前日志归 `AS-IS/VERIFY/`——同一个层、不同阶段，因为一个是"动手前现状"，一个是"交付时现状"。
+
+**只有一个写入位置**：路径一律由 `scripts/paths.py` 给出，脚本不许自己拼路径；读取按 v4 两级目录 → v3 阶段目录 → v2 层号目录 → v1 项目根 回退，升级布局不会让存量项目失联（`migrate_layout.py` 负责把旧位置搬过来，不搬也能继续跑）。**裸文件名同样走解析**：`gate --test-log baseline_tests.txt` 在 v4 项目里落到 `.trustee/AS-IS/SURVEY/`，在老项目里仍读它当年的位置。
 
 **`.gitignore` 由你改，不由本 skill 改。** 产物该不该进版本库是项目的决定，启动器只告知存在这个选择——悄悄往别人的 `.gitignore` 写一行，本身就是未被声明的副作用。
 
@@ -244,7 +263,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT  # 只有门禁 pa
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/dev/selftest.py        # 304 条检查 / 70 个用例集，正向必须放行、负向必须拦截
+python3 scripts/dev/selftest.py        # 306 条检查 / 72 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -268,7 +287,7 @@ python3 scripts/dev/selftest.py        # 304 条检查 / 70 个用例集，正�
 | 验收覆盖遗漏 | DESIGN(L3) | 在 gwt.md 补 GWT（含失败样例） | DESIGN → IMPLEMENT |
 | 需求边界遗漏 | SPEC | 补异常/边界/并发场景 | SPEC，随后补测试用例 |
 | 设计方案变化 | DESIGN(L2) | 在 workorders.md 改决策并注明原因 | DESIGN → IMPLEMENT |
-| 代码风格/约定 | CHARTER | 在 AGENTS.md 或 rules 加一条硬约定 | 仅重跑受影响的设计单元 |
+| 代码风格/约定 | CHARTER | `loopctl.py rule "..."` 沉淀一条硬约定（进 state + 视图，不写项目文件） | 仅重跑受影响的设计单元 |
 | 代码质量/缺陷 | IMPLEMENT | 写失败测试复现，再修 | IMPLEMENT → VERIFY |
 | 隐性设计约束 | CHARTER + SPEC | 沉淀为约束条目并标注来源 | CHARTER + SPEC |
 | **维度混装**（视觉改动想用逻辑测试验收、碰存量数据却标新增） | SPEC | 拆条并按维度重写 AC（DATA 要迁移 AC，VISUAL/INTERACTION 要走查类证据） | SPEC → SURVEY 交叉印证 → DESIGN |
@@ -279,7 +298,7 @@ python3 scripts/dev/selftest.py        # 304 条检查 / 70 个用例集，正�
 
 **升级请求必须是选择题，不是开放题**：失败的验收条目 + 已尝试的修复 + 根因假设 + 2–3 个选项及各自代价 + 推荐项。人 10 秒能答，而不是从头读一遍文档。
 
-**每次人工回答后必须沉淀**（否则升级次数不会下降，无人值守是空话）：澄清的词 → CHARTER 术语表；选定的方案 → 架构决策记录；指出的边界 → 通用边界清单；代码风格纠正 → AGENTS.md Gotchas。三振出局是硬停止条件：连败到上限即停止自我修复，结构化升级给人。
+**每次人工回答后必须沉淀**（否则升级次数不会下降，无人值守是空话）：澄清的词 → CHARTER 术语表；选定的方案 → 架构决策记录；指出的边界 → 通用边界清单；代码风格纠正 → `loopctl.py rule`。三振出局是硬停止条件：连败到上限即停止自我修复，结构化升级给人。
 
 ## 命令契约：问人，不猜平台
 

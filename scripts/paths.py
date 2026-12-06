@@ -3,22 +3,24 @@
 
 为什么只有这一个模块能定义路径：
   - 布局改过一次就失联一次。v1 全堆项目根、v2 按层号分目录、v3 按阶段分目录，
-    每代都有存量项目；读写路径若散在 19 个脚本里，改一次就要对 19 处，漏一处
-    就是静默失联（门禁读不到 = 门禁放行）。因此这里是唯一权威。
-  - 检索轴与写入轴不是一回事，因此两张表并存，但只有一张参与目录命名（见下）。
+    v4 按「层 / 阶段」两级，每代都有存量项目；读写路径若散在 19 个脚本里，改一次
+    就要对 19 处，漏一处就是静默失联（门禁读不到 = 门禁放行）。因此这里是唯一权威。
+  - 检索轴与写入轴不是一回事，但**这一版起两者合一**：目录先分层、再分阶段
+    （见下），所以"按阶段找"和"按层找"走的是同一个路径。
 
 四张表，各司其职（不要互相推断）：
-  STAGE_OF   工件 → 阶段目录。这是**目录命名的唯一依据**，回答"我现在这个阶段
-             该读写哪个文件"。阶段名与 `loopctl.py` 的合法状态名逐字一致，
-             所以 `enter DESIGN` 与 `.trustee/DESIGN/` 天然对得上，零映射成本。
-  LAYER_OF   工件 → 五层归属。这是**写入时的属性**，承载 ID 前缀、追溯矩阵、
-             `check_granularity.py` 的层位错配判定。它不参与目录命名，因为
-             层与阶段是多对多：DESIGN 一个阶段产 L2+L3 两层工件；CHARTER 是
-             横切契约；SURVEY 是与 L0 并列的第二只读锚。
-             把层号硬塞成目录名，这三样就无处安放。
+  STAGE_OF   工件 → 阶段。回答"我现在这个阶段该读写哪个文件"。
+  LAYER_OF   工件 → 层。回答"出问题该回到哪一层改"，同时是目录的第一级。
+             层与阶段是多对多：DESIGN 一个阶段产 L2+L3 两层工件；VERIFY 一个阶段
+             产 L4 三份 + L0 的 backcheck + AS-IS 的 current_tests。两级目录正好
+             把这个事实显式化——`L0/CHARTER/` 与 `L0/VERIFY/` 说明 L0 被读过两次。
   GATE_OF    阶段 → 门禁脚本。用于 next/status 与 README 索引表，不再各处手抄。
   READER_OF  工件 → 读者（human / machine / ai）。用于回答"这份文档到底谁看"：
              没有这一列，AI 每轮都在写没人读的文件，而且没人发现。
+
+**目录 = `<层>/<阶段>`，两级缺一不可。** 只按阶段（v3）会丢掉"这份工件管哪一层"；
+只按层（v2）会让 `L0/` 和 `AS-IS/` 各自混着两个阶段的产物，看目录说不出"现在走到哪"。
+
 
 **人没有自己的工件。** 给人看的东西是 `loopctl.py view` 渲染的 `.trustee/README.md`
 ——它是 state.json 的投影，删掉会自动重建。这一版之前有一份手工维护的
@@ -46,11 +48,16 @@ STATE_NAME = "state.json"
 # 它是 state.json 的投影，由 render_view 每次状态变更重写。
 HUMAN_DOC = "README.md"
 
+# 执行建议（`loopctl.py advice`）：落在 `.trustee/` 根下、不产自任何阶段、不参与门禁，
+# 所以也不进 STAGE_OF。名字放这里是因为有三处要认它（写、列、文档引用豁免），
+# 各写一遍字面量就会各自漂。
+FEEDBACK_NAME = "feedback.md"
+
 # 阶段顺序 = loopctl 状态机的推进顺序。每个阶段都产工件：返工不占一格，
 # 它是对已有阶段的一次重新进入（`rework <目标>`），不产生新的目录或状态。
 STAGES = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY")
 
-# ── 目录命名的唯一依据：工件 → 阶段目录 ────────────────────────────
+# ── 目录第二级：工件 → 阶段 ──────────────────────────────────────
 STAGE_OF = {
     # CHARTER：横切契约与原文锚（L0 的工件落在这里，因为产出/维护它们的动作在 CHARTER）
     "intake.md": "CHARTER",
@@ -84,7 +91,10 @@ STAGE_OF = {
 
 ARTIFACT_NAMES = tuple(STAGE_OF)
 
-# ── 写入轴：工件 → 五层归属（不参与目录命名，但必须可查） ──────────
+# ── 写入轴：工件 → 层（目录的第一级，也是"回哪一层改"的答案） ──────
+# 一个工件只能属于一个目录，所以这里是**单层**。`traceability.md` 从 L1 一路填到
+# L4，但它的建立与主要编辑发生在 SPEC，目录就归 L1——跨层是它内容里的事
+# （矩阵本身有 L0–L4 五行），不该让目录名同时表达两个层。
 LAYER_OF = {
     "intake.md": "L0",
     "raw.md": "L0",
@@ -92,7 +102,7 @@ LAYER_OF = {
     "change-log.md": "L0",
     "constraints.md": "横切",
     "spec.md": "L1",
-    "traceability.md": "L1→L4",
+    "traceability.md": "L1",
     "requirements-checklist.md": "L1",
     "reality-audit.md": "AS-IS",
     "baseline_tests.txt": "AS-IS",
@@ -103,6 +113,13 @@ LAYER_OF = {
     "review.md": "L4",
     "convergence.md": "L4",
     "backcheck.md": "L0",
+}
+
+# 层 → 目录名。L0–L4 / AS-IS 与层同名；横切的目录叫 `crosscut`，与
+# `references/crosscut/` 一致——两处用同一个词，读者不需要记第二套命名。
+DIR_OF_LAYER = {
+    "L0": "L0", "L1": "L1", "L2": "L2", "L3": "L3", "L4": "L4",
+    "AS-IS": "AS-IS", "横切": "crosscut",
 }
 
 # ── 读者轴：工件 → 谁真的会读它 ──────────────────────────────────
@@ -139,9 +156,42 @@ READER_OF = {
 # 需要维护的工件——由 render_view 每次状态变更重写，所以它不是"又一份要同步的文档"。
 READERS = ("human", "machine", "ai")
 
-# 层在表里的先后。L1→L4 是追溯矩阵（横跨四层），紧挨 L1；AS-IS 是与 L0 并列的
-# 第二只读锚，排在 L1 之后；横切（charter/constraints）最后。
-LAYER_RANK = {"L0": 0, "L1": 1, "L1→L4": 1, "AS-IS": 2,
+# ── 说明书：每份工件到底在讲什么 ──────────────────────────────────
+# 用户在 `.trustee/` 里看到十几份文件，最常问的不是"谁读"而是"这份是干嘛的、
+# 不要行不行"。答案只能有一份，所以放这里：`loopctl.py view` 把它渲染进
+# `.trustee/README.md` 的第四节——人打开目录时看的正是那一页。
+# 一句话就够，写长了没人读；判据是"读了这句能不能决定要不要打开它"。
+PURPOSE_OF = {
+    "raw.md": "需求原文的快照。只读锚：条款账本按句子核对它，任何人不改写它",
+    "intake.md": "一句话启动的条件表（目标 / 不做 / 验收 / 已知现状），kickoff 的输入",
+    "change-log.md": "对话里追加或改动过的需求与约束，每条都带来源与依据；没进这里的改动等于没发生",
+    "charter.md": "这次运行的边界：目标、验收口径、不做清单、已知现状、授权红线",
+    "constraints.md": "不可协商的约束（权限、合规、数据规则），后续每层落笔都要让开它",
+    "spec.md": "需求怎么被理解 + 设计约束。写「必须做成什么」，不写「怎么实现」",
+    "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
+    "requirements-checklist.md": "需求的单元测试：17 条问句逐条自查，打勾不等于功能做完",
+    "reality-audit.md": "代码现状的快照与差距矩阵（C-xx）：动手前先说清哪里已经不一样",
+    "baseline_tests.txt": "动手前的基线测试日志（带执行来源戳），用于证明旧行为没被弄坏",
+    "current_tests.txt": "交付时的测试日志（带来源戳），与基线逐条比对",
+    "workorders.md": "实施设计：模块、接口、状态机、设计单元 DS、实施顺序",
+    "gwt.md": "验收契约：每个设计单元的可观测行为与失败样例，验收照它执行",
+    "evidence.md": "实现证据：改了哪些文件、哪条 AC 由哪条 EV 证明",
+    "review.md": "独立上下文的审查结论，每条发现落到 文件:行，P0/P1 必须交代处置",
+    "convergence.md": "三视角比对与收敛签字：规格 / 实现 / 证据三方对齐了吗",
+    "backcheck.md": "交付前回看需求原文与用户旅程，把没做的记成 L0 的欠账",
+    # 不在五层工件表里（它不参与任何门禁），但确实落在 `.trustee/` 根下，
+    # 所以要有一句说明——否则用户看到它只能猜。
+    "feedback.md": "执行建议：改 loop 本身，不改交付物（append-only）。不进门禁，是写给维护者的",
+}
+
+
+def purpose_for(name: str) -> str | None:
+    """一句话说明这份工件在讲什么（`.trustee/README.md` 的说明书用它）。"""
+    return PURPOSE_OF.get(Path(name).name)
+
+# 层在表里的先后，也就是 `.trustee/<层>/` 的排列顺序。AS-IS 是与 L0 并列的
+# 第二只读锚，排在 L1 之后；横切（charter/constraints）最后，目录叫 crosscut。
+LAYER_RANK = {"L0": 0, "L1": 1, "AS-IS": 2,
               "L2": 3, "L3": 4, "L4": 5, "横切": 6}
 
 # ── 阶段 → 门禁（单一来源，供 next/status/README 索引复用） ─────────
@@ -244,7 +294,7 @@ INDEX_DOCS = ("ARTIFACT-MAP.md", "DOC-MAP.md")
 
 # 工件 → 模板（相对 skill 根）。第一段是层目录，所以模板不必再回答"我属于哪一层"。
 # 独立一张表而不是按名字拼，是因为层目录不能从工件名推：`traceability.md` 的层是
-# "L1→L4"，落点是 L1；`workorders.md` 是复数，文件名与模板名不同。猜错的代价是
+# 是跨层矩阵，目录归它建立时所在的 L1；`workorders.md` 是复数，文件名与模板名不同。猜错的代价是
 # 门禁去一个不存在的位置找模板，然后静默放行。
 TEMPLATE_OF = {
     "intake.md": "assets/L0/intake.template.md",
@@ -262,7 +312,7 @@ TEMPLATE_OF = {
 
 # ── 脚本的层归属：只服务单一层门禁的进层目录，其余进四个桶 ─────────────
 # 为什么不按文件名推：`check_backcheck.py` 判的是 L0 兑现，不是 L4 证据；`rollup_coverage`
-# 算的是 L1→L4 全链。名字里的动词（check / rollup / replay）跟层没有对应关系。
+# 算的是 L0–L4 全链。名字里的动词（check / rollup / replay）跟层没有对应关系。
 # 这张表同时是目录的声明：`check_release.py` 会核对每个脚本真躺在自己声明的目录里，
 # 搬了文件忘了改表，或改了表忘了搬文件，都会红。
 SCRIPT_LAYER = {
@@ -308,7 +358,7 @@ SCRIPT_DIRS = ("",) + ("control", "L0", "L1", "L2", "L3", "L4", "AS-IS",
                        "crosscut", "dev", "meta")
 
 # v2 布局的层号目录（已随 SKILL.md 发布过，必须继续可读、可迁移）
-_LEGACY_LAYER_DIRS = ("L0", "L1", "SURVEY", "L2", "L3", "L4")
+LEGACY_LAYER_DIRS = ("L0", "L1", "SURVEY", "L2", "L3", "L4")
 
 # 1.6–1.9 的根：工件与状态一起住在 `.ai-workflow/`，且同样按层号分目录。
 # 这一段曾经只按「单独一个 state.json」处理，于是 `.ai-workflow/L0/charter.md`
@@ -317,17 +367,17 @@ LEGACY_ROOT_DIR = ".ai-workflow"
 
 # 归档位：上一轮跑完留下的一整套产物放这里，而不是让 agent 自己发明
 # `_previous_run_v2/` 之类的新目录名。`.trustee/` 根下因此只有四种东西：
-# state.json、README.md、六个阶段目录、archive/。
+# state.json、README.md、层目录、archive/。
 ARCHIVE_DIR = "archive"
 
 
 def stage_for(name: str) -> str | None:
-    """工件属于哪个阶段（目录命名的依据）。"""
+    """工件属于哪个阶段（目录的第二级）。"""
     return STAGE_OF.get(Path(name).name)
 
 
 def layer_for(name: str) -> str | None:
-    """工件属于哪一层（写入属性：ID 前缀、追溯、粒度门禁的依据）。"""
+    """工件属于哪一层（目录的第一级，同时是「回哪一层改」的答案）。"""
     return LAYER_OF.get(Path(name).name)
 
 
@@ -336,8 +386,43 @@ def reader_for(name: str) -> str | None:
     return READER_OF.get(Path(name).name)
 
 
+def pair_of(name: str) -> tuple[str, str] | None:
+    """工件的目录坐标：`(层目录, 阶段)`。两级都缺一不可，所以一起给。"""
+    layer, stage = layer_for(name), stage_for(name)
+    if not layer or not stage:
+        return None
+    return DIR_OF_LAYER.get(layer, layer), stage
+
+
 def stage_dir(stage: str, root: Path | None = None) -> Path:
+    """**已废弃**：一个阶段现在对应多个 `层/阶段/` 目录，没有单一阶段目录。
+
+    保留只是为了不打断老调用方——它返回 `.trustee/<stage>/`（v3 形状），
+    新代码请用 `chain_dir()` 或 `dirs_of_stage()`。
+    """
     return (root or Path.cwd()) / TRUSTEE_DIR / stage
+
+
+def dirs_of_stage(stage: str, root: Path | None = None) -> list[Path]:
+    """一个阶段会在哪些目录里产出东西。
+
+    VERIFY 会返回三个（`L4/VERIFY`、`L0/VERIFY`、`AS-IS/VERIFY`），DESIGN 两个——
+    这正是「层与阶段多对多」的可见形态，也是这一版把两级都写进路径的理由。
+    """
+    root = root or Path.cwd()
+    seen: list[str] = []
+    for name, st in STAGE_OF.items():
+        if st != stage:
+            continue
+        layer = LAYER_OF.get(name)
+        d = DIR_OF_LAYER.get(layer, layer)
+        if d and d not in seen:
+            seen.append(d)
+    # 按层序排，不按 STAGE_OF 的登记顺序：否则同一份表换个登记次序，输出就变了，
+    # 而"这个阶段落在哪几个层"是要给人看、也要被用例断言的。
+    seen.sort(key=lambda d: LAYER_RANK.get(
+        next((l for l, x in DIR_OF_LAYER.items() if x == d), ""), 99))
+    return [root / TRUSTEE_DIR / d / stage for d in seen]
 
 
 def state_file(root: Path | None = None) -> Path:
@@ -346,23 +431,34 @@ def state_file(root: Path | None = None) -> Path:
 
 
 def target(name: str, root: Path | None = None) -> Path:
-    """当前布局下该工件应该写到哪里（写入永远只写这一个路径）。"""
+    """当前布局下该工件应该写到哪里（写入永远只写这一个路径）。
+
+    `.trustee/<层>/<阶段>/<工件>`。根级工件（如 `.trustee/README.md`）没有
+    层与阶段，保持原样。
+    """
     root = root or Path.cwd()
-    stage = stage_for(name)
-    if stage:
-        return root / TRUSTEE_DIR / stage / Path(name).name
+    pair = pair_of(name)
+    if pair:
+        return root / TRUSTEE_DIR / pair[0] / pair[1] / Path(name).name
     return root / TRUSTEE_DIR / Path(name).name
 
 
 def _legacy_candidates(p: Path, root: Path) -> list[Path]:
-    """回退候选：v2 层号目录 → v1 项目根 → v1 的 `.ai-workflow/`。顺序即优先级。"""
+    """回退候选，顺序即优先级：v3 阶段目录 → v2 层号目录 → v1 项目根 → v1 .ai-workflow。
+
+    v3 也必须留着：v4 之前的项目 `.trustee/DESIGN/workorders.md` 不会自己变成
+    `L2/DESIGN/workorders.md`，而 `migrate_layout.py` 只在显式调用时搬。
+    读取方先认新布局、再逐代回退，所以旧项目不需要先迁移也能继续跑。
+    """
     out: list[Path] = []
-    for d in _LEGACY_LAYER_DIRS:
+    for d in STAGES:                       # v3：`.trustee/<阶段>/x`
         out.append(root / TRUSTEE_DIR / d / p.name)
-    out.append(root / p)          # v1：全部堆在项目根
+    for d in LEGACY_LAYER_DIRS:           # v2：`.trustee/<层号>/x`
+        out.append(root / TRUSTEE_DIR / d / p.name)
+    out.append(root / p)                   # v1：全部堆在项目根
     legacy = root / LEGACY_ROOT_DIR
-    out.append(legacy / p.name)   # v1：状态与根级工件
-    for d in _LEGACY_LAYER_DIRS:  # v1：`.ai-workflow/L0/charter.md` 这一代
+    out.append(legacy / p.name)            # v1：状态与根级工件
+    for d in LEGACY_LAYER_DIRS:           # v1：`.ai-workflow/L0/charter.md` 这一代
         out.append(legacy / d / p.name)
     return out
 
@@ -406,35 +502,42 @@ def trustee_file(name: str, root: Path | None = None) -> Path:
 def layout_report(root: Path | None = None) -> dict:
     """自检用：当前项目实际躺在哪一代布局上。
 
-    三代的分界不是「路径长什么样」，而是**工件住哪个根**：
-    v3 `.trustee/<阶段>/`、v2 `.trustee/<层号>/`、v1 项目根或 `.ai-workflow/<层号>/`。
+    四代的分界不是「路径长什么样」，而是**工件住哪个根**：
+    v4 `.trustee/<层>/<阶段>/`、v3 `.trustee/<阶段>/`、
+    v2 `.trustee/<层号>/`、v1 项目根或 `.ai-workflow/<层号>/`。
+    判定顺序按深度从深到浅，否则 v4 会被当成 v2（两者第一级都叫 L0）。
     """
     root = root or Path.cwd()
 
     def has(base: Path, dirs) -> bool:
         return any((base / d / n).exists() for d in dirs for n in ARTIFACT_NAMES)
 
+    v4 = any((root / TRUSTEE_DIR / DIR_OF_LAYER[l] / s / n).exists()
+             for n, s in STAGE_OF.items()
+             for l in [LAYER_OF.get(n)] if l in DIR_OF_LAYER)
     legacy = root / LEGACY_ROOT_DIR
     v3 = has(root / TRUSTEE_DIR, STAGES)
-    v2 = has(root / TRUSTEE_DIR, _LEGACY_LAYER_DIRS)
+    # `SURVEY` 既是 v2 的层号目录、也是 v3 的阶段名，两边都算的话一个 v3 项目会
+    # 同时被报成 v2。判 v2 时把它排除：v2 的真身是「L0..L4 下直接躺工件」。
+    v2 = has(root / TRUSTEE_DIR, [d for d in LEGACY_LAYER_DIRS if d not in STAGES])
     v1 = (any((root / n).exists() for n in ARTIFACT_NAMES)
           or any((legacy / n).exists() for n in ARTIFACT_NAMES)
-          or has(legacy, _LEGACY_LAYER_DIRS))
-    gen = "v3" if v3 else ("v2" if v2 else ("v1" if v1 else "empty"))
-    return {"generation": gen, "v3": v3, "v2": v2, "v1": v1}
+          or has(legacy, LEGACY_LAYER_DIRS))
+    gen = ("v4" if v4 else "v3" if v3 else "v2" if v2 else "v1" if v1 else "empty")
+    return {"generation": gen, "v4": v4, "v3": v3, "v2": v2, "v1": v1}
 
 
 def ensure_layout(root: Path | None = None) -> None:
-    """建出会装东西的阶段目录。
+    """建出会装东西的目录。
 
-    空目录在 git 里根本不成立，却会让人以为"这一层有东西没写"；
-    它还会让 `layout_report()` 把空项目误判成某个代际。
+    v4 起一个阶段对应多个 `层/阶段/` 目录，所以这里按**工件**建，而不是按阶段名：
+    遍历 STAGE_OF 里的每个工件，给它算出 `target()` 的父目录。空目录在 git 里
+    根本不成立，却会让人以为"这一层有东西没写"；它还会让 `layout_report()` 把
+    空项目误判成某个代际。所以只建目录、不建空目录。
     """
     root = root or Path.cwd()
-    stages = {s for s in STAGE_OF.values()}
-    for stage in STAGES:
-        if stage in stages:
-            (root / TRUSTEE_DIR / stage).mkdir(parents=True, exist_ok=True)
+    for name in STAGE_OF:
+        target(name, root).parent.mkdir(parents=True, exist_ok=True)
 
 
 def artifact_rows(existing_only: bool = False, root: Path | None = None) -> list[dict]:
@@ -442,11 +545,11 @@ def artifact_rows(existing_only: bool = False, root: Path | None = None) -> list
 
     为什么是这三轴而不是"按目录"：目录只回答"文件在哪"，回答不了人真正会问的两个
     问题——「这份我要不要看」和「它管哪一层」。读者决定要不要打开，层决定出了问题
-    该回到哪一层改，阶段只决定它落在哪个目录。所以索引以读者为主序，层为次序，
-    阶段降为属性（与目录名同字，不额外增加映射成本）。
+    该回到哪一层改，阶段只决定它落在哪个目录。所以索引以读者为主序，层为次序。
 
-    目录名承载阶段、`LAYER_OF` 承载层、`READER_OF` 承载读者，三者互不推断——
-    这正是本模块开头说的"四张表各司其职"。本函数只做投影，不新增事实。
+    这一版起目录就是 `<层>/<阶段>`，因此「按层找」与「按阶段找」走同一个路径：
+    同一个阶段出现在多个层（VERIFY 在 L4/L0/AS-IS），每层的产物不同，两级都写进
+    路径后这个事实才可见，而不是藏在索引表的一句注解里。
     """
     rows: list[dict] = [{
         "reader": "human", "layer": "横切", "stage": "全阶段",
@@ -456,12 +559,13 @@ def artifact_rows(existing_only: bool = False, root: Path | None = None) -> list
     for name, stage in STAGE_OF.items():
         if existing_only and not resolve(name, root).exists():
             continue
+        pair = pair_of(name) or ("", "")
         rows.append({
             "reader": READER_OF.get(name, "ai"),
             "layer": LAYER_OF.get(name, "—"),
             "stage": stage,
             "name": name,
-            "where": f"{TRUSTEE_DIR}/{stage}/",
+            "where": f"{TRUSTEE_DIR}/{pair[0]}/{pair[1]}/",
             "gates": " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—",
             "required": name in GATE_REQUIRED_ARTIFACTS.get(stage, []),
         })
@@ -568,12 +672,11 @@ def stage_layers(stage: str) -> str:
     注意它不回答"这个阶段属于哪一层"——那个问题没有答案：DESIGN 一个阶段
     同时产 L2 与 L3。能回答的是"在这层发现的问题该回哪个阶段改"。
     """
-    layers = {LAYER_OF.get(n, "—") for n, s in STAGE_OF.items() if s == stage}
-    layers.discard("—")
-    # 被复合层包含的单层不再单列：SPEC 有 L1 和 L1→L4，写成「L1、L1→L4」
-    # 会让人以为它们是两层。保留复合层，因为它信息更多。
-    kept = {x for x in layers if not any(x != y and x in y for y in layers)}
-    return "、".join(sorted(kept, key=lambda x: LAYER_RANK.get(x, 99))) or "—"
+    layers = {LAYER_OF.get(n) for n, s in STAGE_OF.items() if s == stage}
+    layers.discard(None)
+    # LAYER_OF 是单层（目录的第二级必须是唯一值），所以这里不再需要"复合层去重"。
+    # VERIFY 会返回「L0、AS-IS、L4」，正好说明它一个阶段跨三层。
+    return "、".join(sorted(layers, key=lambda x: LAYER_RANK.get(x, 99))) or "—"
 
 
 def stage_read_table() -> str:
@@ -588,7 +691,20 @@ def stage_read_table() -> str:
         must = sep.join(f"`{d}`" for d in guide.get("must", [])) or "—"
         maybe = sep.join(f"`{d}`" for d in guide.get("maybe", [])) or "—"
         if arts:
-            prod = f"`{TRUSTEE_DIR}/{stage}/`" + sep + sep.join(f"`{a}`" for a in arts)
+            # 一个阶段可能落进多个 `层/阶段/` 目录（VERIFY 三个、DESIGN 两个），
+            # 所以按目录分组写：`L4/VERIFY/` 里是 evidence/review/convergence，
+            # `L0/VERIFY/` 里只有 backcheck——同一个阶段在不同层的产物不一样，
+            # 这正是两级目录要表达的东西，压成一行会把它藏起来。
+            by_dir: dict[str, list[str]] = {}
+            for a in arts:
+                d = "/".join(pair_of(a) or (TRUSTEE_DIR, stage))
+                by_dir.setdefault(d, []).append(a)
+            parts = []
+            for d in sorted(by_dir, key=lambda x: LAYER_RANK.get(
+                    LAYER_OF.get(by_dir[x][0], ""), 99)):
+                parts.append(f"`{TRUSTEE_DIR}/{d}/`" + sep +
+                             sep.join(f"`{a}`" for a in by_dir[d]))
+            prod = sep.join(parts)
         else:
             # IMPLEMENT 不建目录也不落工件：代码与测试就在项目里，改动边界写进
             # VERIFY 的 evidence.md。写成 `.trustee/IMPLEMENT/` 会让人去找一个

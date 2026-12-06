@@ -53,8 +53,8 @@ python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.m
   --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
 
 # 2. 缺项 → exit 1，只列出真缺的几项与对应参数；齐备 → 生成三件产物
-#    .trustee/CHARTER/{charter.md,raw.md} + .trustee/state.json + .trustee/README.md（由 state 渲染）
-# 3. 把 .trustee/README.md 的第一节念给人听（"我读到了什么"），十秒确认
+#    .trustee/crosscut/CHARTER/charter.md + .trustee/L0/CHARTER/raw.md + .trustee/state.json + .trustee/README.md（由 state 渲染）
+# 3. 把 .trustee/README.md 的「我读到了什么」一节念给人听，十秒确认
 # 4. 从状态机推进，逐层跑门禁
 python3 "$TRUSTEE/scripts/control/loopctl.py" next
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# v1 搬到 v3。夹具在运行时现造：selftest 的隔离复制会忽略 .trustee/（那是运行残留），
+# v1 搬到 v4。夹具在运行时现造：selftest 的隔离复制会忽略 .trustee/（那是运行残留），
 # 静态提交一份夹具在别的机器上会被悄悄剥掉，用例就变成了假通过。
 #
 # 关键：v1 的真实形状是 `.ai-workflow/<层号>/<工件> + state.json`，不是「项目根平铺 +
@@ -26,10 +26,11 @@ python3 "$ROOT/scripts/control/migrate_layout.py" --root "$W" > "$W/out.txt" 2>&
   cat "$W/out.txt"; exit 1; }
 
 for want in \
-  ".trustee/CHARTER/raw.md" ".trustee/CHARTER/charter.md" ".trustee/CHARTER/intake.md" \
-  ".trustee/SPEC/spec.md" ".trustee/SPEC/traceability.md" ".trustee/SURVEY/reality-audit.md" \
-  ".trustee/DESIGN/workorders.md" ".trustee/DESIGN/gwt.md" ".trustee/VERIFY/evidence.md" \
-  ".trustee/state.json"
+  ".trustee/L0/CHARTER/raw.md" ".trustee/crosscut/CHARTER/charter.md" \
+  ".trustee/L0/CHARTER/intake.md" ".trustee/L1/SPEC/spec.md" \
+  ".trustee/L1/SPEC/traceability.md" ".trustee/AS-IS/SURVEY/reality-audit.md" \
+  ".trustee/L2/DESIGN/workorders.md" ".trustee/L3/DESIGN/gwt.md" \
+  ".trustee/L4/VERIFY/evidence.md" ".trustee/state.json"
 do
   test -f "$W/$want" || { echo "$want 没有落地"; cat "$W/out.txt"; exit 1; }
 done
@@ -58,4 +59,4 @@ grep -q "INCOMPLETE" "$W2/out2.txt" || { echo "没有报 INCOMPLETE"; cat "$W2/o
 grep -q "stranger.md" "$W2/out2.txt" || { echo "残留清单里没列出 stranger.md"; cat "$W2/out2.txt"; exit 1; }
 
 rm -rf "$W" "$W2"
-echo "v1 → v3 搬迁正确（含旧根收尾与未搬清单）"
+echo "v1 → v4 搬迁正确（含旧根收尾与未搬清单）"

@@ -341,7 +341,7 @@ def main() -> int:
     ap.add_argument("traceability")
     ap.add_argument("spec", nargs="?", default=None,
                     help="spec.md，用于收敛 assumed 枝干（门禁会自动传入）")
-    ap.add_argument("--source", default=None, help="需求原文路径（默认 .trustee/CHARTER/raw.md）")
+    ap.add_argument("--source", default=None, help="需求原文路径（默认 .trustee/L0/CHARTER/raw.md）")
     args = ap.parse_args()
 
     bc, tr = Path(args.backcheck), Path(args.traceability)

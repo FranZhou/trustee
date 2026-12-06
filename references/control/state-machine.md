@@ -79,7 +79,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 - 复用项有具体位置；新增项有搜索记录；调整项有六层影响半径与 REG
 - **格式门禁**：`check_reality.py reality-audit.md` 通过（传 `gwt.md` 时另做 REG 交叉校验，但 SURVEY 阶段还没有 gwt.md，`gate` 只传前者）
 - **事实门禁**：`verify_evidence.py reality-audit.md <项目根> --test-log <基线日志>` 通过——把文档声称的文件:行号、命中数、可见性、基线数字回译到真实代码库核对。实证中前者放行而后者抓出 5 项造假的案例，说明**两道门必须都过**
-- 基线测试日志落盘（`baseline_tests.txt`，落在 `.trustee/SURVEY/`），供 VERIFY 的 `replay_gate` 使用
+- 基线测试日志落盘（`baseline_tests.txt`，落在 `.trustee/AS-IS/SURVEY/`），供 VERIFY 的 `replay_gate` 使用
 升级条件：现状与需求严重不符（需要重新定义需求边界）、改动会触及安全/资金/不可逆数据且人需拍板。**"不知道现状"不是升级理由——去读代码；读不到才升级。****"grep 一下说没有"也不是证据——verify_evidence 会重跑你的搜索命令。**
 纪律：Surveyor 只读，不改代码；L0 与代码现状都是只读锚。
 
@@ -113,7 +113,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 - **需求闭合**：`rollup_coverage.py traceability.md reality-audit.md` 覆盖缺口=0、回归缺口=0
 - **行为闭合**：`review.md` 无未处置的 P0/P1、无 self 证据
 - **现状闭合**：`check_reality.py` + `verify_evidence.py` 通过、每个 REG 有 auto/review 证据、全量测试结果 = 基线快照
-- **批准闸门**：`replay_gate.py .trustee/SURVEY/baseline_tests.txt .trustee/VERIFY/current_tests.txt` 退出码 0——受保护行为零回归。Gatekeeper 持批准权，AI 自述不算数
+- **批准闸门**：`replay_gate.py .trustee/AS-IS/SURVEY/baseline_tests.txt .trustee/AS-IS/VERIFY/current_tests.txt` 退出码 0——受保护行为零回归。Gatekeeper 持批准权，AI 自述不算数
 - 理解侧：无未消解分叉、`backcheck.md` 确认交付物与 L0 原文无偏差、L0→L1→L2 逐层承接完整
 - loop 侧：至少一轮有信息增量、最近 2 轮无 no-op（由 `check_convergence.py` 判定）；关键判据重复采样（pass^k，k=3）
 升级条件：连败超限、分叉消解不了、回看发现交付物偏离原文、连续空转、触及安全/资金/不可逆操作。

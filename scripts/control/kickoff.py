@@ -9,7 +9,7 @@
 它做四件事，顺序不可交换:
   1. 解析 intake 条件表（由 AI 填，不是由人填）
   2. 判定必答项是否齐备；缺项时只输出「要问什么」，不生成任何文件
-  3. 齐备时生成 .trustee/CHARTER/charter.md + .trustee/state.json + .trustee/README.md
+  3. 齐备时生成 .trustee/crosscut/CHARTER/charter.md + .trustee/state.json + .trustee/README.md
   4. 打印下一步命令，让 agent 直接从 loopctl.py next 开始
 
 --from 是给人用的最短入口：只给需求原文路径，条件表由脚本生成。
@@ -207,7 +207,7 @@ L0 一经确认即只读。后续任何一层发现需求本身要改，都必�
 {fields.get('命令约束', '').strip() or OPTIONAL_DEFAULTS['命令约束']}
 
 > 项目若要求用特定 MCP / 工具而不是命令行（例如「不要用 xcodebuild CLI，用 Xcodebuild MCP」），
-> 必须写在这里。后续追加约束用 `loopctl.py rule "..." --write`，不允许只停留在对话里。
+> 必须写在这里。后续追加约束用 `loopctl.py rule "..."`，不允许只停留在对话里。
 
 ## 约束登记
 
@@ -318,7 +318,7 @@ def main() -> int:
     ap.add_argument("--current", default="", help="--from 用：已知现状（可留空）")
     ap.add_argument("--redline", default="", help="--from 用：授权红线（留空取默认）")
     ap.add_argument("--command-policy", default="", help="--from 用：命令/工具约束，如「用 Xcodebuild MCP，不用 xcodebuild CLI」")
-    ap.add_argument("--intake-out", default="", help="--from 生成的条件表路径，默认 .trustee/CHARTER/intake.md")
+    ap.add_argument("--intake-out", default="", help="--from 生成的条件表路径，默认 .trustee/L0/CHARTER/intake.md")
     ap.add_argument("--origin", default="",
                     help="--from 用：原文出处（Confluence 链接 / Jira 工单号）。"
                          "只记元数据，不做实时同步——快照仍是本地那份文件")
@@ -385,7 +385,7 @@ def main() -> int:
         intake_path = Path(args.intake).expanduser()
         if not intake_path.exists() and intake_path.name in paths.ARTIFACT_NAMES:
             # 兼容旧写法：SKILL.md / README 与存量项目都还在写 `kickoff.py intake.md`，
-            # 新布局里它在 .trustee/CHARTER/。裸文件名一律交给 paths 解析，
+            # 新布局里它在 .trustee/L0/CHARTER/。裸文件名一律交给 paths 解析，
             # 位置变了但命令不用改——否则升级一次布局就教坏一次用户。
             intake_path = paths.resolve(intake_path.name, root)
         if not intake_path.exists():

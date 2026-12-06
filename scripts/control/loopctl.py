@@ -150,24 +150,91 @@ READER_LABEL = {"human": "人", "machine": "机器", "ai": "AI"}
 
 
 def existing_artifacts() -> list[str]:
-    """本轮真实存在的工件，按 读者 → 层 → 阶段 排。
+    """说明书：目录里有什么、谁该读、这份到底在讲什么。
 
-    用户问「我该看哪个」时，答案只能是「现在有的这几个」，给一张全量表等于把
-    问题退回去。但只按阶段列还不够——他接着要问「这份是谁看的」，所以读者与层
-    必须同表出现：读者决定要不要打开，层决定出问题时回到哪一层改。
+    用户打开 `.trustee/` 看到十几份文件，真正要回答的只有三句：「这份谁看」「它管
+    哪一层」「不要行不行」。所以用一张表答完，**不另开一份附录**——两份清单迟早走散，
+    而走散之后要维护的就是两份都不是真的。
 
-    「location」用 `paths/` 而不是绝对路径：项目根会变，目录不会。
+    还没产出的工件照样占两格（「现在」空着、说明照写），理由是这张表本身就是回答
+    「后面还会多出什么」的地方：不提前摆出来，每多一份文件都是一次意外。占位还让
+    表保持稳定——落盘只是把空格填上，读的人不用回头重读一遍。
+
+    所以视图不引用 `references/ARTIFACT-MAP.md`：那个路径在 skill 里，在项目里解析
+    不了。项目里的这一页必须能独立回答上面三句。
     """
-    rows = [r for r in paths.artifact_rows(existing_only=True, root=run_root())
-            if paths.resolve(r["name"], run_root()).exists()]
-    if not rows:
-        return ["（还没有任何工件）"]
-    lines = ["| 读者 | 层 | 阶段 | 文件 | 必交 |", "|---|---|---|---|---|"]
-    for r in rows:
-        lines.append(f"| {READER_LABEL.get(r['reader'], r['reader'])} | {r['layer']} "
-                     f"| {r['stage']} | `{r['where']}{r['name']}` "
-                     f"| {'是' if r['required'] else '—'} |")
+    root = run_root()
+
+    def present(rel: str) -> str:
+        return "有" if (root / paths.TRUSTEE_DIR / rel).exists() else "—"
+
+    # 根下这三份不产自任何阶段（README 是投影、state 是状态源、feedback 是建议），
+    # 所以写死在前：它们永远在场，不跟着阶段变。
+    lines = [
+        "| 谁读 | 层 | 阶段 | 文件 | 现在 | 这份文件在讲什么 |",
+        "|---|---|---|---|---|---|",
+        f"| 人 | 横切 | 全阶段 | `{paths.TRUSTEE_DIR}/{paths.HUMAN_DOC}` | 有 "
+        f"| 就是你正在读的这一页：现在在哪、在等你什么。它是 `state.json` 的视图，删掉会自动重建 |",
+        f"| 机器 | 横切 | 全阶段 | `{paths.TRUSTEE_DIR}/{paths.STATE_NAME}` | 有 "
+        f"| loop 的唯一状态源。只有 `loopctl.py` 能改，手改会被链校验发现 |",
+        f"| 人 | 横切 | 全阶段 | `{paths.TRUSTEE_DIR}/{paths.FEEDBACK_NAME}` "
+        f"| {present(paths.FEEDBACK_NAME)} "
+        f"| {paths.purpose_for(paths.FEEDBACK_NAME)} |",
+    ]
+    for r in paths.artifact_rows(root=root):
+        if r["name"] == paths.HUMAN_DOC:
+            continue                      # 上一行已经写了，不重复占位
+        has = "有" if paths.resolve(r["name"], root).exists() else "—"
+        lines.append(
+            f"| {READER_LABEL.get(r['reader'], r['reader'])} | {r['layer']} | {r['stage']} "
+            f"| `{r['where']}{r['name']}` | {has} "
+            f"| {paths.purpose_for(r['name']) or '—'} |")
     return lines
+
+
+def rules_block(state: dict) -> list[str]:
+    """人当场定下的规范，在「现在在哪」下面列出来。
+
+    它属于「现在在哪」而不是第四节的目录说明：这些条目决定下一步怎么落笔，
+    排在阶段信息后面才读得到。没有就整块不出现，不留「暂无」。
+    """
+    rules = state.get("rules") or []
+    if not rules:
+        return []
+    return [
+        "",
+        f"**已定 {len(rules)} 条规矩**（落笔前让开，不必再问）：",
+        "",
+        *[f"- `{r.get('scope', 'general')}` {r.get('text', '')}" for r in rules],
+        "",
+    ]
+
+
+def _legal_paths(root: Path) -> set[str]:
+    """本轮允许出现在 `.trustee/` 里的相对路径（含各代旧位置的豁免）。
+
+    以前是拿 `parts` 长度手写 `len==1 / len==2` 判定，布局改成两级后这种写法
+    只能靠再加一层 if——而且每加一代就多一处漏判的机会。改成从 `paths.target()`
+    反推：**合法路径集合由工件表算出**，布局再变也不用改这里。
+    """
+    base = root / paths.TRUSTEE_DIR
+    legal: set[str] = {paths.STATE_NAME, paths.HUMAN_DOC, paths.FEEDBACK_NAME}
+    for name in paths.ARTIFACT_NAMES:
+        rel = paths.target(name, root).relative_to(base).as_posix()
+        legal.add(rel)
+        legal.add(rel + ".meta.json")          # runtests 写的来源戳 sidecar
+    # 旧代际豁免：v3 `.trustee/<阶段>/x`、v2 `.trustee/<层号>/x`、v1 `.trustee/x`。
+    # 读取得回去就不算散落，只在 migrate 报告里出现。
+    for name in paths.ARTIFACT_NAMES:
+        legal.add(name)
+        legal.add(name + ".meta.json")
+        for stage in paths.STAGES:
+            legal.add(f"{stage}/{name}")
+            legal.add(f"{stage}/{name}.meta.json")
+        for d in paths.LEGACY_LAYER_DIRS:
+            legal.add(f"{d}/{name}")
+            legal.add(f"{d}/{name}.meta.json")
+    return legal
 
 
 def stray_files(root: Path | None = None) -> list[str]:
@@ -180,37 +247,23 @@ def stray_files(root: Path | None = None) -> list[str]:
     所以现在给了一个**固定归档位** `archive/<label>/`：它不是散落文件，是唯一
     合法的"上一轮存放处"。剩下的乱放才会被点名。
 
-    判定只看结构，不看内容：
-      - `.trustee/<阶段>/<已登记工件名>` → 本轮
-      - `.trustee/<已登记工件名>`        → v1/v2 旧位置，读取时会回退，不报
-      - `.trustee/archive/…`             → 归档位，不参与门禁但不算散落
-      - 其它（含 `L0/` 这类旧布局目录、任意子目录）→ 报
+    判定只看结构，不看内容：不在 `_legal_paths()` 里、也不在 `archive/` 下的，
+    就是散落文件。
     """
     base = (root or run_root()) / paths.TRUSTEE_DIR
     if not base.is_dir():
         return []
+    legal = _legal_paths(root or run_root())
     out: list[str] = []
     for p in sorted(base.rglob("*")):
         if not p.is_file():
             continue
-        rel = p.relative_to(base)
-        parts = rel.parts
-        if parts[0] == paths.ARCHIVE_DIR:
+        rel = p.relative_to(base).as_posix()
+        if rel.split("/")[0] == paths.ARCHIVE_DIR:
             continue
-        if len(parts) == 1 and rel.name in (paths.STATE_NAME, paths.HUMAN_DOC, "feedback.md"):
+        if rel in legal:
             continue
-        if len(parts) == 1 and rel.name in paths.ARTIFACT_NAMES:
-            continue
-        if len(parts) == 2 and parts[0] in STATES and rel.name in paths.ARTIFACT_NAMES:
-            continue
-        # 测试日志的来源戳 sidecar（runtests.py 写）：属于同名日志，不是另一份文档。
-        if len(parts) == 2 and parts[0] in STATES and rel.name.endswith(".meta.json"):
-            if rel.name[:-len(".meta.json")] in paths.ARTIFACT_NAMES:
-                continue
-        # v2 层号目录（L0..L4）是旧布局，resolve 仍会读到，不当作散落文件。
-        if parts[0] in ("L0", "L1", "L2", "L3", "L4", "SURVEY"):
-            continue
-        out.append("/".join(parts))
+        out.append(rel)
     return out
 
 
@@ -321,11 +374,11 @@ def render_view(state: dict) -> str:
             "## 二、我读到了什么",
             "",
             "这次运行不是从 `kickoff.py` 起步的，没有「我理解对了吗」的确认表。",
-            "需求原文见 `.trustee/CHARTER/raw.md`（若存在）；若它也不在，说明这次运行",
+            "需求原文见 `.trustee/L0/CHARTER/raw.md`（若存在）；若它也不在，说明这次运行",
             "没有可追溯的需求来源——回到 kickoff 补一步，比在这里猜便宜。",
         ]
 
-    return "\n".join([
+    text = "\n".join([
         f"# TRUSTEE — {state.get('feature', '')}",
         "",
         f"> {VIEW_BANNER}，**不要手改**：它是 `state.json` 的视图，删掉会自动重建。",
@@ -337,6 +390,7 @@ def render_view(state: dict) -> str:
         *rows,
         "",
         *pend_block,
+        *rules_block(state),
         *blocks,
         "",
         "## 三、什么时候会打断你，什么时候只记一笔",
@@ -353,18 +407,32 @@ def render_view(state: dict) -> str:
         "**可回滚的取舍不进这张表**：AI 定默认值直接往下走，只留一次否决窗口（见上）。"
         "默认值不是暗箱——它记在 `state.json` 里，交付时逐条列给你，推翻一次回到它那一层重做。",
         "",
-        "## 四、工件在哪",
+        "## 四、目录里有什么，谁该读",
         "",
-        "> 按 **读者 → 层 → 阶段** 定位：**人** 只看本页；**机器** = 脚本读它并据此拒绝；"
-        "**AI** = 下一阶段落笔前先读。",
+        "> **人只看本页**；**机器** = 脚本读它内容并据此拒绝；**AI** = 下一阶段落笔前先读。"
+        "第二列是层——出问题时回到这一层改，不是回到「出问题的那个文件」。",
         "",
         *existing_artifacts(),
         "",
-        "完整清单（含尚未产出的）见 `references/ARTIFACT-MAP.md`；"
-        f"目录约定 `{paths.TRUSTEE_DIR}/<阶段>/`，与状态名逐字一致。",
+        "「现在」空着的那几行是还没产出的，不是漏了：轮到它的时候会自动填上，"
+        "换行不会变，所以这一页可以一直开着看。",
+        "",
+        f"目录约定 `{paths.TRUSTEE_DIR}/<层>/<阶段>/<工件>`：同一个阶段可能跨层，"
+        "而同一阶段在不同层的产物不一样（`VERIFY` 在 L4 留证据、在 L0 记欠账、在 AS-IS 存测试日志）。"
+        "所以找文件先想「哪一层的问题」，比想「哪个阶段」省一次翻找。",
+        "",
+        f"**本轮产物只写 `{paths.TRUSTEE_DIR}/`**。项目根只碰一个非产物文件 `AGENTS.md`："
+        "安装时（`install.sh --with-agents`）写入口块，CHARTER 时写实测过的命令契约——"
+        "两件都是跨会话、跨工具复用的项目契约，不是本轮文档。除此之外不往项目里写第二个目录。",
         *stray_block(),
         "",
     ])
+    # 几块是可选拼进来的（有才出现），各自都带前导空行，拼完会出现连续三个换行。
+    # 在这种「可选块拼接」的页面上逐处判断该不该加空行必然出错，统一收一次口：
+    # 连续空行压成一个，结尾补一个换行。
+    while "\n\n\n" in text:
+        text = text.replace("\n\n\n", "\n\n")
+    return text if text.endswith("\n") else text + "\n"
 
 
 def write_view(state: dict) -> None:
@@ -1620,27 +1688,24 @@ def cmd_amend(args) -> int:
 
 
 def cmd_rule(args) -> int:
-    """把人当场给的约束沉淀下来：状态里一份，AGENTS.md 里一份（可选）。"""
+    """把人当场给的规范沉淀下来：进 state，同时出现在 `.trustee/README.md`。
+
+    **不写项目根的 AGENTS.md**。以前 `--write` 会往那儿追加一段，代价是两份不同
+    生命周期的东西挤进同一个文件：AGENTS.md 是安装时写一次的常驻契约（见
+    `agents_hook.py`），而「这一轮用哪个命令行」是本轮工作方式；重装 skill 时
+    没人说得清哪一段该留。所以运行期只往 `.trustee/` 里写，AGENTS.md 归安装。
+    要跨轮保留的规范由人自己写进 AGENTS.md——我们不代笔，也不在两处各留一半。
+    """
     state = load()
     entry = {"at": now(), "text": args.text, "scope": args.scope or "general"}
     state.setdefault("rules", []).append(entry)
     log(state, "rule", **entry)
-    if args.write:
-        agents = Path("AGENTS.md")
-        section = "## 追加约束（append-only）"
-        if agents.exists():
-            text = agents.read_text(encoding="utf-8")
-        else:
-            text = "# AGENTS\n"
-        line = f"- {entry['at']} [{entry['scope']}] {entry['text']}"
-        if section in text:
-            text = text.rstrip() + "\n" + line + "\n"
-        else:
-            text = text.rstrip() + f"\n\n{section}\n\n{line}\n"
-        agents.write_text(text, encoding="utf-8")
     save(state)
-    print(f"[OK] 约束已沉淀（scope={entry['scope']}）"
-          + ("；已写入 AGENTS.md" if args.write else "；仅存 state，建议加 --write"))
+    if getattr(args, "write", False):
+        # 报错会让照着旧文档做的 AI 白跑一轮，所以只提示：结果一样，都在 .trustee/。
+        print("[WARN] --write 已停用：运行期不写项目根 AGENTS.md，规矩只落在 .trustee/")
+    print(f"[OK] 规范已沉淀并写进 .trustee/README.md（scope={entry['scope']}，"
+          f"本轮共 {len(state['rules'])} 条）")
     return 0
 
 
@@ -1674,7 +1739,7 @@ def cmd_advice(args) -> int:
     """执行建议：只记录，不改需求/约束，也不回退状态。"""
     state = load()
     paths.ensure_layout()
-    log_path = paths.trustee_file("feedback.md")
+    log_path = paths.trustee_file(paths.FEEDBACK_NAME)
     if not log_path.exists():
         log_path.write_text("# 执行建议（append-only）\n\n"
                             "> 改进 loop 本身，不修改交付物内容。\n\n", encoding="utf-8")
@@ -1714,7 +1779,7 @@ def cmd_archive(args) -> int:
     就是这么来的）。给一个位，乱放才成为可以拒绝的行为。
 
     拒绝的情况都只讲一件事——**别让归档挡住运行目录**：
-    搬阶段目录会把本轮的工件搬走；搬 state.json 等于把状态机存档。
+    搬层目录或 `层/阶段/` 目录会把本轮的工件搬走；搬 state.json 等于把状态机存档。
     """
     base = run_root() / paths.TRUSTEE_DIR
     if not base.is_dir():
@@ -1731,8 +1796,15 @@ def cmd_archive(args) -> int:
     if not src.exists():
         print(f"[ERROR] 找不到 {rel.as_posix()}")
         return 1
-    if rel.parts[0] in STATES:
-        print(f"[DENY] {rel.as_posix()} 是阶段目录，搬走它等于把本轮工件归档。"
+    # 目录改成 `<层>/<阶段>` 两级之后，`L2/` 与 `L2/DESIGN/` 都是"本轮工件容器"，
+    # 只认 parts[0] in STATES 会把它们放过去——`archive L0` 能一次搬走 CHARTER 的
+    # 原文和 VERIFY 的回看，而这两份正是门禁要读的。所以三级都拒。
+    p0 = rel.parts[0]
+    is_container = (p0 in set(paths.DIR_OF_LAYER.values())
+                    or p0 in STATES                      # v3 遗留：`.trustee/DESIGN/`
+                    or (len(rel.parts) == 2 and rel.parts[1] in STATES))
+    if is_container:
+        print(f"[DENY] {rel.as_posix()} 是层目录或阶段目录，搬走它等于把本轮工件归档。"
               "要整轮存档，先 `init` 新 feature")
         return 1
     if rel.as_posix() in (paths.STATE_NAME, paths.HUMAN_DOC):
@@ -1855,10 +1927,11 @@ def main() -> int:
                    help="observed 时必填：可复现的命令、数据查询或文件位置")
     p.set_defaults(func=cmd_amend)
 
-    p = sub.add_parser("rule", help="沉淀人给的约束（如「用 Xcodebuild MCP，不用 xcodebuild CLI」）")
+    p = sub.add_parser("rule", help="沉淀人给的项目规范（如「用 Xcodebuild MCP，不用 xcodebuild CLI」）")
     p.add_argument("text")
     p.add_argument("--scope", default="general", help="范围，如 commands / domain")
-    p.add_argument("--write", action="store_true", help="同时追加到 AGENTS.md")
+    p.add_argument("--write", action="store_true",
+                   help="已废弃（1.12 起运行期只写 .trustee/）：保留仅为不打断老调用")
     p.set_defaults(func=cmd_rule)
 
     p = sub.add_parser("constrain", help="约束变化：写 L0 约束台账并回到 SPEC")

@@ -362,6 +362,7 @@ def main() -> int:
         r"|(?:references/)?(?:L0|L1|L2|L3|L4|AS-IS|crosscut|control|meta)/)"
         r"[A-Za-z0-9_\-./]*[A-Za-z0-9_\-]"
         r"\.(?:md|py|txt|json|jsonl|sh|ini|yml|toml|cfg))(?![A-Za-z0-9])")
+    TRUSTEE_PREFIX = ".trustee/"
     skip_files = {"CHANGELOG.md"}
     # 扫描面不止 .md：CI 工作流（.github/workflows/gates.yml）与 install.sh 同样
     # 逐字写着脚本路径。资料按层分片后 selftest.py 搬进 scripts/dev/、check_release.py
@@ -384,7 +385,17 @@ def main() -> int:
                 text = md.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
                 continue
-            for m in set(doc_pat.findall(text)):
+            seen_m: set[str] = set()
+            for mm in doc_pat.finditer(text):
+                m = mm.group(1)
+                if m in seen_m:
+                    continue
+                seen_m.add(m)
+                # `.trustee/` 下的路径是**运行时产物**，仓库里本来就没有：产物的
+                # 层目录名（`L0/`、`crosscut/`）与 references 的层目录同名，正则
+                # 一定会把它们当成本仓库路径。判据只能看它前面有没有 `.trustee/`。
+                if text[max(0, mm.start() - len(TRUSTEE_PREFIX)):mm.start()] == TRUSTEE_PREFIX:
+                    continue
                 if m in DOC_PATH_EXEMPT or any(ch in m for ch in "*<>{}…"):
                     continue
                 # 解析基准有三个：仓库根、引用它的那个文件所在目录（references 内部
@@ -435,9 +446,11 @@ def main() -> int:
                 sys.path.insert(0, str(scripts_dir))
                 import paths as _pnames  # noqa: PLC0415
                 STAGE_OF_NAMES = set(_pnames.STAGE_OF)
+                PROJECT_SIDE_MD = {_pnames.FEEDBACK_NAME}
             except Exception:
                 STAGE_OF_NAMES = set()
-            doc_artifact_names = set(STAGE_OF_NAMES)
+                PROJECT_SIDE_MD = set()
+            doc_artifact_names = set(STAGE_OF_NAMES) | PROJECT_SIDE_MD
             DOC_NAME_EXEMPT = doc_artifact_names | {
                 "plan.md", "tasks.md", "requirements.md",          # Spec Kit 三件套
                 "human-cards.md", "diff-audit.md", "convergence-spec.md",  # 本版删除史

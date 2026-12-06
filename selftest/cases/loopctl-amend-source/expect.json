@@ -20,14 +20,14 @@
                "--evidence", "psql -c 'select count(*) from customers where group_ids={}' -> 37"],
       "exit": 0,
       "contains": ["追加需求已写入"],
-      "file_contains": ".trustee/CHARTER/change-log.md::| observed | psql -c"
+      "file_contains": ".trustee/L0/CHARTER/change-log.md::| observed | psql -c"
     },
     {
       "script": "loopctl.py",
       "args": ["amend", "运营要求导出上限 1 万行", "--source", "stated", "--reason", "运营口述"],
       "exit": 0,
       "contains": ["追加需求已写入"],
-      "file_contains": ".trustee/CHARTER/change-log.md::| stated | 运营口述"
+      "file_contains": ".trustee/L0/CHARTER/change-log.md::| stated | 运营口述"
     }
   ]
 }

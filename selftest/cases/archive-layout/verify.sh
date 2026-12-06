@@ -1,5 +1,5 @@
 #!/bin/sh
-# `.trustee/` 根下只有四种东西：state.json、README.md、六个阶段目录、archive/。
+# `.trustee/` 根下只有四种东西：state.json、README.md、层目录、archive/。
 # 这条用例守的是「产物必须在一处」——上一轮的一整套旧工件混在运行目录里，
 # 同名文件两份，改错版本就是整轮返工。
 set -e
@@ -29,11 +29,14 @@ test ! -d .trustee/_previous_run_v2 || { echo "旧目录还留着"; exit 1; }
 out=$(python3 "$LC" status)
 echo "$out" | grep -q "stray" && { echo "归档后仍报 stray"; echo "$out"; exit 1; }
 
-# 拒绝：搬阶段目录 / 搬状态 / 越界 / 重名
-mkdir -p .trustee/CHARTER
-printf '# charter\n' > .trustee/CHARTER/charter.md
+# 拒绝：搬层目录 / 搬层/阶段目录 / 搬状态 / 越界 / 重名
+# 两级布局下 `L0/` 与 `L0/CHARTER/` 都是"本轮工件容器"，只拒前者会放过后者。
+mkdir -p .trustee/L0/CHARTER
+printf '# raw\n' > .trustee/L0/CHARTER/raw.md
 set +e
-python3 "$LC" archive CHARTER  > r1.log 2>&1; [ $? -ne 0 ] || { echo "搬阶段目录没被拒"; exit 1; }
+python3 "$LC" archive L0 > r0.log 2>&1; [ $? -ne 0 ] || { echo "搬层目录没被拒"; exit 1; }
+grep -q "层目录" r0.log || { echo "层目录拒绝理由不对"; cat r0.log; exit 1; }
+python3 "$LC" archive L0/CHARTER > r1.log 2>&1; [ $? -ne 0 ] || { echo "搬层/阶段目录没被拒"; exit 1; }
 grep -q "阶段目录" r1.log || { echo "拒绝理由不对"; cat r1.log; exit 1; }
 python3 "$LC" archive state.json > r2.log 2>&1; [ $? -ne 0 ] || { echo "搬 state.json 没被拒"; exit 1; }
 python3 "$LC" archive ../../etc  > r3.log 2>&1; [ $? -ne 0 ] || { echo "越界没被拒"; exit 1; }
@@ -44,11 +47,11 @@ fi
 grep -q "已存在" r4.log || { echo "重名拒绝理由不对"; cat r4.log; exit 1; }
 set +e
 
-# 根下白名单：除 state.json / README.md / 阶段目录 / archive 外，多一样就说明有人又在乱放
+# 根下白名单：除 state.json / README.md / 层目录 / archive 外，多一样就说明有人又在乱放
 rm -rf .trustee/_dup
 for f in $(ls -A .trustee); do
   case "$f" in
-    state.json|README.md|archive|CHARTER|SPEC|SURVEY|DESIGN|IMPLEMENT|VERIFY|DONE) ;;
+    state.json|README.md|archive|L0|L1|L2|L3|L4|AS-IS|crosscut|DONE) ;;
     *) echo ".trustee 根下出现了非约定项: $f"; exit 1 ;;
   esac
 done

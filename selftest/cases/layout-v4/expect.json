@@ -1,0 +1,18 @@
+{
+  "why": "产物布局是「层/阶段」两级：层回答出问题回哪一层改，阶段回答谁产出的。同一个阶段跨层时产物不同（VERIFY 在 L4 产证据、在 L0 记欠账、在 AS-IS 留测试日志），所以两级都要进路径。所有写入方都走 paths.target()，布局搬错位或某一层的值写反，其它用例照样全绿——它们只是跟着 paths 走；这条把期望字符串写死，一个都不能差。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/layout-v4/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "每个工件的落点都是 <层>/<阶段>/<工件>",
+        "同一阶段跨层的产物落在不同的层目录",
+        "v4 优先于 v3",
+        "init 只落 state.json 与 README.md"
+      ]
+    }
+  ]
+}

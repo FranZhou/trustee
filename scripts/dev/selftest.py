@@ -52,6 +52,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = ROOT / "selftest" / "cases"
+# 单条检查的默认超时。复制整仓的用例（doc-index-guard 每个场景一份干净副本）
+# 会稳定跑到 30s 上下，用默认值等于让"机器慢一点"变成"门禁回归失败"。
+# expect.json 里可以按条覆盖，别把默认值调大——那会让真卡死的用例多等。
 TIMEOUT = 30
 
 
@@ -90,12 +93,13 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
     env = os.environ.copy()
     for k, v in (check.get("env") or {}).items():
         env[str(k)] = str(v).replace("{case}", str(case_dir))
+    limit = int(check.get("timeout") or TIMEOUT)
     try:
         proc = subprocess.run(
-            cmd, cwd=case_dir, capture_output=True, text=True, timeout=TIMEOUT, env=env
+            cmd, cwd=case_dir, capture_output=True, text=True, timeout=limit, env=env
         )
     except subprocess.TimeoutExpired:
-        return False, f"超时 {TIMEOUT}s", cmd
+        return False, f"超时 {limit}s", cmd
     output = (proc.stdout or "") + (proc.stderr or "")
     want_exit = check.get("exit", 0)
     missing = [k for k in check.get("contains", []) if k not in output]
@@ -182,7 +186,8 @@ def main() -> int:
         print(f"{case:<24}{label:<{width + 2}}{want:<6}{result}")
         if not ok and args.verbose:
             # 用真实命令重放，而不是从 label 反解析——参数含空格时反解析会跑成别的命令
-            proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=TIMEOUT)
+            limit = int(check.get("timeout") or TIMEOUT)
+            proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=limit)
             print((proc.stdout + proc.stderr).rstrip())
             print()
 

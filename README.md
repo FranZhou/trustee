@@ -2,7 +2,7 @@
 
 **把整件事交给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-304%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.11.0-blue)
+![selftest](https://img.shields.io/badge/gates-306%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.11.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 
@@ -39,7 +39,7 @@ python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.m
   --goal "付费用户在宽限期内续费后能拿回完整 30 天" \
   --not-do "不动发票流程" \
   --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
-# → .trustee/CHARTER/{charter.md,raw.md} + .trustee/state.json + .trustee/README.md
+# → .trustee/crosscut/CHARTER/charter.md + .trustee/L0/CHARTER/raw.md + .trustee/state.json + .trustee/README.md
 ```
 
 必答只有四项，恰好是代码库里读不出来的：**原文、目标、不做清单、验收口径**。范围边界、约束、已知现状、授权红线由 SURVEY 勘察补——能搜出来的不问人。缺项时 `kickoff.py` exit 1，一个文件都不写。
@@ -103,11 +103,22 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 ```
 .trustee/
   state.json     # 流程状态（只经 loopctl 改，手改会被封印校验发现）
-  README.md      # 给人看：现在在哪、哪些决定在等你、每份工件谁读（随状态重写）
-  CHARTER/ SPEC/ SURVEY/ DESIGN/ VERIFY/
+  README.md      # 给人看：现在在哪、哪些决定在等你、目录里每份文件谁读、什么意思（随状态重写）
+  feedback.md    # 执行建议：改 loop 本身，不改交付物（append-only，不进门禁）
+  L0/CHARTER/    # 原文与变更账本        L0/VERIFY/     # 交付前回看原文
+  L1/SPEC/       # 规格、追溯、需求清单
+  AS-IS/SURVEY/  # 现状审计与基线日志    AS-IS/VERIFY/  # 当前测试日志
+  L2/DESIGN/     # 实施设计              L3/DESIGN/     # 验收契约
+  L4/VERIFY/     # 证据、审查、收敛
+  crosscut/CHARTER/  # 常驻契约与约束
+  archive/       # 上一轮整套产物
 ```
 
-视图里每份工件都带**读者**（人 / 机器 / AI）与**层**（L0–L4）。`status` 会另行报出「不属于本轮的文件」——旧归档、临时备份混进来时，你能看出哪些不算数。
+**目录是「层 / 阶段」两级**：层回答「出了问题回哪一层改」，阶段回答「谁产出的」。同一个阶段会出现在多个层，且产物不同——`VERIFY` 在 L4 产证据、在 L0 记欠账、在 AS-IS 留测试日志。
+
+`README.md` 第四节就是**这个目录的说明书**：一张表，每行写清一份文件**谁读**（人 / 机器 / AI）、**哪一层**、**哪个阶段产出**、**现在有没有**、**一句话它到底在讲什么**——还没产出的工件也占一行（「现在」空着），免得后面每多一份文件都是一次意外。`status` 另行报出「不属于本轮的文件」，旧归档、临时备份混进来时你能看出哪些不算数。
+
+**本轮产物只写 `.trustee/`**。项目根只碰一个非产物文件 `AGENTS.md`：安装时写入口块、CHARTER 时写实测过的命令契约——两件都是跨会话、跨工具复用的项目契约，不是本轮文档。
 
 不想走一句话入口，也可以直接驱动状态机：
 
@@ -147,7 +158,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-304 checks, 0 unexpected
+306 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -196,7 +207,7 @@ scripts/                  # 23 个脚本（含 install.sh）：根只放 paths.p
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、布局迁移、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（70 个用例集 / 304 条检查）
+selftest/                 # 门禁自身的回归矩阵（72 个用例集 / 306 条检查）
 ```
 
 ## 原则
