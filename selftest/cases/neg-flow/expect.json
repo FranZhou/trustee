@@ -1,0 +1,59 @@
+{
+  "why": "四段旅程是散文，散文没有「步」这个单位：写了「终点：权益恢复生效」，仍然说不出「第几步看到它」。于是「付了钱仍显示已到期、3 秒后才刷新」这种实现能过所有 AC——最终状态对了，用户看到的是没生效。主路径表把 J 下沉成可数的步，下面八条钉住它的每一类失效：缺表（回归到只有散文）、状态写成感受、去向没有规格承接、步数跑出 3–7、四段与流程对不上、覆盖与去向不一致、终点与成功判据说的不是一件事、以及把「无用户操作」豁免当跳过。",
+  "checks": [
+    {
+      "script": "check_spec.py",
+      "args": ["no-table.md"],
+      "exit": 1,
+      "contains": ["没有主路径流程表"]
+    },
+    {
+      "script": "check_spec.py",
+      "args": ["feeling.md"],
+      "exit": 1,
+      "contains": ["这是感受不是状态"]
+    },
+    {
+      "script": "check_spec.py",
+      "args": ["dest-invalid.md"],
+      "exit": 1,
+      "contains": ["去向「待定」不合法"]
+    },
+    {
+      "script": "check_spec.py",
+      "args": ["zombie.md"],
+      "exit": 1,
+      "contains": ["没有一个共同词"]
+    },
+    {
+      "script": "check_spec.py",
+      "args": ["too-long.md"],
+      "exit": 1,
+      "contains": ["流程过长通常是两趟"]
+    },
+    {
+      "script": "check_spec.py",
+      "args": ["no-interrupt.md"],
+      "exit": 1,
+      "contains": ["没有一行标「断」"]
+    },
+    {
+      "script": "check_spec.py",
+      "args": ["cover-gap.md"],
+      "exit": 1,
+      "contains": ["没有任何一步指向它"]
+    },
+    {
+      "script": "check_spec.py",
+      "args": ["dest-unregistered.md"],
+      "exit": 1,
+      "contains": ["但「覆盖」里没登记"]
+    },
+    {
+      "script": "check_spec.py",
+      "args": ["exempt-abuse.md"],
+      "exit": 1,
+      "contains": ["把豁免当成了跳过"]
+    }
+  ]
+}

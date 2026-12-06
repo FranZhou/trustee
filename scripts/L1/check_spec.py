@@ -470,6 +470,189 @@ def check_journey(text: str) -> list[str]:
     return problems
 
 
+# ── 主路径流程（F）：把「这一趟」拆成可数的步 ──────────────────────
+# 四段旅程只说「从哪到哪、中途走了留下什么」，说不清「第几步做什么、这一步之后
+# 看到什么」。真实的失败就在这里：付完款返回 App 应该看到什么？如果实现成「仍
+# 显示已到期、3 秒后才刷新」，AC 是过的（最终有效期变了），用户看到的是「付了钱
+# 没生效」。四段是散文，散文没有「步」这个单位，就没法数、也没法比对。
+#
+# 所以把 J 下沉成一张表：一行一步，四列 = 阶段 / 用户动作 / 期望可观测状态 / 去向。
+# 只拦四类确实可机械发现的欠账：
+#   1. 步数跑出 3–7：太少说明这趟不该独立成 J，太多说明两趟被塞进了一条；
+#   2. 期望状态是感受（流畅/及时/友好）或没有可观测动词——无法判断做没做对；
+#   3. 某一步没有需求承接（去向不是 RS/BR）——这一步由谁定义就成了空话；
+#   4. 终点与「成功判据」没有一个共同词——流程走完了，走的却不是判据说的那件事。
+# 外加两条交叉核对：覆盖了却没步骤的要显式登记，交互需求不许用「无用户操作」豁免。
+#
+# 不做的事：不写分支（异常进 BR）、不画图（图无法被门禁读）、不新增工件文件
+# （flow 是 J 的子结构，拆出去必然与 J 不同步）。
+FLOW_MIN_STEPS = 3
+FLOW_MAX_STEPS = 7
+FLOW_STATE_MIN = 6
+# 阶段列只认这四个值（允许带「点/段」后缀）。写「准备」「收尾」就等于自造了一个
+# 与四段旅程对不上的坐标，四段与流程的交叉核对也就失去了共同语言。
+FLOW_PHASES = {"起", "起点", "中", "中段", "终", "终点", "断", "中断"}
+# 可观测动词：状态列必须至少出现一个，否则「等结果」「处理完成」这类写法无法判断。
+FLOW_OBSERVABLE = (
+    "出现", "显示", "消失", "关闭", "打开", "跳转", "置灰", "可见", "可点", "不可点",
+    "变为", "弹出", "收起", "刷新", "提示", "加载", "恢复", "保留", "清空", "进入",
+    "返回", "回到", "不再", "只剩", "置为", "高亮", "收到", "重绘", "移除", "响应",
+)
+# 感受词：写在这里就是把「状态」写成了主观评价，实现时做成什么样都算对。
+FLOW_FEELING = ("流畅", "顺滑", "友好", "清晰", "快速", "稳定", "自然", "合理",
+                "正常", "良好", "满意", "及时", "丝滑", "方便")
+FLOW_DEST_RE = re.compile(r"^(?:(?:RS|BR)-\d+(?:\s*[、,，]\s*(?:RS|BR)-\d+)*|无[:：].{4,})$")
+FLOW_EXEMPT_RE = re.compile(r"^[-*]\s*主路径[^：:]*[：:]\s*无用户操作[：:]\s*(.{6,})$", re.M)
+FLOW_GAP_RE = re.compile(r"^[-*]\s*不落在步骤里[^：:]*[：:]\s*(.+)$", re.M)
+
+
+def flow_table(block: str) -> list[dict[str, str]]:
+    """J 块里的主路径表。用列名认，不用位置认——顺序可以换，语义不能丢。"""
+    for header, rows in tables_in(block):
+        if any("动作" in h for h in header) and any("状态" in h for h in header):
+            return rows
+    return []
+
+
+def flow_gaps(block: str) -> dict[str, str]:
+    """覆盖了但没有对应步骤的 RS：必须在这里显式登记原因，沉默不算。"""
+    m = FLOW_GAP_RE.search(block)
+    if not m:
+        return {}
+    return {rid: why.strip()
+            for rid, why in re.findall(r"(RS-\d+)\s*[（(]([^）)]*)[）)]", m.group(1))}
+
+
+def interactive_rs(text: str) -> set[str]:
+    """标了交互 / 视觉维度的 RS——它们不可能没有用户步骤。"""
+    out: set[str] = set()
+    for rid in re.findall(r"^###\s*((?<![A-Za-z])RS-\d+)", text, re.M):
+        dim = field_line(unit_segment(text, rid), "维度")
+        if any(d in dim for d in ("D-INTERACTION", "D-UI", "D-VISUAL")):
+            out.add(rid)
+    return out
+
+
+def check_flow(text: str) -> list[str]:
+    """主路径流程：一趟走完的每一步，必须能数、能看、能落到规格。"""
+    problems: list[str] = []
+    blocks = journey_blocks(text)
+    if not blocks:
+        return []          # 没有 J 由 check_journey 报，这里不重复
+    interactive = interactive_rs(text)
+
+    for jid, block in blocks:
+        cover = set(re.findall(r"RS-\d+", " ".join(field_items(block, "覆盖"))))
+        rows = flow_table(block)
+
+        if not rows:
+            if FLOW_EXEMPT_RE.search(block):
+                bad = sorted(cover & interactive)
+                if bad:
+                    problems.append(
+                        f"{jid} 声明「无用户操作」，但它覆盖了 {'、'.join(bad)}"
+                        "（交互 / 视觉维度）— 交互需求不可能没有用户步骤，"
+                        "这是把豁免当成了跳过")
+                continue
+            problems.append(
+                f"{jid} 没有主路径流程表 — 四段旅程只说「这一趟从哪到哪」，"
+                "说不出「第几步做什么、这一步之后看到什么」。补一张表"
+                "（# / 阶段 / 用户动作 / 期望可观测状态 / 去向），确实没有用户"
+                "动作才写「- 主路径（F）：无用户操作：{原因}」")
+            continue
+
+        n = len(rows)
+        if n < FLOW_MIN_STEPS:
+            problems.append(
+                f"{jid} 的主路径只有 {n} 步 < {FLOW_MIN_STEPS} — 一趟真正的用户"
+                "操作不可能两步走完。这种情况应该合并进相邻的 J，而不是单开一条")
+        elif n > FLOW_MAX_STEPS:
+            problems.append(
+                f"{jid} 的主路径 {n} 步 > {FLOW_MAX_STEPS} — 流程过长通常是两趟"
+                "被塞进了一条 J：按用户目标拆开，而不是把每一步都写进来")
+
+        phases = [(r.get("阶段") or "").strip() for r in rows]
+        for p in phases:
+            if p and p not in FLOW_PHASES:
+                problems.append(
+                    f"{jid} 的主路径阶段列写了「{p}」— 只认 起 / 中 / 终 / 断"
+                    "（可带「点」「段」后缀）。自造坐标没法与四段旅程对齐")
+        for need, hint in (("起", "从哪进来、进来前在干什么"),
+                           ("终", "哪一刻算完成、完成后落在哪"),
+                           ("断", "取消/退出/进程被杀之后去哪")):
+            if not any(need in p for p in phases):
+                problems.append(
+                    f"{jid} 的主路径没有一行标「{need}」— 四段旅程写了「{hint}」，"
+                    "但流程里找不到对应的那一步，说明那一段是凭印象写的")
+
+        dests: set[str] = set()
+        for i, row in enumerate(rows, 1):
+            action = (row.get("用户动作") or "").strip()
+            state = (row.get("期望可观测状态") or "").strip()
+            dest = (row.get("去向") or "").strip()
+
+            if not action:
+                problems.append(f"{jid} 第 {i} 步没有「用户动作」— 这一步谁做了什么？")
+            if not state:
+                problems.append(
+                    f"{jid} 第 {i} 步没有「期望可观测状态」— 没有它，这一步做成"
+                    "什么样都算对")
+            elif len(re.sub(r"\s", "", state)) < FLOW_STATE_MIN:
+                problems.append(
+                    f"{jid} 第 {i} 步的期望状态只写了「{state}」— 太短，写清用户"
+                    "看到的具体变化")
+            else:
+                feel = next((w for w in FLOW_FEELING if w in state), None)
+                if feel:
+                    problems.append(
+                        f"{jid} 第 {i} 步的期望状态出现「{feel}」— 这是感受不是状态。"
+                        "要写用户看得见的变化：出现/显示/消失/置灰/跳转")
+                elif not any(w in state for w in FLOW_OBSERVABLE):
+                    problems.append(
+                        f"{jid} 第 {i} 步的期望状态「{state[:18]}」没有一个可观测"
+                        "动词 —「等结果」「处理完成」这类写法无法判断做没做对")
+
+            if not dest:
+                problems.append(
+                    f"{jid} 第 {i} 步没有「去向」— 这一步由哪条需求或枝干承接？")
+            elif not FLOW_DEST_RE.match(dest):
+                problems.append(
+                    f"{jid} 第 {i} 步的去向「{dest}」不合法 — 只能是 RS-xx / BR-xx，"
+                    "或「无：{为什么这一步不需要规格}」。整表都写「无」等于这趟"
+                    "没有需求")
+            else:
+                dests |= set(re.findall(r"(?:RS|BR)-\d+", dest))
+
+        rs_in_flow = {d for d in dests if d.startswith("RS-")}
+        for rid in sorted(rs_in_flow - cover):
+            problems.append(
+                f"{jid} 的流程引用了 {rid}，但「覆盖」里没登记 — 要么补进覆盖，"
+                "要么这一步根本不属于这趟旅程")
+        gaps = flow_gaps(block)
+        for rid in sorted(cover - rs_in_flow):
+            if rid in gaps and len(gaps[rid]) >= 4:
+                continue
+            problems.append(
+                f"{jid} 覆盖了 {rid}，但没有任何一步指向它 — 要么补上这一步，"
+                f"要么在「- 不落在步骤里：{rid}（{{为什么没有用户步骤}}）」登记。"
+                "沉默等于这条需求在这一趟里没有落点")
+
+        # 终点与成功判据必须说同一件事：否则流程能走完，但走完的不是判据要的结果。
+        # 这类「僵尸流程」每行都合规、合起来什么都没说，只有这一步能把它照出来。
+        criterion = field_line(block, "成功判据")
+        end_rows = [r for r in rows if "终" in (r.get("阶段") or "")]
+        if criterion and end_rows:
+            end_state = (end_rows[-1].get("期望可观测状态") or "").strip()
+            if end_state and not (bigrams(squash(criterion)) & bigrams(squash(end_state))):
+                problems.append(
+                    f"{jid} 的终点状态「{end_state[:18]}」与「成功判据」"
+                    f"「{criterion[:18]}」没有一个共同词 — 流程走完了，但走的不是"
+                    "成功判据说的那件事。要么终点写错了，要么成功判据本身不可观测，"
+                    "两边至少改一边")
+
+    return problems
+
+
 # ── 元素生命周期：从已经写下的句子自己推出「点了怎么办」 ──────────────
 # 这条检查不是"要求更仔细"，是**句子本身欠了一笔账**：
 #   「When 部分授权时，展示末尾的修改 cell」
@@ -679,6 +862,9 @@ def main() -> int:
     # 0. 意图与旅程先查：它是最上游的一格。缺了它，后面所有「这条需求怎么写」
     #    的报错都会淹没在噪音里，而真正的问题（这件事没被想过）反而不显眼。
     problems.extend(check_journey(text))
+    # 0.5 主路径：J 的四段是定性（这一趟存在吗、从哪到哪），流程是定量（几步、
+    #     每步看到什么、哪一步算完成）。四段齐全但流程是空的，等于只有意图没有路径。
+    problems.extend(check_flow(text))
 
     # 1. 散文规则：Vale 优先（跳过代码块、带行列号），未安装时退回内置词表
     vale_hits, vale_note = run_vale(path)

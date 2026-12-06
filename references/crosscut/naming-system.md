@@ -52,7 +52,7 @@
 | `RS-xx` | 需求规格条目 | `spec.md` | AI | `check_spec.py` |
 | `CON-xx` | 设计约束 | `spec.md` 的「设计约束登记」 | AI | `check_spec.py` |
 | `BR-xx` | 枝干（补出来的边界/异常） | `spec.md` 的「枝干清单」 | AI，必须标来源与锚点 | `check_spec.py` |
-| `J-xx` | user journey（功能切片级，四段：起点/中段/终点/中断） | `spec.md` 的「用户旅程」 | AI | `check_spec.py` |
+| `J-xx` | user journey（功能切片级：四段起点/中段/终点/中断 + 主路径表 F） | `spec.md` 的「用户旅程」 | AI | `check_spec.py` |
 | `C-xx` | 变更项（现状差距） | `reality-audit.md` | AI 勘察后 | `check_reality.py` |
 | `R1–R6` | 影响半径的六层 | `reality-audit.md` 的调整项 | AI | `check_reality.py` |
 | `DS-xx` | 设计单元 | `workorders.md` | AI | `check_units.py` |
