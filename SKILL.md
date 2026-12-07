@@ -79,7 +79,7 @@ AI 收到后固定六步：
 
 仓库内跑 `python3 scripts/control/kickoff.py`；安装后用 `python3 "$TRUSTEE/scripts/control/kickoff.py"`。**两者都不能写成 `scripts/...` 而假设 cwd 是仓库**——那是把人送到一个不存在的路径上。
 
-**必答项只有四个**，恰好等于代码库里读不出来的东西：需求原文、目标、不做清单、验收口径。其余四项（范围边界 / 约束 / 已知现状 / 授权红线）都有保守默认值，因为都能由 SURVEY 勘察推出来。这不是把门禁调松，而是把人该答的题压缩到代码说不出来的那四件。`kickoff.py` 缺项时 **exit 1 且一个文件都不写**——启动时把该问的问完，因为中途打断的代价是启动时的十倍。
+**必答项只有四个**，恰好等于代码库里读不出来的东西：需求原文、目标、不做清单、验收口径。其余四项（范围边界 / 约束 / 已知现状 / 授权红线）都有保守默认值，因为都能由 SURVEY 勘察推出来。这不是把门禁调松，而是把人该答的题压缩到代码说不出来的那四件。`kickoff.py` 缺项时 **exit 1**，不进入 CHARTER——启动时把该问的问完，因为中途打断的代价是启动时的十倍。用 `--from` 时它会先落一份条件表（已知项填好、缺的留空）并在末尾告诉你要加哪几个参数；补齐参数重跑会覆盖这份空骨架（判定依据是"一个字都没填过"，填过内容就会拦住不许覆盖）。给 `kickoff.py <intake.md>` 路径的写法则一个文件都不写。
 
 人在整条流程里只会被问四类：意图冲突、业务取舍、连败超限、越授权红线。**没有第五类**——"我想跟你确认一下"不是升级理由，归不进这四类的，本来就是 AI 该自己定的。
 
@@ -274,7 +274,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT  # 只有门禁 pa
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/dev/selftest.py        # 335 条检查 / 80 个用例集，正向必须放行、负向必须拦截
+python3 scripts/dev/selftest.py        # 348 条检查 / 81 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -382,7 +382,7 @@ python3 scripts/dev/selftest.py        # 335 条检查 / 80 个用例集，正�
 - `kickoff.py --from <原文> [--goal ...] [--not-do ...] [--accept ...]`：从原文生成条件表，人不必手抄模板；`intake.md` 已存在时拒绝静默覆盖。
 - `loopctl.py init|next|status|gate|enter|escalate|veto|confirm|answer|rework|reset|amend|constrain|advice|rule`：loop 状态机。`escalate` 必须表态 `--reversible`（给默认值继续跑）或 `--one-way`（停下等人），没有默认路径；可逆项用 `veto <ID> --choose` 推翻、`confirm <ID>` 提前确认。`gate` 自己跑裁决脚本；比测试日志的三个阶段加 `--run-checks` 才真执行 build / lint / test 并各盖来源戳（测试绿不代表工程能编译，两件都要真跑过），`--trust-log --note` 是显式降级（会长期显示在 `status` 里）。完整参数见 `--help`。
 - `agents_hook.py inject|remove|check [AGENTS.md] --skill-root <技能根>`：常驻入口。幂等、可撤销、可校验（技能被移走后 `check` 明确报错而非留一段死指引）。
-- `runtests.py [--slot test-log] [--out <日志>] [--cmd "<命令>"]`：按契约执行测试并在旁边写 `<日志>.meta.json`（命令/退出码/HEAD/时间/sha256）。**没有这份 sidecar，日志就只是"AI 交来的一纸自述"**，复制基线成当前即可通过。
+- `runtests.py [--slot test-log] [--out <日志>] [--cmd "<命令>"]`：按契约执行测试并在旁边写 `<日志>.meta.json`（命令/退出码/HEAD/时间/sha256）。**没有这份 sidecar，日志就只是"AI 交来的一纸自述"**：`gate` 会拒（除非 `--trust-log --note` 显式降级）。单跑 `replay_gate.py` 只比两份日志的内容、不认来源——**它的「通过」不是来源证明**，来源由 `gate` 校验；所以要放行就走 `gate`。
 - 其余裁决器（`check_spec` / `check_l0` / `check_reality` / `verify_evidence` / `check_units` / `check_granularity` / `check_evidence` / `check_review` / `check_backcheck` / `rollup_coverage` / `check_convergence` / `replay_gate` / `toolchain-probe` / `runtests`）：由 `gate` 调用，参数与判据见各自 `--help` 与 docstring。`replay_gate` 的 `--allow-changed` 豁免清单只能由 `gwt.md` 的 REG 块登记、`loopctl.py` 代传，不接受命令行临时给。
 
 改脚本或模板后必跑 `selftest.py`；发布前跑 `check_release.py`。脚本"成功静默、失败才输出"，不把数千行日志塞进上下文。

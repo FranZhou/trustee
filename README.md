@@ -2,7 +2,7 @@
 
 **把整件事交给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-335%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.5.0-blue)
+![selftest](https://img.shields.io/badge/gates-348%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.5.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 
@@ -42,7 +42,7 @@ python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.m
 # → .trustee/crosscut/CHARTER/charter.md + .trustee/L0/CHARTER/raw.md + .trustee/state.json + .trustee/README.md
 ```
 
-必答只有四项，恰好是代码库里读不出来的：**原文、目标、不做清单、验收口径**。范围边界、约束、已知现状、授权红线由 SURVEY 勘察补——能搜出来的不问人。缺项时 `kickoff.py` exit 1，一个文件都不写。
+必答只有四项，恰好是代码库里读不出来的：**原文、目标、不做清单、验收口径**。范围边界、约束、已知现状、授权红线由 SURVEY 勘察补——能搜出来的不问人。缺项时 `kickoff.py` exit 1，不往下走：`--from` 会先落一份空条件表，补齐参数重跑即覆盖；`kickoff.py intake.md` 则一个文件都不写。
 
 > 加载不是命令，是检索：没命中不会报错，只会悄悄退化成一次普通编码任务——没有门禁，也没有证据。显式说「按 trustee 跑」命中率最高；进入协议后 AI 第一句会自报当前阶段，没自报就是没命中。
 
@@ -160,7 +160,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-335 checks, 0 unexpected
+348 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -209,7 +209,7 @@ scripts/                  # 23 个脚本（含 install.sh）：根只放 paths.p
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、布局迁移、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（80 个用例集 / 335 条检查）
+selftest/                 # 门禁自身的回归矩阵（81 个用例集 / 348 条检查）
 ```
 
 ## 原则

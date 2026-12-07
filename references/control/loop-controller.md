@@ -128,6 +128,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 | SURVEY 记 pass 没带 `--test-log` | 拒绝——基线是后面所有回归裁决的唯一输入 |
 | 日志旁边没有 `<日志>.meta.json`（1.3.0 起） | 拒绝——没有来源戳的日志无法证明来自一次真实执行，复制基线成当前即可通过 |
 | sidecar 的 `log_sha` 与日志不符 / 那次 `exit≠0` | 拒绝——日志在执行后被改过，或那次本来就没全绿 |
+| IMPLEMENT/VERIFY 记 pass 不带 `--test-log`，但上次登记的那份日志内容变了 | 拒绝——这次没有新执行，裁决依据只能是登记时那份；改了它就不再是那次执行的产物（连 sidecar 一起伪造也拦得住） |
 | `--trust-log` 没配 `--note` | 拒绝——降级可以，但要留下可复查的理由，且会长期显示在 `status` |
 | 手改 `state.json`（1.3.0 起） | `status` 报「chain 校验失败」，`enter`/`gate`/`next` 一律拒绝，只能 `reset` |
 | `enter` 时该层多份产物只记了一份 | 拒绝，并逐份列出该跑的 `gate ... pass --artifact` |

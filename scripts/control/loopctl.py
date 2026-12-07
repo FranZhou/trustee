@@ -1219,29 +1219,70 @@ def cmd_gate(args) -> int:
 
     # 日志来源：1.3.0 起，比测试日志的三个阶段记 pass 必须能证明日志来自真实执行。
     # 没有 sidecar 就是"AI 交来的一纸自述"——复制基线成当前即可通过闸门。
-    if result == "pass" and target in PROVENANCE_STATES and args.test_log:
-        if args.trust_log:
-            if not (args.note or "").strip():
-                print("[ERROR] --trust-log 必须配 --note 说明日志来源")
-                print("        降级可以，但要留下可复查的理由：CI 地址、谁跑的、什么时候。")
+    #
+    # 1.5.0 起校验的是**实际参与裁决的那一份**，不再只看 --test-log：
+    # 此前 `gate IMPLEMENT pass` 不带 --test-log 时整段被跳过，而 run_state_checks
+    # 仍会拿 state.current_log 里登记的路径去跑 replay_gate。于是同一份日志——
+    # 带 --test-log 记 pass 被 DENY，不带则放行。实测可复现：先前一次合法运行登记了
+    # current_log，事后把该文件换成基线副本，`gate IMPLEMENT pass --artifact ...`
+    # 直接 exit 0。这正是"修不动就把日志换掉"的那条捷径。
+    log_used = args.test_log
+    log_recorded: dict = {}
+    if result == "pass" and target in PROVENANCE_STATES:
+        if not log_used and target in ("IMPLEMENT", "VERIFY"):
+            # 回退到上次登记的那份：它必须还是登记时的字节，否则这次裁决据以
+            # 放行的内容已经不是当时那次执行的产物。
+            log_recorded = state.get("current_log") or {}
+            log_used = log_recorded.get("path") or ""
+            if not log_used:
+                # 一份都没有时，run_state_checks 会退回字面 "current_tests.txt"（cwd 下），
+                # 老布局项目里那可能真有文件——于是回归裁决在没有来源的情况下照样跑。
+                print(f"[ERROR] {target} 记 pass 必须有一份当前测试日志：带 --test-log，"
+                      "或先 --run-checks 跑一遍")
+                print("        没有日志就没有回归裁决；空着记 pass 等于让闸门给自己签放行。")
                 return 1
-            provenance = {"verified": False, "source": (args.note or "").strip()}
-            print("[WARN] 已显式降级：日志来源未经机器证明，此状态会长期显示在 status 里。")
-        else:
-            probs = provenance_problems(args.test_log)
-            if probs:
-                print(f"[DENY] {target} 不能放行：{args.test_log} 没有可信来源")
-                for p in probs:
-                    print(f"  - {p}")
-                record_deny(state, target, "测试日志无可信来源")
-                return 1
-            meta = json.loads(Path(str(Path(args.test_log)) + META_SUFFIX).read_text(encoding="utf-8"))
-            provenance = {"verified": True, "cmd": meta.get("cmd", ""),
-                          "git_head": meta.get("git_head", ""),
-                          "at": meta.get("finished_at", "")}
-            print(f"[OK] 日志来源已验证：exit 0，{meta.get('cases', '?')} 个用例"
-                  f"（{meta.get('format', '?')}）"
-                  + (f"，HEAD {str(meta.get('git_head'))[:7]}" if meta.get("git_head") else ""))
+        if log_used:
+            if args.trust_log and args.test_log:
+                if not (args.note or "").strip():
+                    print("[ERROR] --trust-log 必须配 --note 说明日志来源")
+                    print("        降级可以，但要留下可复查的理由：CI 地址、谁跑的、什么时候。")
+                    return 1
+                provenance = {"verified": False, "source": (args.note or "").strip()}
+                print("[WARN] 已显式降级：日志来源未经机器证明，此状态会长期显示在 status 里。")
+            else:
+                probs = provenance_problems(log_used)
+                swappd = False
+                if not probs and log_recorded:
+                    recorded_sha = log_recorded.get("sha") or ""
+                    now_sha = fingerprint(Path(log_used))
+                    if recorded_sha and recorded_sha != now_sha:
+                        # sidecar 也对得上（连它一起伪造了）也拦在这里：这次没带
+                        # --test-log，能作为依据的只有上次登记的那一份。
+                        swappd = True
+                        probs = [f"{log_used} 与上次记 pass 时登记的内容不一致 — "
+                                 f"登记 {recorded_sha}，现在 {now_sha}"]
+                if probs:
+                    print(f"[DENY] {target} 不能放行：{log_used} 没有可信来源")
+                    for p in probs:
+                        print(f"  - {p}")
+                    if swappd:
+                        print("        这次没带 --test-log，裁决依据只能是上次登记的那份；"
+                              "它已被改过就不能再用来放行。")
+                        print("        确有一次新执行：带 --test-log 重新记 pass。"
+                              "没有新执行：把日志恢复成原样，或老实跑一遍。")
+                    record_deny(state, target, "测试日志无可信来源")
+                    return 1
+                meta = json.loads(
+                    Path(str(Path(log_used)) + META_SUFFIX).read_text(encoding="utf-8"))
+                provenance = {"verified": True, "cmd": meta.get("cmd", ""),
+                              "git_head": meta.get("git_head", ""),
+                              "at": meta.get("finished_at", ""),
+                              "path": str(Path(log_used).resolve())}
+                print(f"[OK] 日志来源已验证：exit 0，{meta.get('cases', '?')} 个用例"
+                      f"（{meta.get('format', '?')}）"
+                      + (f"，HEAD {str(meta.get('git_head'))[:7]}" if meta.get("git_head") else ""))
+                if not args.test_log:
+                    print(f"       用的是上次登记的那份：{log_used}（内容与登记时一致）")
 
     # 记 pass 之前先真的跑裁决脚本。跳过这一步，gate 就只是"AI 说它跑过了"的登记处。
     if result == "pass":

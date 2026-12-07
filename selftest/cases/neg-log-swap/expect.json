@@ -1,0 +1,19 @@
+{
+  "why": "一次合法的 gate IMPLEMENT pass --test-log 之后，把当前日志换成基线副本（连 sidecar 的 log_sha 一起伪造），再不带 --test-log 记一次 pass。1.5.0 之前这条路径整段跳过来源校验：同一份日志带 --test-log 会被 DENY，不带就 exit 0——正是『修不动就把日志换掉』那条捷径。这条用例钉住两件事：记 pass 时校验的是实际参与裁决的那一份日志；回退到 state 登记的那份时，内容必须还是登记时的字节。",
+  "isolate": true,
+  "checks": [
+    {"script": "loopctl.py", "args": ["init", "log-swap"], "exit": 0, "contains": ["初始化"]},
+    {"script": "loopctl.py", "args": ["gate", "CHARTER", "pass"], "exit": 0, "contains": ["CHARTER 门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SPEC"], "exit": 0, "contains": ["进入 SPEC"]},
+    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"], "exit": 0, "contains": ["SPEC 门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SURVEY"], "exit": 0, "contains": ["进入 SURVEY"]},
+    {"script": "loopctl.py", "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md", "--test-log", "baseline_tests.txt"], "exit": 0, "contains": ["日志来源已验证", "SURVEY 门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "DESIGN"], "exit": 0, "contains": ["进入 DESIGN"]},
+    {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "workorders.md"], "exit": 0, "contains": ["还差 gwt.md"]},
+    {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "gwt.md"], "exit": 0, "contains": ["DESIGN 门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "IMPLEMENT"], "exit": 0, "contains": ["进入 IMPLEMENT"]},
+    {"script": "loopctl.py", "args": ["gate", "IMPLEMENT", "pass", "--artifact", "workorders.md", "--test-log", "current_tests.txt"], "exit": 0, "contains": ["IMPLEMENT 门禁通过"]},
+    {"script": "selftest/cases/neg-log-swap/mutate.sh", "runner": "sh", "args": [], "exit": 0, "contains": []},
+    {"script": "loopctl.py", "args": ["gate", "IMPLEMENT", "pass", "--artifact", "workorders.md"], "exit": 1, "contains": ["与上次记 pass 时登记的内容不一致", "test-log"]}
+  ]
+}

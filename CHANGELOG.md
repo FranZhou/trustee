@@ -24,6 +24,14 @@
    而需求里没写的——竞态、监听器没注销、`except: pass`、循环里发请求——没有任何一条 RS 会替
    它们报错。这不是审得不够细，是分母的问题：**需求之外的东西没有分母，就等于不存在。**
 
+3. **一份外部能力评审报了四处「声明与机制不符」。** 逐条实测：两处成立、一处误报（`install.sh`
+   的 VERSION 从 1.2.0 起就在校验）、一处我们自己早已登记（`kickoff --from` 写空骨架）。
+   成立的两处里，有一处比评审说的更硬——评审指的是「单跑 `replay_gate` 可被喂基线副本」，
+   实测发现流水线内也有洞：`gate IMPLEMENT/VERIFY pass` **不带** `--test-log` 时整段来源校验
+   被跳过，而 `replay_gate` 仍拿 `state.current_log` 登记的路径去裁决。同一份日志，
+   带 `--test-log` 被 DENY、不带则 exit 0（登记一次 pass → 换成基线副本 → 再记 pass）。
+   这正是「修不动就把日志换掉」那条捷径。
+
 ### 改了什么
 
 **build 走同一条来源戳链**
@@ -45,6 +53,25 @@
 - `check_review.py` 逐维度判：缺维度、结论不成形、引用不存在的发现、以及**七个维度全 OK
   却给不出一个具体文件路径**（说不出打开过哪个文件的 OK，等于没查）全部拒。
 
+**日志来源按「实际参与裁决的那一份」校验**
+
+- `gate` 记 pass 时，不管有没有 `--test-log`，都校验 `replay_gate` 真正读到的那份日志：
+  有 `--test-log` 就用它；没有就用 `state.current_log` 登记的那份，并要求内容仍是登记时的
+  字节。连 sidecar 一起伪造也拦得住——比对的是登记时记下的 sha。
+- 新用例 `neg-log-swap`：合法记一次 pass → 换成基线副本并伪造 `log_sha` → 不带 `--test-log`
+  再记一次，必须 DENY。
+
+**`check_release.py` 全树只走一次**
+
+- 此前对同一棵树跑 57 次 `rglob("*.md")`，且「引用的文档名是否存在」那条写在每个被扫文档的
+  循环里——每个文件都重扫一遍全树。SSD 上 0.78s 感觉不到；FUSE / 共享盘上一次遍历数秒，
+  累计到分钟级，`selftest` 的 30s 超时必然命中：**本地全绿、云沙箱永远 1 unexpected，
+  而裁决者自己挂掉比没有裁决者更贵**。改成一趟 `os.walk` 建索引，0.35s。
+
+**文档改成实话**：README / SKILL.md 关于 `kickoff.py` 缺项的表述，从「一个文件都不写」改成
+实际行为——`--from` 会留一份空骨架，补齐参数重跑即覆盖（判定依据是「一个字都没填过」）；
+给 `intake.md` 路径时仍然一个文件都不写。
+
 ### 升级要做什么
 
 - `evidence.md` 的「必要检查」段要改：build 行要么给 `build.txt` 来源戳，要么写
@@ -54,10 +81,12 @@
 - CI 脚本里写着 `--run-tests` 的可以继续用，但建议换 `--run-checks`——否则 CI 绿而 build 没跑过
   的洞还在。
 - 存量项目的 `review.md` / `evidence.md` 重跑会红，这是预期：那两处本来就没写过。
+- 以前用 `--test-log` 记过 IMPLEMENT / VERIFY 的项目，**不要手改那份日志**：它已与登记时的
+  内容绑定。要重新放行就带 `--test-log` 重记一次，或直接 `--run-checks` 跑一遍。
 
 ### 验证
 
-- `selftest` **335 checks / 80 用例集 / 0 unexpected**；`check_release` exit 0。
+- `selftest` **348 checks / 81 用例集 / 0 unexpected**；`check_release` exit 0。
 - 新增 3 个用例集：`checks-build-fail`（走完六道门禁到 IMPLEMENT，build 配成必然失败、test
   配成必然通过，断言 `--run-checks` 在第一步就 DENY）、`neg-evidence-build`（写 PASS 无来源戳 /
   未配置无理由 / 有构建描述文件却说未配置，三条各拦一条）、`neg-review-quality`（缺维度表 /

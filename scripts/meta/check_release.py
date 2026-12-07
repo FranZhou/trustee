@@ -73,10 +73,32 @@ def frontmatter(text: str) -> dict[str, str]:
     return out
 
 
-def _script_exists(root: Path, name: str) -> bool:
+def _walk(root: Path) -> list[Path]:
+    """一次遍历全树，后续所有「找某个文件」都从这份索引里查。
+
+    本脚本以前对同一棵树反复 rglob：实测 57 次 `*.md`，而且第 8c 条的
+    `existing_md` 写在**每个被扫文档的循环里**——每个文件都重扫一遍全树。
+    SSD 上 0.78s 感觉不到；FUSE / 网络盘 / CI 共享盘上一次遍历 ~8s，累计到分钟级，
+    selftest 的 30s 超时必然命中，于是本地全绿、云沙箱永远 1 unexpected。
+    裁决者自己挂掉比没有裁决者更贵：它看起来在跑。
+    """
+    skip = {".git", "__pycache__", "node_modules", ".mypy_cache", ".pytest_cache"}
+    out: list[Path] = []
+    for d, dirs, files in os.walk(root):
+        dirs[:] = sorted(x for x in dirs if x not in skip)
+        out.extend(Path(d) / f for f in sorted(files))
+    return out
+
+
+def _under(paths: list[Path], base: Path) -> list[Path]:
+    base = base.resolve()
+    return [p for p in paths if p.resolve().is_relative_to(base)]
+
+
+def _script_exists(scripts: set[str], name: str) -> bool:
     """脚本按层分目录后，裸名必须递归找一遍——只查 scripts/ 根会把所有真实脚本
     都判成「已删除」，于是这条守卫永远在报假警，直到有人把它关掉。"""
-    return next(iter((root / "scripts").rglob(name)), None) is not None
+    return name in scripts
 
 
 def changelog_sections(text: str, version: str) -> list[str]:
@@ -111,6 +133,15 @@ def main() -> int:
     args = ap.parse_args()
     root = Path(args.root).resolve()
     problems: list[str] = []
+
+    # 全树只走一次，下面每条检查都从这份索引里查（原因见 _walk 的注释）。
+    all_files = _walk(root)
+    md_files = [p for p in all_files if p.suffix == ".md"]
+    py_files = [p for p in all_files if p.suffix == ".py"]
+    script_names = {p.name for p in _under(py_files, root / "scripts")}
+    by_name: dict[str, Path] = {}
+    for p in all_files:
+        by_name.setdefault(p.name, p)
 
     # 1. 发布物
     for name in ("README.md", "LICENSE", "CHANGELOG.md"):
@@ -262,7 +293,7 @@ def main() -> int:
     #    按错误的心智模型估算成本——所以跟用例数一样必须有裁决者。
     scripts_dir = root / "scripts"
     if scripts_dir.is_dir():
-        n_scripts = len(list(scripts_dir.rglob("*.py"))) + (1 if (root / "install.sh").exists() else 0)
+        n_scripts = len(_under(py_files, scripts_dir)) + (1 if (root / "install.sh").exists() else 0)
         try:
             sys.path.insert(0, str(scripts_dir))
             import paths as _paths
@@ -271,11 +302,13 @@ def main() -> int:
         except Exception:
             gate_called = set()
         n_gate = len(gate_called)
-        n_docs = len(list((root / "references").rglob("*.md"))) if (root / "references").is_dir() else 0
+        n_docs = len(_under(md_files, root / "references")) if (root / "references").is_dir() else 0
         # 模板数：本版删掉 human-cards.template.md 后，README 两处「13 个」原地不动，
         # 而 check_release 当时不数模板——数字漂了整整一个版本没人发现。数量类断言
         # 一律从目录读，不从人写的文字里读。
-        n_templates = len(list((root / "assets").rglob("*.template.md"))) if (root / "assets").is_dir() else 0
+        n_templates = (len([p for p in _under(md_files, root / "assets")
+                            if p.name.endswith(".template.md")])
+                       if (root / "assets").is_dir() else 0)
 
         checks = [
             (readme, r"(\d+) 个脚本", n_scripts, "README 的脚本数"),
@@ -330,7 +363,7 @@ def main() -> int:
             consumers = {}
             # 本文件自己也要排除：它的注释里举了工件名当例子，把自己算成"读者"
             # 就会让这条检查永远成立（charter.md 曾经因此漏判）。
-            for py in sorted(scripts_dir.rglob("*.py")):
+            for py in _under(py_files, scripts_dir):
                 if py.name == "check_release.py":
                     continue
                 if not (py.name.startswith("check_") or py.name in CHECKER_EXTRA):
@@ -348,8 +381,8 @@ def main() -> int:
                         "要么给它一个 check_*.py，要么改成 ai 并写进 loopctl.STAGE_READS")
             # ai 的兑现路径：next 会点名。写在流程文档里不算——跨会话时 AI 只读 next。
             reads_block = ""
-            lp = next(iter(scripts_dir.rglob("loopctl.py")), None)
-            if lp:
+            lp = by_name.get("loopctl.py")
+            if lp and lp.resolve().is_relative_to(scripts_dir.resolve()):
                 m = re.search(r"^STAGE_READS = \{(.*?)^\}", lp.read_text(encoding="utf-8"),
                               re.S | re.M)
                 reads_block = m.group(1) if m else ""
@@ -371,7 +404,7 @@ def main() -> int:
             p.read_text(encoding="utf-8")
             for p in (root / "SKILL.md", refs_dir / "DOC-MAP.md", refs_dir / "ARTIFACT-MAP.md")
             if p.exists())
-        for md in sorted(refs_dir.rglob("*.md")):
+        for md in _under(md_files, refs_dir):
             if md.name not in index_text:
                 problems.append(
                     f"{md.relative_to(root)} 未被任何索引收录 — 它永远不会被加载，"
@@ -404,9 +437,10 @@ def main() -> int:
     # "can't open file 'scripts/selftest.py'"——而本地全绿，谁也不会去看 Actions。
     # 路径引用不跟着搬，是这一版最高频的缺陷，所以扫描面按「会写路径的文件」定，
     # 而不是按「文档」定。
-    scan_files = sorted(root.rglob("*.md"))
-    for pat in ("*.yml", "*.yaml", "*.sh"):
-        scan_files += sorted(root.rglob(pat))
+    scan_files = [p for p in all_files if p.suffix in (".md", ".yml", ".yaml", ".sh")]
+    # 仓库里现有文档名：8c 逐条判「引用的文档名是否存在」。以前它在**每个被扫文档的
+    # 循环里**重建一次集合，于是 223 个文档各扫一遍全树——这是慢 FS 上最大的那一项。
+    existing_md = {p.name for p in md_files}
     if True:
         for md in scan_files:
             rel = md.relative_to(root).as_posix()
@@ -465,7 +499,7 @@ def main() -> int:
                     r"\b((?:check|detect)_[a-z0-9_]+|replay_gate|rollup_coverage|toolchain-probe|"
                     r"kickoff|loopctl|selftest|runtests|migrate_layout|agents_hook|paths|cli)\.py\b",
                     text)):
-                if not _script_exists(root, name + ".py"):
+                if not _script_exists(script_names, name + ".py"):
                     problems.append(
                         f"{rel} 提到 {name}，但 scripts/ 下没有这个文件 — "
                         "删脚本时必须清理所有教人跑它的地方")
@@ -489,7 +523,6 @@ def main() -> int:
                 "plan.md", "tasks.md", "requirements.md",          # Spec Kit 三件套
                 "human-cards.md", "diff-audit.md", "convergence-spec.md",  # 本版删除史
             }
-            existing_md = {p.name for p in root.rglob("*.md")}
             for name in set(re.findall(r"`([A-Za-z0-9_\-]+\.md)`", text)):
                 if name in DOC_NAME_EXEMPT or name in existing_md:
                     continue
@@ -505,7 +538,9 @@ def main() -> int:
     # 整条第 9 项变成空转——它不报错、也不检查，看起来一切正常。
     scripts_root = root / "scripts"
     # 没有 scripts/ 的夹具（负向用例里常见）不该被报"loopctl 失踪"——那不是它的缺陷。
-    loopctl = next(iter(scripts_root.rglob("loopctl.py")), None) if scripts_root.is_dir() else None
+    loopctl = by_name.get("loopctl.py")
+    if loopctl is not None and not loopctl.resolve().is_relative_to(scripts_root.resolve()):
+        loopctl = None
     if loopctl is None and scripts_root.is_dir():
         problems.append(
             "scripts 下找不到 loopctl.py — 第 9 项（命令清单覆盖）会空转，"
@@ -517,7 +552,10 @@ def main() -> int:
         # 每个子命令。只校验其中一处，等于允许另一处悄悄漏项。
         # 按名字递归找，不写死 references/loop-controller.md：资料按层分目录后它搬到了
         # references/control/，写死的路径让这条守卫在 moved 之后静默跳过——门禁"看起来在跑"。
-        ctrl_doc = next(iter((root / "references").rglob("loop-controller.md")), None)
+        ctrl_doc = by_name.get("loop-controller.md")
+        if ctrl_doc is not None and not ctrl_doc.resolve().is_relative_to(
+                (root / "references").resolve()):
+            ctrl_doc = None
         if ctrl_doc is None:
             problems.append(
                 "references 下找不到 loop-controller.md — 完整命令表失踪，"
@@ -552,7 +590,7 @@ def main() -> int:
         except (tokenize.TokenError, IndentationError):
             return src
 
-    for py in sorted((root / "scripts").rglob("*.py")):
+    for py in _under(py_files, root / "scripts"):
         try:
             src = _code_only(py.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError):
@@ -586,7 +624,7 @@ def main() -> int:
 
     # 本文件自己讲规则时会引用章节名作例子（"某某节"），扫它只会自我误报。
     SELF_EXEMPT = {"scripts/meta/check_release.py"}
-    for src in sorted(list(root.rglob("*.md")) + list((root / "scripts").rglob("*.py"))):
+    for src in md_files + _under(py_files, root / "scripts"):
         rel = src.relative_to(root).as_posix()
         if rel in skip_files or rel in SELF_EXEMPT or rel.startswith("selftest/cases/"):
             continue
