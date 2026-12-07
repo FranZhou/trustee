@@ -1,0 +1,18 @@
+{
+  "tool": "runtests.py",
+  "tool_version": 1,
+  "slot": "build",
+  "cmd": "echo \"BUILD OK: schedule 模块编译通过\"",
+  "cwd": "/Users/zhoufan/Desktop/github/trustee-worktrees/1.5.0/selftest/cases/loopctl-enter-done",
+  "exit": 0,
+  "timed_out": false,
+  "log": "/Users/zhoufan/Desktop/github/trustee-worktrees/1.5.0/selftest/cases/loopctl-enter-done/build.txt",
+  "log_sha": "b4b269410ca3cd4adab7aba77018344c2d5125955e3bd96e63a9f57dd1d54ca2",
+  "git_head": "d240b143100d24e5da19c36bd1cd63a2e9c94c53",
+  "git_dirty": true,
+  "started_at": "2026-12-07T19:31:09+08:00",
+  "finished_at": "2026-12-07T19:31:10+08:00",
+  "duration_s": 0.08,
+  "cases": 0,
+  "format": "auto"
+}

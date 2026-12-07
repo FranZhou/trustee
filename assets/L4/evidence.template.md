@@ -37,11 +37,18 @@
 
 ## 必要检查（对应命令契约五个槽位）
 
-- [ ] build：{命令} → PASS
+> build 与 test 是两件事：**test 跑的是产物，build 跑的是能不能产出产物**。
+> 单测全绿而工程编译不过，是这里最常见的漏网情形（增量缓存命中旧目标、
+> 测试 target 不含出错模块）。所以 build 写 PASS 就必须有 `build.txt` + 来源戳，
+> 由 `loopctl.py gate VERIFY pass --run-checks` 一起产出；没有可跑的 build 也要
+> 写「未配置：<理由>」——沉默等于没人想过这件事。
+
+- [ ] build：PASS（`{命令}`），证据 `build.txt` + `build.txt.meta.json`
+  - 没有编译步骤的项目写：未配置：{为什么没有可跑的 build，如「纯 Python 脚本，无编译」}
 - [ ] test：{N} passed, 0 failed
 - [ ] test-log：`baseline_tests.txt` 与 `current_tests.txt` 均已产出，闸门可解析
-- [ ] lint：{命令} → PASS / 未配置（登记为缺口）
-- [ ] coverage：{数值} / 未配置（缺省时完成度只用追溯反推）
+- [ ] lint：{命令} → PASS / 未配置：{理由}
+- [ ] coverage：{数值} / 未配置：{理由}（缺省时完成度只用追溯反推）
 
 ## 回归裁决
 

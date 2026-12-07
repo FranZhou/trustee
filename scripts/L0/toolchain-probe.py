@@ -375,7 +375,9 @@ def main() -> int:
         print("          不登记就等于悄悄换了验收基准——影响不可控，不能作为放行依据。")
         return 1
     if not slots["build"]["command"]:
-        print("[WARN] build 未配置。可以继续，但 IMPLEMENT 无法确认工程整体能起来。")
+        print("[WARN] build 未配置。VERIFY 会要求证据包写「build：未配置：<理由>」——"
+              "项目里若有 Package.swift / *.xcodeproj / go.mod 等构建描述文件，"
+              "这句声明会被拒：能探测到的事实不能靠一句声明抹掉。")
     print(f"契约已实测。VERIFY 从 {paths.target(paths.COMMANDS_NAME, root)} 取命令，不再回头问人。")
     return 0
 

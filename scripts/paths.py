@@ -83,6 +83,10 @@ STAGE_OF = {
     # 当前日志是"改动之后"的产物，属 VERIFY；1.2.0 曾把它也记在 SURVEY，
     # 于是同一个阶段目录里同时躺着基线与当前两份互斥的日志。
     "current_tests.txt": "VERIFY",
+    # build / lint 的执行日志与来源戳：与 current_tests.txt 同属「必要检查」的物证。
+    # build 此前只活在 evidence.md 的一行 `build：PASS` 里，没有任何东西能证明
+    # 工程真的编译过——测试绿不蕴含能产出产物。
+    "build.txt": "VERIFY",
     # DESIGN：一个阶段产两层工件——L2 实施设计 + L3 验收契约
     "workorders.md": "DESIGN",
     "gwt.md": "DESIGN",
@@ -116,6 +120,7 @@ LAYER_OF = {
     "reality-audit.md": "AS-IS",
     "baseline_tests.txt": "AS-IS",
     "current_tests.txt": "AS-IS",
+    "build.txt": "L4",
     "workorders.md": "L2",
     "gwt.md": "L3",
     "evidence.md": "L4",
@@ -153,6 +158,7 @@ READER_OF = {
     "reality-audit.md": "machine",     # check_reality
     "baseline_tests.txt": "machine",   # runtests 与当前日志逐条比对
     "current_tests.txt": "machine",
+    "build.txt": "machine",
     "workorders.md": "machine",        # check_units / check_granularity
     "gwt.md": "machine",               # check_units / check_granularity
     "evidence.md": "machine",          # check_evidence（含改动边界）
@@ -184,9 +190,10 @@ PURPOSE_OF = {
     "reality-audit.md": "代码现状的快照与差距矩阵（C-xx）：动手前先说清哪里已经不一样",
     "baseline_tests.txt": "动手前的基线测试日志（带执行来源戳），用于证明旧行为没被弄坏",
     "current_tests.txt": "交付时的测试日志（带来源戳），与基线逐条比对",
+    "build.txt": "本轮 build 的输出与来源戳：测试绿不代表工程能编译，这一份才是能编出产物的证据",
     "workorders.md": "实施设计：模块、接口、状态机、设计单元 DS、实施顺序",
     "gwt.md": "验收契约：每个设计单元的可观测行为与失败样例，验收照它执行",
-    "evidence.md": "实现证据：改了哪些文件、哪条 AC 由哪条 EV 证明",
+    "evidence.md": "实现证据：改了哪些文件、build 与 test 各跑出什么、哪条 AC 由哪条 EV 证明",
     "review.md": "独立上下文的审查结论，每条发现落到 文件:行，P0/P1 必须交代处置",
     "convergence.md": "三视角比对与收敛签字：规格 / 实现 / 证据三方对齐了吗",
     "backcheck.md": "交付前回看需求原文与用户旅程，把没做的记成 L0 的欠账",

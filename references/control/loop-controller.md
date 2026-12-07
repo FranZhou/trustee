@@ -55,7 +55,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `next` | **恢复入口**：输出下一步该跑什么，或卡在哪 |
 | `view` | 打印人那一页视图（`.trustee/README.md`，现算），并顺手重写它；不用记路径 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
-| `gate <STATE> pass\|fail [--artifact] [--test-log] [--run-tests] [--trust-log] [--note]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-tests` 先真跑测试并给日志盖来源戳；`--trust-log --note` 是显式降级。fail 累计尝试，连败超限进 BLOCKED |
+| `gate <STATE> pass\|fail [--artifact] [--test-log] [--run-checks] [--run-tests] [--trust-log] [--note]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-checks` 先真跑 build 与 test 并各盖来源戳（`--run-tests` 是它的子集，只跑测试）；`--trust-log --note` 是显式降级。fail 累计尝试，连败超限进 BLOCKED |
 | `escalate "问题" --one-way --option "A\|做法（含代价）\|rework" [--recommend A]` | 不可逆取舍：进 `BLOCKED` 停下等人。第三段 `action` = stay / rework / handoff |
 | `escalate "问题" --reversible --option "A\|默认做法" [--default A] [--window 4h]` | 可逆取舍：登记默认值后**继续跑**，窗口内可推翻，超时自动采纳。`--reversible` / `--one-way` 必填，没有默认路径 |
 | `veto <Q-01> --choose B [--reason ...]` | 推翻可逆取舍的默认值：回到提出它的那一层，该层及之后的门禁全部作废（默认值已被下游用过） |
@@ -107,9 +107,9 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 |---|---|---|---|
 | CHARTER | — | `toolchain-probe.py --root .`（实测 test 槽位） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
 | SPEC | `check_spec` + `check_granularity`（spec.md） | — | `--artifact spec.md` |
-| SURVEY | `check_reality`（reality-audit.md） | — | 必须有基线日志（`--run-tests` 或带来源戳的 `--test-log`），路径+指纹钉进 state |
+| SURVEY | `check_reality`（reality-audit.md） | — | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
-| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green` | 当前日志须由 `--run-tests` 产出、或带来源戳（`<日志>.meta.json`） |
+| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green` | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
 | VERIFY | 每份产物各跑对应校验器（`evidence.md` / `review.md` / `convergence.md` / `backcheck.md`） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | 四份产物全要记 pass，缺一份 `enter` 即拒 |
 
 `--require-green` 的含义是"**现在全绿**"而不只是"旧的全部还绿"：新增用例挂着红灯不算实现完成。

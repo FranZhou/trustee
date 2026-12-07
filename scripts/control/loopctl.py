@@ -73,7 +73,7 @@ REWORK_SOURCES = {"VERIFY", "IMPLEMENT", "DESIGN", "SURVEY", "SPEC"}
 REWORK_TARGETS = {"SPEC", "SURVEY", "DESIGN", "IMPLEMENT"}
 MAX_ATTEMPTS = 3
 # 「pass 被拦下」也计入同一套失败预算，否则三次上限在最常见的路径上是死的：
-# next 指挥的是 `gate X pass --run-tests`，测试不过只会打一行 [DENY]，state 一个
+# next 指挥的是 `gate X pass --run-checks`，检查不过只会打一行 [DENY]，state 一个
 # 字节都不动。AI 于是可以「改一点再试」无限循环——正是 skill 承诺禁止的自愈。
 #
 # 阈值比 MAX_ATTEMPTS 高：改代码→测试→再改是 TDD 的正常节奏，3 次远不够。
@@ -127,9 +127,10 @@ def gate_hint(state: str) -> str:
     照着做、enter 被拒、再补一份——无人值守时这是一次必然发生的空转。
     """
     arts = "".join(f" --artifact {paths.display(n)}" for n in GATE_REQUIRED_ARTIFACTS.get(state, []))
-    # 比测试日志的三个阶段，提示直接给 --run-tests：它自己执行并写来源戳。
+    # 比测试日志的三个阶段，提示直接给 --run-checks：它自己执行并写来源戳。
     # 给 --test-log 是在教人交一份无法证明来源的文本，1.3.0 起不再这么提示。
-    log = " --run-tests" if state in PROVENANCE_STATES else ""
+    # 1.4.0 起从 --run-tests 换成 --run-checks：build 也要跑，不能只跑测试。
+    log = " --run-checks" if state in PROVENANCE_STATES else ""
     return f"loopctl.py gate {state} pass{arts}{log}"
 
 
@@ -653,7 +654,7 @@ def provenance_problems(log_path: str) -> list[str]:
         return [
             f"{log_path} 旁边没有 {meta_path.name} — 这份日志无法证明来自一次真实执行",
             "        用执行器重跑并生成来源戳：",
-            f"          loopctl.py gate <状态> pass --run-tests（或 runtests.py --out {log_path}）",
+            f"          loopctl.py gate <状态> pass --run-checks（或 runtests.py --out {log_path}）",
             "        确已在 CI 跑过：显式降级 --trust-log --note '日志来源'，"
             "它会长期显示在 status 里",
         ]
@@ -1095,7 +1096,7 @@ def record_deny(state: dict, target: str, reason: str) -> None:
     逮到。无人值守时后者才是常态，所以它必须同样能触发升级——否则「连败三次强制
     转人工」只对本来就愿意认输的 AI 生效，而那恰好是最不需要这条护栏的情形。
 
-    用法错误（少了 --artifact、阶段不支持 --run-tests）不计数：那是调用方式错，
+    用法错误（少了 --artifact、阶段不支持 --run-checks）不计数：那是调用方式错，
     报错后下一句就能改对，不该消耗预算。
     """
     # 裁决器的失败原因是多行文本；压成一行再记，否则它会顺着 escalation 流进
@@ -1157,31 +1158,56 @@ def cmd_gate(args) -> int:
         print(f"        通过后应为: loopctl.py gate {target} pass {need}")
         return 1
 
-    # --run-tests：自己跑一遍测试，日志与来源戳一起产出。
+    # --run-checks / --run-tests：真跑一遍，日志与来源戳一起产出。
     # 这是唯一能证明"日志来自真实执行"的路径；其余路径只能靠 sidecar 或显式降级。
+    #
+    # build 与 test 是两件事，1.4.0 之前只跑后者：测试跑的是产物，build 跑的是
+    # **能不能产出产物**。典型现场是单测全绿、工程其实编译不过（增量缓存命中了
+    # 旧目标、测试目标不含出错的模块）。那一版的 evidence.md 里 `build：PASS`
+    # 只是手写的一行，没有任何东西能证伪它。
+    checks: list[str] = []
+    if result == "pass":
+        if args.run_checks:
+            # 只跑 build 与 test：lint 从未被要求过，把它一并拉进门禁是新机制，
+            # 不是这次要修的洞。项目自己的 lint 归项目自己的 CI。
+            checks = ["build", "test-log"]
+        elif args.run_tests:
+            checks = ["test-log"]          # 保留旧名：只跑测试的那一档
     provenance: dict | None = None
-    if result == "pass" and args.run_tests:
-        if target not in PROVENANCE_STATES:
-            print(f"[ERROR] --run-tests 只用于 {'/'.join(PROVENANCE_STATES)} —"
-                  " 这些阶段才拿测试日志做裁决")
-            return 1
-        name = "baseline_tests.txt" if target == "SURVEY" else "current_tests.txt"
-        # 落在该阶段目录里（产物单根）：1.3.0 之前 --run-tests 会把日志写到项目根，
-        # 而 1.2.0 刚把"项目根零散落"定成原则。
-        out = args.test_log or paths.display(name)
-        runner = paths.script("runtests.py")
-        if not runner.exists():
-            print(f"[ERROR] 执行器不存在: {runner} — 没有它就只能靠 --test-log 自证")
-            return 1
-        print(f"[RUN] 执行测试（{target}）→ {out}")
-        proc = subprocess.run([sys.executable, str(runner), "--root", ".", "--slot", "test-log",
-                               "--out", out])
-        if proc.returncode != 0:
-            print(f"[DENY] 测试没通过（exit {proc.returncode}）— 日志留下了，但它不能作为放行依据")
-            print("        先把失败修掉；测试没过就记 pass，等于让闸门自己骗自己。")
-            record_deny(state, target, f"测试 exit {proc.returncode}")
-            return 1
-        args.test_log = out
+    if checks and target not in PROVENANCE_STATES:
+        print(f"[ERROR] --run-checks / --run-tests 只用于 {'/'.join(PROVENANCE_STATES)} —"
+              " 这些阶段才拿执行结果做裁决")
+        return 1
+    if target in PROVENANCE_STATES and checks:
+        from runtests import contract_path_command       # noqa: PLC0415
+        for slot in checks:
+            fixed = {"build": "build.txt"}.get(slot)
+            if fixed and not contract_path_command(Path("."), slot):
+                # 没配就不跑：纯脚本项目本来就没有编译步骤。但 evidence.md 里
+                # 必须写「未配置：理由」，check_evidence 会追这一句。
+                print(f"[SKIP] {slot} 未在命令契约里配置 — 证据包里要写"
+                      f"「{slot}：未配置：<为什么>」")
+                continue
+            name = fixed or ("baseline_tests.txt" if target == "SURVEY"
+                             else "current_tests.txt")
+            out = args.test_log if (slot == "test-log" and args.test_log) else paths.display(name)
+            # 落在该阶段目录里（产物单根）：1.3.0 之前 --run-tests 会把日志写到项目根，
+            # 而 1.2.0 刚把"项目根零散落"定成原则。
+            runner = paths.script("runtests.py")
+            if not runner.exists():
+                print(f"[ERROR] 执行器不存在: {runner} — 没有它就只能靠 --test-log 自证")
+                return 1
+            print(f"[RUN] 执行 {slot}（{target}）→ {out}")
+            proc = subprocess.run([sys.executable, str(runner), "--root", ".", "--slot", slot,
+                                   "--out", out])
+            if proc.returncode != 0:
+                print(f"[DENY] {slot} 没通过（exit {proc.returncode}）— 日志留下了，"
+                      "但它不能作为放行依据")
+                print("        先把失败修掉；没过就记 pass，等于让闸门自己骗自己。")
+                record_deny(state, target, f"{slot} exit {proc.returncode}")
+                return 1
+            if slot == "test-log":
+                args.test_log = out
 
     if result == "pass" and target == "SURVEY" and not args.test_log:
         print("[ERROR] SURVEY 记 pass 必须带 --test-log <基线日志>")
@@ -1883,8 +1909,11 @@ def main() -> int:
                         "本阶段有几份产物就传几次，缺一份 enter 会拒")
     p.add_argument("--test-log", default="",
                    help="SURVEY 记基线日志；IMPLEMENT/VERIFY 记当前日志（replay_gate 的输入）")
+    p.add_argument("--run-checks", action="store_true",
+                   help="先真跑 build / lint / test（契约里配了才跑）并各留来源戳——"
+                        "测试绿不代表工程能编译，两件都要真跑过")
     p.add_argument("--run-tests", action="store_true",
-                   help="先真跑一遍测试并产出带来源戳的日志（推荐；命令契约的 test-log 槽位）")
+                   help="只跑测试（--run-checks 的子集，保留旧写法）")
     p.add_argument("--trust-log", action="store_true",
                    help="显式降级：承认日志不是本机执行产生的（必须配 --note，会显示在 status）")
     p.set_defaults(func=cmd_gate)

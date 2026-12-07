@@ -52,6 +52,18 @@ REQUIRED_SECTIONS: dict[str, tuple[tuple[str, ...], bool]] = {
 # 这里只认 PASS/FAIL 会让同一条证据在两道门禁上得到相反结论。
 VALID_RESULTS = {"PASS", "PARTIAL", "FAIL"}
 
+# 「必要检查」里的槽位行：`- [x] build：PASS（`swift build`）`
+SLOT_LINE_RE = re.compile(r"^\s*-\s*\[[xX]\]\s*([a-z-]+)\s*[：:]\s*(.+)$", re.M)
+
+# 能证明「这个项目本来就能 build」的构建描述文件。有它们却说「无 build 槽位」，
+# 就是把可探测的事实换成了一句声明——build 没跑，但证据包看起来齐了。
+BUILD_MARKERS = ("Package.swift", "go.mod", "Cargo.toml", "Makefile",
+                 "build.gradle", "build.gradle.kts", "pom.xml", "CMakeLists.txt",
+                 "build.sbt")
+
+# build 的日志与来源戳落点：与 evidence.md 同目录，不另立一套路径规则。
+BUILD_LOG = "build.txt"
+
 PLACEHOLDERS = {"", "-", "—", "–", "无", "none", "n/a", "na", "待定", "待补",
                 "tbd", "todo", "…", "..."}
 
@@ -136,6 +148,89 @@ def col_of(header: list[str], *names: str) -> str | None:
     return None
 
 
+def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
+    """「必要检查」：契约里配了的槽位必须真跑过，build 尤其不能只写一句 PASS。
+
+    为什么只盯 build（test 已有来源戳链）：
+      test 有 `runtests.py` 写的 `.meta.json`（命令 / exit / HEAD / sha256）与
+      `replay_gate` 的逐 case 对比，编不出来。build 没有这条路——它一直以来只是
+      evidence.md 里的一行 `build：PASS`。于是最典型的现场是：单测全绿、工程其实
+      编译不过（增量缓存命中了旧目标、测试目标不含出错模块）。**测试跑的是产物，
+      build 跑的是能不能产出产物**，前者绿不蕴含后者。
+
+    判三件事：
+      1. 契约配了 build → 必须有 build 行、结论 PASS、且同目录有 build.txt.meta.json
+         并 exit 0。没有 sidecar 的 PASS，与「AI 说它跑过了」同价。
+      2. 契约没配 build → 必须写「未配置：<理由>」，且理由不是占位。
+      3. 项目里有构建描述文件却声明未配置 → 拒。留空不能成为绕开门禁的办法。
+    """
+    hit = find_section(sections, REQUIRED_SECTIONS["必要检查"][0])
+    if not hit:
+        return []          # 缺小节由第 1 项统一报，不重复
+    lines_text = "\n".join(hit[1])
+    rows = {m.group(1).strip(): m.group(2).strip() for m in SLOT_LINE_RE.finditer(lines_text)}
+    problems: list[str] = []
+
+    build_cmd = ""
+    try:
+        import runtests                                    # noqa: PLC0415
+        build_cmd = runtests.contract_path_command(root, "build") or ""
+    except Exception:                 # 契约读取失败不该让证据裁决整体崩掉
+        build_cmd = ""
+
+    build_row = rows.get("build")
+    if build_row is None:
+        problems.append("『必要检查』里没有 build 这一行 — build 与 test 是两件事："
+                        "测试绿不代表工程能编译。没有可跑的 build 也要写"
+                        "「未配置：<理由>」，沉默等于没人想过这件事")
+    elif "PASS" in build_row.upper():
+        meta = ev_dir / (BUILD_LOG + ".meta.json")
+        log = ev_dir / BUILD_LOG
+        if not meta.exists():
+            problems.append(f"build 写了 PASS，但 {BUILD_LOG}.meta.json 不存在 — "
+                            "没有来源戳的 PASS 与「AI 说它跑过了」同价。"
+                            "用 `loopctl.py gate VERIFY pass --run-checks` 跑一次，"
+                            "它会连同来源戳一起写下日志")
+        else:
+            try:
+                import json                                     # noqa: PLC0415
+                import hashlib                                  # noqa: PLC0415
+                info = json.loads(meta.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                info = {}
+                problems.append(f"{BUILD_LOG}.meta.json 读不出来 — 来源戳已损坏")
+            if info:
+                if info.get("exit") != 0:
+                    problems.append(f"build 来源戳里 exit={info.get('exit')} — "
+                                    "那一次执行本身就没成功")
+                # runtests.py 写的字段是 `log_sha`；兼容一下早先的 `sha256`。
+                sealed = info.get("log_sha") or info.get("sha256")
+                if not log.exists():
+                    problems.append(f"{BUILD_LOG} 不存在，但来源戳在 — "
+                                    "来源戳不能独立于它描述的那份日志")
+                elif sealed and hashlib.sha256(log.read_bytes()).hexdigest() != sealed:
+                    problems.append(f"{BUILD_LOG} 与来源戳的 sha 不符 — "
+                                    "日志在盖章之后被改过")
+    elif "未配置" in build_row:
+        if build_cmd:
+            problems.append("契约里配了 build 命令，但『必要检查』写「未配置」— "
+                            "配了就要跑，不跑等于把门禁当了摆设")
+        elif not re.search(r"未配置\s*[：:]\s*\S{6,}", build_row):
+            problems.append(f"build 写了「{build_row}」，但没给理由 — "
+                            "要写成「未配置：<为什么这个项目没有可跑的 build>」")
+        markers = [m for m in BUILD_MARKERS if (root / m).exists()]
+        markers += [p.name for p in root.glob("*.xcodeproj")] + \
+                   [p.name for p in root.glob("*.xcworkspace")]
+        if markers:
+            problems.append(f"声明 build 未配置，但项目里有构建描述文件"
+                            f"（{', '.join(sorted(set(markers))[:3])}）— "
+                            "能探测到的事实不能靠声明抹掉，把 build 命令写进契约再跑")
+    else:
+        problems.append(f"build 的结论「{build_row}」不成形 — "
+                        "只认 PASS（配来源戳）或「未配置：理由」")
+    return problems
+
+
 def check(ev_path: Path, spec_path: Path) -> list[str]:
     evidence = ev_path.read_text(encoding="utf-8")
     problems: list[str] = []
@@ -203,6 +298,11 @@ def check(ev_path: Path, spec_path: Path) -> list[str]:
     # ---- 5. 未勾选的门禁项 ----
     if re.search(r"^\s*- \[ \]", evidence, re.M):
         problems.append("存在未勾选的门禁项（`- [ ]`）— 放行前必须全部完成")
+
+    # ---- 5.5 必要检查：build 必须真跑过，不是写在纸上 ----
+    # 顺序在这里：先判「勾没勾」，再判「勾了的那件事有没有发生」。
+    # 契约按工作目录读（gate 与 selftest 都以项目根为 cwd，口径一致）。
+    problems.extend(check_required_checks(sections, ev_path.parent, Path.cwd()))
 
     # ---- 6. 点名引用的日志必须真实存在 ----
     # verify.md 承诺本脚本「检查测试日志是否被引用」，旧版从未实现；这里落地为

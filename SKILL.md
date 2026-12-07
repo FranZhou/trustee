@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 1.4.0
+version: 1.5.0
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .trustee/state.json，门禁 pass 才推进，同层连败到上限强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/业务取舍/连败超限/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 user-invocable: true
@@ -214,7 +214,7 @@ IMPLEMENT 产代码
 | **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + **逐 case 基线日志** + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引），**与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式 + 基线 case 数属实）+ `verify_evidence.py`（回译核对文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | workorders.md（结构/组织，**引用 C-xx**）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接） | `check_units.py` 各查一遍 + `check_granularity.py`（层位）+ L1/L2 覆盖缺口=0 + 依赖无环 + 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
 | IMPLEMENT | L4 代码 | 代码 + 测试（改动边界落进 evidence.md 的「改动边界」一节） | 失败测试先行、build/test 全绿、改动范围内 | 连败超限 |
-| VERIFY | L4 证据 | evidence.md + review.md（② 独立审查，含「需求侧发现」：spec 少写了什么）+ convergence + **backcheck.md（拿原文回看交付物 + 旅程回放 + assumed 枝干收敛）** | `check_evidence.py` + `check_review.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、review 有未处置的 P0/P1、连续空转、越红线、回看发现缺口未回写 |
+| VERIFY | L4 证据 | evidence.md（build 必须有 `build.txt` 来源戳）+ review.md（② 独立审查，含「需求侧发现」：spec 少写了什么 + **七个通用质量维度逐项表态**）+ convergence + **backcheck.md（拿原文回看交付物 + 旅程回放 + assumed 枝干收敛）** | `check_evidence.py` + `check_review.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、review 有未处置的 P0/P1、连续空转、越红线、回看发现缺口未回写 |
 
 > **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` 都指 `loopctl.py gate SPEC pass --artifact spec.md`——**gate 自己跑 check_spec**，并绑定产物版本指纹。**人不签字**，只在视图上否决默认值或回答升级问题。
 
@@ -274,7 +274,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT  # 只有门禁 pa
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/dev/selftest.py        # 319 条检查 / 77 个用例集，正向必须放行、负向必须拦截
+python3 scripts/dev/selftest.py        # 335 条检查 / 80 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -380,7 +380,7 @@ python3 scripts/dev/selftest.py        # 319 条检查 / 77 个用例集，正�
 
 - `kickoff.py intake.md [--feature 名] [--root .] [--force] [--dry-run]`：解析条件表，判必答项是否齐备；缺项 exit 1 且**不生成任何文件**。
 - `kickoff.py --from <原文> [--goal ...] [--not-do ...] [--accept ...]`：从原文生成条件表，人不必手抄模板；`intake.md` 已存在时拒绝静默覆盖。
-- `loopctl.py init|next|status|gate|enter|escalate|veto|confirm|answer|rework|reset|amend|constrain|advice|rule`：loop 状态机。`escalate` 必须表态 `--reversible`（给默认值继续跑）或 `--one-way`（停下等人），没有默认路径；可逆项用 `veto <ID> --choose` 推翻、`confirm <ID>` 提前确认。`gate` 自己跑裁决脚本；比测试日志的三个阶段加 `--run-tests` 才真执行并盖来源戳，`--trust-log --note` 是显式降级（会长期显示在 `status` 里）。完整参数见 `--help`。
+- `loopctl.py init|next|status|gate|enter|escalate|veto|confirm|answer|rework|reset|amend|constrain|advice|rule`：loop 状态机。`escalate` 必须表态 `--reversible`（给默认值继续跑）或 `--one-way`（停下等人），没有默认路径；可逆项用 `veto <ID> --choose` 推翻、`confirm <ID>` 提前确认。`gate` 自己跑裁决脚本；比测试日志的三个阶段加 `--run-checks` 才真执行 build / lint / test 并各盖来源戳（测试绿不代表工程能编译，两件都要真跑过），`--trust-log --note` 是显式降级（会长期显示在 `status` 里）。完整参数见 `--help`。
 - `agents_hook.py inject|remove|check [AGENTS.md] --skill-root <技能根>`：常驻入口。幂等、可撤销、可校验（技能被移走后 `check` 明确报错而非留一段死指引）。
 - `runtests.py [--slot test-log] [--out <日志>] [--cmd "<命令>"]`：按契约执行测试并在旁边写 `<日志>.meta.json`（命令/退出码/HEAD/时间/sha256）。**没有这份 sidecar，日志就只是"AI 交来的一纸自述"**，复制基线成当前即可通过。
 - 其余裁决器（`check_spec` / `check_l0` / `check_reality` / `verify_evidence` / `check_units` / `check_granularity` / `check_evidence` / `check_review` / `check_backcheck` / `rollup_coverage` / `check_convergence` / `replay_gate` / `toolchain-probe` / `runtests`）：由 `gate` 调用，参数与判据见各自 `--help` 与 docstring。`replay_gate` 的 `--allow-changed` 豁免清单只能由 `gwt.md` 的 REG 块登记、`loopctl.py` 代传，不接受命令行临时给。

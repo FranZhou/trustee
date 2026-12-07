@@ -5,6 +5,66 @@
 设计理由与判据全文不在本文件——`README.md` 讲它是什么、怎么用，`SKILL.md` 讲执行协议，
 `references/` 是规格正文。这里只写变化与代价。版本号随合并提交递增：一次合并涨一个 minor。
 
+## [1.5.0] — 2026-12-07
+
+把「工程能不能编译」和「diff 有没有非业务问题」两件事，从默认会漏，变成不写就过不了。
+
+### 为什么改
+
+用户在一个真实项目里用了两轮，报了两个现象，都不是「AI 偷懒」，是门禁根本没问：
+
+1. **验证只跑了测试，没确保项目能 build。** 契约里一直有 `build` 槽位，`verify.md` 的证据包标准
+   也写着「必要检查已通过（test / build / lint）」，但 `build` 从头到尾只是 `evidence.md` 里的
+   一行字。`--run-tests` 只跑 `test-log`，`check_evidence` 对「必要检查」这一节只判「有没有内容」。
+   于是最典型的现场畅通无阻：单测全绿、工程其实编译不过（增量缓存命中旧目标、测试 target
+   不含出错的模块）。**测试跑的是产物，build 跑的是能不能产出产物，前者绿不蕴含后者。**
+
+2. **每一轮的 diff 没人查代码质量。** `review.md` 有 P0/P1/P2 分级，例子也写着「隐蔽竞态」，
+   但审查者的输入是 `raw.md` + `spec.md` + `gwt.md` + diff。逐条对着需求看完，就可以 APPROVED。
+   而需求里没写的——竞态、监听器没注销、`except: pass`、循环里发请求——没有任何一条 RS 会替
+   它们报错。这不是审得不够细，是分母的问题：**需求之外的东西没有分母，就等于不存在。**
+
+### 改了什么
+
+**build 走同一条来源戳链**
+
+- `loopctl.py gate <阶段> pass --run-checks`：真跑 `build` 与 `test`，各自写日志与
+  `.meta.json`（命令 / exit / HEAD / sha）。build 没配就跳过并提示，build 失败直接 DENY。
+  `--run-tests` 保留为子集（只跑测试），旧写法不会突然报错。
+- `check_evidence.py` 的「必要检查」从「有内容即可」改成逐槽位判：build 写 PASS 就必须有
+  同目录的 `build.txt` 且来源戳 exit 0、sha 对得上；写「未配置」必须给理由；而项目里若有
+  `Package.swift` / `*.xcodeproj` / `go.mod` / `Makefile` 之类的构建描述文件，声明未配置
+  会被直接拒——**能探测到的事实不能靠一句声明抹掉**。
+- `build.txt` 登记为 VERIFY 的工件（与 `current_tests.txt` 同类），落 `.trustee/L4/VERIFY/`。
+
+**审查增加七个非业务维度**
+
+- `review.md` 多一节「通用质量维度」：并发与时序 / 资源生命周期 / 错误处理 / 数据与状态边界 /
+  安全 / 性能 / 可维护性，逐项表态，结论只认 `OK`（要给依据）、`见 Pn-m`（要指向真实条目）、
+  `N/A：理由`（不能只写「不适用」）。
+- `check_review.py` 逐维度判：缺维度、结论不成形、引用不存在的发现、以及**七个维度全 OK
+  却给不出一个具体文件路径**（说不出打开过哪个文件的 OK，等于没查）全部拒。
+
+### 升级要做什么
+
+- `evidence.md` 的「必要检查」段要改：build 行要么给 `build.txt` 来源戳，要么写
+  `未配置：<理由>`。原来是 `- [x] build：PASS（命令）` 的，加 `--run-checks` 跑一次即可。
+- `review.md` 补「通用质量维度」表，七行逐项表态。模板已改，`assets/L4/review.template.md` 有
+  每一格该看什么。
+- CI 脚本里写着 `--run-tests` 的可以继续用，但建议换 `--run-checks`——否则 CI 绿而 build 没跑过
+  的洞还在。
+- 存量项目的 `review.md` / `evidence.md` 重跑会红，这是预期：那两处本来就没写过。
+
+### 验证
+
+- `selftest` **335 checks / 80 用例集 / 0 unexpected**；`check_release` exit 0。
+- 新增 3 个用例集：`checks-build-fail`（走完六道门禁到 IMPLEMENT，build 配成必然失败、test
+  配成必然通过，断言 `--run-checks` 在第一步就 DENY）、`neg-evidence-build`（写 PASS 无来源戳 /
+  未配置无理由 / 有构建描述文件却说未配置，三条各拦一条）、`neg-review-quality`（缺维度表 /
+  全 OK 无路径 / 维度指向不存在的发现）。
+- 反向验证过：改 `build.txt` 一个字节，sha 立刻对不上；把 `build` 从 PASS 改成 FAIL 但
+  sidecar 仍是 exit 0，会被判「结论不成形」。
+
 ## [1.4.0] — 2026-12-06
 
 把「完成度」的分母从 AI 自己写的表，换成原文的句子和用户这一趟的每一步。
