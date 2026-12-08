@@ -27,13 +27,13 @@
 
 | 维度 | 结论 | 依据 |
 |---|---|---|
-| 并发与时序 | OK | `src/schedule.py` 是被调用方传入区间的纯函数，不持有状态，也没有回调 |
-| 资源生命周期 | OK | 全文件无句柄、连接、缓存；`_normalize()` 只分配局部列表 |
-| 错误处理 | OK | `src/schedule.py:22` 对空输入与单区间有显式分支，不依赖异常兜底 |
+| 并发与时序 | OK(tool: test_overlaps_touching_endpoints_count) | `src/schedule.py` 是被调用方传入区间的纯函数，不持有状态，也没有回调 |
+| 资源生命周期 | OK(code: src/schedule.py:8) | 全文件无句柄、连接、缓存；`_normalize()` 只分配局部列表 |
+| 错误处理 | OK(code: src/schedule.py:22) | `src/schedule.py:22` 对空输入与单区间有显式分支，不依赖异常兜底 |
 | 数据与状态边界 | 见 P1-1 | `src/schedule.py:41` 的相等端点就是边界判定写错 |
 | 安全 | N/A：纯内存区间计算，没有外部输入解析与权限判定 | — |
 | 性能 | 见 P2-1 | `src/schedule.py:55` 的循环内重复排序 |
-| 可维护性 | OK | 三个函数各一件事，没有重复逻辑或调试残留 |
+| 可维护性 | OK(code: src/schedule.py:60) | 三个函数各一件事，没有重复逻辑或调试残留 |
 
 ## 处置
 

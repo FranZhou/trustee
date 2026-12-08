@@ -213,8 +213,8 @@ IMPLEMENT 产代码
 | SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS + 用户旅程 J（目标/四段旅程/主路径 F/影响面/候选需求）+ 枝干清单 BR + 交互闭环表，≤2000 字**——超限只 `[WARN]`，不拦）+ traceability（**原文条款账本**） | `check_spec.py`（用户旅程四段 + 主路径流程 + 影响面 + 元素生命周期 + 价值不复述 + 交互闭环空格）+ `check_l0.py`（条款覆盖 + L0 承接）+ `check_granularity.py`（层位） | 分叉无法消解、意图冲突、业务取舍 |
 | **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + **逐 case 基线日志** + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引），**与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式 + 基线 case 数属实）+ `verify_evidence.py`（回译核对文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | workorders.md（结构/组织，**引用 C-xx**，每个 DS 的**新增符号表**：形态/文件/可见性/调用方数/不做的话谁会疼）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接） | `check_units.py` 各查一遍（含新增符号表：调用方数须为数字、理由不许写"以后扩展"）+ `check_granularity.py`（层位）+ L1/L2 覆盖缺口=0 + 依赖无环 + 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
-| IMPLEMENT | L4 代码 | 代码 + 测试（**逐片**落进 evidence.md 的「改动边界」表） | 失败测试先行、**每片 build/test 全绿**、改动范围内 | 连败超限 |
-| VERIFY | L4 证据 | evidence.md（build 必须有 `build.txt` 来源戳；**改动边界=逐片表，工程/锁文件与生成物单列**）+ review.md（② 独立审查，含「需求侧发现」：spec 少写了什么 + **七个通用质量维度逐项表态**）+ convergence + **backcheck.md（拿原文回看交付物 + 旅程回放 + assumed 枝干收敛）** | `check_evidence.py` + `check_review.py` + `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、review 有未处置的 P0/P1、连续空转、越红线、回看发现缺口未回写 |
+| IMPLEMENT | L4 代码 | 代码 + 测试（**逐片**落进 evidence.md 的「改动边界」表）+ 出口由 loopctl 现算 `changed.txt`（`git` 改动清单，带来源戳） | 失败测试先行、**每片 build/test 全绿**、改动范围内 | 连败超限 |
+| VERIFY | L4 证据 | evidence.md（build 必须有 `build.txt` 来源戳；**改动边界=逐片表，工程/锁文件与生成物单列**）+ review.md（② 独立审查，含「需求侧发现」：spec 少写了什么 + **七个通用质量维度逐项表态，每条结论标 `OK(tool: <命令或测试名>)` 或 `OK(code: 文件:行)`**）+ convergence + **backcheck.md（拿原文回看交付物 + 旅程回放 + assumed 枝干收敛）** | `check_evidence.py`（含与 `changed.txt` 双向对账）+ `check_review.py`（`tool` 证据须在本轮日志里）+ `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、review 有未处置的 P0/P1、连续空转、越红线、回看发现缺口未回写 |
 
 > **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` 都指 `loopctl.py gate SPEC pass --artifact spec.md`——**gate 自己跑 check_spec**，并绑定产物版本指纹。**人不签字**，只在视图上否决默认值或回答升级问题。
 
@@ -274,7 +274,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT  # 只有门禁 pa
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/dev/selftest.py        # 358 条检查 / 84 个用例集，正向必须放行、负向必须拦截
+python3 scripts/dev/selftest.py        # 363 条检查 / 85 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |

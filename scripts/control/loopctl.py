@@ -578,6 +578,84 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def git_head() -> str:
+    """当前 HEAD。不是 git 仓库就返回空——git 是加速器，不是使用 trustee 的前提。"""
+    try:
+        p = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
+    except Exception:
+        return ""
+    return p.stdout.strip() if p.returncode == 0 else ""
+
+
+def changed_files(base: str) -> list[str]:
+    """从 base 到现在改过的文件（含未跟踪），路径相对本项目根。
+
+    git 给的是相对仓库根的路径；项目常常只是仓库的一个子目录，所以要按 cwd 归一到
+    项目根，仓库里其它目录的改动本来也不该算进这一轮。
+    """
+    if not base:
+        return []
+    try:
+        top = subprocess.run(["git", "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True)
+        if top.returncode != 0:
+            return []
+        repo = Path(top.stdout.strip())
+        diff = subprocess.run(["git", "diff", "--name-only", base, "--"],
+                              capture_output=True, text=True)
+        unt = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"],
+                             capture_output=True, text=True)
+    except Exception:
+        return []
+    raw = [ln.strip() for ln in diff.stdout.splitlines() if ln.strip()]
+    raw += [ln.strip() for ln in unt.stdout.splitlines() if ln.strip()]
+    try:
+        rel = Path.cwd().resolve().relative_to(repo)
+    except Exception:
+        rel = Path(".")
+    out = []
+    for name in raw:
+        try:
+            p = Path(name).relative_to(rel).as_posix()
+        except Exception:
+            continue                    # 不在本项目目录里，不算这一轮
+        if p == paths.TRUSTEE_DIR or p.startswith(paths.TRUSTEE_DIR + "/"):
+            continue                    # 门禁自己的产物不是"这一轮的改动"
+        out.append(p)
+    return sorted(set(out))
+
+
+def write_changed_list(state: dict) -> None:
+    """IMPLEMENT 出口把「这一轮到底改了哪些文件」算成一份带来源戳的清单。
+
+    evidence 的「改动边界」是作者写的表，它只能证明"他说改了这些"。覆盖度的分母
+    一旦由被审者提供，就恒等于 100%——所以这里用 git 给另立一本账，两本对不上，
+    差集就是夹带或谎报。不在 git 仓库里就什么都不写：加一个「必须是 git 仓库」的
+    前置条件，比不做这项对账更贵。
+    """
+    base = state.get("implement_base") or git_head()
+    files = changed_files(base)
+    if not base:
+        print("[WARN] 这一段不在 git 仓库里，改动清单没有生成 — 边界表无法对账"
+              "（不是失败，但覆盖率只能靠自述）")
+        return
+    out = paths.resolve("changed.txt")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(files) + ("\n" if files else ""), encoding="utf-8")
+    meta = {"cmd": f"git diff --name-only {base} -- （另含未跟踪文件）",
+            "exit": 0, "base": base, "count": len(files),
+            "log_sha": sha256_file(out), "finished_at": now()}
+    Path(str(out) + META_SUFFIX).write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[OK] 改动清单 {len(files)} 个文件 → {paths.display('changed.txt')}"
+          f"（base {base[:7]}）")
+    for name in files[:5]:
+        print(f"       {name}")
+    if len(files) > 5:
+        print(f"       … 另 {len(files) - 5} 个")
+    print("       evidence 的「改动边界」要覆盖到这些文件；对不上的会在 VERIFY 被拒。")
+
+
 # ── 状态封印：让「手改 state.json」留下痕迹 ─────────────────────────
 # 1.2.0 及之前，"只有 loopctl 能改状态"是约定不是机制：enter 只读 gates[x].result
 # 和产物 sha，这两样都能直接写进 JSON。实测过——手写一份 state.json，两个内容为
@@ -835,6 +913,10 @@ def cmd_enter(args) -> int:
     state["state"] = target
     state["attempts"][target] = 0
     (state.get("deny") or {}).pop(target, None)
+    if target == "IMPLEMENT":
+        # 改动清单以这一刻为分母。用"现在"当起点会把实现之前的改动漏掉，用
+        # 仓库第一次提交当起点则会把别人的历史算进来——只在进入实现时钉一次。
+        state["implement_base"] = git_head()
     log(state, "enter", target=target)
     # 交付是窗口的终点：还没到期的默认值在这里一并结算，不能带着「待否决」出门。
     # 短跑（十几分钟就跑完）永远到不了 24 小时，所以这个点必须结算；
@@ -895,7 +977,7 @@ ARTIFACT_CHECKS = {
     ),
     "evidence.md": (
         ["evidence.md", "spec.md"],
-        [["check_evidence.py", "evidence.md", "spec.md"]],
+        [["check_evidence.py", "evidence.md", "spec.md", "changed.txt"]],
     ),
     "review.md": (
         ["review.md"],
@@ -947,6 +1029,10 @@ def run_scripts(cmds: list) -> list[str]:
             body = (proc.stdout + proc.stderr).strip()
             reasons.append(f"{argv[0]} exit {proc.returncode}:\n" +
                            "\n".join("        " + ln for ln in body.splitlines()[:12]))
+        elif proc.stdout.strip():
+            # 通过也可能有话说：上限类判据已降为 [WARN]，不打印等于没降级只有降噪。
+            for ln in proc.stdout.strip().splitlines():
+                print(f"    {ln}")
     return reasons
 
 
@@ -979,6 +1065,27 @@ def print_symbol_summary() -> None:
         print("       删掉它，调用点会更复杂吗？答不上就是多余的一层。现在否掉，比写完再删便宜。")
     else:
         print(f"[INFO] 新增对外符号 {len(rows)} 个：{shown}")
+
+
+def print_review_evidence_summary() -> None:
+    """VERIFY 出口把「哪些维度是跑过的、哪些只是读过的」摆成一行。
+
+    门禁判不了审得准不准。但它能让「七个维度全靠读码」这件事当场可见——
+    读码读得出被吞的异常，读不出竞态、时序、资源泄漏，那只有跑能验。
+    """
+    try:
+        rv = paths.resolve("review.md")
+        if not rv.exists():
+            return
+        from check_review import evidence_mix        # noqa: PLC0415
+        ran, read = evidence_mix(rv)
+    except Exception:
+        return
+    if not (ran or read):
+        return
+    print(f"[INFO] 质量证据：跑过 {ran} 个维度 / 只读过 {read} 个")
+    if ran == 0:
+        print("       一个维度都没有可执行检查兜底 — 并发、时序、泄漏读不出来，只能跑出来")
 
 
 # 每个状态除了产物自检之外，还必须在**项目真实状态**上过一遍。
@@ -1240,6 +1347,10 @@ def cmd_gate(args) -> int:
             if slot == "test-log":
                 args.test_log = out
 
+    # IMPLEMENT 出口：把"这一轮到底改了哪些文件"算成清单，交 VERIFY 与边界表对账。
+    if result == "pass" and target == "IMPLEMENT":
+        write_changed_list(state)
+
     if result == "pass" and target == "SURVEY" and not args.test_log:
         print("[ERROR] SURVEY 记 pass 必须带 --test-log <基线日志>")
         print("        基线是后面所有回归裁决的唯一输入。不在这里钉住，"
@@ -1366,6 +1477,8 @@ def cmd_gate(args) -> int:
             print(f"          {gate_hint(target)}")
         elif nxt:
             print(f"[OK] 下一步: loopctl.py enter {nxt}")
+        if target == "VERIFY" and not still:
+            print_review_evidence_summary()
         if target == "DESIGN" and not still:
             # 设计出口是"否决一层"最后一个便宜的时刻：再往后，删它要动测试、文档、证据。
             # 只在 DESIGN 真的走完（两份产物都裁决过）时打一次，免得每记一次 pass 就重复一遍。

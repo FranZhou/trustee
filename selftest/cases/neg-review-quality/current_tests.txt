@@ -1,0 +1,2 @@
+test_merge_empty (tests.test_merge.TestMerge.test_merge_empty) ... ok
+test_overlaps_touching_endpoints_count (tests.test_core.TestInterval.test_overlaps_touching_endpoints_count) ... ok

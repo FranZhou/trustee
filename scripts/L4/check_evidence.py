@@ -223,6 +223,77 @@ def check_boundary(sections, problems: list[str]) -> None:
                             "逐片跑一次，才查得出是哪一片引入的")
 
 
+TICK_RE = re.compile(r"`([^`\n]+)`")
+
+
+def _norm_path(s: str) -> str:
+    s = s.strip().replace("\\", "/")
+    while s.startswith("./"):
+        s = s[2:]
+    return s
+
+
+def _looks_like_path(s: str) -> bool:
+    return "/" in s or bool(re.search(r"\.[A-Za-z0-9]{1,8}$", s))
+
+
+def declared_files(sections) -> set[str]:
+    """「改动边界」表里申报过的文件：只取三个文件列，理由里的括注不算。"""
+    hit = find_section(sections, REQUIRED_SECTIONS["改动边界"][0])
+    if not hit:
+        return set()
+    header, rows = parse_table(hit[1])
+    cols = [col_of(header, "源码"), col_of(header, "工程"), col_of(header, "生成")]
+    cols = [c for c in cols if c]
+    out: set[str] = set()
+    for row in rows:
+        for c in cols:
+            for tok in TICK_RE.findall(row.get(c) or ""):
+                tok = _norm_path(tok)
+                if _looks_like_path(tok):
+                    out.add(tok)
+    return out
+
+
+def check_diff_coverage(sections, changed_path: Path, problems: list[str]) -> None:
+    """边界表与改动清单对账——覆盖度的分母不能由被审者提供。
+
+    「改动边界」是作者写的表，它只能证明"他说改了这些"。分母一旦由被审者提供，
+    覆盖度就恒等于 100%，所以 IMPLEMENT 出口用 git 另算了一份清单（带来源戳）。
+    两个方向都要报：
+      · 改了没申报 —— 这些文件不会进任何一片的自检，夹带就藏在这里；
+      · 申报了没改 —— 谎报比漏报更贵：它让"我核对过范围"这句话失去重量。
+    """
+    if not changed_path.exists():
+        print("[WARN] 没有改动清单 —「改动边界」无从对账（覆盖度只能靠自述）。"
+              "在 git 仓库里重记一次 IMPLEMENT 门禁即可生成")
+        return
+    changed = {_norm_path(l) for l in changed_path.read_text(encoding="utf-8").splitlines()
+               if l.strip()}
+    declared = declared_files(sections)
+    if not changed and not declared:
+        return
+
+    def covered(p: str, pool: set[str]) -> bool:
+        # 项目可能只是仓库的一个子目录，两边路径基准不一定相同：任一侧是后缀即认。
+        return any(p == q or p.endswith("/" + q) or q.endswith("/" + p) for q in pool)
+
+    missing = sorted(c for c in changed if not covered(c, declared))
+    phantom = sorted(d for d in declared if not covered(d, changed))
+
+    def show(items: list[str]) -> str:
+        return "、".join(items[:5]) + (f" 等 {len(items)} 个" if len(items) > 5 else "")
+
+    if missing:
+        problems.append(
+            f"改动清单里有 {len(missing)} 个文件没在「改动边界」申报（{show(missing)}）— "
+            "没申报的改动不会进任何一片的自检；确实该改就写进对应的 DS，不该改就撤回")
+    if phantom:
+        problems.append(
+            f"「改动边界」列了 {len(phantom)} 个这一轮根本没改的文件（{show(phantom)}）— "
+            "谎报和漏报一样让覆盖度失效：它让「我核对过范围」变成一句没有对象的话")
+
+
 def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
     """「必要检查」：契约里配了的槽位必须真跑过，build 尤其不能只写一句 PASS。
 
@@ -306,7 +377,7 @@ def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
     return problems
 
 
-def check(ev_path: Path, spec_path: Path) -> list[str]:
+def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> list[str]:
     evidence = ev_path.read_text(encoding="utf-8")
     problems: list[str] = []
     sections = parse_sections(evidence)
@@ -325,6 +396,8 @@ def check(ev_path: Path, spec_path: Path) -> list[str]:
 
     # ---- 1.5 改动边界：逐片、工程与生成文件单列、每片自检 ----
     check_boundary(sections, problems)
+    if changed_path is not None:
+        check_diff_coverage(sections, changed_path, problems)
 
     # ---- 2. 逐条验收表：每条需求有证据、结果合法 ----
     ev_sec = find_section(sections, REQUIRED_SECTIONS["逐条验收证据"][0])
@@ -393,15 +466,16 @@ def check(ev_path: Path, spec_path: Path) -> list[str]:
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
-        print("用法: python3 check_evidence.py <evidence.md> <spec.md>")
+    if len(sys.argv) not in (3, 4):
+        print("用法: python3 check_evidence.py <evidence.md> <spec.md> [changed.txt]")
         return 2
     ev_path, spec_path = Path(sys.argv[1]), Path(sys.argv[2])
+    changed_path = Path(sys.argv[3]) if len(sys.argv) == 4 else None
     if not ev_path.exists():
         print(f"[ERROR] 证据文件不存在: {ev_path}")
         return 2
 
-    problems = check(ev_path, spec_path)
+    problems = check(ev_path, spec_path, changed_path)
     if not problems:
         return 0
     print(f"[EVIDENCE CHECK FAILED] {ev_path} — {len(problems)} 项需要修复:")
