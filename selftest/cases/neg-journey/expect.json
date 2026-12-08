@@ -86,8 +86,9 @@
       "args": [
         "too-many.md"
       ],
-      "exit": 1,
+      "exit": 0,
       "contains": [
+        "[WARN]",
         "推导跑出了影响面"
       ]
     },

@@ -118,6 +118,8 @@ python3 scripts/AS-IS/verify_evidence.py reality-audit.md . --test-log baseline_
 python3 scripts/L4/replay_gate.py baseline_tests.txt current_tests.txt --require-green
 ```
 - `check_evidence.py` 检查：五条必需小节是否真存在且非占位（逐条验收证据 / 改动边界 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**`必要检查` 一节里 build 单独判**：写 PASS 就必须有同目录的 `build.txt` 且来源戳 exit 0、sha 对得上；写「未配置」就必须给理由，而项目里若有 `Package.swift` / `*.xcodeproj` / `go.mod` 之类的构建描述文件，声明未配置会被直接拒——能探测到的事实不能靠一句声明抹掉。**按二级标题判小节，不按全文关键词**——旧版用全文子串判「必要检查段存在」，`latest` 里就含 test，等于放行任意文档。「改动边界」是本版从 `diff-audit.md` 并进来的：那份文件当时没有任何脚本读它。
+
+`改动边界` 现在是**逐片表**（切片 / 源码 / 工程与锁文件 / 生成物 / 本片自检），脚本逐格判：工程文件与锁文件（`*.pbxproj`、`Podfile.lock`、`package-lock.json`…）与生成物混进源码列会被拒；这两列列了文件就必须用括号写一句"为什么它必须进这次提交"；「本片自检」必须提到 build。理由来自真实项目：`pod install` 与 IDE 重写工程文件产生的无关行，"只保留相关改动""这条被带进去了"来回纠正了六轮——不是没审 diff，是**这类文件不在 diff 的可读范围内**：评审看源码，无关行全在锁文件与工程文件里。
 - `rollup_coverage.py` 从 L4 证据经 L3 验收契约、L2 实施设计逐层反推 L1/L0 完成度，列出覆盖缺口与兑现缺口；传 `reality-audit.md` 时追加**现状闭合度与回归缺口**。分母用上层节点总数，AI 自报证据权重为 0。
 - `check_convergence.py` 检查：未消解分叉、回写四要素、连续无信息增量的自洽空转。
 - `check_backcheck.py` 检查：每条 RQ 都有结论、锚点逐字来自 `raw.md`、有缺口必须写回 SPEC 的具体位置、验证方式给出可查的指针。详见下节。

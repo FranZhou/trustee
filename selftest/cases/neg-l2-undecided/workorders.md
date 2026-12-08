@@ -21,6 +21,14 @@
 - 数据结构：沿用 Subscription 的 expiresAt（Date）与 lastAppliedPaymentId（String?）
 - 方法签名 / API：待定
 - 模块依赖变化：无新增依赖
+### 新增符号（对外形态）
+
+| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
+|---|---|---|---|---|---|
+| `extendIfNeeded(byDays:paymentId:)` | func | `Sources/BillingCore/Subscription.swift` | internal | 2 | 支付回调与后台补单两条路径都要自己算到期日，口径一分叉就会出现同一笔回调延长两次 |
+| `lastAppliedPaymentId` | type | `Sources/BillingCore/Subscription.swift` | internal | 3 | 幂等键没有落点时，重复回调只能靠时间窗口猜，补单与回滚对不上账 |
+
+
 
 ### 状态流转
 
@@ -62,6 +70,11 @@
 - 数据结构：LegacyExpiry 的 decode 统一走秒级解释
 - 方法签名 / API：`decodeExpiry(_:) -> Date`（internal）
 - 模块依赖变化：无
+### 新增符号（对外形态）
+
+- 无新增符号：解码收敛复用 LegacyAdapter 现有的 decodeExpiry 入口，只改分支，不新增类型
+
+
 
 ### 状态流转
 

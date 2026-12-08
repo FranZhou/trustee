@@ -148,6 +148,81 @@ def col_of(header: list[str], *names: str) -> str | None:
     return None
 
 
+# 工程文件与生成物：pod install、IDE、代码生成器会整块重写它们。
+#
+# 真实项目里「只保留相关改动」「MockNetworkScenario 的被带进去了」「先整体从 commit 移除」
+# 来回纠正了六轮。原因不是没审 diff，是**这类文件不在 diff 的可读范围内**：评审看源码，
+# 而无关行全在工程文件与锁文件里，一眼扫过去只看到"一行版本号变了"。
+# 所以它们必须单列，且列了就要一句"为什么它必须进这次提交"。
+ENGINEERING_RE = re.compile(
+    r"\.pbxproj|\.xcodeproj|\.xcworkspace|Podfile(?:\.lock)?\b|package-lock\.json|"
+    r"yarn\.lock|pnpm-lock\.yaml|go\.sum|Cargo\.lock|poetry\.lock|Gemfile\.lock|"
+    r"composer\.lock|pubspec\.lock|\.lock\b", re.I)
+GENERATED_RE = re.compile(
+    r"(?:^|/)(?:Generated|generated|Pods|node_modules|dist|build)(?:/|$)|"
+    r"\.g\.dart$|\.pb\.swift$|\.designer\.cs$|\.generated\.", re.I)
+NO_CHANGE = {"无", "无变更", "无。", "-", "—", "none"}
+
+
+def check_boundary(sections, problems: list[str]) -> None:
+    """「改动边界」必须是逐片表：每片改了哪些文件、工程/生成文件动没动、本片 build+test 跑没跑。
+
+    两个要求合成一张表，因为它们回答的是同一个问题：**这一片交付了什么**。
+    一句「越界：无」说不出是哪一片动了工程文件；而"逐片自检"放在这里，就不必等到
+    最后一次性补 review——哪一片没编译，表格里那一行当场是空的。
+    """
+    hit = find_section(sections, REQUIRED_SECTIONS["改动边界"][0])
+    if not hit:
+        return                      # 缺小节由第 1 项统一报，不重复
+    title, lines = hit
+    header, rows = parse_table(lines)
+    if not rows:
+        problems.append(
+            f"『{title}』不是逐片表 — 必须是 | 切片 | 源码 | 工程与锁文件 | 生成物 | 本片自检 |。"
+            "一句「越界：无」说不出哪一片动了工程文件，而无关行恰恰全在那里")
+        return
+    cols = {"切片": col_of(header, "切片"), "源码": col_of(header, "源码"),
+            "工程与锁文件": col_of(header, "工程"), "生成物": col_of(header, "生成"),
+            "本片自检": col_of(header, "自检", "检查")}
+    missing = [k for k, v in cols.items() if not v]
+    if missing:
+        problems.append(
+            f"『{title}』缺列 {', '.join(missing)} — 工程文件与生成物必须单列："
+            "依赖安装与 IDE 重写产生的无关行，混在源码列里没人看得见")
+        return
+
+    for row in rows:
+        part = (row.get(cols["切片"]) or "").strip()
+        src = (row.get(cols["源码"]) or "").strip()
+        eng = (row.get(cols["工程与锁文件"]) or "").strip()
+        gen = (row.get(cols["生成物"]) or "").strip()
+        chk = (row.get(cols["本片自检"]) or "").strip()
+        tag = part or "（未写切片）"
+        if not re.match(r"(?:DS|W|U|T)-\d+", part):
+            problems.append(f"『{title}』有一行的切片是『{part or '空'}』— 写 DS-xx；"
+                            "说不出属于哪一片的改动，就是没在做范围自检")
+        if is_placeholder(src):
+            problems.append(f"{tag} 的源码列空着 — 这一片改了哪些源文件？只动工程文件不算实现")
+        elif ENGINEERING_RE.search(src) or GENERATED_RE.search(src):
+            problems.append(f"{tag} 的源码列里出现了工程/生成文件 — 挪到「工程与锁文件」"
+                            "或「生成物」列，并写一句为什么它必须进这次提交")
+        for label, val in (("工程与锁文件", eng), ("生成物", gen)):
+            if val.lower() in NO_CHANGE:
+                continue
+            if is_placeholder(val):
+                problems.append(f"{tag} 的「{label}」列空着 — 没动就写「无」，动了就写文件 + 理由")
+                continue
+            if not re.search(r"[（(][^）)]{6,}[）)]", val):
+                problems.append(
+                    f"{tag} 的「{label}」列了 {val} 却没给理由 — 括号里写一句它为什么必须进"
+                    "这次提交（「IDE 自动更新」这类空话不算：那是它为什么变了，不是它为什么要提交）")
+        if not chk:
+            problems.append(f"{tag} 没写「本片自检」— 这一片的 build 与 test 跑没跑？")
+        elif "build" not in chk.lower():
+            problems.append(f"{tag} 的「本片自检」没提 build — 测试绿不代表工程能编译；"
+                            "逐片跑一次，才查得出是哪一片引入的")
+
+
 def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
     """「必要检查」：契约里配了的槽位必须真跑过，build 尤其不能只写一句 PASS。
 
@@ -247,6 +322,9 @@ def check(ev_path: Path, spec_path: Path) -> list[str]:
         if need_body and not substantive_lines(lines):
             problems.append(f"小节「{title}」没有实质内容 — "
                             "只跑正确路径的测试不能证明断言有效")
+
+    # ---- 1.5 改动边界：逐片、工程与生成文件单列、每片自检 ----
+    check_boundary(sections, problems)
 
     # ---- 2. 逐条验收表：每条需求有证据、结果合法 ----
     ev_sec = find_section(sections, REQUIRED_SECTIONS["逐条验收证据"][0])

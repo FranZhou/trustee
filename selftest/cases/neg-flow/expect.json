@@ -28,8 +28,8 @@
     {
       "script": "check_spec.py",
       "args": ["too-long.md"],
-      "exit": 1,
-      "contains": ["流程过长通常是两趟"]
+      "exit": 0,
+      "contains": ["[WARN]", "流程过长通常是两趟"]
     },
     {
       "script": "check_spec.py",

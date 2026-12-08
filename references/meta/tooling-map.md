@@ -91,7 +91,7 @@ Vale 的 `existence` 规则**默认对 token 加词边界断言**。中文没有
 |---|---|
 | **Vale** | 词表：模糊词、逃生条款、开放结尾、未决词、替换建议 |
 | `check_spec.py` | 结构：需求 ID 齐备、维度标签、`CON` 双向一致性、验收映射、`[NEEDS CLARIFICATION]` 残留 |
-| `check_units.py` | 结构：parent、规模、依赖、改动边界、AC 指针、维度×证据兼容 |
+| `check_units.py` | 结构：parent、规模、依赖、改动边界、AC 指针、维度×证据兼容、**新增符号表（调用方数 / 不做的话谁会疼）** |
 | `check_granularity.py` | 位置：沉过头 / 没沉够 |
 
 一个只查词，三个查结构，互补不重叠。**Vale 不能替代任何一个脚本**，因为"这条需求有没有挂 parent"不是散文问题。

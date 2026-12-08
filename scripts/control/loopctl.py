@@ -950,6 +950,37 @@ def run_scripts(cmds: list) -> list[str]:
     return reasons
 
 
+def print_symbol_summary() -> None:
+    """设计出口把「新增了几层、几个只有一个调用方」摆成一行。
+
+    门禁判不了"这层该不该存在"——那是判断，不是格式。但真实项目里四层抽象被逐轮删掉
+    （一个封装、一个解析器、两个键），共同原因不是没人审，是**从来没人一次看见全貌**。
+    这一行不拦谁，只把"否掉它"的成本从"写完再删"降到"看一眼"。
+
+    这是提示不是判据：读不出来就不打，绝不因为它让门禁变红。
+    """
+    try:
+        wo = paths.resolve("workorders.md")
+        if not wo.exists():
+            return
+        from check_units import symbol_rows
+        rows = symbol_rows(wo.read_text(encoding="utf-8"))
+    except Exception:
+        return
+    if not rows:
+        return
+    solo = [(u, s) for u, s, n in rows if n == 1]
+    names = solo or [(u, s) for u, s, _ in rows]
+    shown = "，".join(f"{s}（{u}）" for u, s in names[:6])
+    if len(names) > 6:
+        shown += f" 等 {len(names)} 个"
+    if solo:
+        print(f"[INFO] 新增对外符号 {len(rows)} 个，其中只有 1 个调用方的 {len(solo)} 个：{shown}")
+        print("       删掉它，调用点会更复杂吗？答不上就是多余的一层。现在否掉，比写完再删便宜。")
+    else:
+        print(f"[INFO] 新增对外符号 {len(rows)} 个：{shown}")
+
+
 # 每个状态除了产物自检之外，还必须在**项目真实状态**上过一遍。
 # 只验产物的话，VERIFY 可以在"测试全红"的代码上放行——那正是 1.2.0 之前的老洞。
 def registered_baseline_changes() -> list[str]:
@@ -1335,6 +1366,10 @@ def cmd_gate(args) -> int:
             print(f"          {gate_hint(target)}")
         elif nxt:
             print(f"[OK] 下一步: loopctl.py enter {nxt}")
+        if target == "DESIGN" and not still:
+            # 设计出口是"否决一层"最后一个便宜的时刻：再往后，删它要动测试、文档、证据。
+            # 只在 DESIGN 真的走完（两份产物都裁决过）时打一次，免得每记一次 pass 就重复一遍。
+            print_symbol_summary()
         return 0
 
     attempts = state["attempts"].get(target, 0) + 1
@@ -1927,8 +1962,68 @@ def cmd_reset(args) -> int:
     return 0
 
 
+class _Parser(argparse.ArgumentParser):
+    """参数错时回答「那我现在能做什么」，而不是一句 unrecognized arguments。
+
+    真实使用里 BLOCKED 状态下敲 `gate IMPLEMENT pass --note "..."`，只拿到一句
+    unrecognized arguments——因为 `--note` 属于 gate，而 gate 还要两个位置参数。
+    agent 于是自己绕了两轮。报错本身就是一次交互，它该给出下一步，而不是只否定。
+    """
+
+    def error(self, message: str) -> None:          # type: ignore[override]
+        print(f"[ERROR] 参数不对：{message}")
+        cur = "?"
+        try:
+            cur = load(verify=False).get("state", "?")
+        except Exception:
+            pass
+        print(f"[当前状态] {cur}")
+        print("  现在能用的三条：")
+        if cur == "BLOCKED":
+            print("    python3 loopctl.py status                 看卡在哪、等人回答什么")
+            print("    python3 loopctl.py answer <序号>           回答升级，回到原状态")
+            print("    python3 loopctl.py escalate \"问题\" --one-way --option \"A|代价\"")
+        else:
+            print("    python3 loopctl.py status                 看阶段、门禁、还差什么")
+            print("    python3 loopctl.py next                   下一步该跑哪条")
+            print("    python3 loopctl.py gate <STATE> pass|fail --artifact <文件>")
+        print("  说明：--root <项目根> 可放在任意位置；--note 只属于 gate 子命令")
+        raise SystemExit(2)
+
+
+def split_root(argv: list[str]) -> tuple[list[str], str]:
+    """把 `--root <路径>` 从任意位置摘出来。
+
+    其它脚本（check_*.py / kickoff.py）都接受 `--root`，只有 loopctl 不收——
+    于是同一套命令换个脚本就得改写法。这个差异没有表达任何设计意图，只是历史。
+    """
+    rest: list[str] = []
+    root = ""
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--root":
+            if i + 1 < len(argv):
+                root = argv[i + 1]
+                i += 2
+                continue
+            root = "."
+            i += 1
+            continue
+        if a.startswith("--root="):
+            root = a.split("=", 1)[1]
+            i += 1
+            continue
+        rest.append(a)
+        i += 1
+    return rest, root
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="持久化 loop 控制器")
+    argv, root = split_root(sys.argv[1:])
+    if root:
+        set_root(root)          # 状态路径跟着根走；其余路径都由 STATE_FILE 推
+    parser = _Parser(description="持久化 loop 控制器")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("init"); p.add_argument("feature"); p.add_argument("--force", action="store_true")
@@ -2030,7 +2125,7 @@ def main() -> int:
 
     sub.add_parser("reset").set_defaults(func=cmd_reset)
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     return args.func(args)
 
 

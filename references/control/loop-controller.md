@@ -48,6 +48,8 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 ## 命令
 
+> 全局约定：`--root <项目根>` 可放在**任意位置**（与 `check_*.py` / `kickoff.py` 一致）；参数敲错时不只报 `unrecognized arguments`，还会打出当前状态与**现在能用的三条命令**——`BLOCKED` 下尤其重要：那里唯一的出路是 `status` / `answer` / `escalate`，而 agent 常常在 `gate --note` 上来回试。
+
 | 命令 | 作用 |
 |---|---|
 | `init <feature>` | 建状态文件，初始 CHARTER |

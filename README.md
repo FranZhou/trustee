@@ -2,7 +2,7 @@
 
 **把整件事交给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-348%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.5.0-blue)
+![selftest](https://img.shields.io/badge/gates-358%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.5.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 
@@ -92,9 +92,9 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 | **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约） | `toolchain-probe.py`（实测 test 槽位，含 smoke test） |
 | **SPEC** | `spec.md`（含用户旅程 J + 主路径 F + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本） | `check_spec.py` + `check_granularity.py` + `check_l0.py`（条款覆盖 = 0） |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `check_reality.py` + `verify_evidence.py`（要基线日志） |
-| **DESIGN** | `workorders.md` + `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒 |
-| **IMPLEMENT** | 代码 + 测试（改动边界记进 `evidence.md`） | 失败测试先行 + build/test 全绿 + 改动范围内 + `replay_gate.py` |
-| **VERIFY** | `evidence.md` + `review.md`（含需求侧发现）+ `convergence.md` + `backcheck.md` | `check_evidence.py` + `check_review.py` + `check_convergence.py` + `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
+| **DESIGN** | `workorders.md`（每个 DS 带一张**新增符号表**：调用方数 / 不做的话谁会疼）+ `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒；走完时打一行「新增对外符号 N 个，其中只有 1 个调用方的 M 个」 |
+| **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表） | 失败测试先行 + 每片 build/test 全绿 + 改动范围内 + `replay_gate.py` |
+| **VERIFY** | `evidence.md`（改动边界=逐片表，**工程/锁文件与生成物单列**）+ `review.md`（含需求侧发现）+ `convergence.md` + `backcheck.md` | `check_evidence.py` + `check_review.py` + `check_convergence.py` + `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
 
 `gate pass` **自己执行**右列的脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`，≤200 行），`workorders.md` 末尾的「实施顺序」给出会话分组。
 
@@ -160,7 +160,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-348 checks, 0 unexpected
+358 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -209,7 +209,7 @@ scripts/                  # 23 个脚本（含 install.sh）：根只放 paths.p
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、布局迁移、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（81 个用例集 / 348 条检查）
+selftest/                 # 门禁自身的回归矩阵（84 个用例集 / 358 条检查）
 ```
 
 ## 原则

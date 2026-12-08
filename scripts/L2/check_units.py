@@ -34,6 +34,32 @@ BOUNDARY_WORDS = ["边界", "异常", "失败", "超时", "重复", "并发", "�
 SCALE_LIMIT = 200
 RELATIONS = {"解释", "补充", "新增"}
 BLANK = {"", "-", "—", "无", "N/A", "tbd"}
+
+# 规模超限只警告：它是"该拆单"的建议，不是"不能跑"的事实。
+# 与 check_spec 的上限同一口径——上限判质量，下限判完整性；只有后者会把人叫来。
+WARNINGS: list[str] = []
+
+
+def warn(msg: str) -> None:
+    WARNINGS.append(msg)
+
+# 「新增符号」表：这一版新增了哪些类型/协议/文件，各自几个调用方。
+#
+# 门禁判不了"这层该不该存在"——那是判断，不是格式。但它能逼这句话的原料写出来：
+# **一个调用方的抽象，一旦把"调用方数=1"写进表里就看得见**。真实项目里四层被逐轮删掉
+# （Reporter、Resolver、pageKey、pageIdentity），每一层在门禁眼里都是"与设计一致"的，
+# 因为它从来没被要求回答"没有它，谁会疼"。
+#
+# 顺序也重要：这张表在 DESIGN 出口填。等到 IMPLEMENT 之后再发现多余，删一层要动测试、
+# 文档、证据——那时"要不要删"已经不是一个设计问题，而是一笔沉没成本。
+SYMBOL_SECTION = ("新增符号", "对外形态")
+SYMBOL_SHAPES = ("class", "struct", "enum", "protocol", "actor",
+                 "extension", "func", "file", "type")
+SYMBOL_COLS = ("符号", "形态", "文件", "可见性", "调用方", "谁会疼")
+# 「不做的话谁会疼」的假答案：说的是"以后也许有用"，不是"现在谁在疼"。
+# 抽层时的标准借口就这几种，命中就要求换成具体场景。
+VAGUE_PAIN = ("扩展性", "可扩展", "复用", "解耦", "统一", "规范", "以后", "将来",
+              "后续", "可能", "方便", "预留", "架构", "分层", "职责单一", "扩展点")
 # 维度旧名 → 正式名（迁移期双读）
 DIM_ALIAS = {"VISUAL": "VISUAL", "DESIGN": "VISUAL", "DATA": "DATA",
              "DOMAIN": "DOMAIN", "LOGIC": "DOMAIN",
@@ -106,10 +132,127 @@ def check_relations(tr: str, problems: list[str], link_section: str, src_col: st
                 problems.append(f"{child} 标为『新增』但未注明回写来源 — 视为需求漂移，必须回写上层")
 
 
+def subsection(body: str, aliases: tuple[str, ...]) -> str | None:
+    """取单元体里某个 `### ` 小节（含标题行）。找不到返回 None。"""
+    for part in re.split(r"(?m)^###\s+", body)[1:]:
+        head = part.splitlines()[0] if part.strip() else ""
+        if any(a in head for a in aliases):
+            return part
+    return None
+
+
+def md_rows(sec: str) -> list[list[str]]:
+    """把一小节里的表格读成行；跳过分隔行。"""
+    rows = []
+    for line in sec.splitlines():
+        s = line.strip()
+        if not s.startswith("|"):
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if cells and all(re.fullmatch(r":?-{2,}:?", c) for c in cells):
+            continue
+        rows.append(cells)
+    return rows
+
+
+def cell_of(cells: list[str], idx: dict[str, int], col: str) -> str:
+    """按表头索引取一格。缺格时返回空串，让调用方按"没写"报，而不是抛异常。"""
+    i = idx[col]
+    return cells[i] if i < len(cells) else ""
+
+
+def check_symbols(uid: str, body: str, problems: list[str]) -> None:
+    """设计单元必须表态：新增了哪些对外符号、各自几个调用方、不做的话谁会疼。"""
+    sec = subsection(body, SYMBOL_SECTION)
+    if sec is None:
+        problems.append(
+            f"{uid} 没有『新增符号』表 — 这一版新增了哪些类型/协议/文件、各自几个调用方，"
+            "不写出来就只能等写完代码再一层层删。没有新增就写"
+            "「- 无新增符号：<复用了哪个现有类型、为什么够用>」")
+        return
+    m = re.search(r"无新增符号[：:]\s*(.+)", sec)
+    if m:
+        if len(m.group(1).strip()) < 6:
+            problems.append(f"{uid} 写了「无新增符号」但没给理由 — 复用了哪个类型？为什么够用？")
+        return
+    rows = md_rows(sec)
+    if len(rows) < 2:
+        problems.append(f"{uid} 『新增符号』表只有表头没有行 — 要么列符号，"
+                        "要么写「- 无新增符号：<理由>」，二选一")
+        return
+    header = rows[0]
+    missing = [c for c in SYMBOL_COLS if not any(c in h for h in header)]
+    if missing:
+        problems.append(f"{uid} 『新增符号』表缺列 {', '.join(missing)} — 六列缺一列，"
+                        "「调用方数」与「不做的话谁会疼」正是这张表存在的理由")
+        return
+    idx = {c: next(i for i, h in enumerate(header) if c in h) for c in SYMBOL_COLS}
+    for cells in rows[1:]:
+        sym = cell_of(cells, idx, "符号").strip().strip("`").strip()
+        shape = cell_of(cells, idx, "形态").strip().strip("`")
+        where = cell_of(cells, idx, "文件").strip().strip("`")
+        vis = cell_of(cells, idx, "可见性").strip().strip("`")
+        n_raw = cell_of(cells, idx, "调用方").strip().strip("`")
+        pain = cell_of(cells, idx, "谁会疼").strip()
+        if sym in BLANK:
+            problems.append(f"{uid} 『新增符号』有一行没写符号名 — 空行不算表态，删掉它")
+            continue
+        if not any(s in shape.lower() for s in SYMBOL_SHAPES):
+            problems.append(f"{sym} 的形态『{shape or '空'}』不明确 — 写 class/protocol/struct/"
+                            "enum/func/file 之一；形态不清的『抽象』最后都变成一层转发")
+        if not re.search(r"[./]", where):
+            problems.append(f"{sym} 的文件『{where or '空'}』不像路径 — 至少写到 "
+                            "`Sources/X.swift`，否则没人知道它落在哪")
+        if vis in BLANK:
+            problems.append(f"{sym} 没写可见性 — public 与 internal 是两种承诺，写清楚")
+        if not re.fullmatch(r"\d+", n_raw):
+            problems.append(f"{sym} 的调用方数『{n_raw or '空'}』不是数字 — "
+                            "这一格是整张表的关键：1 就该想想它是否值得存在")
+        if len(pain) < 8:
+            problems.append(f"{sym} 的「不做的话谁会疼」太短（{pain or '空'}）— "
+                            "回答『哪条需求/哪个调用点会因为少这一层变复杂』，而不是『重要』")
+        elif any(w in pain for w in VAGUE_PAIN):
+            bad = next(w for w in VAGUE_PAIN if w in pain)
+            problems.append(
+                f"{sym} 的「不做的话谁会疼」写的是『{bad}』— 这是『以后也许有用』，"
+                "不是『现在谁在疼』。换成具体场景：哪个调用方、哪条需求会因为少这一层"
+                "变复杂；答不上就先别建")
+
+
+def symbol_rows(text: str) -> list[tuple[str, str, int]]:
+    """读 workorders 里的新增符号，返回 [(单元, 符号, 调用方数)]。调用方数非法记 -1。
+
+    给 `loopctl.py gate DESIGN pass` 打汇总行用：**一次看见全部新增层与各自的调用方数**，
+    比在 IMPLEMENT 之后一层层删便宜一个数量级。
+    """
+    out: list[tuple[str, str, int]] = []
+    pattern = r"^#{2,3}\s+((?:DS|W|U|T)-\d+).*$"
+    for uid, body in parse_units(text, pattern):
+        sec = subsection(body, SYMBOL_SECTION)
+        if not sec:
+            continue
+        rows = md_rows(sec)
+        if len(rows) < 2:
+            continue
+        header = rows[0]
+        i_sym = next((i for i, h in enumerate(header) if "符号" in h), None)
+        i_n = next((i for i, h in enumerate(header) if "调用方" in h), None)
+        if i_sym is None or i_n is None:
+            continue
+        for cells in rows[1:]:
+            sym = cells[i_sym].strip().strip("`").strip() if i_sym < len(cells) else ""
+            if sym in BLANK:
+                continue
+            raw = cells[i_n].strip().strip("`") if i_n < len(cells) else ""
+            out.append((uid, sym, int(raw) if raw.isdigit() else -1))
+    return out
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print("用法: python3 check_units.py <workorders.md|gwt.md> [traceability.md]")
         return 2
+    WARNINGS.clear()                  # 被 import 反复调用时不要把上一轮的超限带进来
     path = Path(sys.argv[1])
     if not path.exists():
         print(f"[ERROR] 文件不存在: {path}")
@@ -190,7 +333,7 @@ def main() -> int:
                 problems.append(f"{uid} 缺少关系标记 [解释]/[补充]/[新增] — 无法判断是否需求漂移")
             m = re.search(r"规模[：:]\s*(\d+)", body)
             if m and int(m.group(1)) > SCALE_LIMIT:
-                problems.append(f"{uid} 规模 {m.group(1)} 行 > {SCALE_LIMIT} — 请拆单")
+                warn(f"{uid} 规模 {m.group(1)} 行 > {SCALE_LIMIT} — 建议拆单")
             if "依赖" not in body:
                 problems.append(f"{uid} 未写依赖 — 无法判断能否并行")
             else:
@@ -200,6 +343,10 @@ def main() -> int:
                 problems.append(f"{uid} 改动边界缺『不能动』的模块 — 无法界定范围")
             if "接口契约" not in body:
                 problems.append(f"{uid} 未写接口契约 — AI 实现时会自行设计")
+            # 设计必要性：新增了什么、几个调用方、不做的话谁疼。
+            # 这一项比"接口契约写全没"更能挡住多余的那一层——契约只证明"写清楚了"，
+            # 不证明"该存在"。
+            check_symbols(uid, body, problems)
             if "验收契约指针" not in body:
                 problems.append(f"{uid} 未指向验收契约 — 设计单元无法被验证；应只列 AC-xx ID")
             elif not re.search(r"(?:REG|AC|G)-\d+[a-z]?", body.split("验收契约指针")[-1]):
@@ -235,6 +382,11 @@ def main() -> int:
                 check_relations(tr, problems, "链接 L2→L3", "类型", require_relation=False)
             else:
                 check_relations(tr, problems, "链接 L1→L2", "来源")
+
+    if WARNINGS:
+        print(f"[WARN] {path} — {len(WARNINGS)} 项超限（不拦放行，但建议处理）:")
+        for w in WARNINGS:
+            print(f"  - {w}")
 
     if not problems:
         return 0
