@@ -14,6 +14,7 @@
 
 - 符号表只申报新增，改签名、改职责、改语义落在申报之外；设计声明与实际 diff 也没有对过账。
 - 审查的输入全出自实现者：需求、diff、自述同源，防得住"没写"，防不住"看漏"。
+- P0/P1 靠感觉定：「影响体验」和「会丢数据」在文本上长得一样，分级也就无法被反驳。
 - 口语场景词表与 description 同一次写成，"命中"必然是 3/3。
 
 ### 改了什么
@@ -24,8 +25,10 @@
 - `gate IMPLEMENT pass` 拿 workorders 声明的文件与本轮 `git diff` 现算的源码改动对账：改了没声明直接 DENY，声明了没动给警告。测试、文档、工程文件不参与——那些本来就不在设计声明里，算进来会把误报变成绕过。
 
 **审查**
-- `gate IMPLEMENT pass` 生成 `review-input.md`：改动文件的测试缺口、历史返工热点、设计申报的调用方数与实际出现次数之差。
+- `gate IMPLEMENT pass` 生成 `review-input.md`：改动规模（源码增删行数，200 / 400 分档）、改动文件的测试缺口、历史返工热点、设计申报的调用方数与实际出现次数之差。
 - `check_review.py`：同目录存在 `review-input.md` 时，`review.md` 必须有「外部输入」小节并逐项处置，跳过任一项即拒。
+- 每条 P0/P1 增加 `- 级别依据：…`：P0 要指到不可逆的那一步（数据丢失或损坏、越权、凭据泄露、崩溃、资损），P1 要指到 RS/AC 编号或一个阈值。指不到的降一级，缺这一行直接拒。
+- 增加「缺陷类型覆盖」表：八类（ODC）逐类表态，缺类、结论留空、N/A 不给理由都拒；8 类里 6 类以上判 N/A 只提醒。
 
 **命中**
 - 口语场景词表改由 `hints/cases.jsonl` 的真实说法驱动；标 miss 的琐碎说法一个词都不许进 description。
@@ -34,10 +37,11 @@
 
 - 存量 workorders 每个设计单元补一行：`- 无既有符号改动：<这一片只新增什么>`。不补过不了 DESIGN 出口。
 - 审查阶段若 `.trustee/L4/VERIFY/review-input.md` 存在，`review.md` 需补「外部输入」小节。
+- 存量 `review.md`：每条 P0/P1 补 `- 级别依据：…`，并补一张「缺陷类型覆盖」表（八类齐全）。
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py` → 375 checks / 88 个用例集 / 0 unexpected
+- `python3 scripts/dev/selftest.py` → 386 checks / 91 个用例集 / 0 unexpected
 - `python3 scripts/meta/check_release.py --root .` → exit 0
 
 ## [1.5.0] — 2026-12-07
