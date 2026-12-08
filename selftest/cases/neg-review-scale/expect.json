@@ -1,0 +1,7 @@
+{
+  "why": "审查能力有上限，而且不是态度问题：SmartBear/Cisco 对 2,500 次评审的实测显示单次 200–400 行、60–90 分钟缺陷发现率最高，超过 400 行明显下降。这条上限以前只写在文档里，审查者拿到多大一片全凭运气。现在 IMPLEMENT 出口用 git 现算源码行数放进 review-input.md，三档判定都由脚本钉住。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/neg-review-scale/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["小片放行 / 中片分轮提示 / 大片要求拆片"]}
+  ]
+}

@@ -8,10 +8,14 @@
   backcheck 是作者回看，convergence 是作者的闭合账——三者都可能有同一种偏差：
   按自己的理解验收自己。独立审查是唯一可能不同频的一路，所以它不能是可选项。
 
-  但脚本判不了「审得准不准」。它判的是三件可判的事：
+  但脚本判不了「审得准不准」。它判的是五件可判的事：
   1. **落没落到行**：`文件:行` 都指不出来的意见，作者无法处置，读者无法核对。
   2. **P0/P1 有没有被处置**：报了问题却不回填处置，等于审查结果没人接。
   3. **裁决与发现是否矛盾**：零 P0 说 APPROVED 合法；有 P0 还说 APPROVED 就是自我否决。
+  4. **分级有没有锚点**：P0 必须指出不可逆的那一步，P1 必须指到 RS/AC 或一个阈值。
+     指不出来的降级——分级错了，处置的优先级跟着错，而"感觉严重"无法被任何人反驳。
+  5. **缺陷类型有没有整类缺失**：八类（ODC）逐类表态。七个维度是看的角度，可以挑着看；
+     类别挑着看的结果是整类丢失，而"没有这类问题"和"没看这类"在文本上一模一样。
 
   「写了假话」挡不住——那只能靠审查者与实现者不同上下文。脚本负责让「连写都
   没写」不再能过门禁。
@@ -71,6 +75,35 @@ QUALITY_DIMENSIONS = (
     ("性能", "循环里发请求、无界遍历、热点分配、同步阻塞 IO"),
     ("可维护性", "重复逻辑、死代码、命名与行为不符、隐藏副作用、调试残留"),
 )
+
+# 缺陷类型分母来自 ODC（IBM, Chillarege et al. 1992）的八类。原文按缺陷类型做归因统计，
+# 这里只借类型清单做事前逐类检查：**上一节的七个维度是「看的角度」，这一节是「缺陷的类别」**。
+# 角度可以挑着看，类别不能——某一类整行 N/A，意味着它没进视野，而不是它没问题。
+DEFECT_TYPES = (
+    ("赋值与初始化", "新字段、新变量的初值、默认值、空态", ("赋值", "初始化")),
+    ("检查与条件", "参数校验、边界条件、错误分支的判定", ("检查", "条件")),
+    ("接口", "模块间调用、协议字段、对外契约变更", ("接口",)),
+    ("时序与串行化", "并发、重放、回调顺序、超时", ("时序", "串行")),
+    ("算法与数据结构", "计算口径、集合操作、复杂度", ("算法", "数据结构")),
+    ("功能", "与 RS/AC 的语义一致性、分支缺失", ("功能",)),
+    ("构建 / 打包 / 合并", "依赖、锁文件、生成物、冲突残留", ("构建", "打包", "合并")),
+    ("文档", "行为变更处的注释与文档同步", ("文档",)),
+)
+
+# `- 级别依据：…`。P0/P1 必须给：分级不是形容词，是判据。
+LEVEL_RE = re.compile(r"级别依据[:：]\s*(.+)$")
+
+# P0 的判据是「不可逆」——这一步错了回不来。词表覆盖数据、权限、崩溃、资金四类，
+# 它们共同的形状是「事后无法靠改代码或重跑补上」。
+IRREVERSIBLE_RE = re.compile(
+    r"数据(?:丢失|损坏|不一致|被覆盖)|丢失|损坏|覆盖写|越权|提权|权限绕过|"
+    r"泄露|注入|崩溃|crash|死锁|卡死|anr|资损|扣款|重复扣|余额|金额错|"
+    r"不可逆|无法回滚|回滚不了|不可恢复|脏数据|误删|删除不可撤销",
+    re.I)
+
+# P1 的判据是「本迭代内产生可观测错误」——要能指到契约条款或一个阈值。
+CONTRACT_RE = re.compile(r"RS[-_ ]?\d|AC[-_ ]?[\w]+|GWT|BR[-_ ]?\d|条款|验收")
+THRESHOLD_RE = re.compile(r"[<>≤≥]\s*\d|\d+\s*(?:ms|毫秒|秒|s\b|%|MB|KB|GB|QPS|倍|条|次|行)")
 
 # 维度结论里的 OK 必须标注证据类型。二者不是一回事，而这个区别正是"审查覆盖度"
 # 唯一能落到地面的地方：
@@ -232,22 +265,26 @@ def col_of(header: list[str], *names: str) -> str | None:
 
 
 def parse_findings(lines: list[str]) -> list[dict]:
-    """把发现节切成 [{id, sev, title, file, facts}]。"""
+    """把发现节切成 [{id, sev, title, file, facts, level}]。"""
     items: list[dict] = []
     cur: dict | None = None
     for line in lines:
         m = FINDING_RE.match(line.strip())
         if m:
             cur = {"id": f"{m.group(1)}-{m.group(2)}", "sev": m.group(1),
-                   "title": m.group(3).strip(), "file": "", "facts": []}
+                   "title": m.group(3).strip(), "file": "", "facts": [], "level": ""}
             items.append(cur)
             continue
         if cur is None:
             continue
         s = strip_marks(line)
         fm = re.match(r"文件[:：]\s*(.+)$", s)
+        lm = LEVEL_RE.match(s)
         if fm:
             cur["file"] = fm.group(1).strip()
+        elif lm:
+            # 级别依据单列：混进 facts 会让「有没有事实」被它顺手满足。
+            cur["level"] = lm.group(1).strip()
         elif s and not s.startswith(">"):
             cur["facts"].append(s)
     return items
@@ -312,16 +349,81 @@ def check_external_input(path: Path, sections, problems: list[str]) -> None:
                 "跳过它，这次审查和没做一样")
 
 
-def check(path: Path) -> list[str]:
+def _after_colon(text: str) -> str:
+    """取第一个冒号之后的内容；没有冒号返回空串（`覆盖` 三个字不算核查点）。"""
+    parts = re.split(r"[：:]", text, maxsplit=1)
+    return parts[1].strip() if len(parts) == 2 else ""
+
+
+def check_defect_types(sections, findings: list[dict], problems: list[str],
+                       warnings: list[str]) -> None:
+    """八类缺陷逐类表态。
+
+    为什么在七个维度之外还要这一节：维度是**看的角度**，可以凭注意力挑着看；类型是
+    **缺陷的类别**，挑着看的结果就是整类丢失，而丢失在文本上完全看不出来——「没有这类
+    问题」和「没看这类」写出来一模一样。逐类表态把后者变成一格空白。
+    """
+    hit = find_section(sections, ("缺陷类型覆盖", "缺陷类型", "odc"))
+    if not hit:
+        problems.append(
+            "缺少小节「缺陷类型覆盖」— 七个质量维度是看的角度，八类缺陷是缺陷的类别。"
+            "少了这一节，「某一类从来没查」和「某一类确实没有问题」在文本上分不开")
+        return
+    header, rows = parse_table(hit[1])
+    col_t = col_of(header, "类型")
+    col_r = col_of(header, "结论", "判定")
+    if not rows or not col_t or not col_r:
+        problems.append("『缺陷类型覆盖』需要一张表，列为「类型 / 本次核查点 / 结论」— "
+                        "散文写「各类都看过」无法逐类核对")
+        return
+    ids = {f["id"] for f in findings}
+    na = 0
+    for label, hint, keys in DEFECT_TYPES:
+        row = next((r for r in rows if any(k in (r.get(col_t) or "") for k in keys)), None)
+        if row is None:
+            problems.append(f"『缺陷类型覆盖』缺「{label}」— {hint}")
+            continue
+        verdict = (row.get(col_r) or "").strip()
+        if not verdict:
+            problems.append(f"「{label}」没给结论 — 空着的类型等于没查这一类")
+            continue
+        # N/A 判定要在占位符之前：`N/A` 本身是结论，只是缺理由，报错得说对是哪一种。
+        if verdict.lower().startswith(("n/a", "不适用")):
+            na += 1
+            if len(_after_colon(verdict)) < 8:
+                problems.append(f"「{label}」判了 N/A，但没给理由 — "
+                                "「这一类在这一片不存在」本身是个判断，要说清凭什么")
+        elif is_placeholder(verdict):
+            problems.append(f"「{label}」的结论是占位符「{verdict}」— 空着的类型等于没查这一类")
+        elif re.match(r"见\s*P[012]-\d", verdict):
+            ref = re.match(r"见\s*(P[012]-\d+)", verdict).group(1)
+            if ref not in ids:
+                problems.append(f"「{label}」指向 {ref}，但『发现』里没有这一条 — "
+                                "凭空的引用会让这一格看起来查过")
+        elif verdict.startswith("覆盖"):
+            if len(_after_colon(verdict)) < 6:
+                problems.append(f"「{label}」只写了「覆盖」，没说覆盖的是什么 — "
+                                "核查点不写出来，这一格和 N/A 没有区别")
+        else:
+            problems.append(f"「{label}」的结论「{verdict}」不成形 — "
+                            "只认 覆盖：<核查点> / N/A：<理由> / 见 Pn-m")
+    if na >= 6:
+        warnings.append(
+            f"『缺陷类型覆盖』有 {na}/8 类判了 N/A — 若这一片真的只动一个纯函数就照实说明；"
+            "若不是，多数 N/A 通常就是整类没看的样子")
+
+
+def check(path: Path) -> tuple[list[str], list[str]]:
     text = path.read_text(encoding="utf-8")
     problems: list[str] = []
+    warnings: list[str] = []
 
     # ---- 0. 模板没填：花括号占位还在 ----
     left = re.findall(r"\{[^{}\n]{1,60}\}", text)
     if left:
         shown = "、".join(left[:3])
         problems.append(f"模板占位符未替换（{len(left)} 处，如 {shown}）— 这份文件还是模板")
-        return problems          # 后面的检查没有意义，直接返回
+        return problems, warnings    # 后面的检查没有意义，直接返回
 
     sections = parse_sections(text)
     # 日志与 review.md 同目录（.trustee/L4/VERIFY/）：OK(tool: …) 要拿它们对账。
@@ -406,6 +508,27 @@ def check(path: Path) -> list[str]:
                 problems.append(f"{f['id']} 的定位「{f['file']}」没有行号 — 至少要 file:line")
             if not f["facts"]:
                 problems.append(f"{f['id']} 只有标题没有事实 — 「有问题」不是发现，事实才是")
+            # 分级判据：P0 指不出不可逆的那一步就降 P1，P1 挂不上条款/阈值就降 P2。
+            # 这条能反证——说得出，别人就能去核对；说不出，就只是感觉。
+            if f["sev"] in ("P0", "P1"):
+                lv = f["level"]
+                if not lv:
+                    problems.append(
+                        f"{f['id']} 缺 `- 级别依据：…` — "
+                        + ("P0 要说清哪一步不可逆" if f["sev"] == "P0"
+                           else "P1 要指到违反的 RS/AC 或超出的阈值"))
+                elif f["sev"] == "P0":
+                    if not IRREVERSIBLE_RE.search(lv):
+                        problems.append(
+                            f"{f['id']} 标为 P0，但级别依据「{lv}」里没有不可逆的那一步 — "
+                            "P0 的门槛是「错了回不来」（数据丢失或损坏、越权、凭据泄露、崩溃、资损、"
+                            "回滚不了）。达不到就降 P1：分级错了，处置的优先级也跟着错")
+                else:
+                    if not (CONTRACT_RE.search(lv) or THRESHOLD_RE.search(lv)):
+                        problems.append(
+                            f"{f['id']} 标为 P1，但级别依据「{lv}」没指到契约条款或阈值 — "
+                            "P1 的门槛是「本迭代内产生可观测错误」：写 RS/AC 编号，或写清超了哪个数。"
+                            "都指不到就降 P2（建议，不是问题）")
 
     # ---- 3.5 通用质量维度：逐个维度表态，不许只对着需求看 ----
     #
@@ -487,6 +610,9 @@ def check(path: Path) -> list[str]:
                         "读码读得出被吞的异常，读不出竞态、时序和资源泄漏。"
                         "说「都没问题」之前，至少让一条可执行的检查替你说")
 
+    # ---- 3.6 缺陷类型覆盖：八类逐类表态 ----
+    check_defect_types(sections, findings, problems, warnings)
+
     # ---- 4. 处置：P0/P1 逐条有交代 ----
     need = [f for f in findings if f["sev"] in ("P0", "P1")]
     if "处置" in found:
@@ -522,7 +648,7 @@ def check(path: Path) -> list[str]:
         elif needs and not need:
             problems.append("裁决是 NEEDS CHANGES，但 P0/P1 都是 0 — 要么补出发现，要么改判")
 
-    return problems
+    return problems, warnings
 
 
 def main() -> int:
@@ -534,7 +660,12 @@ def main() -> int:
         print(f"[ERROR] 审查文件不存在: {path}")
         return 2
 
-    problems = check(path)
+    problems, warnings = check(path)
+    # 提醒也要打出来：只写在代码里、被 exit 0 吞掉的警告等于没有。
+    if warnings:
+        print(f"[REVIEW CHECK] {path} — {len(warnings)} 项提醒（不阻塞）:")
+        for w in warnings:
+            print(f"  - {w}")
     if not problems:
         return 0
     print(f"[REVIEW CHECK FAILED] {path} — {len(problems)} 项需要修复:")

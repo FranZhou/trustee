@@ -749,6 +749,34 @@ def _is_source(name: str) -> bool:
                 or ENGINEERING_RE.search(name) or GENERATED_RE.search(name))
 
 
+def source_churn(base: str, src: list[str]) -> tuple[int, int]:
+    """(增, 删) 行数，只算源码。已跟踪的走 numstat，未跟踪的整份算新增。"""
+    added = removed = 0
+    seen: set[str] = set()
+    if base:
+        for line in _git(["diff", "--numstat", base, "--"]).splitlines():
+            parts = line.split("\t")
+            if len(parts) != 3:
+                continue
+            a, r, path = parts
+            if path not in src:
+                continue
+            seen.add(path)
+            added += int(a) if a.isdigit() else 0
+            removed += int(r) if r.isdigit() else 0
+    for f in src:
+        if f in seen:
+            continue
+        p = Path(f)
+        if not p.exists():
+            continue
+        try:
+            added += len(p.read_text(encoding="utf-8", errors="ignore").splitlines())
+        except Exception:
+            pass
+    return added, removed
+
+
 def write_review_input(state: dict) -> None:
     """IMPLEMENT 出口算一份 `review-input.md`：审查者该看但手里没有的三件事。"""
     base = state.get("implement_base") or ""
@@ -776,7 +804,21 @@ def write_review_input(state: dict) -> None:
     lines = ["# 审查外部输入", "",
              f"> 脚本现算，不经实现者之手。base `{base[:7]}`，改动 {len(src)} 个源码文件。",
              "> 读它不改变结论，但结论里要能看出读过了——`review.md` 的「外部输入」小节逐条处置。",
-             "", "## 测试缺口", "",
+             "", "## 改动规模", "",
+             "> 依据 SmartBear / Cisco 2,500 次评审实测：单次 200–400 行、60–90 分钟，"
+             "缺陷发现率 70–90%；超过 400 行明显下降，读得更快也补不回来。"
+             "这是审查能力的上限，不是态度问题。"]
+    add, dele = source_churn(base, src)
+    churn = add + dele
+    if churn > 400:
+        scale = (f"- ⚠ 源码 {len(src)} 个文件，+{add} / -{dele} 行（合计 {churn}），"
+                 "超过 400 行：一次读完的发现率会掉。拆片，或在「审查输入」里写明本次只审哪一部分")
+    elif churn > 200:
+        scale = (f"- 源码 {len(src)} 个文件，+{add} / -{dele} 行（合计 {churn}），"
+                 "200–400 行之间：单次可逐行读，建议按文件分轮，别一次跳着看")
+    else:
+        scale = f"- 源码 {len(src)} 个文件，+{add} / -{dele} 行（合计 {churn}），单片可一次逐行读完"
+    lines += [scale, "", "## 测试缺口", "",
              "| 源码文件 | 对应测试 | 判定 |", "|---|---|---|"]
     if gaps:
         for f in gaps:

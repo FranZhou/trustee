@@ -1,0 +1,10 @@
+{
+  "why": "P0/P1 原来靠感觉定：看不出「严重程度高」和「会丢数据」的区别，也就没法被反驳。三份夹具钉住判据的两头——P0 说不出不可逆的那一步（只说「影响体验」）要拒，说得出（重复扣款、补不回来）放行；P1 指不到 RS/AC 或阈值要拒，指到「超过 500ms」放行；连级别依据这一行都不写，直接拒。分级错了，处置的优先级跟着错。",
+  "checks": [
+    {"script": "check_review.py", "args": ["review-p0-bad.md"], "exit": 1, "contains": ["标为 P0", "没有不可逆的那一步"]},
+    {"script": "check_review.py", "args": ["review-p0-ok.md"], "exit": 0, "contains": []},
+    {"script": "check_review.py", "args": ["review-p1-vague.md"], "exit": 1, "contains": ["标为 P1", "没指到契约条款或阈值"]},
+    {"script": "check_review.py", "args": ["review-p1-threshold.md"], "exit": 0, "contains": []},
+    {"script": "check_review.py", "args": ["review-no-basis.md"], "exit": 1, "contains": ["级别依据"]}
+  ]
+}

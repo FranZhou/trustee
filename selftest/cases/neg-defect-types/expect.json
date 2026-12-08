@@ -1,0 +1,10 @@
+{
+  "why": "七个质量维度是「看的角度」，可以凭注意力挑着看；八类缺陷（ODC）是「缺陷的类别」，挑着看的结果是整类丢失，而「没有这类问题」和「没看这类」在文本上一模一样。夹具钉住四件事：整节缺失、八类缺一类、结论留空、判 N/A 不给理由。另有一份 6 类 N/A 的样本，只提醒不阻塞——N/A 是合法结论，问题在于数量多时要么说明边界，要么就是在打勾。",
+  "checks": [
+    {"script": "check_review.py", "args": ["review-no-table.md"], "exit": 1, "contains": ["缺少小节「缺陷类型覆盖」"]},
+    {"script": "check_review.py", "args": ["review-missing-type.md"], "exit": 1, "contains": ["缺「文档」"]},
+    {"script": "check_review.py", "args": ["review-empty-verdict.md"], "exit": 1, "contains": ["占位符", "没查这一类"]},
+    {"script": "check_review.py", "args": ["review-na-no-reason.md"], "exit": 1, "contains": ["判了 N/A，但没给理由"]},
+    {"script": "check_review.py", "args": ["review-all-na.md"], "exit": 0, "contains": ["6/8 类判了 N/A", "不阻塞"]}
+  ]
+}
