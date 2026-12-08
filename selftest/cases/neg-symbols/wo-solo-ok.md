@@ -26,6 +26,10 @@
 |---|---|---|---|---|---|
 | `RecordingReporter` | protocol | `Sources/Tracking/RecordingReporter.swift` | internal | 1 | 回放侧要按录制侧同一份序列化读回字段，两处各写一份必然分叉 |
 
+### 既有符号（本片改动）
+
+- 无既有符号改动：这一片只新增上报入口，Tracker 的既有方法签名与调用方都不动
+
 ### 状态流转
 
 空闲 → 录制 → 上报 → 空闲。

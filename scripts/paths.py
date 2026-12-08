@@ -95,6 +95,7 @@ STAGE_OF = {
     # 边界表是作者自述，只能证明"他说改了这些"，证明不了"改的就这些"。
     # 原来那份 diff-audit.md 没有任何脚本读过；这次不是再加一份文档，是加一本对账的账。
     "changed.txt": "VERIFY",
+    "review-input.md": "VERIFY",
     # VERIFY：L4 证据侧
     "evidence.md": "VERIFY",
     "review.md": "VERIFY",
@@ -125,6 +126,7 @@ LAYER_OF = {
     "current_tests.txt": "AS-IS",
     "build.txt": "L4",
     "changed.txt": "L4",
+    "review-input.md": "L4",
     "workorders.md": "L2",
     "gwt.md": "L3",
     "evidence.md": "L4",
@@ -164,6 +166,7 @@ READER_OF = {
     "current_tests.txt": "machine",
     "build.txt": "machine",
     "changed.txt": "machine",
+    "review-input.md": "machine",
     "workorders.md": "machine",        # check_units / check_granularity
     "gwt.md": "machine",               # check_units / check_granularity
     "evidence.md": "machine",          # check_evidence（含改动边界）
@@ -197,6 +200,7 @@ PURPOSE_OF = {
     "current_tests.txt": "交付时的测试日志（带来源戳），与基线逐条比对",
     "build.txt": "本轮 build 的输出与来源戳：测试绿不代表工程能编译，这一份才是能编出产物的证据",
     "changed.txt": "IMPLEMENT 出口由 git 现算的改动文件清单（带来源戳）：与 evidence 的边界表对账，差集就是夹带或谎报",
+    "review-input.md": "审查外部输入：测试缺口 / 返工热点 / 声明符号的实际出现次数，脚本现算，供 review 逐条处置",
     "workorders.md": "实施设计：模块、接口、状态机、设计单元 DS、实施顺序",
     "gwt.md": "验收契约：每个设计单元的可观测行为与失败样例，验收照它执行",
     "evidence.md": "实现证据：改了哪些文件、build 与 test 各跑出什么、哪条 AC 由哪条 EV 证明",

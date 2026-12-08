@@ -28,6 +28,9 @@
 |---|---|---|---|---|---|
 | `extendIfNeeded(byDays:paymentId:)` | func | `Sources/BillingCore/Subscription.swift` | internal | 2 | 支付回调与后台补单两条路径都要自己算到期日，口径一分叉就会出现同一笔回调延长两次 |
 | `lastAppliedPaymentId` | type | `Sources/BillingCore/Subscription.swift` | internal | 3 | 幂等键没有落点时，重复回调只能靠时间窗口猜，补单与回滚对不上账 |
+### 既有符号（本片改动）
+
+- 无既有符号改动：这一片只新增延长入口与幂等键字段，`Subscription` 现有方法签名与调用方不动，旧数据字段原样保留
 
 ### 状态流转
 
@@ -73,6 +76,11 @@
 ### 新增符号（对外形态）
 
 - 无新增符号：解码收敛复用 LegacyAdapter 现有的 decodeExpiry 入口，只改分支，不新增类型
+### 既有符号（本片改动）
+
+| 符号 | 动作 | 文件 | 调用方数 | 为什么改 |
+|---|---|---|---|---|
+| `LegacyAdapter.decodeExpiry(_:)` | 改语义 | `Sources/BillingCore/LegacyAdapter.swift` | 2 | 旧记录里秒与毫秒混存，继续按毫秒解释会把到期时间算差 1000 倍，续费提前或延后都不可接受 |
 
 ### 状态流转
 

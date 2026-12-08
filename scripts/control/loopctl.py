@@ -656,6 +656,164 @@ def write_changed_list(state: dict) -> None:
     print("       evidence 的「改动边界」要覆盖到这些文件；对不上的会在 VERIFY 被拒。")
 
 
+# ── 设计声明 vs 实际改动：设计期的那本账也该对一次 ───────────────────
+# 1.5.0 只在 VERIFY 对账，对的是 evidence 边界表——那时代码已经写完。设计说"这一片
+# 只动 Tracker"，落地却顺手重构了 LegacyAdapter，等 VERIFY 才发现，返工成本已经发生。
+# 这里把同一套对账提前到 IMPLEMENT 出口，比的是 workorders 的「新增/既有符号」两张表
+# 里写下的文件，与 git 现算的改动清单。
+#
+# 为什么只比**源码**：测试、文档、工程文件本来就少不得，它们不在设计声明里是正常的。
+# 把那些算进来，误报会多到让人直接加 --note 绕过——一个总被绕过的门禁等于没有。
+TEST_PATH_RE = re.compile(
+    r"(?:^|/)(?:tests?|specs?|__tests__)(?:/|$)|Tests?\.(?:swift|kt|java|cs)$|"
+    r"(?:^|/)test_[^/]+\.py$|_test\.(?:go|py|rs|cc|cpp)$|\.(?:test|spec)\.[jt]sx?$", re.I)
+DOC_PATH_RE = re.compile(r"\.(?:md|rst|txt)$", re.I)
+
+
+def design_declared_files() -> set[str]:
+    """workorders 两张符号表里声明的文件。读不出就返回空集（旧格式，降级处理）。"""
+    try:
+        wo = paths.resolve("workorders.md")
+        if not wo.exists():
+            return set()
+        from check_units import declared_symbols
+        rows = declared_symbols(wo.read_text(encoding="utf-8"))
+    except Exception:
+        return set()
+    out: set[str] = set()
+    for row in rows:
+        name = (row.get("file") or "").strip().replace("\\", "/")
+        while name.startswith("./"):
+            name = name[2:]
+        if name:
+            out.add(name)
+    return out
+
+
+def check_design_scope(state: dict) -> tuple[list[str], list[str]]:
+    """返回 (必须拦下的问题, 只看一眼的提示)。判定单位是源码文件，方向两边都要看。"""
+    base = state.get("implement_base") or ""
+    if not base:
+        return [], []
+    declared = design_declared_files()
+    changed = changed_files(base)
+    if not declared:
+        if changed:
+            return [], ["workorders 没有声明任何文件（两张符号表都是「无」），"
+                        "设计侧对账跳过 — 只有 evidence 边界表一本账"]
+        return [], []
+    try:
+        from check_evidence import ENGINEERING_RE, GENERATED_RE
+    except Exception:
+        ENGINEERING_RE = GENERATED_RE = re.compile(r"$^")
+    src = [f for f in changed
+           if not (TEST_PATH_RE.search(f) or DOC_PATH_RE.search(f)
+                   or ENGINEERING_RE.search(f) or GENERATED_RE.search(f))]
+    smuggled = sorted(set(src) - declared)
+    idle = sorted(declared - set(src))
+    reasons, notes = [], []
+    if smuggled:
+        shown = "、".join(smuggled[:6]) + ("…" if len(smuggled) > 6 else "")
+        reasons.append(
+            f"改了 {len(smuggled)} 个设计没声明的源码文件：{shown} — "
+            "要么回 workorders 补一条『既有符号』（动作 + 调用方数 + 为什么改），"
+            "要么把这部分从本轮剔出去。设计漏判到代码写完才发现，比现在补一行贵得多")
+    if idle:
+        shown = "、".join(idle[:6]) + ("…" if len(idle) > 6 else "")
+        notes.append(f"设计声明了但本轮没动：{shown} — 计划变了就改设计，别只改代码")
+    return reasons, notes
+
+
+# ── 审查外部输入：让审查者手里有实现者之外的东西 ─────────────────────
+# 1.5.0 把结论分成「跑过」与「只读过」，挡住的是"没写"；挡不住"看漏"。看漏的原因
+# 不在审查者的态度，在**输入**：他手上只有实现者给的 diff、需求和自述，三者都来自
+# 同一个人。这三样东西实现者不会主动给，但机器能现算：
+#   1. 改动文件有没有对应测试 —— 没有测试兜底的改动，回归全靠运气；
+#   2. 这些文件历史上被改过几次、修过几次 —— 热点文件该看得更细；
+#   3. 设计声明的调用方数与实际出现次数 —— 差得多说明设计阶段就没查。
+# 它们不解题，只把"审查者手里有没有外部信息"从感受变成可核对的事实。
+def _git(args: list[str]) -> str:
+    try:
+        p = subprocess.run(["git", *args], capture_output=True, text=True, timeout=20)
+    except Exception:
+        return ""
+    return p.stdout if p.returncode == 0 else ""
+
+
+def _is_source(name: str) -> bool:
+    try:
+        from check_evidence import ENGINEERING_RE, GENERATED_RE
+    except Exception:
+        ENGINEERING_RE = GENERATED_RE = re.compile(r"$^")
+    return not (TEST_PATH_RE.search(name) or DOC_PATH_RE.search(name)
+                or ENGINEERING_RE.search(name) or GENERATED_RE.search(name))
+
+
+def write_review_input(state: dict) -> None:
+    """IMPLEMENT 出口算一份 `review-input.md`：审查者该看但手里没有的三件事。"""
+    base = state.get("implement_base") or ""
+    files = changed_files(base) if base else []
+    src = [f for f in files if _is_source(f)]
+    if not base or not src:
+        return
+    tracked = [f for f in _git(["ls-files"]).splitlines() if f.strip()]
+    test_stems = [Path(t).stem for t in tracked if TEST_PATH_RE.search(t)]
+    gaps = [f for f in src
+            if not any(Path(f).stem in s or s.startswith(Path(f).stem) for s in test_stems)]
+    hot = []
+    for f in src:
+        log = _git(["log", "--format=%h", "-n", "300", "--", f]).split()
+        fixes = _git(["log", "--format=%h", "-n", "300", "-i", "--grep=fix", "--", f]).split()
+        hot.append((f, len(log), len(fixes)))
+    declared = []
+    try:
+        wo = paths.resolve("workorders.md")
+        if wo.exists():
+            from check_units import declared_symbols
+            declared = declared_symbols(wo.read_text(encoding="utf-8"))
+    except Exception:
+        declared = []
+    lines = ["# 审查外部输入", "",
+             f"> 脚本现算，不经实现者之手。base `{base[:7]}`，改动 {len(src)} 个源码文件。",
+             "> 读它不改变结论，但结论里要能看出读过了——`review.md` 的「外部输入」小节逐条处置。",
+             "", "## 测试缺口", "",
+             "| 源码文件 | 对应测试 | 判定 |", "|---|---|---|"]
+    if gaps:
+        for f in gaps:
+            lines.append(f"| `{f}` | 未找到 | ⚠ 改动没有测试兜底，回归只能靠人眼 |")
+    else:
+        lines.append("| （无） | — | 每个改动文件都能找到对应测试 |")
+    lines += ["", "## 历史返工", "",
+              "| 文件 | 提交次数 | 其中 fix | 判定 |", "|---|---|---|---|"]
+    for f, n, fx in hot:
+        flag = "⚠ 热点：改动频繁，值得逐行读" if n >= 20 or fx >= 3 else "—"
+        lines.append(f"| `{f}` | {n} | {fx} | {flag} |")
+    if declared:
+        lines += ["", "## 声明符号的实际出现", "",
+                  "> 口径：按标识符文本 `git grep`，跨语言不保证全覆盖；只用来发现数量级差异。",
+                  "", "| 符号 | 设计申报 | 实际文件数 | 判定 |", "|---|---|---|---|"]
+        for row in declared[:12]:
+            sym = row["sym"]
+            ident = re.match(r"[A-Za-z_][\w.]*", sym)
+            hits = _git(["grep", "-l", "-F", ident.group(0)]).splitlines() if ident else []
+            real, want = len(hits), row.get("callers", -1)
+            if want < 0 or not real:
+                flag = "—"
+            elif real > want + 1:
+                flag = f"⚠ 申报少 {real - want} 处：设计阶段没查全调用点"
+            else:
+                flag = "—"
+            lines.append(f"| `{sym}` | {want if want >= 0 else '未填'} | {real} | {flag} |")
+    out = paths.resolve("review-input.md")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    flagged = sum(1 for ln in lines if "⚠" in ln)
+    print(f"[OK] 审查外部输入 → {paths.display('review-input.md')}"
+          f"（{flagged} 项需要处置）")
+    if flagged:
+        print("       这些是实现者不会主动说的：没有测试的改动、返工热点、申报少掉的调用方。")
+
+
 # ── 状态封印：让「手改 state.json」留下痕迹 ─────────────────────────
 # 1.2.0 及之前，"只有 loopctl 能改状态"是约定不是机制：enter 只读 gates[x].result
 # 和产物 sha，这两样都能直接写进 JSON。实测过——手写一份 state.json，两个内容为
@@ -1350,6 +1508,18 @@ def cmd_gate(args) -> int:
     # IMPLEMENT 出口：把"这一轮到底改了哪些文件"算成清单，交 VERIFY 与边界表对账。
     if result == "pass" and target == "IMPLEMENT":
         write_changed_list(state)
+        scope_reasons, scope_notes = check_design_scope(state)
+        for note in scope_notes:
+            print(f"[WARN] {note}")
+        if scope_reasons:
+            print("[DENY] 设计声明与实际改动对不上：")
+            for r in scope_reasons:
+                print(f"  - {r}")
+            record_deny(state, target, "设计声明与改动清单不符")
+            return 1
+        if design_declared_files():
+            print("[OK] 设计声明的文件与本轮源码改动对得上")
+        write_review_input(state)
 
     if result == "pass" and target == "SURVEY" and not args.test_log:
         print("[ERROR] SURVEY 记 pass 必须带 --test-log <基线日志>")

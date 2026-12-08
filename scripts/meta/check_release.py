@@ -52,11 +52,46 @@ DESC_LIMIT = 500
 # 只写方法论自述（"五层工件""门禁裁决"）时，用户说"按需求文档把功能做完"命中不了，
 # skill 就静默降级成普通编码任务——照样改代码，但没有门禁、没有证据。
 # 这与"门禁永远返回 0"是同一类失败：它看起来在工作。所以必须把口语场景词门禁化。
-DESC_ENTRY_TOKENS = [
+#
+# 1.6.0 起词表不再由发布者当场挑：它来自 `hints/cases.jsonl` 里攒下来的真实说法。
+# 原来那份硬编码列表的毛病很实在——**词表与 description 是同一个人在同一次发布里写的**，
+# 于是"命中"永远是 3/3。语料固定之后，改 description 会掉分，而改不掉语料。
+HINTS_FILE = "hints/cases.jsonl"
+FALLBACK_TOKENS = [
     "需求文档", "按需求", "做完", "一次", "返工", "证明",
     "验收", "交付", "整个", "全程", "别问", "不要中途", "整套流程",
 ]
 DESC_ENTRY_MIN = 3
+
+
+def load_hints(root: Path) -> list[dict]:
+    """读真实说法语料。读不到返回空——旧仓库没有这个文件时退回硬编码词表。"""
+    path = root / HINTS_FILE
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return out
+
+
+def entry_tokens(root: Path) -> tuple[list[str], list[dict]]:
+    """返回 (应命中的关键词并集, 不该命中的用例)。"""
+    hints = load_hints(root)
+    hits = [h for h in hints if h.get("expect") != "miss"]
+    misses = [h for h in hints if h.get("expect") == "miss"]
+    tokens = []
+    for case in hits:
+        for key in case.get("keys") or []:
+            if key not in tokens:
+                tokens.append(key)
+    return (tokens or FALLBACK_TOKENS), misses
 # 三节的实质是"能装上 / 能上手 / 能验证"。上手那节的名字会随版本改（快速开始 → 一句话启动），
 # 所以只要求二者之一存在——把检查绑在营销标题上，改一次文案就得改一次门禁。
 README_SECTIONS = ["安装", "验证"]
@@ -177,12 +212,21 @@ def main() -> int:
                 "用户显式点名时无法命中，只剩语义检索一条路")
         # 独立判定，不藏在上面那个 if 的 else 里：两个问题要一次报全，
         # 否则修掉一个才看得见另一个，人要多跑一轮。
-        hits = [tok for tok in DESC_ENTRY_TOKENS if tok in desc]
+        tokens, miss_cases = entry_tokens(root)
+        hits = [tok for tok in tokens if tok in desc]
         if len(hits) < DESC_ENTRY_MIN:
             problems.append(
                 f"description 只含 {len(hits)} 个口语场景词（需 ≥ {DESC_ENTRY_MIN}）：{hits} — "
                 "纯方法论自述会让『按需求文档把功能做完』这类说法检索不到，"
-                f"skill 静默不加载。可用词：{DESC_ENTRY_TOKENS}")
+                f"skill 静默不加载。语料见 {HINTS_FILE}，可用词：{tokens[:8]}…")
+        # 反方向：琐碎任务不该被这套协议接住。硬套比不加载更糟——改个文案也要五层工件，
+        # 用户第一次就把它关掉了。语料里标 miss 的说法，一个词都不许出现在 description。
+        for case in miss_cases:
+            leaked = [k for k in (case.get("keys") or []) if k and k in desc]
+            if leaked:
+                problems.append(
+                    f"description 含了琐碎任务的触发词 {leaked}（{case.get('say', '')}）— "
+                    "改文案、写正则这类事不该被本协议接住；硬套会让门禁变成噪音")
 
     # 4. 名字跨文件一致
     # 改名时最容易漏的不是正文，是这三个地方：脚本常量、文档标题、安装脚本里的名字。

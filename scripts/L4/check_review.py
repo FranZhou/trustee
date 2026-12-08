@@ -274,6 +274,44 @@ def parse_dispositions(lines: list[str]) -> dict[str, tuple[str, str]]:
     return out
 
 
+EXT_ALIASES = ("外部输入", "脚本输入", "机器输入")
+
+
+def check_external_input(path: Path, sections, problems: list[str]) -> None:
+    """review-input.md 在同目录时必须被逐条处置。
+
+    1.5.0 的 OK(tool)/OK(code:file:line) 挡住的是"没写"，挡不住"看漏"。看漏的根因不在
+    态度，在**输入**：实现者给的需求、diff、自述，三样都出自同一个人。这份文件是机器
+    现算的第四样——测试缺口、返工热点、申报少掉的调用方。它不解题，只回答一句：
+    **这次审查里，有没有实现者之外的信息。**
+    """
+    ext = path.parent / "review-input.md"
+    if not ext.exists():
+        return
+    keys: list[str] = []
+    for line in ext.read_text(encoding="utf-8").splitlines():
+        if "⚠" not in line or not line.strip().startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        key = (cells[0] if cells else "").strip("`").strip()
+        if key and key != "（无）":
+            keys.append(key)
+    hit = find_section(sections, EXT_ALIASES)
+    if not hit:
+        problems.append(
+            f"缺少小节「外部输入」— 同目录 review-input.md 里有 {len(keys)} 项脚本现算的输入"
+            "（测试缺口 / 返工热点 / 申报少掉的调用方）。它们实现者不会主动说；"
+            "不处置就等于这次审查只看了被审者递过来的材料")
+        return
+    body = strip_marks("\n".join(hit[1]))
+    for key in keys:
+        name = key.split("/")[-1]
+        if name not in body:
+            problems.append(
+                f"外部输入里的 `{name}` 没被处置 — 要么说明为什么它不是问题，要么开一条发现；"
+                "跳过它，这次审查和没做一样")
+
+
 def check(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
     problems: list[str] = []
@@ -298,6 +336,9 @@ def check(path: Path) -> list[str]:
             problems.append(f"缺少小节「{label}」— 现有二级标题: {heads}")
         else:
             found[label] = hit
+
+    # ---- 1.5 外部输入：同目录有 review-input.md 时，每一项都要有去处 ----
+    check_external_input(path, sections, problems)
 
     # ---- 2. 审查输入：必须真列了输入，且至少一条是路径 ----
     if "审查输入" in found:

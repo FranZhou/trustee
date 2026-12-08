@@ -219,6 +219,171 @@ def check_symbols(uid: str, body: str, problems: list[str]) -> None:
                 "变复杂；答不上就先别建")
 
 
+# 「既有符号」表：这一片要动哪些**已经存在**的类型/函数/协议。
+#
+# 1.5.0 的「新增符号」只看得见"多出来的一层"，看不见"被改坏的那一层"，而真实返工
+# 多数发生在后者：签名一改调用方全错，职责一改旧测试还在按老语义断言。这里不加
+# 判断题（命名好不好，门禁判不了），只逼出判断的原料：**动的是谁、几个调用方、
+# 为什么非动不可**。调用方数一写出来，"顺手重命名一下"就自己显出成本。
+EXIST_SECTION = ("既有符号", "改动的既有")
+ACTION_KINDS = ("改签名", "改职责", "改命名", "改语义", "合并", "拆分",
+                "移动", "删除", "降级")
+EXIST_COLS = ("符号", "动作", "文件", "调用方", "为什么改")
+
+# 「设计意见」表：落不到行的意见（命名、职责、过度封装）唯一合法的住处。
+#
+# 为什么要限流：这是全流程唯一一处门禁只能验"填了没"、验不了"对不对"的地方。
+# 不设上限，它必然长成免责声明——七条"建议关注"配七个"已记录"，看上去很负责。
+# 所以三条上限、必须钉到具体符号、处置只有"已改"与"不改+理由"两种：**意见要么
+# 变成 diff，要么变成一句能被下一个人否掉的话**，不允许停在"记录了"。
+OPINION_SECTION = ("设计意见", "落不到行")
+OPINION_COLS = ("意见", "符号", "处置", "owner")
+OPINION_LIMIT = 3
+# 不是符号的说法：钉在它们上面的意见等于没钉，因为它没有可以改的东西。
+NOT_A_SYMBOL = ("整体", "全局", "全部", "所有", "代码风格", "架构", "本文件")
+
+
+def check_existing(uid: str, body: str, problems: list[str]) -> None:
+    """设计单元必须表态：动了哪些既有符号、各自几个调用方、为什么非动不可。"""
+    sec = subsection(body, EXIST_SECTION)
+    if sec is None:
+        problems.append(
+            f"{uid} 没有『既有符号』表 — 这一片要改哪些已存在的类型/函数、动几个调用方、"
+            "为什么非改不可。只写新增不看修改，被改坏的那些永远不在分母里。"
+            "只新增时写一行：「- 无既有符号改动：<这一片只新增 X，不动既有结构>」")
+        return
+    m = re.search(r"无既有符号改动[：:]\s*(.+)", sec)
+    if m:
+        if len(m.group(1).strip()) < 8:
+            problems.append(f"{uid} 写了「无既有符号改动」但没给理由 — "
+                            "是这一片确实只新增，还是根本没查调用方？")
+        return
+    rows = md_rows(sec)
+    if len(rows) < 2:
+        problems.append(f"{uid} 『既有符号』表只有表头没有行 — 要么列符号，"
+                        "要么写「- 无既有符号改动：<理由>」，二选一")
+        return
+    header = rows[0]
+    missing = [c for c in EXIST_COLS if not any(c in h for h in header)]
+    if missing:
+        problems.append(f"{uid} 『既有符号』表缺列 {', '.join(missing)} — 五列缺一列，"
+                        "「调用方数」与「为什么改」正是它和新增表分开的理由")
+        return
+    idx = {c: next(i for i, h in enumerate(header) if c in h) for c in EXIST_COLS}
+    for cells in rows[1:]:
+        sym = cell_of(cells, idx, "符号").strip().strip("`").strip()
+        act = cell_of(cells, idx, "动作").strip()
+        where = cell_of(cells, idx, "文件").strip().strip("`")
+        n_raw = cell_of(cells, idx, "调用方").strip().strip("`")
+        why = cell_of(cells, idx, "为什么改").strip()
+        if sym in BLANK:
+            problems.append(f"{uid} 『既有符号』有一行没写符号名 — 空行不算表态，删掉它")
+            continue
+        if not any(a in act for a in ACTION_KINDS):
+            problems.append(f"{sym} 的动作『{act or '空'}』不在枚举里 — 写 "
+                            "改签名/改职责/改命名/改语义/合并/拆分/移动/删除/降级 之一；"
+                            "动作不清的改动，回归范围就无从确定")
+        if not re.search(r"[./]", where):
+            problems.append(f"{sym} 的文件『{where or '空'}』不像路径 — 至少写到 "
+                            "`Sources/X.swift`，否则无法与 IMPLEMENT 的改动清单对账")
+        if not re.fullmatch(r"\d+", n_raw):
+            problems.append(f"{sym} 的调用方数『{n_raw or '空'}』不是数字 — "
+                            "这一格决定这次改动是局部还是面状：答不出就是没查")
+        if len(why) < 10:
+            problems.append(f"{sym} 的「为什么改」太短（{why or '空'}）— "
+                            "回答『不改会怎样』，而不是『顺手优化』")
+        elif any(w in why for w in VAGUE_PAIN):
+            bad = next(w for w in VAGUE_PAIN if w in why)
+            problems.append(f"{sym} 的「为什么改」写的是『{bad}』— 这是「以后也许更好」，"
+                            "不是「现在不改会坏」。换成具体后果：哪个调用方、哪条需求")
+
+
+def check_opinions(uid: str, body: str, problems: list[str]) -> None:
+    """落不到行的设计意见：可以提，但必须钉到符号、给出处置、有 owner，且不超过三条。"""
+    sec = subsection(body, OPINION_SECTION)
+    if sec is None:
+        return                      # 没有意见就不必写这一节，空表比没有更浪费
+    if re.search(r"(?m)^\s*[-*]\s*无\s*$", sec):
+        return
+    rows = md_rows(sec)
+    if len(rows) < 2:
+        problems.append(f"{uid} 『设计意见』表只有表头没有行 — 这条意见要么写完整，"
+                        "要么删掉这一节")
+        return
+    header = rows[0]
+    missing = [c for c in OPINION_COLS if not any(c in h for h in header)]
+    if missing:
+        problems.append(f"{uid} 『设计意见』表缺列 {', '.join(missing)} — "
+                        "没钉到符号、没有处置的意见等于没提")
+        return
+    idx = {c: next(i for i, h in enumerate(header) if c in h) for c in OPINION_COLS}
+    if len(rows) - 1 > OPINION_LIMIT:
+        warn(f"{uid} 设计意见 {len(rows) - 1} 条 > {OPINION_LIMIT} — "
+             "这一节只收真的改不动的那几条；能落行的写进 diff，不要攒意见")
+    for cells in rows[1:]:
+        idea = cell_of(cells, idx, "意见").strip()
+        sym = cell_of(cells, idx, "符号").strip().strip("`").strip()
+        deal = cell_of(cells, idx, "处置").strip()
+        owner = cell_of(cells, idx, "owner").strip()
+        if len(idea) < 8:
+            problems.append(f"{uid} 有一条设计意见没写清（{idea or '空'}）— "
+                            "至少指出改哪里、改成什么")
+        if sym in BLANK or any(w in sym for w in NOT_A_SYMBOL):
+            problems.append(f"{uid} 的设计意见钉在『{sym or '空'}』上 — "
+                            "必须落到具体符号名：钉在「整体」上的意见没有可改的东西，"
+                            "下一个读到它的人只能照旧")
+        if "已改" not in deal and "不改" not in deal:
+            problems.append(f"{uid} 设计意见的处置『{deal or '空'}』不是有效结论 — "
+                            "只能写「已改」或「不改：<为什么现状是对的>」")
+        elif "不改" in deal:
+            reason = re.split(r"[：:]", deal, maxsplit=1)
+            if len(reason) < 2 or len(reason[1].strip()) < 8:
+                problems.append(f"{uid} 设计意见写了「不改」但没给理由 — "
+                                "不改是要辩护的：现状为什么已经成立？")
+        if owner in BLANK:
+            problems.append(f"{uid} 设计意见没写 owner — 没有人的意见不会被读第二遍")
+
+
+def declared_symbols(text: str) -> list[dict]:
+    """workorders 里声明要碰的全部符号（新增 + 既有），供 IMPLEMENT 出口与 diff 对账。
+
+    只读表，不做判断：两类表的列名不同（新增有可见性、既有有动作），但「符号 / 文件 /
+    调用方」三列是共同语言，对账只需要这三样。
+    """
+    out: list[dict] = []
+    pattern = r"^#{2,3}\s+((?:DS|W|U|T)-\d+).*$"
+    for uid, body in parse_units(text, pattern):
+        for kind, aliases, cols in (
+                ("new", SYMBOL_SECTION, ("符号", "文件", "调用方")),
+                ("exist", EXIST_SECTION, ("符号", "文件", "调用方"))):
+            sec = subsection(body, aliases)
+            if not sec:
+                continue
+            if re.search(r"无(?:新增|既有)符号", sec):
+                continue
+            rows = md_rows(sec)
+            if len(rows) < 2:
+                continue
+            header = rows[0]
+            idx = {}
+            for c in cols:
+                i = next((k for k, h in enumerate(header) if c in h), None)
+                if i is None:
+                    break
+                idx[c] = i
+            if len(idx) < len(cols):
+                continue
+            for cells in rows[1:]:
+                sym = cell_of(cells, idx, "符号").strip().strip("`").strip()
+                if sym in BLANK:
+                    continue
+                where = cell_of(cells, idx, "文件").strip().strip("`").strip()
+                raw = cell_of(cells, idx, "调用方").strip().strip("`")
+                out.append({"uid": uid, "sym": sym, "kind": kind,
+                            "file": where, "callers": int(raw) if raw.isdigit() else -1})
+    return out
+
+
 def symbol_rows(text: str) -> list[tuple[str, str, int]]:
     """读 workorders 里的新增符号，返回 [(单元, 符号, 调用方数)]。调用方数非法记 -1。
 
@@ -347,6 +512,11 @@ def main() -> int:
             # 这一项比"接口契约写全没"更能挡住多余的那一层——契约只证明"写清楚了"，
             # 不证明"该存在"。
             check_symbols(uid, body, problems)
+            # 修改既有结构：新增表只管"多出来的一层"，改坏的从来不在它的分母里。
+            # 动作 + 调用方数 + 为什么改，三格拼起来才看得见"这是一次面状改动"。
+            check_existing(uid, body, problems)
+            # 落不到行的意见（命名、职责、过度封装）：允许存在，但必须钉到符号、有处置、限量。
+            check_opinions(uid, body, problems)
             if "验收契约指针" not in body:
                 problems.append(f"{uid} 未指向验收契约 — 设计单元无法被验证；应只列 AC-xx ID")
             elif not re.search(r"(?:REG|AC|G)-\d+[a-z]?", body.split("验收契约指针")[-1]):
