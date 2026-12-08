@@ -1,0 +1,8 @@
+{
+  "why": "「改动边界」是作者写的表，只能证明「他说改了这些」。IMPLEMENT 出口由 loopctl 用 git 另算一份改动清单，VERIFY 时两边对账：改了没申报就是夹带，申报了没改就是谎报。覆盖度的分母一旦由被审者提供，就恒等于 100%——这两条负例钉住差集的两个方向，一条正例证明对得上时放行。",
+  "checks": [
+    {"script": "check_evidence.py", "args": ["evidence.md", "spec.md", "changed-undec.md"], "exit": 1, "contains": ["没在「改动边界」申报", "RefundReporter.swift"]},
+    {"script": "check_evidence.py", "args": ["evidence.md", "spec.md", "changed-phantom.md"], "exit": 1, "contains": ["根本没改的文件", "LegacyAdapter.swift"]},
+    {"script": "check_evidence.py", "args": ["evidence.md", "spec.md", "changed-ok.md"], "exit": 0, "contains": []}
+  ]
+}

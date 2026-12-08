@@ -1,0 +1,9 @@
+{
+  "why": "门禁判不了「这层该不该存在」，但能逼它把原料写出来。三份夹具钉住三条逃逸路径：整张表不写（= 新增了几层没人知道）、理由写「以后扩展」（= 抽层的标准借口，不是现在谁在疼）、调用方数写「多个」（= 唯一能量化「一个调用方」的那一格被糊掉）。",
+  "checks": [
+    {"script": "check_units.py", "args": ["wo-missing.md"], "exit": 1, "contains": ["没有『新增符号』表", "写完代码再一层层删"]},
+    {"script": "check_units.py", "args": ["wo-vague.md"], "exit": 1, "contains": ["『以后』", "现在谁在疼"]},
+    {"script": "check_units.py", "args": ["wo-nonum.md"], "exit": 1, "contains": ["调用方数『多个』不是数字"]},
+    {"script": "check_units.py", "args": ["wo-solo-ok.md"], "exit": 0, "contains": []}
+  ]
+}

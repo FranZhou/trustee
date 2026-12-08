@@ -38,6 +38,8 @@
 | machine | AS-IS | VERIFY | `current_tests.txt` | `.trustee/AS-IS/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
 | machine | L2 | DESIGN | `workorders.md` | `.trustee/L2/DESIGN/` | `check_units.py` + `check_granularity.py` |
 | machine | L3 | DESIGN | `gwt.md` | `.trustee/L3/DESIGN/` | `check_units.py` + `check_granularity.py` |
+| machine | L4 | VERIFY | `build.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| machine | L4 | VERIFY | `changed.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
 | machine | L4 | VERIFY | `convergence.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
 | machine | L4 | VERIFY | `evidence.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
 | machine | L4 | VERIFY | `review.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |

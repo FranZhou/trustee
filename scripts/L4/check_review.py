@@ -32,6 +32,7 @@ sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
                 for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
                           "crosscut", "control", "dev", "meta")]
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -53,9 +54,109 @@ REQUIRED_SECTIONS = {
     "审查输入": ("审查输入", "输入"),
     "需求侧发现": ("需求侧发现", "需求侧", "需求发现"),
     "发现": ("发现", "findings"),
+    # 「通用质量维度」不列在这里：它要逐行逐维判，专门的第 3.5 节会一并报「缺表」，
+    # 列两处会让同一个缺失报两遍。
     "处置": ("处置", "disposition", "处理"),
     "裁决": ("裁决", "结论", "verdict"),
 }
+
+# 每个维度 = (表里怎么写, 该看什么)。提示语不是装饰：审查者拿到 diff 时，
+# 「并发与时序」这四个字不会自动变成检查动作，后面那句才会。
+QUALITY_DIMENSIONS = (
+    ("并发与时序", "共享状态 / 锁粒度 / 原子性 / 回调与重试的先后 / 主线程阻塞"),
+    ("资源生命周期", "句柄、连接、监听器、临时文件、缓存——谁释放、有没有上限"),
+    ("错误处理", "异常被吞 / 没有超时 / 重试无退避 / 部分失败没回滚 / 错误当成功返回"),
+    ("数据与状态边界", "空值、越界、精度、编码、时区、重复执行（幂等）、旧数据迁移"),
+    ("安全", "输入未校验、越权、凭据进日志或代码、路径穿越、反序列化"),
+    ("性能", "循环里发请求、无界遍历、热点分配、同步阻塞 IO"),
+    ("可维护性", "重复逻辑、死代码、命名与行为不符、隐藏副作用、调试残留"),
+)
+
+# 维度结论里的 OK 必须标注证据类型。二者不是一回事，而这个区别正是"审查覆盖度"
+# 唯一能落到地面的地方：
+#   OK(tool: <命令或测试名>) —— 跑过。命令必须能在本轮 build/test 日志或其来源戳里找到，
+#                                编不出来；并发、时序、泄漏只有这一条路能验。
+#   OK(code: 文件:行)        —— 只读过。有重量，但它证明的是"我看了这一段"，
+#                                不是"这段在那个场景下没问题"。
+OK_RE = re.compile(r"^OK\s*[（(]\s*([A-Za-z\u4e00-\u9fff]+)\s*[:：]?\s*([^）)]*)[）)]",
+                   re.S | re.I)
+OK_KINDS = {"tool": "tool", "命令": "tool", "测试": "tool", "跑过": "tool",
+            "code": "code", "读码": "code", "代码": "code", "读过": "code"}
+
+
+def parse_ok(verdict: str) -> tuple[str, str] | None:
+    """`OK(tool: swift build)` → ("tool", "swift build")；裸 OK 返回 None。"""
+    m = OK_RE.match(verdict.strip())
+    if not m:
+        return None
+    kind = OK_KINDS.get(m.group(1).strip().lower(), "")
+    if not kind:
+        return None
+    return kind, m.group(2).strip()
+
+
+def certified_texts(rev_dir: Path) -> str:
+    """本轮真正跑出来的东西：日志正文 + 来源戳里的命令。"""
+    parts: list[str] = []
+    for name in ("build.txt", "current_tests.txt"):
+        f = rev_dir / name
+        if f.exists():
+            try:
+                parts.append(f.read_text(encoding="utf-8", errors="ignore"))
+            except Exception:
+                pass
+        meta = rev_dir / (name + ".meta.json")
+        if meta.exists():
+            try:
+                parts.append(str(json.loads(meta.read_text(encoding="utf-8")).get("cmd", "")))
+            except Exception:
+                pass
+    return "\n".join(parts)
+
+
+def tool_not_attested(detail: str, rev_dir: Path) -> str | None:
+    """声明的命令/测试名必须真的出现在本轮日志里。
+
+    没有日志就不判——日志是否存在由 check_evidence 与 replay_gate 负责，这里不重复
+    报同一个缺失，也不因为读不到日志就把"没跑过"当成事实。
+    """
+    text = certified_texts(rev_dir)
+    if not text.strip():
+        return None
+    low = text.lower()
+    for tok in re.split(r"[,，;；、]\s*", detail):
+        tok = tok.strip().strip("`").strip()
+        if len(tok) < 3:
+            continue
+        cands = {tok.lower(), tok.split("/")[-1].lower(),
+                 tok.split("::")[-1].lower(), tok.split()[-1].lower()}
+        if any(c and c in low for c in cands):
+            return None
+    return (f"标注了 OK(tool: {detail})，但本轮 build / test 日志里找不到它 — "
+            "没跑过的检查写成跑过，比不写更糟：它让「这一维已验」看起来成立")
+
+
+def evidence_mix(path: Path) -> tuple[int, int]:
+    """(跑过的维度数, 只读过的维度数)。给 gate 出口打一行用，不参与裁决。"""
+    sections = parse_sections(path.read_text(encoding="utf-8"))
+    hit = find_section(sections, ("通用质量维度", "质量维度"))
+    if not hit:
+        return 0, 0
+    header, rows = parse_table(hit[1])
+    col_res = col_of(header, "结论")
+    if not rows or not col_res:
+        return 0, 0
+    ran = read = 0
+    for r in rows:
+        ok = parse_ok((r.get(col_res) or "").strip())
+        if not ok:
+            continue
+        if ok[0] == "tool":
+            ran += 1
+        else:
+            read += 1
+    return ran, read
+
 
 # `- spec 没写的需求：2` / `：0`。这个数字不必是真的，但必须存在——
 # 存在就必须回答"为什么是 0"，而回答本身会迫使人回头看一眼原文。
@@ -101,6 +202,33 @@ def is_placeholder(value: str) -> bool:
 
 def strip_marks(line: str) -> str:
     return re.sub(r"^\s*(?:[-*+]|\d+\.)\s*", "", line).strip()
+
+
+def parse_table(lines: list[str]) -> tuple[list[str], list[dict[str, str]]]:
+    """取小节内第一张表，返回 (表头, 行)。列数不足的行缺键，取值时给空串。"""
+    header: list[str] = []
+    rows: list[dict[str, str]] = []
+    for line in lines:
+        s = line.strip()
+        if not s.startswith("|"):
+            if header:
+                break
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if not header:
+            header = cells
+            continue
+        if all(re.fullmatch(r":?-{2,}:?", c) for c in cells):
+            continue
+        rows.append(dict(zip(header, cells)))
+    return header, rows
+
+
+def col_of(header: list[str], *names: str) -> str | None:
+    for h in header:
+        if any(n in h for n in names):
+            return h
+    return None
 
 
 def parse_findings(lines: list[str]) -> list[dict]:
@@ -158,6 +286,8 @@ def check(path: Path) -> list[str]:
         return problems          # 后面的检查没有意义，直接返回
 
     sections = parse_sections(text)
+    # 日志与 review.md 同目录（.trustee/L4/VERIFY/）：OK(tool: …) 要拿它们对账。
+    rv_dir = path.parent
 
     # ---- 1. 必需小节 ----
     found: dict[str, tuple[str, list[str]]] = {}
@@ -235,6 +365,86 @@ def check(path: Path) -> list[str]:
                 problems.append(f"{f['id']} 的定位「{f['file']}」没有行号 — 至少要 file:line")
             if not f["facts"]:
                 problems.append(f"{f['id']} 只有标题没有事实 — 「有问题」不是发现，事实才是")
+
+    # ---- 3.5 通用质量维度：逐个维度表态，不许只对着需求看 ----
+    #
+    # 为什么这一节必须单列：审查者的注意力被 spec 吸走是必然的——输入里有需求、有
+    # 验收契约，逐条对着看，看完就 APPROVED。而需求里没写的（竞态、泄漏、吞异常、
+    # N+1），门禁不问，注意力也不会去。这不是「审得不够细」，是**分母由需求定义**：
+    # 需求之外的东西没有分母，就等于不存在。
+    #
+    # 脚本判不了「查得准不准」，只判「有没有逐个维度表态」。全写 OK 是合法结论，
+    # 但那时必须给得出具体文件——说不出打开过哪个文件的 OK，等于没查。
+    dim_hit = find_section(sections, ("通用质量维度", "质量维度"))
+    if not dim_hit:
+        problems.append("缺少小节「通用质量维度」— 只看需求的审查查不出并发、资源、"
+                        "错误传播这些非业务问题：它们不在任何一条 RS 的分母里")
+    else:
+        header, rows = parse_table(dim_hit[1])
+        col_dim = col_of(header, "维度")
+        col_res = col_of(header, "结论")
+        col_why = col_of(header, "依据", "查了什么")
+        if not rows or not col_dim or not col_res:
+            problems.append("『通用质量维度』需要一张表，列为「维度 / 结论 / 依据」— "
+                            "散文写「都看过了」无法逐项核对")
+        else:
+            ids = {f["id"] for f in findings}
+            seen: list[str] = []
+            for label, hint in QUALITY_DIMENSIONS:
+                row = next((r for r in rows
+                            if any(k in (r.get(col_dim) or "") for k in label.split("/"))), None)
+                if row is None:
+                    problems.append(f"『通用质量维度』缺「{label}」— {hint}")
+                    continue
+                seen.append(label)
+                verdict = (row.get(col_res) or "").strip()
+                basis = (row.get(col_why) or "").strip() if col_why else ""
+                if not verdict:
+                    problems.append(f"「{label}」没给结论 — 不表态的维度等于没查")
+                elif verdict.startswith("N/A") or verdict.startswith("不适用"):
+                    reason = verdict.split("：", 1)[-1].split(":", 1)[-1].strip()
+                    if len(reason) < 8 and len(basis) < 8:
+                        problems.append(f"「{label}」判了 N/A，但没给理由 — "
+                                        "为什么这个维度在这份 diff 上不存在，本身要说清")
+                elif re.match(r"见\s*P[012]-\d+", verdict):
+                    ref = re.match(r"见\s*(P[012]-\d+)", verdict).group(1)
+                    if ref not in ids:
+                        problems.append(f"「{label}」指向 {ref}，但『发现』里没有这一条 — "
+                                        "凭空的引用会让这一格看起来查过")
+                elif not verdict.upper().startswith("OK"):
+                    problems.append(f"「{label}」的结论「{verdict}」不成形 — "
+                                    "只认 OK(tool: …) / OK(code: …) / 见 Pn-m / N/A：理由")
+                else:
+                    ok = parse_ok(verdict)
+                    if ok is None:
+                        problems.append(
+                            f"「{label}」只写了「{verdict}」— OK 必须标注证据类型："
+                            "`OK(tool: <命令或测试名>)` 是跑过，`OK(code: 文件:行)` 是只读过。"
+                            "两者不是一回事，混成一个 OK 就分不清哪一维真的被验过")
+                    elif ok[0] == "code":
+                        if not FILE_LINE_RE.search(f"{ok[1]} {basis}"):
+                            problems.append(f"「{label}」标了 OK(code: …)，却没给 `文件:行` — "
+                                            "读码结论的唯一重量是定位")
+                    elif len(ok[1]) < 4:
+                        problems.append(f"「{label}」标了 OK(tool: …)，但没写命令或测试名 — "
+                                        "「跑过了」要说是哪条命令")
+                    else:
+                        miss = tool_not_attested(ok[1], rv_dir)
+                        if miss:
+                            problems.append(f"「{label}」{miss}")
+                    if len(basis) < 8 and len(ok[1]) < 8:
+                        problems.append(f"「{label}」判了 OK，但没写依据 — 查了哪个文件的"
+                                        "哪一处，是这一格唯一的重量")
+            # 七个维度全 OK、一条发现都没有：这是「什么都没查」最常见的形状。
+            # 不能直接判失败（真的可能没问题），但要求依据里有具体文件路径——
+            # 打开过文件才写得出路径，「已通读 diff」写不出。
+            if len(seen) == len(QUALITY_DIMENSIONS) and not findings:
+                kinds = [parse_ok((r.get(col_res) or "").strip()) for r in rows]
+                if not any(k and k[0] == "tool" for k in kinds):
+                    problems.append(
+                        "七个维度全判 OK 且零发现，却没有一条 OK(tool: …) — "
+                        "读码读得出被吞的异常，读不出竞态、时序和资源泄漏。"
+                        "说「都没问题」之前，至少让一条可执行的检查替你说")
 
     # ---- 4. 处置：P0/P1 逐条有交代 ----
     need = [f for f in findings if f["sev"] in ("P0", "P1")]

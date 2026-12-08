@@ -1,0 +1,8 @@
+{
+  "why": "工程文件与生成物一直是 diff 审计的盲区：评审看源码，而无关行全在 pbxproj 与锁文件里。三份夹具钉住三条路径——把工程文件写进源码列（= 混着提交）、列了锁文件不给理由（= 说它变了但不说它为什么该提交）、本片自检只写 test（= 测试绿被当成编译过）。",
+  "checks": [
+    {"script": "check_evidence.py", "args": ["ev-src.md", "spec.md"], "exit": 1, "contains": ["源码列里出现了工程/生成文件"]},
+    {"script": "check_evidence.py", "args": ["ev-noreason.md", "spec.md"], "exit": 1, "contains": ["却没给理由", "IDE 自动更新"]},
+    {"script": "check_evidence.py", "args": ["ev-nobuild.md", "spec.md"], "exit": 1, "contains": ["没提 build", "测试绿不代表工程能编译"]}
+  ]
+}

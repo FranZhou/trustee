@@ -1,0 +1,18 @@
+{
+  "tool": "runtests.py",
+  "tool_version": 1,
+  "slot": "build",
+  "cmd": "echo 'swift build --disable-sandbox: Build complete!'",
+  "cwd": "/Users/zhoufan/Desktop/github/trustee-worktrees/1.5.0/selftest/cases/golden",
+  "exit": 0,
+  "timed_out": false,
+  "log": "/Users/zhoufan/Desktop/github/trustee-worktrees/1.5.0/selftest/cases/golden/build.txt",
+  "log_sha": "c2d10aa6026a230f77002f937d14f7512cd1f753e19f01a4da016f3acadae46a",
+  "git_head": "d240b143100d24e5da19c36bd1cd63a2e9c94c53",
+  "git_dirty": true,
+  "started_at": "2026-12-07T19:29:02+08:00",
+  "finished_at": "2026-12-07T19:29:02+08:00",
+  "duration_s": 0.09,
+  "cases": 0,
+  "format": "auto"
+}

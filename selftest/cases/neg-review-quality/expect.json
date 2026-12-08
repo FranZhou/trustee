@@ -1,0 +1,60 @@
+{
+  "why": "review 的输入里有需求、有验收契约，审查者的注意力会被它们吸走：逐条对着看，看完就 APPROVED。而需求里没写的（竞态、泄漏、吞异常、N+1）门禁不问，注意力也不会去——分母由需求定义，需求之外就等于不存在。五份夹具钉住五条逃逸路径：不写维度表、七个维度全 OK 却一条可执行证据都没有、结论只写 OK 不标证据类型、标了 tool 但本轮日志里根本没有那条测试、维度指向一条不存在的发现。",
+  "checks": [
+    {
+      "script": "check_review.py",
+      "args": [
+        "review-no-dims.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "缺少小节「通用质量维度」",
+        "不在任何一条 RS 的分母里"
+      ]
+    },
+    {
+      "script": "check_review.py",
+      "args": [
+        "review-all-ok.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "却没有一条 OK(tool",
+        "读不出竞态"
+      ]
+    },
+    {
+      "script": "check_review.py",
+      "args": [
+        "review-bare-ok.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "只写了「OK」",
+        "必须标注证据类型"
+      ]
+    },
+    {
+      "script": "check_review.py",
+      "args": [
+        "review-unrun.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "日志里找不到它",
+        "test_never_ran"
+      ]
+    },
+    {
+      "script": "check_review.py",
+      "args": [
+        "review-fake-ref.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "P1-9",
+        "凭空的引用"
+      ]
+    }
+  ]
+}

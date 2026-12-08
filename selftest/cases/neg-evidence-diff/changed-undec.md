@@ -1,0 +1,5 @@
+Sources/BillingCore/Subscription.swift
+Sources/BillingCore/CheckoutFlow.swift
+Sources/BillingCore/LegacyAdapter.swift
+Sources/BillingCore/RefundReporter.swift
+Sources/BillingCore/RefundResolver.swift

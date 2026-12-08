@@ -26,10 +26,15 @@
 - [x] test：14 passed, 0 failed
 - [x] lint/format：不适用（样例仓库未接 lint）
 
-## 边界与红线
+## 改动边界
 
-- [x] 未触碰受保护边界（密钥/生产配置/CI）
-- [x] diff 与 workorders.md 声明的改动边界一致（仅 Subscription.swift / CheckoutFlow.swift / LegacyAdapter.swift）
+| 切片 | 源码 | 工程与锁文件 | 生成物 | 本片自检 |
+|---|---|---|---|---|
+| DS-01 | `Sources/BillingCore/Subscription.swift`（改）、`Sources/BillingCore/CheckoutFlow.swift`（改调用点） | 无 | 无 | build PASS；test 12/12 |
+| DS-02 | `Sources/BillingCore/LegacyAdapter.swift`（改解码分支） | 无 | 无 | build PASS；test 12/12 |
+
+- 越界：无
+- 夹带：无（未触碰受保护边界：密钥 / 生产配置 / CI）
 
 ## 残余风险
 

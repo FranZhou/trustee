@@ -48,6 +48,8 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 ## 命令
 
+> 全局约定：`--root <项目根>` 可放在**任意位置**（与 `check_*.py` / `kickoff.py` 一致）；参数敲错时不只报 `unrecognized arguments`，还会打出当前状态与**现在能用的三条命令**——`BLOCKED` 下尤其重要：那里唯一的出路是 `status` / `answer` / `escalate`，而 agent 常常在 `gate --note` 上来回试。
+
 | 命令 | 作用 |
 |---|---|
 | `init <feature>` | 建状态文件，初始 CHARTER |
@@ -55,7 +57,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `next` | **恢复入口**：输出下一步该跑什么，或卡在哪 |
 | `view` | 打印人那一页视图（`.trustee/README.md`，现算），并顺手重写它；不用记路径 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
-| `gate <STATE> pass\|fail [--artifact] [--test-log] [--run-tests] [--trust-log] [--note]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-tests` 先真跑测试并给日志盖来源戳；`--trust-log --note` 是显式降级。fail 累计尝试，连败超限进 BLOCKED |
+| `gate <STATE> pass\|fail [--artifact] [--test-log] [--run-checks] [--run-tests] [--trust-log] [--note]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-checks` 先真跑 build 与 test 并各盖来源戳（`--run-tests` 是它的子集，只跑测试）；`--trust-log --note` 是显式降级。fail 累计尝试，连败超限进 BLOCKED |
 | `escalate "问题" --one-way --option "A\|做法（含代价）\|rework" [--recommend A]` | 不可逆取舍：进 `BLOCKED` 停下等人。第三段 `action` = stay / rework / handoff |
 | `escalate "问题" --reversible --option "A\|默认做法" [--default A] [--window 4h]` | 可逆取舍：登记默认值后**继续跑**，窗口内可推翻，超时自动采纳。`--reversible` / `--one-way` 必填，没有默认路径 |
 | `veto <Q-01> --choose B [--reason ...]` | 推翻可逆取舍的默认值：回到提出它的那一层，该层及之后的门禁全部作废（默认值已被下游用过） |
@@ -107,10 +109,10 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 |---|---|---|---|
 | CHARTER | — | `toolchain-probe.py --root .`（实测 test 槽位） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
 | SPEC | `check_spec` + `check_granularity`（spec.md） | — | `--artifact spec.md` |
-| SURVEY | `check_reality`（reality-audit.md） | — | 必须有基线日志（`--run-tests` 或带来源戳的 `--test-log`），路径+指纹钉进 state |
+| SURVEY | `check_reality`（reality-audit.md） | — | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
-| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green` | 当前日志须由 `--run-tests` 产出、或带来源戳（`<日志>.meta.json`） |
-| VERIFY | 每份产物各跑对应校验器（`evidence.md` / `review.md` / `convergence.md` / `backcheck.md`） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | 四份产物全要记 pass，缺一份 `enter` 即拒 |
+| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写一份 `changed.txt`（`git diff --name-only <enter 时的 HEAD>` + 未跟踪文件，带来源戳） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
+| VERIFY | 每份产物各跑对应校验器（`evidence.md` 还会与 `changed.txt` 双向对账；`review.md` 的 `OK(tool: …)` 要能在本轮日志里找到）（`evidence.md` / `review.md` / `convergence.md` / `backcheck.md`） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | 四份产物全要记 pass，缺一份 `enter` 即拒 |
 
 `--require-green` 的含义是"**现在全绿**"而不只是"旧的全部还绿"：新增用例挂着红灯不算实现完成。
 `replay_gate` 的 `--allow-changed` 清单由 `loopctl` 每次从 `gwt.md` 的
@@ -128,7 +130,10 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 | SURVEY 记 pass 没带 `--test-log` | 拒绝——基线是后面所有回归裁决的唯一输入 |
 | 日志旁边没有 `<日志>.meta.json`（1.3.0 起） | 拒绝——没有来源戳的日志无法证明来自一次真实执行，复制基线成当前即可通过 |
 | sidecar 的 `log_sha` 与日志不符 / 那次 `exit≠0` | 拒绝——日志在执行后被改过，或那次本来就没全绿 |
+| IMPLEMENT/VERIFY 记 pass 不带 `--test-log`，但上次登记的那份日志内容变了 | 拒绝——这次没有新执行，裁决依据只能是登记时那份；改了它就不再是那次执行的产物（连 sidecar 一起伪造也拦得住） |
 | `--trust-log` 没配 `--note` | 拒绝——降级可以，但要留下可复查的理由，且会长期显示在 `status` |
+| 「改动边界」列的文件与 `changed.txt` 对不上 | 拒绝——改了没申报是夹带，申报了没改是谎报；不在 git 仓库里则只告警，不生成清单 |
+| 质量维度标了 `OK(tool: …)`，但本轮日志里没有那条命令/测试 | 拒绝——没跑过的检查写成跑过，比不写更糟 |
 | 手改 `state.json`（1.3.0 起） | `status` 报「chain 校验失败」，`enter`/`gate`/`next` 一律拒绝，只能 `reset` |
 | `enter` 时该层多份产物只记了一份 | 拒绝，并逐份列出该跑的 `gate ... pass --artifact` |
 | IMPLEMENT/VERIFY 拿不到基线或当前日志 | 拒绝，并提示 `test-log` 槽位导出命令 |

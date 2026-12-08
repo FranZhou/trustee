@@ -1,0 +1,43 @@
+{
+  "isolate": true,
+  "why": "真实使用里两次摩擦：`--root` 别的脚本都收、只有 loopctl 不收，agent 绕了两轮；BLOCKED 下想补一句备注，敲 `gate --note` 只拿到 unrecognized arguments。报错本身就是一次交互，它该回答「那我现在能做什么」。",
+  "checks": [
+    {
+      "script": "loopctl.py",
+      "args": [
+        "init",
+        "p1"
+      ],
+      "exit": 0,
+      "contains": [
+        "初始化 p1"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "status",
+        "--root",
+        "."
+      ],
+      "exit": 0,
+      "contains": [
+        "state   : CHARTER"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "--note",
+        "x"
+      ],
+      "exit": 2,
+      "contains": [
+        "参数不对",
+        "现在能用的三条",
+        "--root <项目根> 可放在任意位置"
+      ]
+    }
+  ]
+}

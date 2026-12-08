@@ -52,6 +52,18 @@ REQUIRED_SECTIONS: dict[str, tuple[tuple[str, ...], bool]] = {
 # 这里只认 PASS/FAIL 会让同一条证据在两道门禁上得到相反结论。
 VALID_RESULTS = {"PASS", "PARTIAL", "FAIL"}
 
+# 「必要检查」里的槽位行：`- [x] build：PASS（`swift build`）`
+SLOT_LINE_RE = re.compile(r"^\s*-\s*\[[xX]\]\s*([a-z-]+)\s*[：:]\s*(.+)$", re.M)
+
+# 能证明「这个项目本来就能 build」的构建描述文件。有它们却说「无 build 槽位」，
+# 就是把可探测的事实换成了一句声明——build 没跑，但证据包看起来齐了。
+BUILD_MARKERS = ("Package.swift", "go.mod", "Cargo.toml", "Makefile",
+                 "build.gradle", "build.gradle.kts", "pom.xml", "CMakeLists.txt",
+                 "build.sbt")
+
+# build 的日志与来源戳落点：与 evidence.md 同目录，不另立一套路径规则。
+BUILD_LOG = "build.txt"
+
 PLACEHOLDERS = {"", "-", "—", "–", "无", "none", "n/a", "na", "待定", "待补",
                 "tbd", "todo", "…", "..."}
 
@@ -136,7 +148,236 @@ def col_of(header: list[str], *names: str) -> str | None:
     return None
 
 
-def check(ev_path: Path, spec_path: Path) -> list[str]:
+# 工程文件与生成物：pod install、IDE、代码生成器会整块重写它们。
+#
+# 真实项目里「只保留相关改动」「MockNetworkScenario 的被带进去了」「先整体从 commit 移除」
+# 来回纠正了六轮。原因不是没审 diff，是**这类文件不在 diff 的可读范围内**：评审看源码，
+# 而无关行全在工程文件与锁文件里，一眼扫过去只看到"一行版本号变了"。
+# 所以它们必须单列，且列了就要一句"为什么它必须进这次提交"。
+ENGINEERING_RE = re.compile(
+    r"\.pbxproj|\.xcodeproj|\.xcworkspace|Podfile(?:\.lock)?\b|package-lock\.json|"
+    r"yarn\.lock|pnpm-lock\.yaml|go\.sum|Cargo\.lock|poetry\.lock|Gemfile\.lock|"
+    r"composer\.lock|pubspec\.lock|\.lock\b", re.I)
+GENERATED_RE = re.compile(
+    r"(?:^|/)(?:Generated|generated|Pods|node_modules|dist|build)(?:/|$)|"
+    r"\.g\.dart$|\.pb\.swift$|\.designer\.cs$|\.generated\.", re.I)
+NO_CHANGE = {"无", "无变更", "无。", "-", "—", "none"}
+
+
+def check_boundary(sections, problems: list[str]) -> None:
+    """「改动边界」必须是逐片表：每片改了哪些文件、工程/生成文件动没动、本片 build+test 跑没跑。
+
+    两个要求合成一张表，因为它们回答的是同一个问题：**这一片交付了什么**。
+    一句「越界：无」说不出是哪一片动了工程文件；而"逐片自检"放在这里，就不必等到
+    最后一次性补 review——哪一片没编译，表格里那一行当场是空的。
+    """
+    hit = find_section(sections, REQUIRED_SECTIONS["改动边界"][0])
+    if not hit:
+        return                      # 缺小节由第 1 项统一报，不重复
+    title, lines = hit
+    header, rows = parse_table(lines)
+    if not rows:
+        problems.append(
+            f"『{title}』不是逐片表 — 必须是 | 切片 | 源码 | 工程与锁文件 | 生成物 | 本片自检 |。"
+            "一句「越界：无」说不出哪一片动了工程文件，而无关行恰恰全在那里")
+        return
+    cols = {"切片": col_of(header, "切片"), "源码": col_of(header, "源码"),
+            "工程与锁文件": col_of(header, "工程"), "生成物": col_of(header, "生成"),
+            "本片自检": col_of(header, "自检", "检查")}
+    missing = [k for k, v in cols.items() if not v]
+    if missing:
+        problems.append(
+            f"『{title}』缺列 {', '.join(missing)} — 工程文件与生成物必须单列："
+            "依赖安装与 IDE 重写产生的无关行，混在源码列里没人看得见")
+        return
+
+    for row in rows:
+        part = (row.get(cols["切片"]) or "").strip()
+        src = (row.get(cols["源码"]) or "").strip()
+        eng = (row.get(cols["工程与锁文件"]) or "").strip()
+        gen = (row.get(cols["生成物"]) or "").strip()
+        chk = (row.get(cols["本片自检"]) or "").strip()
+        tag = part or "（未写切片）"
+        if not re.match(r"(?:DS|W|U|T)-\d+", part):
+            problems.append(f"『{title}』有一行的切片是『{part or '空'}』— 写 DS-xx；"
+                            "说不出属于哪一片的改动，就是没在做范围自检")
+        if is_placeholder(src):
+            problems.append(f"{tag} 的源码列空着 — 这一片改了哪些源文件？只动工程文件不算实现")
+        elif ENGINEERING_RE.search(src) or GENERATED_RE.search(src):
+            problems.append(f"{tag} 的源码列里出现了工程/生成文件 — 挪到「工程与锁文件」"
+                            "或「生成物」列，并写一句为什么它必须进这次提交")
+        for label, val in (("工程与锁文件", eng), ("生成物", gen)):
+            if val.lower() in NO_CHANGE:
+                continue
+            if is_placeholder(val):
+                problems.append(f"{tag} 的「{label}」列空着 — 没动就写「无」，动了就写文件 + 理由")
+                continue
+            if not re.search(r"[（(][^）)]{6,}[）)]", val):
+                problems.append(
+                    f"{tag} 的「{label}」列了 {val} 却没给理由 — 括号里写一句它为什么必须进"
+                    "这次提交（「IDE 自动更新」这类空话不算：那是它为什么变了，不是它为什么要提交）")
+        if not chk:
+            problems.append(f"{tag} 没写「本片自检」— 这一片的 build 与 test 跑没跑？")
+        elif "build" not in chk.lower():
+            problems.append(f"{tag} 的「本片自检」没提 build — 测试绿不代表工程能编译；"
+                            "逐片跑一次，才查得出是哪一片引入的")
+
+
+TICK_RE = re.compile(r"`([^`\n]+)`")
+
+
+def _norm_path(s: str) -> str:
+    s = s.strip().replace("\\", "/")
+    while s.startswith("./"):
+        s = s[2:]
+    return s
+
+
+def _looks_like_path(s: str) -> bool:
+    return "/" in s or bool(re.search(r"\.[A-Za-z0-9]{1,8}$", s))
+
+
+def declared_files(sections) -> set[str]:
+    """「改动边界」表里申报过的文件：只取三个文件列，理由里的括注不算。"""
+    hit = find_section(sections, REQUIRED_SECTIONS["改动边界"][0])
+    if not hit:
+        return set()
+    header, rows = parse_table(hit[1])
+    cols = [col_of(header, "源码"), col_of(header, "工程"), col_of(header, "生成")]
+    cols = [c for c in cols if c]
+    out: set[str] = set()
+    for row in rows:
+        for c in cols:
+            for tok in TICK_RE.findall(row.get(c) or ""):
+                tok = _norm_path(tok)
+                if _looks_like_path(tok):
+                    out.add(tok)
+    return out
+
+
+def check_diff_coverage(sections, changed_path: Path, problems: list[str]) -> None:
+    """边界表与改动清单对账——覆盖度的分母不能由被审者提供。
+
+    「改动边界」是作者写的表，它只能证明"他说改了这些"。分母一旦由被审者提供，
+    覆盖度就恒等于 100%，所以 IMPLEMENT 出口用 git 另算了一份清单（带来源戳）。
+    两个方向都要报：
+      · 改了没申报 —— 这些文件不会进任何一片的自检，夹带就藏在这里；
+      · 申报了没改 —— 谎报比漏报更贵：它让"我核对过范围"这句话失去重量。
+    """
+    if not changed_path.exists():
+        print("[WARN] 没有改动清单 —「改动边界」无从对账（覆盖度只能靠自述）。"
+              "在 git 仓库里重记一次 IMPLEMENT 门禁即可生成")
+        return
+    changed = {_norm_path(l) for l in changed_path.read_text(encoding="utf-8").splitlines()
+               if l.strip()}
+    declared = declared_files(sections)
+    if not changed and not declared:
+        return
+
+    def covered(p: str, pool: set[str]) -> bool:
+        # 项目可能只是仓库的一个子目录，两边路径基准不一定相同：任一侧是后缀即认。
+        return any(p == q or p.endswith("/" + q) or q.endswith("/" + p) for q in pool)
+
+    missing = sorted(c for c in changed if not covered(c, declared))
+    phantom = sorted(d for d in declared if not covered(d, changed))
+
+    def show(items: list[str]) -> str:
+        return "、".join(items[:5]) + (f" 等 {len(items)} 个" if len(items) > 5 else "")
+
+    if missing:
+        problems.append(
+            f"改动清单里有 {len(missing)} 个文件没在「改动边界」申报（{show(missing)}）— "
+            "没申报的改动不会进任何一片的自检；确实该改就写进对应的 DS，不该改就撤回")
+    if phantom:
+        problems.append(
+            f"「改动边界」列了 {len(phantom)} 个这一轮根本没改的文件（{show(phantom)}）— "
+            "谎报和漏报一样让覆盖度失效：它让「我核对过范围」变成一句没有对象的话")
+
+
+def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
+    """「必要检查」：契约里配了的槽位必须真跑过，build 尤其不能只写一句 PASS。
+
+    为什么只盯 build（test 已有来源戳链）：
+      test 有 `runtests.py` 写的 `.meta.json`（命令 / exit / HEAD / sha256）与
+      `replay_gate` 的逐 case 对比，编不出来。build 没有这条路——它一直以来只是
+      evidence.md 里的一行 `build：PASS`。于是最典型的现场是：单测全绿、工程其实
+      编译不过（增量缓存命中了旧目标、测试目标不含出错模块）。**测试跑的是产物，
+      build 跑的是能不能产出产物**，前者绿不蕴含后者。
+
+    判三件事：
+      1. 契约配了 build → 必须有 build 行、结论 PASS、且同目录有 build.txt.meta.json
+         并 exit 0。没有 sidecar 的 PASS，与「AI 说它跑过了」同价。
+      2. 契约没配 build → 必须写「未配置：<理由>」，且理由不是占位。
+      3. 项目里有构建描述文件却声明未配置 → 拒。留空不能成为绕开门禁的办法。
+    """
+    hit = find_section(sections, REQUIRED_SECTIONS["必要检查"][0])
+    if not hit:
+        return []          # 缺小节由第 1 项统一报，不重复
+    lines_text = "\n".join(hit[1])
+    rows = {m.group(1).strip(): m.group(2).strip() for m in SLOT_LINE_RE.finditer(lines_text)}
+    problems: list[str] = []
+
+    build_cmd = ""
+    try:
+        import runtests                                    # noqa: PLC0415
+        build_cmd = runtests.contract_path_command(root, "build") or ""
+    except Exception:                 # 契约读取失败不该让证据裁决整体崩掉
+        build_cmd = ""
+
+    build_row = rows.get("build")
+    if build_row is None:
+        problems.append("『必要检查』里没有 build 这一行 — build 与 test 是两件事："
+                        "测试绿不代表工程能编译。没有可跑的 build 也要写"
+                        "「未配置：<理由>」，沉默等于没人想过这件事")
+    elif "PASS" in build_row.upper():
+        meta = ev_dir / (BUILD_LOG + ".meta.json")
+        log = ev_dir / BUILD_LOG
+        if not meta.exists():
+            problems.append(f"build 写了 PASS，但 {BUILD_LOG}.meta.json 不存在 — "
+                            "没有来源戳的 PASS 与「AI 说它跑过了」同价。"
+                            "用 `loopctl.py gate VERIFY pass --run-checks` 跑一次，"
+                            "它会连同来源戳一起写下日志")
+        else:
+            try:
+                import json                                     # noqa: PLC0415
+                import hashlib                                  # noqa: PLC0415
+                info = json.loads(meta.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                info = {}
+                problems.append(f"{BUILD_LOG}.meta.json 读不出来 — 来源戳已损坏")
+            if info:
+                if info.get("exit") != 0:
+                    problems.append(f"build 来源戳里 exit={info.get('exit')} — "
+                                    "那一次执行本身就没成功")
+                # runtests.py 写的字段是 `log_sha`；兼容一下早先的 `sha256`。
+                sealed = info.get("log_sha") or info.get("sha256")
+                if not log.exists():
+                    problems.append(f"{BUILD_LOG} 不存在，但来源戳在 — "
+                                    "来源戳不能独立于它描述的那份日志")
+                elif sealed and hashlib.sha256(log.read_bytes()).hexdigest() != sealed:
+                    problems.append(f"{BUILD_LOG} 与来源戳的 sha 不符 — "
+                                    "日志在盖章之后被改过")
+    elif "未配置" in build_row:
+        if build_cmd:
+            problems.append("契约里配了 build 命令，但『必要检查』写「未配置」— "
+                            "配了就要跑，不跑等于把门禁当了摆设")
+        elif not re.search(r"未配置\s*[：:]\s*\S{6,}", build_row):
+            problems.append(f"build 写了「{build_row}」，但没给理由 — "
+                            "要写成「未配置：<为什么这个项目没有可跑的 build>」")
+        markers = [m for m in BUILD_MARKERS if (root / m).exists()]
+        markers += [p.name for p in root.glob("*.xcodeproj")] + \
+                   [p.name for p in root.glob("*.xcworkspace")]
+        if markers:
+            problems.append(f"声明 build 未配置，但项目里有构建描述文件"
+                            f"（{', '.join(sorted(set(markers))[:3])}）— "
+                            "能探测到的事实不能靠声明抹掉，把 build 命令写进契约再跑")
+    else:
+        problems.append(f"build 的结论「{build_row}」不成形 — "
+                        "只认 PASS（配来源戳）或「未配置：理由」")
+    return problems
+
+
+def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> list[str]:
     evidence = ev_path.read_text(encoding="utf-8")
     problems: list[str] = []
     sections = parse_sections(evidence)
@@ -152,6 +393,11 @@ def check(ev_path: Path, spec_path: Path) -> list[str]:
         if need_body and not substantive_lines(lines):
             problems.append(f"小节「{title}」没有实质内容 — "
                             "只跑正确路径的测试不能证明断言有效")
+
+    # ---- 1.5 改动边界：逐片、工程与生成文件单列、每片自检 ----
+    check_boundary(sections, problems)
+    if changed_path is not None:
+        check_diff_coverage(sections, changed_path, problems)
 
     # ---- 2. 逐条验收表：每条需求有证据、结果合法 ----
     ev_sec = find_section(sections, REQUIRED_SECTIONS["逐条验收证据"][0])
@@ -204,6 +450,11 @@ def check(ev_path: Path, spec_path: Path) -> list[str]:
     if re.search(r"^\s*- \[ \]", evidence, re.M):
         problems.append("存在未勾选的门禁项（`- [ ]`）— 放行前必须全部完成")
 
+    # ---- 5.5 必要检查：build 必须真跑过，不是写在纸上 ----
+    # 顺序在这里：先判「勾没勾」，再判「勾了的那件事有没有发生」。
+    # 契约按工作目录读（gate 与 selftest 都以项目根为 cwd，口径一致）。
+    problems.extend(check_required_checks(sections, ev_path.parent, Path.cwd()))
+
     # ---- 6. 点名引用的日志必须真实存在 ----
     # verify.md 承诺本脚本「检查测试日志是否被引用」，旧版从未实现；这里落地为
     # 「说到就要在」。不强制要求写日志，但写了就必须找得到——否则它只是一句自述。
@@ -215,15 +466,16 @@ def check(ev_path: Path, spec_path: Path) -> list[str]:
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
-        print("用法: python3 check_evidence.py <evidence.md> <spec.md>")
+    if len(sys.argv) not in (3, 4):
+        print("用法: python3 check_evidence.py <evidence.md> <spec.md> [changed.txt]")
         return 2
     ev_path, spec_path = Path(sys.argv[1]), Path(sys.argv[2])
+    changed_path = Path(sys.argv[3]) if len(sys.argv) == 4 else None
     if not ev_path.exists():
         print(f"[ERROR] 证据文件不存在: {ev_path}")
         return 2
 
-    problems = check(ev_path, spec_path)
+    problems = check(ev_path, spec_path, changed_path)
     if not problems:
         return 0
     print(f"[EVIDENCE CHECK FAILED] {ev_path} — {len(problems)} 项需要修复:")

@@ -19,6 +19,14 @@
 - 数据结构：输入与输出均为 `list[Interval]`，不引入新的区间类型
 - 方法签名 / API：`def merge_intervals(items: list[Interval]) -> list[Interval]`
 - 模块依赖变化：无新增依赖（只用标准库，不排序外部包）
+### 新增符号（对外形态）
+
+| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
+|---|---|---|---|---|---|
+| `extendIfNeeded(byDays:paymentId:)` | func | `Sources/BillingCore/Subscription.swift` | internal | 2 | 支付回调与后台补单两条路径都要自己算到期日，口径一分叉就会出现同一笔回调延长两次 |
+| `lastAppliedPaymentId` | type | `Sources/BillingCore/Subscription.swift` | internal | 3 | 幂等键没有落点时，重复回调只能靠时间窗口猜，补单与回滚对不上账 |
+
+
 
 ### 状态流转
 
@@ -63,6 +71,11 @@
 - 数据结构：无变化
 - 方法签名 / API：导出 `merge_intervals`，与 core.py 内签名一致
 - 模块依赖变化：__init__ 多 import 一个符号，无新包依赖
+### 新增符号（对外形态）
+
+- 无新增符号：解码收敛复用 LegacyAdapter 现有的 decodeExpiry 入口，只改分支，不新增类型
+
+
 
 ### 状态流转
 

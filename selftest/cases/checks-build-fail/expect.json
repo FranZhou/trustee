@@ -1,0 +1,16 @@
+{
+  "why": "1.4.0 之前 gate 只跑测试：test 绿就被当成『必要检查通过』，而 build 在 evidence.md 里只是手写的一行 PASS。于是最典型的现场——单测全绿、工程其实编译不过（增量缓存命中旧目标、测试 target 不含出错模块）——可以一路走到 G3。这条用例把 build 配成必然失败、test 配成必然通过，钉住三件事：--run-checks 会真的跑 build；build 失败就 DENY 而不是等下一个人发现；测试通过不能替 build 背书。",
+  "isolate": true,
+  "checks": [
+    {"script": "loopctl.py", "args": ["init", "build-fail"], "exit": 0, "contains": ["初始化"]},
+    {"script": "loopctl.py", "args": ["gate", "CHARTER", "pass"], "exit": 0, "contains": ["CHARTER 门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SPEC"], "exit": 0, "contains": ["进入 SPEC"]},
+    {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"], "exit": 0, "contains": ["SPEC 门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "SURVEY"], "exit": 0, "contains": ["进入 SURVEY"]},
+    {"script": "loopctl.py", "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md", "--test-log", "baseline_tests.txt"], "exit": 0, "contains": ["SURVEY 门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "DESIGN"], "exit": 0, "contains": ["进入 DESIGN"]},
+    {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "workorders.md", "--artifact", "gwt.md"], "exit": 0, "contains": ["DESIGN 门禁通过"]},
+    {"script": "loopctl.py", "args": ["enter", "IMPLEMENT"], "exit": 0, "contains": ["进入 IMPLEMENT"]},
+    {"script": "loopctl.py", "args": ["gate", "IMPLEMENT", "pass", "--run-checks"], "exit": 1, "contains": ["build 没通过", "不能作为放行依据"]}
+  ]
+}

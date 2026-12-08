@@ -1,0 +1,8 @@
+{
+  "why": "build 此前只是 evidence.md 里的一行字。三份夹具分别钉住三条逃逸路径：写 PASS 却没有来源戳（= AI 说它跑过了）、写「未配置」但不给理由（= 沉默）、给了理由但项目里明明有构建描述文件（= 用声明抹掉可探测的事实）。",
+  "checks": [
+    {"script": "check_evidence.py", "args": ["ev-no-meta.md", "spec.md"], "exit": 1, "contains": ["build.txt.meta.json 不存在", "同价"]},
+    {"script": "check_evidence.py", "args": ["ev-unsaid.md", "spec.md"], "exit": 1, "contains": ["没给理由"]},
+    {"script": "check_evidence.py", "args": ["ev-marker.md", "spec.md"], "exit": 1, "contains": ["构建描述文件", "Package.swift"]}
+  ]
+}

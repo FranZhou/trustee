@@ -39,7 +39,7 @@
 | 18 | 契约变更是否写了兼容策略与回归不变式（REG）？ | `check_spec.py`：`X-INTERFACE` |
 | 19 | 所有量化表述是否带数字与单位？模糊词是否清零？ | `check_spec.py` + Vale |
 | 20 | 是否没有残留的 `[NEEDS CLARIFICATION]` / `[NEEDS CONFIRMATION]`？ | `check_spec.py` |
-| 21 | 规格是否 ≤ 2000 字？ | `check_spec.py` |
+| 21 | 规格是否 ≤ 2000 字？（超限只告警） | `check_spec.py` |
 
 ## 结论
 

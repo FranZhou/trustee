@@ -73,7 +73,7 @@ REWORK_SOURCES = {"VERIFY", "IMPLEMENT", "DESIGN", "SURVEY", "SPEC"}
 REWORK_TARGETS = {"SPEC", "SURVEY", "DESIGN", "IMPLEMENT"}
 MAX_ATTEMPTS = 3
 # 「pass 被拦下」也计入同一套失败预算，否则三次上限在最常见的路径上是死的：
-# next 指挥的是 `gate X pass --run-tests`，测试不过只会打一行 [DENY]，state 一个
+# next 指挥的是 `gate X pass --run-checks`，检查不过只会打一行 [DENY]，state 一个
 # 字节都不动。AI 于是可以「改一点再试」无限循环——正是 skill 承诺禁止的自愈。
 #
 # 阈值比 MAX_ATTEMPTS 高：改代码→测试→再改是 TDD 的正常节奏，3 次远不够。
@@ -127,9 +127,10 @@ def gate_hint(state: str) -> str:
     照着做、enter 被拒、再补一份——无人值守时这是一次必然发生的空转。
     """
     arts = "".join(f" --artifact {paths.display(n)}" for n in GATE_REQUIRED_ARTIFACTS.get(state, []))
-    # 比测试日志的三个阶段，提示直接给 --run-tests：它自己执行并写来源戳。
+    # 比测试日志的三个阶段，提示直接给 --run-checks：它自己执行并写来源戳。
     # 给 --test-log 是在教人交一份无法证明来源的文本，1.3.0 起不再这么提示。
-    log = " --run-tests" if state in PROVENANCE_STATES else ""
+    # 1.4.0 起从 --run-tests 换成 --run-checks：build 也要跑，不能只跑测试。
+    log = " --run-checks" if state in PROVENANCE_STATES else ""
     return f"loopctl.py gate {state} pass{arts}{log}"
 
 
@@ -577,6 +578,84 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def git_head() -> str:
+    """当前 HEAD。不是 git 仓库就返回空——git 是加速器，不是使用 trustee 的前提。"""
+    try:
+        p = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
+    except Exception:
+        return ""
+    return p.stdout.strip() if p.returncode == 0 else ""
+
+
+def changed_files(base: str) -> list[str]:
+    """从 base 到现在改过的文件（含未跟踪），路径相对本项目根。
+
+    git 给的是相对仓库根的路径；项目常常只是仓库的一个子目录，所以要按 cwd 归一到
+    项目根，仓库里其它目录的改动本来也不该算进这一轮。
+    """
+    if not base:
+        return []
+    try:
+        top = subprocess.run(["git", "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True)
+        if top.returncode != 0:
+            return []
+        repo = Path(top.stdout.strip())
+        diff = subprocess.run(["git", "diff", "--name-only", base, "--"],
+                              capture_output=True, text=True)
+        unt = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"],
+                             capture_output=True, text=True)
+    except Exception:
+        return []
+    raw = [ln.strip() for ln in diff.stdout.splitlines() if ln.strip()]
+    raw += [ln.strip() for ln in unt.stdout.splitlines() if ln.strip()]
+    try:
+        rel = Path.cwd().resolve().relative_to(repo)
+    except Exception:
+        rel = Path(".")
+    out = []
+    for name in raw:
+        try:
+            p = Path(name).relative_to(rel).as_posix()
+        except Exception:
+            continue                    # 不在本项目目录里，不算这一轮
+        if p == paths.TRUSTEE_DIR or p.startswith(paths.TRUSTEE_DIR + "/"):
+            continue                    # 门禁自己的产物不是"这一轮的改动"
+        out.append(p)
+    return sorted(set(out))
+
+
+def write_changed_list(state: dict) -> None:
+    """IMPLEMENT 出口把「这一轮到底改了哪些文件」算成一份带来源戳的清单。
+
+    evidence 的「改动边界」是作者写的表，它只能证明"他说改了这些"。覆盖度的分母
+    一旦由被审者提供，就恒等于 100%——所以这里用 git 给另立一本账，两本对不上，
+    差集就是夹带或谎报。不在 git 仓库里就什么都不写：加一个「必须是 git 仓库」的
+    前置条件，比不做这项对账更贵。
+    """
+    base = state.get("implement_base") or git_head()
+    files = changed_files(base)
+    if not base:
+        print("[WARN] 这一段不在 git 仓库里，改动清单没有生成 — 边界表无法对账"
+              "（不是失败，但覆盖率只能靠自述）")
+        return
+    out = paths.resolve("changed.txt")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(files) + ("\n" if files else ""), encoding="utf-8")
+    meta = {"cmd": f"git diff --name-only {base} -- （另含未跟踪文件）",
+            "exit": 0, "base": base, "count": len(files),
+            "log_sha": sha256_file(out), "finished_at": now()}
+    Path(str(out) + META_SUFFIX).write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[OK] 改动清单 {len(files)} 个文件 → {paths.display('changed.txt')}"
+          f"（base {base[:7]}）")
+    for name in files[:5]:
+        print(f"       {name}")
+    if len(files) > 5:
+        print(f"       … 另 {len(files) - 5} 个")
+    print("       evidence 的「改动边界」要覆盖到这些文件；对不上的会在 VERIFY 被拒。")
+
+
 # ── 状态封印：让「手改 state.json」留下痕迹 ─────────────────────────
 # 1.2.0 及之前，"只有 loopctl 能改状态"是约定不是机制：enter 只读 gates[x].result
 # 和产物 sha，这两样都能直接写进 JSON。实测过——手写一份 state.json，两个内容为
@@ -653,7 +732,7 @@ def provenance_problems(log_path: str) -> list[str]:
         return [
             f"{log_path} 旁边没有 {meta_path.name} — 这份日志无法证明来自一次真实执行",
             "        用执行器重跑并生成来源戳：",
-            f"          loopctl.py gate <状态> pass --run-tests（或 runtests.py --out {log_path}）",
+            f"          loopctl.py gate <状态> pass --run-checks（或 runtests.py --out {log_path}）",
             "        确已在 CI 跑过：显式降级 --trust-log --note '日志来源'，"
             "它会长期显示在 status 里",
         ]
@@ -834,6 +913,10 @@ def cmd_enter(args) -> int:
     state["state"] = target
     state["attempts"][target] = 0
     (state.get("deny") or {}).pop(target, None)
+    if target == "IMPLEMENT":
+        # 改动清单以这一刻为分母。用"现在"当起点会把实现之前的改动漏掉，用
+        # 仓库第一次提交当起点则会把别人的历史算进来——只在进入实现时钉一次。
+        state["implement_base"] = git_head()
     log(state, "enter", target=target)
     # 交付是窗口的终点：还没到期的默认值在这里一并结算，不能带着「待否决」出门。
     # 短跑（十几分钟就跑完）永远到不了 24 小时，所以这个点必须结算；
@@ -894,7 +977,7 @@ ARTIFACT_CHECKS = {
     ),
     "evidence.md": (
         ["evidence.md", "spec.md"],
-        [["check_evidence.py", "evidence.md", "spec.md"]],
+        [["check_evidence.py", "evidence.md", "spec.md", "changed.txt"]],
     ),
     "review.md": (
         ["review.md"],
@@ -946,7 +1029,63 @@ def run_scripts(cmds: list) -> list[str]:
             body = (proc.stdout + proc.stderr).strip()
             reasons.append(f"{argv[0]} exit {proc.returncode}:\n" +
                            "\n".join("        " + ln for ln in body.splitlines()[:12]))
+        elif proc.stdout.strip():
+            # 通过也可能有话说：上限类判据已降为 [WARN]，不打印等于没降级只有降噪。
+            for ln in proc.stdout.strip().splitlines():
+                print(f"    {ln}")
     return reasons
+
+
+def print_symbol_summary() -> None:
+    """设计出口把「新增了几层、几个只有一个调用方」摆成一行。
+
+    门禁判不了"这层该不该存在"——那是判断，不是格式。但真实项目里四层抽象被逐轮删掉
+    （一个封装、一个解析器、两个键），共同原因不是没人审，是**从来没人一次看见全貌**。
+    这一行不拦谁，只把"否掉它"的成本从"写完再删"降到"看一眼"。
+
+    这是提示不是判据：读不出来就不打，绝不因为它让门禁变红。
+    """
+    try:
+        wo = paths.resolve("workorders.md")
+        if not wo.exists():
+            return
+        from check_units import symbol_rows
+        rows = symbol_rows(wo.read_text(encoding="utf-8"))
+    except Exception:
+        return
+    if not rows:
+        return
+    solo = [(u, s) for u, s, n in rows if n == 1]
+    names = solo or [(u, s) for u, s, _ in rows]
+    shown = "，".join(f"{s}（{u}）" for u, s in names[:6])
+    if len(names) > 6:
+        shown += f" 等 {len(names)} 个"
+    if solo:
+        print(f"[INFO] 新增对外符号 {len(rows)} 个，其中只有 1 个调用方的 {len(solo)} 个：{shown}")
+        print("       删掉它，调用点会更复杂吗？答不上就是多余的一层。现在否掉，比写完再删便宜。")
+    else:
+        print(f"[INFO] 新增对外符号 {len(rows)} 个：{shown}")
+
+
+def print_review_evidence_summary() -> None:
+    """VERIFY 出口把「哪些维度是跑过的、哪些只是读过的」摆成一行。
+
+    门禁判不了审得准不准。但它能让「七个维度全靠读码」这件事当场可见——
+    读码读得出被吞的异常，读不出竞态、时序、资源泄漏，那只有跑能验。
+    """
+    try:
+        rv = paths.resolve("review.md")
+        if not rv.exists():
+            return
+        from check_review import evidence_mix        # noqa: PLC0415
+        ran, read = evidence_mix(rv)
+    except Exception:
+        return
+    if not (ran or read):
+        return
+    print(f"[INFO] 质量证据：跑过 {ran} 个维度 / 只读过 {read} 个")
+    if ran == 0:
+        print("       一个维度都没有可执行检查兜底 — 并发、时序、泄漏读不出来，只能跑出来")
 
 
 # 每个状态除了产物自检之外，还必须在**项目真实状态**上过一遍。
@@ -1095,7 +1234,7 @@ def record_deny(state: dict, target: str, reason: str) -> None:
     逮到。无人值守时后者才是常态，所以它必须同样能触发升级——否则「连败三次强制
     转人工」只对本来就愿意认输的 AI 生效，而那恰好是最不需要这条护栏的情形。
 
-    用法错误（少了 --artifact、阶段不支持 --run-tests）不计数：那是调用方式错，
+    用法错误（少了 --artifact、阶段不支持 --run-checks）不计数：那是调用方式错，
     报错后下一句就能改对，不该消耗预算。
     """
     # 裁决器的失败原因是多行文本；压成一行再记，否则它会顺着 escalation 流进
@@ -1157,31 +1296,60 @@ def cmd_gate(args) -> int:
         print(f"        通过后应为: loopctl.py gate {target} pass {need}")
         return 1
 
-    # --run-tests：自己跑一遍测试，日志与来源戳一起产出。
+    # --run-checks / --run-tests：真跑一遍，日志与来源戳一起产出。
     # 这是唯一能证明"日志来自真实执行"的路径；其余路径只能靠 sidecar 或显式降级。
+    #
+    # build 与 test 是两件事，1.4.0 之前只跑后者：测试跑的是产物，build 跑的是
+    # **能不能产出产物**。典型现场是单测全绿、工程其实编译不过（增量缓存命中了
+    # 旧目标、测试目标不含出错的模块）。那一版的 evidence.md 里 `build：PASS`
+    # 只是手写的一行，没有任何东西能证伪它。
+    checks: list[str] = []
+    if result == "pass":
+        if args.run_checks:
+            # 只跑 build 与 test：lint 从未被要求过，把它一并拉进门禁是新机制，
+            # 不是这次要修的洞。项目自己的 lint 归项目自己的 CI。
+            checks = ["build", "test-log"]
+        elif args.run_tests:
+            checks = ["test-log"]          # 保留旧名：只跑测试的那一档
     provenance: dict | None = None
-    if result == "pass" and args.run_tests:
-        if target not in PROVENANCE_STATES:
-            print(f"[ERROR] --run-tests 只用于 {'/'.join(PROVENANCE_STATES)} —"
-                  " 这些阶段才拿测试日志做裁决")
-            return 1
-        name = "baseline_tests.txt" if target == "SURVEY" else "current_tests.txt"
-        # 落在该阶段目录里（产物单根）：1.3.0 之前 --run-tests 会把日志写到项目根，
-        # 而 1.2.0 刚把"项目根零散落"定成原则。
-        out = args.test_log or paths.display(name)
-        runner = paths.script("runtests.py")
-        if not runner.exists():
-            print(f"[ERROR] 执行器不存在: {runner} — 没有它就只能靠 --test-log 自证")
-            return 1
-        print(f"[RUN] 执行测试（{target}）→ {out}")
-        proc = subprocess.run([sys.executable, str(runner), "--root", ".", "--slot", "test-log",
-                               "--out", out])
-        if proc.returncode != 0:
-            print(f"[DENY] 测试没通过（exit {proc.returncode}）— 日志留下了，但它不能作为放行依据")
-            print("        先把失败修掉；测试没过就记 pass，等于让闸门自己骗自己。")
-            record_deny(state, target, f"测试 exit {proc.returncode}")
-            return 1
-        args.test_log = out
+    if checks and target not in PROVENANCE_STATES:
+        print(f"[ERROR] --run-checks / --run-tests 只用于 {'/'.join(PROVENANCE_STATES)} —"
+              " 这些阶段才拿执行结果做裁决")
+        return 1
+    if target in PROVENANCE_STATES and checks:
+        from runtests import contract_path_command       # noqa: PLC0415
+        for slot in checks:
+            fixed = {"build": "build.txt"}.get(slot)
+            if fixed and not contract_path_command(Path("."), slot):
+                # 没配就不跑：纯脚本项目本来就没有编译步骤。但 evidence.md 里
+                # 必须写「未配置：理由」，check_evidence 会追这一句。
+                print(f"[SKIP] {slot} 未在命令契约里配置 — 证据包里要写"
+                      f"「{slot}：未配置：<为什么>」")
+                continue
+            name = fixed or ("baseline_tests.txt" if target == "SURVEY"
+                             else "current_tests.txt")
+            out = args.test_log if (slot == "test-log" and args.test_log) else paths.display(name)
+            # 落在该阶段目录里（产物单根）：1.3.0 之前 --run-tests 会把日志写到项目根，
+            # 而 1.2.0 刚把"项目根零散落"定成原则。
+            runner = paths.script("runtests.py")
+            if not runner.exists():
+                print(f"[ERROR] 执行器不存在: {runner} — 没有它就只能靠 --test-log 自证")
+                return 1
+            print(f"[RUN] 执行 {slot}（{target}）→ {out}")
+            proc = subprocess.run([sys.executable, str(runner), "--root", ".", "--slot", slot,
+                                   "--out", out])
+            if proc.returncode != 0:
+                print(f"[DENY] {slot} 没通过（exit {proc.returncode}）— 日志留下了，"
+                      "但它不能作为放行依据")
+                print("        先把失败修掉；没过就记 pass，等于让闸门自己骗自己。")
+                record_deny(state, target, f"{slot} exit {proc.returncode}")
+                return 1
+            if slot == "test-log":
+                args.test_log = out
+
+    # IMPLEMENT 出口：把"这一轮到底改了哪些文件"算成清单，交 VERIFY 与边界表对账。
+    if result == "pass" and target == "IMPLEMENT":
+        write_changed_list(state)
 
     if result == "pass" and target == "SURVEY" and not args.test_log:
         print("[ERROR] SURVEY 记 pass 必须带 --test-log <基线日志>")
@@ -1193,29 +1361,70 @@ def cmd_gate(args) -> int:
 
     # 日志来源：1.3.0 起，比测试日志的三个阶段记 pass 必须能证明日志来自真实执行。
     # 没有 sidecar 就是"AI 交来的一纸自述"——复制基线成当前即可通过闸门。
-    if result == "pass" and target in PROVENANCE_STATES and args.test_log:
-        if args.trust_log:
-            if not (args.note or "").strip():
-                print("[ERROR] --trust-log 必须配 --note 说明日志来源")
-                print("        降级可以，但要留下可复查的理由：CI 地址、谁跑的、什么时候。")
+    #
+    # 1.5.0 起校验的是**实际参与裁决的那一份**，不再只看 --test-log：
+    # 此前 `gate IMPLEMENT pass` 不带 --test-log 时整段被跳过，而 run_state_checks
+    # 仍会拿 state.current_log 里登记的路径去跑 replay_gate。于是同一份日志——
+    # 带 --test-log 记 pass 被 DENY，不带则放行。实测可复现：先前一次合法运行登记了
+    # current_log，事后把该文件换成基线副本，`gate IMPLEMENT pass --artifact ...`
+    # 直接 exit 0。这正是"修不动就把日志换掉"的那条捷径。
+    log_used = args.test_log
+    log_recorded: dict = {}
+    if result == "pass" and target in PROVENANCE_STATES:
+        if not log_used and target in ("IMPLEMENT", "VERIFY"):
+            # 回退到上次登记的那份：它必须还是登记时的字节，否则这次裁决据以
+            # 放行的内容已经不是当时那次执行的产物。
+            log_recorded = state.get("current_log") or {}
+            log_used = log_recorded.get("path") or ""
+            if not log_used:
+                # 一份都没有时，run_state_checks 会退回字面 "current_tests.txt"（cwd 下），
+                # 老布局项目里那可能真有文件——于是回归裁决在没有来源的情况下照样跑。
+                print(f"[ERROR] {target} 记 pass 必须有一份当前测试日志：带 --test-log，"
+                      "或先 --run-checks 跑一遍")
+                print("        没有日志就没有回归裁决；空着记 pass 等于让闸门给自己签放行。")
                 return 1
-            provenance = {"verified": False, "source": (args.note or "").strip()}
-            print("[WARN] 已显式降级：日志来源未经机器证明，此状态会长期显示在 status 里。")
-        else:
-            probs = provenance_problems(args.test_log)
-            if probs:
-                print(f"[DENY] {target} 不能放行：{args.test_log} 没有可信来源")
-                for p in probs:
-                    print(f"  - {p}")
-                record_deny(state, target, "测试日志无可信来源")
-                return 1
-            meta = json.loads(Path(str(Path(args.test_log)) + META_SUFFIX).read_text(encoding="utf-8"))
-            provenance = {"verified": True, "cmd": meta.get("cmd", ""),
-                          "git_head": meta.get("git_head", ""),
-                          "at": meta.get("finished_at", "")}
-            print(f"[OK] 日志来源已验证：exit 0，{meta.get('cases', '?')} 个用例"
-                  f"（{meta.get('format', '?')}）"
-                  + (f"，HEAD {str(meta.get('git_head'))[:7]}" if meta.get("git_head") else ""))
+        if log_used:
+            if args.trust_log and args.test_log:
+                if not (args.note or "").strip():
+                    print("[ERROR] --trust-log 必须配 --note 说明日志来源")
+                    print("        降级可以，但要留下可复查的理由：CI 地址、谁跑的、什么时候。")
+                    return 1
+                provenance = {"verified": False, "source": (args.note or "").strip()}
+                print("[WARN] 已显式降级：日志来源未经机器证明，此状态会长期显示在 status 里。")
+            else:
+                probs = provenance_problems(log_used)
+                swappd = False
+                if not probs and log_recorded:
+                    recorded_sha = log_recorded.get("sha") or ""
+                    now_sha = fingerprint(Path(log_used))
+                    if recorded_sha and recorded_sha != now_sha:
+                        # sidecar 也对得上（连它一起伪造了）也拦在这里：这次没带
+                        # --test-log，能作为依据的只有上次登记的那一份。
+                        swappd = True
+                        probs = [f"{log_used} 与上次记 pass 时登记的内容不一致 — "
+                                 f"登记 {recorded_sha}，现在 {now_sha}"]
+                if probs:
+                    print(f"[DENY] {target} 不能放行：{log_used} 没有可信来源")
+                    for p in probs:
+                        print(f"  - {p}")
+                    if swappd:
+                        print("        这次没带 --test-log，裁决依据只能是上次登记的那份；"
+                              "它已被改过就不能再用来放行。")
+                        print("        确有一次新执行：带 --test-log 重新记 pass。"
+                              "没有新执行：把日志恢复成原样，或老实跑一遍。")
+                    record_deny(state, target, "测试日志无可信来源")
+                    return 1
+                meta = json.loads(
+                    Path(str(Path(log_used)) + META_SUFFIX).read_text(encoding="utf-8"))
+                provenance = {"verified": True, "cmd": meta.get("cmd", ""),
+                              "git_head": meta.get("git_head", ""),
+                              "at": meta.get("finished_at", ""),
+                              "path": str(Path(log_used).resolve())}
+                print(f"[OK] 日志来源已验证：exit 0，{meta.get('cases', '?')} 个用例"
+                      f"（{meta.get('format', '?')}）"
+                      + (f"，HEAD {str(meta.get('git_head'))[:7]}" if meta.get("git_head") else ""))
+                if not args.test_log:
+                    print(f"       用的是上次登记的那份：{log_used}（内容与登记时一致）")
 
     # 记 pass 之前先真的跑裁决脚本。跳过这一步，gate 就只是"AI 说它跑过了"的登记处。
     if result == "pass":
@@ -1268,6 +1477,12 @@ def cmd_gate(args) -> int:
             print(f"          {gate_hint(target)}")
         elif nxt:
             print(f"[OK] 下一步: loopctl.py enter {nxt}")
+        if target == "VERIFY" and not still:
+            print_review_evidence_summary()
+        if target == "DESIGN" and not still:
+            # 设计出口是"否决一层"最后一个便宜的时刻：再往后，删它要动测试、文档、证据。
+            # 只在 DESIGN 真的走完（两份产物都裁决过）时打一次，免得每记一次 pass 就重复一遍。
+            print_symbol_summary()
         return 0
 
     attempts = state["attempts"].get(target, 0) + 1
@@ -1860,8 +2075,68 @@ def cmd_reset(args) -> int:
     return 0
 
 
+class _Parser(argparse.ArgumentParser):
+    """参数错时回答「那我现在能做什么」，而不是一句 unrecognized arguments。
+
+    真实使用里 BLOCKED 状态下敲 `gate IMPLEMENT pass --note "..."`，只拿到一句
+    unrecognized arguments——因为 `--note` 属于 gate，而 gate 还要两个位置参数。
+    agent 于是自己绕了两轮。报错本身就是一次交互，它该给出下一步，而不是只否定。
+    """
+
+    def error(self, message: str) -> None:          # type: ignore[override]
+        print(f"[ERROR] 参数不对：{message}")
+        cur = "?"
+        try:
+            cur = load(verify=False).get("state", "?")
+        except Exception:
+            pass
+        print(f"[当前状态] {cur}")
+        print("  现在能用的三条：")
+        if cur == "BLOCKED":
+            print("    python3 loopctl.py status                 看卡在哪、等人回答什么")
+            print("    python3 loopctl.py answer <序号>           回答升级，回到原状态")
+            print("    python3 loopctl.py escalate \"问题\" --one-way --option \"A|代价\"")
+        else:
+            print("    python3 loopctl.py status                 看阶段、门禁、还差什么")
+            print("    python3 loopctl.py next                   下一步该跑哪条")
+            print("    python3 loopctl.py gate <STATE> pass|fail --artifact <文件>")
+        print("  说明：--root <项目根> 可放在任意位置；--note 只属于 gate 子命令")
+        raise SystemExit(2)
+
+
+def split_root(argv: list[str]) -> tuple[list[str], str]:
+    """把 `--root <路径>` 从任意位置摘出来。
+
+    其它脚本（check_*.py / kickoff.py）都接受 `--root`，只有 loopctl 不收——
+    于是同一套命令换个脚本就得改写法。这个差异没有表达任何设计意图，只是历史。
+    """
+    rest: list[str] = []
+    root = ""
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--root":
+            if i + 1 < len(argv):
+                root = argv[i + 1]
+                i += 2
+                continue
+            root = "."
+            i += 1
+            continue
+        if a.startswith("--root="):
+            root = a.split("=", 1)[1]
+            i += 1
+            continue
+        rest.append(a)
+        i += 1
+    return rest, root
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="持久化 loop 控制器")
+    argv, root = split_root(sys.argv[1:])
+    if root:
+        set_root(root)          # 状态路径跟着根走；其余路径都由 STATE_FILE 推
+    parser = _Parser(description="持久化 loop 控制器")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("init"); p.add_argument("feature"); p.add_argument("--force", action="store_true")
@@ -1883,8 +2158,11 @@ def main() -> int:
                         "本阶段有几份产物就传几次，缺一份 enter 会拒")
     p.add_argument("--test-log", default="",
                    help="SURVEY 记基线日志；IMPLEMENT/VERIFY 记当前日志（replay_gate 的输入）")
+    p.add_argument("--run-checks", action="store_true",
+                   help="先真跑 build / lint / test（契约里配了才跑）并各留来源戳——"
+                        "测试绿不代表工程能编译，两件都要真跑过")
     p.add_argument("--run-tests", action="store_true",
-                   help="先真跑一遍测试并产出带来源戳的日志（推荐；命令契约的 test-log 槽位）")
+                   help="只跑测试（--run-checks 的子集，保留旧写法）")
     p.add_argument("--trust-log", action="store_true",
                    help="显式降级：承认日志不是本机执行产生的（必须配 --note，会显示在 status）")
     p.set_defaults(func=cmd_gate)
@@ -1960,7 +2238,7 @@ def main() -> int:
 
     sub.add_parser("reset").set_defaults(func=cmd_reset)
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     return args.func(args)
 
 

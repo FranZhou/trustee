@@ -28,10 +28,15 @@
 - [x] test：9 passed, 0 failed（current_tests.txt，与基线 3 条相比无新增失败）
 - [x] lint/format：不适用（样例仓库未接 lint）
 
-## 边界与红线
+## 改动边界
 
-- [x] 未触碰受保护边界（无密钥、无生产配置、无 CI 改动）
-- [x] diff 与 workorders.md 声明的改动边界一致（src/intervals/core.py、src/intervals/__init__.py、tests/test_merge.py）
+| 切片 | 源码 | 工程与锁文件 | 生成物 | 本片自检 |
+|---|---|---|---|---|
+| DS-01 | `src/intervals/core.py`（改）、`src/intervals/__init__.py`（导出） | 无 | 无 | build `compileall` PASS；test 9/9 |
+| DS-02 | `tests/test_merge.py`（新增 3 条用例） | 无 | 无 | build `compileall` PASS；test 9/9 |
+
+- 越界：无
+- 夹带：无（未触碰受保护边界：无密钥、无生产配置、无 CI 改动）
 
 ## 残余风险
 

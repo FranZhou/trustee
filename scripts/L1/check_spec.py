@@ -55,6 +55,19 @@ CONFIRMATION_RE = re.compile(r"\[NEEDS CONFIRMATION[^\]]*\]", re.I)
 # F12（声明存在，机制缺失）。口径：剥掉代码块/行内代码/引用块后按非空白字符计，
 # 否则表格分割线与代码符号会被算成"字"，逼人为了过闸门去删格式。
 SPEC_MAX_CHARS = 2000
+
+# 上限类判据一律是警告，不是门禁。
+#
+# 长度与条数都是**质量的代理指标**：它抓得住"写太长"，抓不住"写得不对"。而它一旦硬拦，
+# 代价是实打实的：真实项目里「规格 2003 字 > 2000」连续被拦 5 次，状态一路推到 BLOCKED
+# ——多写三个字换来一次人工中断，而 BLOCKED 的语义是"需要人做判断"。
+# 下限仍然硬拦（流程 <3 步、缺小节、缺字段）：那说明东西没写完，不是写多了。
+WARNINGS: list[str] = []
+
+
+def warn(msg: str) -> None:
+    WARNINGS.append(msg)
+
 EVIDENCE_MARKER = "证据"
 # D-DATA 的读侧必须表态到「查询范围」这一级：只写"能读到/接口返回"不够，
 # 那正是 groupIds 那次漏掉过滤逻辑时的措辞。
@@ -446,7 +459,7 @@ def check_journey(text: str) -> list[str]:
         cands = field_items(block, "原文没说") + field_items(block, "考虑过但不做")
         cands = [c for c in cands if c and c not in CELL_EMPTY]
         if len(cands) > JOURNEY_MAX_CANDIDATES:
-            problems.append(
+            warn(
                 f"{jid} 的候选需求 {len(cands)} 条 > {JOURNEY_MAX_CANDIDATES} — "
                 "这不是「想得全」，是推导跑出了影响面。先把超出影响面的写进"
                 "「另一轮」（条款账本的去向），或把这条需求拆成两个 feature")
@@ -567,7 +580,7 @@ def check_flow(text: str) -> list[str]:
                 f"{jid} 的主路径只有 {n} 步 < {FLOW_MIN_STEPS} — 一趟真正的用户"
                 "操作不可能两步走完。这种情况应该合并进相邻的 J，而不是单开一条")
         elif n > FLOW_MAX_STEPS:
-            problems.append(
+            warn(
                 f"{jid} 的主路径 {n} 步 > {FLOW_MAX_STEPS} — 流程过长通常是两趟"
                 "被塞进了一条 J：按用户目标拆开，而不是把每一步都写进来")
 
@@ -784,8 +797,8 @@ def squash(text: str) -> str:
 def check_br_rows(rows: list[dict[str, str]]) -> list[str]:
     problems: list[str] = []
     if len(rows) > BR_MAX_ROWS:
-        problems.append(f"枝干清单 {len(rows)} 条 > {BR_MAX_ROWS} — 枝干过密通常说明"
-                        "这条需求该拆 feature，而不是继续加分支")
+        warn(f"枝干清单 {len(rows)} 条 > {BR_MAX_ROWS} — 枝干过密通常说明"
+             "这条需求该拆 feature，而不是继续加分支")
     seen: set[str] = set()
     for i, r in enumerate(rows, 1):
         bid = (r.get("ID") or "").strip().strip("`* ")
@@ -848,6 +861,8 @@ def main() -> int:
     if len(sys.argv) != 2:
         print("用法: python3 check_spec.py <spec.md>")
         return 2
+
+    WARNINGS.clear()                  # 被 import 反复调用时不要把上一轮的超限带进来
 
     path = Path(sys.argv[1])
     if not path.exists():
@@ -1096,9 +1111,14 @@ def main() -> int:
     size_prose = re.sub(r"(?m)^\s*\|.*\|\s*$", "", size_prose)
     size = len(re.sub(r"\s", "", size_prose))
     if size > SPEC_MAX_CHARS:
-        problems.append(
+        warn(
             f"规格 {size} 字 > {SPEC_MAX_CHARS} — 规格越长，模型注意力越散、越容易自相矛盾。"
             "先拆 feature，或把实现细节下沉到 workorders.md（L2 才是它的位置）")
+
+    if WARNINGS:
+        print(f"[WARN] {path} — {len(WARNINGS)} 项超限（不拦放行，但建议处理）:")
+        for w in WARNINGS:
+            print(f"  - {w}")
 
     if not problems:
         return 0
