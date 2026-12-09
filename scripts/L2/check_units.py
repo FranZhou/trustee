@@ -132,6 +132,28 @@ def check_relations(tr: str, problems: list[str], link_section: str, src_col: st
                 problems.append(f"{child} 标为『新增』但未注明回写来源 — 视为需求漂移，必须回写上层")
 
 
+FENCE_RE = re.compile(r"```.*?```", re.S)
+INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
+PLACEHOLDER_RE = re.compile(r"\{[^{}\n]{1,60}\}")
+
+
+def check_placeholders(text: str, problems: list[str]) -> int:
+    """骨架整份照抄要能被拒：占位符还在，说明这份文档没被真正写过。
+
+    模板首行承诺「占位符未填时门禁会失败」。没有这条检查，这句承诺是空的：
+    模板每一节都在、每个字段都有值（值是 `{...}`），于是原样提交能一路通过 DESIGN 与
+    IMPLEMENT——设计层可以空手上桌，且门禁看起来在工作。代码块与行内代码先剥掉，
+    那里出现的花括号是示例，不是没填的格子。
+    """
+    body = INLINE_CODE_RE.sub("", FENCE_RE.sub("", text))
+    left = PLACEHOLDER_RE.findall(body)
+    if left:
+        shown = "、".join(sorted(set(left))[:3])
+        problems.append(f"还有 {len(left)} 处占位符没填（如 {shown}）— 这份还是骨架，"
+                        "不是设计")
+    return len(left)
+
+
 def subsection(body: str, aliases: tuple[str, ...]) -> str | None:
     """取单元体里某个 `### ` 小节（含标题行）。找不到返回 None。"""
     for part in re.split(r"(?m)^###\s+", body)[1:]:
@@ -437,6 +459,8 @@ def main() -> int:
     if not blocks:
         hint = "『## AC-01a』" if is_gwt else "『## DS-01』"
         problems.append(f"未发现 {hint} 格式的单元 — 检查文档命名")
+    else:
+        check_placeholders(text, problems)
 
     unit_ids = {uid for uid, _ in blocks}
     dep_graph: dict[str, list[str]] = {}

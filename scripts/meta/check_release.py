@@ -53,9 +53,12 @@ DESC_LIMIT = 500
 # skill 就静默降级成普通编码任务——照样改代码，但没有门禁、没有证据。
 # 这与"门禁永远返回 0"是同一类失败：它看起来在工作。所以必须把口语场景词门禁化。
 #
-# 1.6.0 起词表不再由发布者当场挑：它来自 `hints/cases.jsonl` 里攒下来的真实说法。
-# 原来那份硬编码列表的毛病很实在——**词表与 description 是同一个人在同一次发布里写的**，
-# 于是"命中"永远是 3/3。语料固定之后，改 description 会掉分，而改不掉语料。
+# 探针不再由发布者当场挑：它来自 `hints/cases.jsonl` 里攒下来的真实说法，且必须是那句
+# 话里摘出来的词（有序子序列）——从 description 抄词会让「命中」在任何文案下都成立。
+# 判定也逐条走：每条说法都要在 description 里找到落点，而不是「并集里凑够 3 个词」，
+# 后者是发布者唯一能自己凑的数字。语料固定之后，改 description 会掉分，而改不掉语料。
+#
+# 这测的是词面可达性，不是模型召回率。召回率要另一个独立模型跑一遍；同一个人自测等于没测。
 HINTS_FILE = "hints/cases.jsonl"
 FALLBACK_TOKENS = [
     "需求文档", "按需求", "做完", "一次", "返工", "证明",
@@ -81,17 +84,17 @@ def load_hints(root: Path) -> list[dict]:
     return out
 
 
-def entry_tokens(root: Path) -> tuple[list[str], list[dict]]:
-    """返回 (应命中的关键词并集, 不该命中的用例)。"""
+def _is_subsequence(needle: str, hay: str) -> bool:
+    """needle 的每个字是否按顺序出现在 hay 里（允许跨字）。"""
+    it = iter(hay)
+    return all(ch in it for ch in needle)
+
+
+def entry_cases(root: Path) -> tuple[list[dict], list[dict]]:
+    """返回 (应命中的说法, 不该命中的说法)，读不到语料时都为空。"""
     hints = load_hints(root)
-    hits = [h for h in hints if h.get("expect") != "miss"]
-    misses = [h for h in hints if h.get("expect") == "miss"]
-    tokens = []
-    for case in hits:
-        for key in case.get("keys") or []:
-            if key not in tokens:
-                tokens.append(key)
-    return (tokens or FALLBACK_TOKENS), misses
+    return ([h for h in hints if h.get("expect") != "miss"],
+            [h for h in hints if h.get("expect") == "miss"])
 # 三节的实质是"能装上 / 能上手 / 能验证"。上手那节的名字会随版本改（快速开始 → 一句话启动），
 # 所以只要求二者之一存在——把检查绑在营销标题上，改一次文案就得改一次门禁。
 README_SECTIONS = ["安装", "验证"]
@@ -212,17 +215,38 @@ def main() -> int:
                 "用户显式点名时无法命中，只剩语义检索一条路")
         # 独立判定，不藏在上面那个 if 的 else 里：两个问题要一次报全，
         # 否则修掉一个才看得见另一个，人要多跑一轮。
-        tokens, miss_cases = entry_tokens(root)
-        hits = [tok for tok in tokens if tok in desc]
-        if len(hits) < DESC_ENTRY_MIN:
-            problems.append(
-                f"description 只含 {len(hits)} 个口语场景词（需 ≥ {DESC_ENTRY_MIN}）：{hits} — "
-                "纯方法论自述会让『按需求文档把功能做完』这类说法检索不到，"
-                f"skill 静默不加载。语料见 {HINTS_FILE}，可用词：{tokens[:8]}…")
+        hit_cases, miss_cases = entry_cases(root)
+        if not hit_cases:
+            # 没有语料：退回旧口径。只在仓库还没攒下真实说法时发生。
+            got = [tok for tok in FALLBACK_TOKENS if tok in desc]
+            if len(got) < DESC_ENTRY_MIN:
+                problems.append(
+                    f"description 只含 {len(got)} 个口语场景词（需 ≥ {DESC_ENTRY_MIN}）：{got} — "
+                    "纯方法论自述会让『按需求文档把功能做完』这类说法检索不到，"
+                    "skill 静默不加载")
+        else:
+            # 判据从「并集里凑够 3 个词」改成「每一条真实说法都有落点」。
+            # 并集是发布者唯一能自己凑的数字：随便挑三个词都进 description 就过关；
+            # 逐条判则要求每条说法都能在 description 里找到对应的词——凑不出来。
+            for case in hit_cases:
+                say = case.get("say", "")
+                probes = case.get("probes") or []
+                bad = [p for p in probes if not _is_subsequence(p, say)]
+                if bad:
+                    problems.append(
+                        f"probe {bad} 不是「{say}」里的词 — probe 只能从这句真实说法里摘；"
+                        "从 description 里抄词，会让「命中」在任何文案下都成立")
+                if not probes:
+                    problems.append(
+                        f"「{say}」没有 probe — 没有探针的用例证明不了任何事")
+                elif not any(p in desc for p in probes):
+                    problems.append(
+                        f"「{say}」在 description 里没有任何落点（{probes}）— "
+                        "用户这样说时检索不到，skill 静默降级成普通编码")
         # 反方向：琐碎任务不该被这套协议接住。硬套比不加载更糟——改个文案也要五层工件，
-        # 用户第一次就把它关掉了。语料里标 miss 的说法，一个词都不许出现在 description。
+        # 用户第一次就把它关掉了。语料里标 miss 的说法，一个探针都不许出现在 description。
         for case in miss_cases:
-            leaked = [k for k in (case.get("keys") or []) if k and k in desc]
+            leaked = [k for k in (case.get("probes") or []) if k and k in desc]
             if leaked:
                 problems.append(
                     f"description 含了琐碎任务的触发词 {leaked}（{case.get('say', '')}）— "
