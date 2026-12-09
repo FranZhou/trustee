@@ -141,8 +141,9 @@ P3 不报。"假设性边界""投机式未来扩展"也不报——制造无病�
 - 七个维度全 OK 且零发现时至少要有一条 `tool`：一条可执行证据都没有的「都没问题」，
   等于什么都没验。
 
-脚本判不了「查得准不准」。它判的是四件可判的事：有没有逐项看、证据类型标没标对、
-`tool` 说的那条命令在不在本轮日志里、分级有没有锚点。`gate VERIFY` 走完会打一行
+脚本判不了「查得准不准」。它判的是可判的那几件事：有没有逐项看、证据类型标没标对、
+`tool` 说的那条命令在不在本轮日志里、分级有没有锚点、八类缺陷有没有整类缺失、
+外部输入有没有逐项处置。`gate VERIFY` 走完会打一行
 「跑过 N 个维度 / 只读过 M 个」——全读码的审查从此不隐形。
 
 **为什么审查输入里必须有原文**：只对着契约审，能证明「实现符合契约」，证明不了「契约符合用户原话」。所以 `review.md` 多了一节「需求侧发现」，只回答一个问题——**spec 少写了什么**。写 0 条可以，但要给理由；写 N 条就逐条列（原文片段 → 缺的行为 → 建议补哪条 RS）。
@@ -195,7 +196,7 @@ python3 scripts/L4/replay_gate.py baseline_tests.txt current_tests.txt --require
 
 **基线日志怎么来**：走 `test-log` 槽位——它负责把测试输出导出成逐 case 状态行。SURVEY 阶段跑一次存 `baseline_tests.txt`，VERIFY 阶段再跑一次存 `current_tests.txt`，两份交给 replay_gate。
 
-**用 `runtests.py` 跑，别手抄**：`loopctl.py gate SURVEY pass --run-checks` 会真执行 build 与测试并各写下 `<日志>.meta.json`（命令 / 退出码 / HEAD / 日志 sha）。1.3.0 起，三个比测试日志的阶段都要求这份来源戳：**没有它，日志就只是"AI 交来的一纸自述"**——把基线复制成当前，闸门照样放行。1.5.0 起，`gate` 校验的是**实际参与裁决的那一份**：不带 `--test-log` 时它读上次登记在 `state` 里的日志，而那份必须还是登记时的字节——所以「改坏了就把日志换成副本」连 sidecar 一起伪造也过不了。1.4.0 起 `--run-checks` 把 build 也纳入同一条链：此前它只是 `evidence.md` 里的一行字，测试全绿却编译不过的交付可以一路走到 G3。确已在 CI 跑过的，用 `--trust-log --note "<来源>"` 显式降级，`status` 会长期显示「未经验证」。
+**用 `runtests.py` 跑，别手抄**：`loopctl.py gate SURVEY pass --run-checks` 会真执行 build 与测试并各写下 `<日志>.meta.json`（命令 / 退出码 / HEAD / 日志 sha）。三个比测试日志的阶段都要求这份来源戳：**没有它，日志就只是"AI 交来的一纸自述"**——把基线复制成当前，闸门照样放行。`gate` 校验的是**实际参与裁决的那一份**：不带 `--test-log` 时它读上次登记在 `state` 里的日志，而那份必须还是登记时的字节——所以「改坏了就把日志换成副本」连 sidecar 一起伪造也过不了。`--run-checks` 把 build 也纳入同一条链：测试全绿却编译不过的交付走不到 G3。确已在 CI 跑过的，用 `--trust-log --note "<来源>"` 显式降级，`status` 会长期显示「未经验证」。
 
 命令按固定顺序取，**不许跳级**：`.trustee/crosscut/CHARTER/commands.md` 的命令契约 → `toolchain-probe.py` 实测 → 都没有才问人。测试命令是代码库事实（躺在 `Package.swift`/`pyproject.toml`/`package.json`/`go.mod` 里），不是人的意图；反复问等于把可探测的事变成人的负担。问过之后必须写回 `commands.md`（存量项目写在 `AGENTS.md` 里的仍读得到，但新写只落 `.trustee/`）。契约细节见 `references/L0/command-contract.md`。
 

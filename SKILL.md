@@ -1,7 +1,7 @@
 ---
 name: trustee
 version: 1.6.0
-description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .trustee/state.json，门禁 pass 才推进，同层连败到上限强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/业务取舍/连败超限/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
+description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，L1–L4 每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .trustee/state.json，门禁 pass 才推进，同层连败到上限强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/不可逆取舍/连败超限/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 user-invocable: true
 argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 trustee 跑”]"
@@ -81,7 +81,7 @@ AI 收到后固定六步：
 
 **必答项只有四个**，恰好等于代码库里读不出来的东西：需求原文、目标、不做清单、验收口径。其余四项（范围边界 / 约束 / 已知现状 / 授权红线）都有保守默认值，因为都能由 SURVEY 勘察推出来。这不是把门禁调松，而是把人该答的题压缩到代码说不出来的那四件。`kickoff.py` 缺项时 **exit 1**，不进入 CHARTER——启动时把该问的问完，因为中途打断的代价是启动时的十倍。用 `--from` 时它会先落一份条件表（已知项填好、缺的留空）并在末尾告诉你要加哪几个参数；补齐参数重跑会覆盖这份空骨架（判定依据是"一个字都没填过"，填过内容就会拦住不许覆盖）。给 `kickoff.py <intake.md>` 路径的写法则一个文件都不写。
 
-人在整条流程里只会被问四类：意图冲突、业务取舍、连败超限、越授权红线。**没有第五类**——"我想跟你确认一下"不是升级理由，归不进这四类的，本来就是 AI 该自己定的。
+人在整条流程里只会被问四类：意图冲突、不可逆取舍、连败超限、越授权红线。**没有第五类**——"我想跟你确认一下"不是升级理由，归不进这四类的，本来就是 AI 该自己定的。
 
 ## 运行中追加的话：先分意图，再选入口
 
@@ -178,7 +178,7 @@ AI 收到后固定六步：
 | 读者 | 消费方式 | 有几份 |
 |---|---|---|
 | 人 | 只看 `.trustee/README.md` 一页，它是 state 的视图 | 1 |
-| 机器 | 脚本读它内容并据此拒绝（`check_*`） | 14 |
+| 机器 | 脚本读它内容并据此拒绝（`check_*`） | 18 |
 | AI | 下一阶段落笔前先读，由 `next` 点名 | 3 |
 
 **逐份工件的三轴定位不在本文展开**：`references/ARTIFACT-MAP.md` 由 `scripts/paths.py` 的 `artifact_rows()` 生成，一行一份，给出读者、层、阶段、落点与门禁，并投影成项目里的 `.trustee/README.md`——同一份数据、两种视图。`check_release.py` 核对两件事：`machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名——两者都兑不了现的工件，就是每轮白写一份没人打开的文件。
@@ -210,10 +210,10 @@ IMPLEMENT 产代码
 | 状态 | 工件层级 | 产出物 | 自检（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
 | CHARTER | 横切 | charter.md（目标 / 不做清单 / 验收口径）+ raw.md（原文只读锚）+ **commands.md（命令契约五槽位，落 `.trustee/crosscut/CHARTER/`）** | `toolchain-probe.py` 把 build / test / **test-log** / lint / coverage **真跑一遍**；没契约退出码 2，把三个必答问题摆到人面前 | 无 |
-| SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS + 用户旅程 J（目标/四段旅程/主路径 F/影响面/候选需求）+ 枝干清单 BR + 交互闭环表，≤2000 字**——超限只 `[WARN]`，不拦）+ traceability（**原文条款账本**） | `check_spec.py`（用户旅程四段 + 主路径流程 + 影响面 + 元素生命周期 + 价值不复述 + 交互闭环空格）+ `check_l0.py`（条款覆盖 + L0 承接）+ `check_granularity.py`（层位） | 分叉无法消解、意图冲突、业务取舍 |
+| SPEC | L1 + L0 链接 | spec.md（**用户故事 + EARS + 用户旅程 J（目标/四段旅程/主路径 F/影响面/候选需求）+ 枝干清单 BR + 交互闭环表，≤2000 字**——超限只 `[WARN]`，不拦）+ traceability（**原文条款账本**） | `check_spec.py`（用户旅程四段 + 主路径流程 + 影响面 + 元素生命周期 + 价值不复述 + 交互闭环空格）+ `check_l0.py`（条款覆盖 + L0 承接）+ `check_granularity.py`（层位） | 分叉无法消解、意图冲突、不可逆取舍 |
 | **SURVEY** | AS-IS 事实锚 | reality-audit.md（基线快照 + **逐 case 基线日志** + C-xx 差距矩阵 + 变更三分法 + 影响半径 + REG 索引），**与维度标签交叉印证**（标 D-DATA 却无存量勘察→拦截） | `check_reality.py`（格式 + 基线 case 数属实）+ `verify_evidence.py`（回译核对文件/行号/命中数/可见性/基线数字） | 代码现状与需求严重不符、需人做架构取舍 |
-| DESIGN | L2 + L3 | workorders.md（结构/组织，**引用 C-xx**，每个 DS 的**新增符号表**：形态/文件/可见性/调用方数/不做的话谁会疼）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接） | `check_units.py` 各查一遍（含新增符号表：调用方数须为数字、理由不许写"以后扩展"）+ `check_granularity.py`（层位）+ L1/L2 覆盖缺口=0 + 依赖无环 + 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、业务取舍 |
-| IMPLEMENT | L4 代码 | 代码 + 测试（**逐片**落进 evidence.md 的「改动边界」表）+ 出口由 loopctl 现算 `changed.txt`（`git` 改动清单，带来源戳）并与 workorders 声明的文件对账（改了没声明 → 拒），同时生成 `review-input.md`（改动规模 / 测试缺口 / 返工热点 / 申报少掉的调用方） | 失败测试先行、**每片 build/test 全绿**、改动范围内 | 连败超限 |
+| DESIGN | L2 + L3 | workorders.md（结构/组织，**引用 C-xx**，每个 DS 的**新增符号表**：形态/文件/可见性/调用方数/不做的话谁会疼）+ gwt.md（验收契约，含 **REG-xx**）+ traceability（DS/AC 链接） | `check_units.py` 各查一遍（含新增符号表：调用方数须为数字、理由不许写"以后扩展"）+ `check_granularity.py`（层位）+ L1/L2 覆盖缺口=0 + 依赖无环 + 失败样例 + 每个 DS 引用 C-xx | 需新架构决策、不可逆取舍 |
+| IMPLEMENT | L4 代码 | 代码 + 测试（**逐片**落进 evidence.md 的「改动边界」表）+ 出口由 loopctl 现算 `changed.txt`（`git` 改动清单，带来源戳）并与 workorders 声明的文件对账（改了没声明 → 拒），同时生成 `review-input.md`（改动规模 / 测试缺口 / 返工热点 / 申报少掉的调用方） | `replay_gate.py`（基线对比）+ 失败测试先行、**每片 build/test 全绿**、改动范围内 | 连败超限 |
 | VERIFY | L4 证据 | evidence.md（build 必须有 `build.txt` 来源戳；**改动边界=逐片表，工程/锁文件与生成物单列**）+ review.md（② 独立审查，含「外部输入」：`review-input.md` 里标 ⚠ 的每一项都要有去处 + 「需求侧发现」：spec 少写了什么 + **七个通用质量维度逐项表态，每条结论标 `OK(tool: <命令或测试名>)` 或 `OK(code: 文件:行)`** + **八类缺陷逐类表态**（赋值/检查/接口/时序/算法/功能/构建/文档）+ **P0/P1 必须给「级别依据」**（P0 指到不可逆的那一步，P1 指到 RS/AC 或阈值））+ convergence + **backcheck.md（拿原文回看交付物 + 旅程回放 + assumed 枝干收敛）** | `check_evidence.py`（含与 `changed.txt` 双向对账）+ `check_review.py`（`tool` 证据须在本轮日志里、P0/P1 分级须有锚点、八类缺陷须逐类表态）+ `rollup_coverage.py`（需求+现状闭合）+ `check_convergence.py` + `check_backcheck.py` + `replay_gate.py --require-green`（批准权：现在全绿且受保护行为零回归） | 连败超限、review 有未处置的 P0/P1、连续空转、越红线、回看发现缺口未回写 |
 
 > **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` 都指 `loopctl.py gate SPEC pass --artifact spec.md`——**gate 自己跑 check_spec**，并绑定产物版本指纹。**人不签字**，只在视图上否决默认值或回答升级问题。
@@ -274,7 +274,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT  # 只有门禁 pa
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：
 
 ```bash
-python3 scripts/dev/selftest.py        # 386 条检查 / 91 个用例集，正向必须放行、负向必须拦截
+python3 scripts/dev/selftest.py        # 387 条检查 / 92 个用例集，正向必须放行、负向必须拦截
 ```
 
 | 目录 | 作用 | 失败含义 |
@@ -305,7 +305,7 @@ python3 scripts/dev/selftest.py        # 386 条检查 / 91 个用例集，正�
 
 ## 自动收敛与异常升级
 
-每层内部跑受限循环：产出 → 独立自检 → 归桶 → 就地修复 → 重跑自检。计数是「连续」而非累计：门禁 pass 即清零，跨返工不重置；上限见上「失败预算」——`gate fail` 3 次，或记 pass 被门禁拦下 5 次。能自动修的（模糊词、缺边界、缺 GWT、覆盖缺口、格式结构、测试失败）进循环；不能自动修的（意图冲突、业务取舍、新架构决策、越红线）直接升级。
+每层内部跑受限循环：产出 → 独立自检 → 归桶 → 就地修复 → 重跑自检。计数是「连续」而非累计：门禁 pass 即清零，跨返工不重置；上限见上「失败预算」——`gate fail` 3 次，或记 pass 被门禁拦下 5 次。能自动修的（模糊词、缺边界、缺 GWT、覆盖缺口、格式结构、测试失败）进循环；不能自动修的（意图冲突、不可逆取舍、新架构决策、越红线）直接升级。
 
 **升级请求必须是选择题，不是开放题**：失败的验收条目 + 已尝试的修复 + 根因假设 + 2–3 个选项及各自代价 + 推荐项。人 10 秒能答，而不是从头读一遍文档。
 
@@ -339,7 +339,7 @@ python3 scripts/dev/selftest.py        # 386 条检查 / 91 个用例集，正�
 
 **D-INTERFACE 与 D-INTERACTION 的分界线是「谁来判」**：人会"看"的归交互（要走查 / snapshot），机器能"断言"的归接口（退出码 / 状态码 / 返回体）。把 CLI 标成 D-INTERACTION，等于逼着自己伪造走查证据。
 
-**加了字段就要回答「谁能查到什么」**：只写「字段能存能返回」不算完——1.2.0 就是这样加 `groupIds` 的，迁移做了、接口模型加了，过滤逻辑没跟着改，也没人问。`check_spec.py` 现在要求 D-DATA 的 AC 表态到查询范围一级；确实不影响就明写「不影响查询范围」。
+**加了字段就要回答「谁能查到什么」**：只写「字段能存能返回」不算完——加 `groupIds` 那次就是这样漏的，迁移做了、接口模型加了，过滤逻辑没跟着改，也没人问。`check_spec.py` 现在要求 D-DATA 的 AC 表态到查询范围一级；确实不影响就明写「不影响查询范围」。
 
 多维拆不了按最高风险验收（D-DATA > D-INTERFACE > D-DOMAIN > D-INTERACTION > D-VISUAL）；**碰存量数据却标"新增/D-DOMAIN"是最危险的伪装**，SURVEY 交叉印证拦截。RS 的维度标签由 `check_spec.py` 强制，GWT 的维度×证据兼容由 `check_units.py` 强制。详见 `references/L1/change-dimensions.md`。
 
@@ -368,13 +368,14 @@ python3 scripts/dev/selftest.py        # 386 条检查 / 91 个用例集，正�
 - `traceability.template.md`：五层追溯矩阵，RQ/RS/DS/AC/EV 稳定 ID + 关系标记 + REG 作为 GWT 第四类型。
 - `reality-audit.template.md`：基线快照 + C-xx 差距矩阵 + 三分法 + 六层影响半径 + REG 索引。
 - `convergence.template.md`：三视角比对、回写四要素、Loop 轮次与收敛签字。
-- `requirements-checklist.template.md`：**需求的单元测试**，17 条问句，每条都对应一个脚本判据；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
+- `backcheck.template.md`：拿 `raw.md` 原文回看交付物——逐句核对、旅程回放、`assumed` 枝干收敛。
+- `requirements-checklist.template.md`：**需求的单元测试**，21 条问句，每条都对应一个脚本判据；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
 - `commands.template.md`：命令契约五槽位；`toolchain-probe.py --root . --write` 落成 `.trustee/crosscut/CHARTER/commands.md`，填完再实测一遍。
 - `vale/`：Vale 配置与中文规则集（`.vale.ini` + `styles/DomainSpec/`），把 INCOSE R7–R10 做成声明式规则。用法：`vale --config assets/vale/.vale.ini spec.md`。
 
 **scripts/**（确定性检查交给脚本）
 
-**23 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 14 个是被 `gate` 自动调用的裁决器——写产物时不需要记得它们，门禁失败时它自己报出是哪个脚本、哪一条没过。剩下 5 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `migrate_layout.py` / `agents_hook.py`），不直接调用。
+**23 个脚本里你只手敲四个**（22 个 Python 脚本 + `install.sh`，后者不在 `scripts/` 下）：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 14 个是被 `gate` 自动调用的裁决器——写产物时不需要记得它们，门禁失败时它自己报出是哪个脚本、哪一条没过。剩下 5 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `migrate_layout.py` / `agents_hook.py`），不直接调用。
 
 > `scripts/` 指**技能根**下的脚本目录，不是项目目录。仓库内跑 `python3 scripts/x.py`；安装后展开为 `python3 "$TRUSTEE/scripts/x.py"`。cwd 不同，混用会得到 `No such file or directory`。
 

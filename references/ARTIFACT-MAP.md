@@ -58,10 +58,10 @@
 |---|---|---|
 | `machine` | 脚本读它的内容，不合规就拒绝 | `check_release.py` 核对确有脚本提到它 |
 | `ai` | 下一轮 AI 落笔前必须读 | 必须出现在 `loopctl.STAGE_READS`，`next` 会点名 |
+| `human` | 人只看这一份 | `render_view()` 从 `state.json` 现算，每次 `save` 重写、删掉自动重建 |
 
-只有两种，没有第三种。**给人看的东西不在这张表里**：`.trustee/README.md` 是
-`render_view()` 从 `state.json` 现算的视图，每次 `save` 重写、删掉自动重建，
-不是需要维护的工件。
+`human` 只有一行（`.trustee/README.md`）：它是 state 的视图，不是需要维护的工件，
+所以不进门禁。`—` 也只出现在 IMPLEMENT 行——那个阶段只产代码，没有工件。
 
 出现一份"脚本不读、`next` 也不点名"的工件，就是该删的：
 

@@ -98,7 +98,7 @@
 
 ## 机器可检查的部分
 
-- `check_spec.py`：每条 RS-xx 必须有维度标签；含 D-DATA 的条目必须出现 迁移/存量/兼容 关键词，且必须表态**查询范围**（只写「字段能存能读」不算——1.2.0 加 `groupIds` 就是这么漏掉过滤逻辑的）；含 D-VISUAL/D-INTERACTION 的条目 AC 不得只写 auto 证据；`X-NFR` 必须有数字+单位，`X-INTERFACE` 必须有兼容 AC 或 `REG-xx`；正文出现性能/无障碍信号却无量化阈值同样拦截。
+- `check_spec.py`：每条 RS-xx 必须有维度标签；含 D-DATA 的条目必须出现 迁移/存量/兼容 关键词，且必须表态**查询范围**（只写「字段能存能读」不算——加 `groupIds` 那次就是这么漏掉过滤逻辑的）；含 D-VISUAL/D-INTERACTION 的条目 AC 不得只写 auto 证据；`X-NFR` 必须有数字+单位，`X-INTERFACE` 必须有兼容 AC 或 `REG-xx`；正文出现性能/无障碍信号却无量化阈值同样拦截。
 - `check_units.py`：验收契约的维度标签必须是五个合法值之一；D-VISUAL/D-INTERACTION 的 GWT 证据钩子必须含 走查/snapshot/截图/UI 测试类；D-DATA 的 GWT 必须有存量/迁移样例。
 - `rollup_coverage.py`：维度维度目前不做加权聚合——它是验收质量的约束，不是完成度分母。
 
