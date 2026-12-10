@@ -264,6 +264,28 @@ OPINION_LIMIT = 3
 # 不是符号的说法：钉在它们上面的意见等于没钉，因为它没有可以改的东西。
 NOT_A_SYMBOL = ("整体", "全局", "全部", "所有", "代码风格", "架构", "本文件")
 
+# 「片内结构」：文件内部的怎么组织，以及**同一件事归谁做**。
+#
+# 这一节来自一次真实返工：系统日历封存需求拆出了 Service（对外服务）与
+# CalendarStore（与系统 API 交互），为了数据一致性两边都放了串行队列。人反复
+# 提示"只要一个队列"，直到明确说出"只在 CalendarStore 用串行队列、并改成回调
+# 返回"，代码才改对。根因不在实现者的能力，在 L2：workorders 说清了"新增哪些
+# 符号、放哪个文件、谁调用"，却没说"这个文件内部怎么组织"，更没说"并发原语归谁、
+# 另一层怎么触达它"。于是"两个层各来一个"在门禁眼里完全合法——它从没被问过。
+#
+# 所以这里不判"设计得好不好"（判不了），只逼出四件能让下一个人当场否掉的事：
+# 归属与触达、不在这一层做、函数与错误、依赖方向。
+INNER_SECTION = ("片内结构", "结构约束", "片内约定")
+INNER_KEYS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("归属与触达", ("归属与触达", "归属与调用", "归属", "owner")),
+    ("不在这一层做", ("不在这一层做", "不在本层做", "不在这里做", "不做的事")),
+    ("函数与错误", ("函数与错误", "函数拆分与错误", "函数拆分", "错误处理")),
+    ("依赖方向", ("依赖方向", "调用方向", "谁调谁")),
+)
+# 「片内结构」里最贵的空话：它们让一段话看起来像结论，实际什么都没定。
+INNER_VAGUE = ("按需", "视情况", "酌情", "合理", "适当", "灵活", "看情况",
+               "根据需要", "具体问题具体分析")
+
 
 def check_existing(uid: str, body: str, problems: list[str]) -> None:
     """设计单元必须表态：动了哪些既有符号、各自几个调用方、为什么非动不可。"""
@@ -364,6 +386,49 @@ def check_opinions(uid: str, body: str, problems: list[str]) -> None:
                                 "不改是要辩护的：现状为什么已经成立？")
         if owner in BLANK:
             problems.append(f"{uid} 设计意见没写 owner — 没有人的意见不会被读第二遍")
+
+
+def check_inner_shape(uid: str, body: str, problems: list[str]) -> None:
+    """文件内部的怎么组织，以及同一件事归谁做。
+
+    这是 DESIGN 出口最后一处只能靠人补的空白：workorders 说清了"新增哪些符号、
+    放哪个文件、谁调用"，但**没说这个文件内部怎么组织**，也没说**同一件事
+    （并发、缓存、状态）由谁唯一持有、另一层通过什么方式触达它**。于是
+    "Service 和 Store 各放一个串行队列"在门禁眼里完全合法——它从没被问过。
+
+    判据只到"四条都表态、都不是空话"：归属归谁是对的，脚本判不了；但"没写"
+    与"写了个不管用的话"能判，而这两样正是返工的来源。
+    """
+    sec = subsection(body, INNER_SECTION)
+    if sec is None:
+        problems.append(
+            f"{uid} 没有『片内结构』— 说清了放哪个文件，没说文件内部怎么组织、"
+            "并发/状态这类东西归谁。必须写四行：「归属与触达」（一件事只能有一个 "
+            "owner，另一层通过什么调它）、「不在这一层做」、「函数与错误」、「依赖方向」")
+        return
+    for label, aliases in INNER_KEYS:
+        line = ""
+        for raw in sec.splitlines():
+            s = raw.strip().lstrip("-*").strip()
+            if any(s.startswith(a) for a in aliases):
+                line = s
+                break
+        if not line:
+            problems.append(f"{uid} 『片内结构』缺「{label}」— "
+                            "这一格空着，实现时就按自己的默认水平填，没有第二次机会")
+            continue
+        _, _, value = line.partition("：") if "：" in line else line.partition(":")
+        value = value.strip()
+        if re.fullmatch(r"\{[^{}]*\}", value):
+            continue              # 没填的格子由 check_placeholders 统一报，不重复
+        if len(value) < 6:
+            problems.append(f"{uid} 『片内结构』的「{label}」只有 "
+                            f"『{value or '空'}』— 至少说清是什么，不是只写个标题")
+            continue
+        bad = next((w for w in INNER_VAGUE if w in value), "")
+        if bad:
+            problems.append(f"{uid} 『{label}』里写了『{bad}』— 这是「到时候再说」的写法："
+                            "归属与触达必须点到具体的类型名与调用方式")
 
 
 def declared_symbols(text: str) -> list[dict]:
@@ -541,6 +606,8 @@ def main() -> int:
             check_existing(uid, body, problems)
             # 落不到行的意见（命名、职责、过度封装）：允许存在，但必须钉到符号、有处置、限量。
             check_opinions(uid, body, problems)
+            # 文件内部怎么组织、同一件事归谁：说清了"放哪个文件"不等于说清了"里面怎么放"。
+            check_inner_shape(uid, body, problems)
             if "验收契约指针" not in body:
                 problems.append(f"{uid} 未指向验收契约 — 设计单元无法被验证；应只列 AC-xx ID")
             elif not re.search(r"(?:REG|AC|G)-\d+[a-z]?", body.split("验收契约指针")[-1]):

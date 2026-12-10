@@ -86,7 +86,11 @@ STAGE_OF = {
     # build / lint 的执行日志与来源戳：与 current_tests.txt 同属「必要检查」的物证。
     # build 此前只活在 evidence.md 的一行 `build：PASS` 里，没有任何东西能证明
     # 工程真的编译过——测试绿不蕴含能产出产物。
+    # lint 分两份：基线（动手前）与结果（交付时）。合成一份会让「新增几条」失去分母，
+    # 而那正是 lint 唯一有意义的判据——总数里混着上一轮之前就存在的告警。
     "build.txt": "VERIFY",
+    "lint.txt": "VERIFY",
+    "lint-baseline.txt": "SURVEY",
     # DESIGN：一个阶段产两层工件——L2 实施设计 + L3 验收契约
     "workorders.md": "DESIGN",
     "gwt.md": "DESIGN",
@@ -125,6 +129,8 @@ LAYER_OF = {
     "baseline_tests.txt": "AS-IS",
     "current_tests.txt": "AS-IS",
     "build.txt": "L4",
+    "lint.txt": "L4",
+    "lint-baseline.txt": "AS-IS",
     "changed.txt": "L4",
     "review-input.md": "L4",
     "workorders.md": "L2",
@@ -165,6 +171,8 @@ READER_OF = {
     "baseline_tests.txt": "machine",   # runtests 与当前日志逐条比对
     "current_tests.txt": "machine",
     "build.txt": "machine",
+    "lint.txt": "machine",             # check_evidence 与基线比「新增几条」
+    "lint-baseline.txt": "machine",    # 分母
     "changed.txt": "machine",
     "review-input.md": "machine",
     "workorders.md": "machine",        # check_units / check_granularity
@@ -199,6 +207,8 @@ PURPOSE_OF = {
     "baseline_tests.txt": "动手前的基线测试日志（带执行来源戳），用于证明旧行为没被弄坏",
     "current_tests.txt": "交付时的测试日志（带来源戳），与基线逐条比对",
     "build.txt": "本轮 build 的输出与来源戳：测试绿不代表工程能编译，这一份才是能编出产物的证据",
+    "lint.txt": "本轮 lint 的输出与来源戳：与基线比的是新增了几条告警，不是总数",
+    "lint-baseline.txt": "动手前的 lint 基线（带来源戳）：没有它，「新增 0 条」就没有分母",
     "changed.txt": "IMPLEMENT 出口由 git 现算的改动文件清单（带来源戳）：与 evidence 的边界表对账，差集就是夹带或谎报",
     "review-input.md": "审查外部输入：测试缺口 / 返工热点 / 声明符号的实际出现次数，脚本现算，供 review 逐条处置",
     "workorders.md": "实施设计：模块、接口、状态机、设计单元 DS、实施顺序",

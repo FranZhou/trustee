@@ -1506,11 +1506,28 @@ def cmd_gate(args) -> int:
     checks: list[str] = []
     if result == "pass":
         if args.run_checks:
-            # 只跑 build 与 test：lint 从未被要求过，把它一并拉进门禁是新机制，
-            # 不是这次要修的洞。项目自己的 lint 归项目自己的 CI。
+            # build / lint / test 各证明一件事，不能互相顶替：
+            #   build 证明能产出产物（测试绿不蕴含工程能编过）
+            #   lint  证明没有把已知的坏形状又写一遍（静态可判的那部分质量）
+            #   test  证明行为对
+            # lint 只在 VERIFY 跑：IMPLEMENT 出口再跑一次会覆盖同一份 lint.txt，
+            # 让「哪一次结果支撑了这份证据」说不清。SURVEY 与 VERIFY 各有自己的落点。
             checks = ["build", "test-log"]
+            if target == "VERIFY":
+                checks.append("lint")
         elif args.run_tests:
             checks = ["test-log"]          # 保留旧名：只跑测试的那一档
+        elif target == "SURVEY":
+            # 基线是后面所有「新增几条」的分母。不在这里钉住，VERIFY 的 lint 结论
+            # 就没有对照物——存量告警会被当成这一轮引入的，或者反过来被一笔抹掉。
+            # 只跑 lint：build / test 的基线各有自己的来源（--run-checks / --test-log），
+            # SURVEY 不该因为这里多跑一次就拦住。
+            try:
+                from runtests import contract_path_command      # noqa: PLC0415
+                if contract_path_command(Path("."), "lint"):
+                    checks = ["lint"]
+            except Exception:              # 契约读不出来时退回原行为，不阻断检查
+                checks = []
     provenance: dict | None = None
     if checks and target not in PROVENANCE_STATES:
         print(f"[ERROR] --run-checks / --run-tests 只用于 {'/'.join(PROVENANCE_STATES)} —"
@@ -1519,15 +1536,19 @@ def cmd_gate(args) -> int:
     if target in PROVENANCE_STATES and checks:
         from runtests import contract_path_command       # noqa: PLC0415
         for slot in checks:
-            fixed = {"build": "build.txt"}.get(slot)
-            if fixed and not contract_path_command(Path("."), slot):
-                # 没配就不跑：纯脚本项目本来就没有编译步骤。但 evidence.md 里
-                # 必须写「未配置：理由」，check_evidence 会追这一句。
+            # lint 有两个落点：SURVEY 的是基线（分母），VERIFY 的是本轮结果。
+            # 同名会互相覆盖，于是下一轮 SURVEY 一跑就把上一轮的结论抹掉。
+            if slot == "lint":
+                name = "lint-baseline.txt" if target == "SURVEY" else "lint.txt"
+            else:
+                name = {"build": "build.txt"}.get(slot) or (
+                    "baseline_tests.txt" if target == "SURVEY" else "current_tests.txt")
+            if not contract_path_command(Path("."), slot):
+                # 没配就不跑：纯脚本项目本来就没有编译步骤、也没有 lint。
+                # 但 evidence.md 里必须写「未配置：理由」，check_evidence 会追这一句。
                 print(f"[SKIP] {slot} 未在命令契约里配置 — 证据包里要写"
                       f"「{slot}：未配置：<为什么>」")
                 continue
-            name = fixed or ("baseline_tests.txt" if target == "SURVEY"
-                             else "current_tests.txt")
             out = args.test_log if (slot == "test-log" and args.test_log) else paths.display(name)
             # 落在该阶段目录里（产物单根）：1.3.0 之前 --run-tests 会把日志写到项目根，
             # 而 1.2.0 刚把"项目根零散落"定成原则。
@@ -1539,13 +1560,38 @@ def cmd_gate(args) -> int:
             proc = subprocess.run([sys.executable, str(runner), "--root", ".", "--slot", slot,
                                    "--out", out])
             if proc.returncode != 0:
-                print(f"[DENY] {slot} 没通过（exit {proc.returncode}）— 日志留下了，"
-                      "但它不能作为放行依据")
-                print("        先把失败修掉；没过就记 pass，等于让闸门自己骗自己。")
-                record_deny(state, target, f"{slot} exit {proc.returncode}")
-                return 1
+                # lint 与 build/test 的失败语义不同：build/test 非 0 就是「这件事没成」，
+                # lint 非 0 常常只是「存量里本来就有告警」。所以 lint 不在这里拦，
+                # 交给 check_evidence 拿它和 SURVEY 基线比——比的是**本轮新增了几条**。
+                # 126/127 例外：那是命令本身跑不起来（找不到工具），基线同样跑不起来，
+                # 两句错互相印证会让「lint 一直是绿的」这种假象过关。
+                if slot == "lint" and proc.returncode not in (126, 127):
+                    print(f"[NOTE] lint 退出码 {proc.returncode} — 有告警是常态，"
+                          "是否放行看「本轮新增」而不是总数；日志已留。")
+                elif slot == "lint" and target == "SURVEY":
+                    # 基线是这里顺手建的，不是用户要求的动作。工具没装好不该把 SURVEY 拦住——
+                    # 那会让人为了过门禁去删 lint 槽位。VERIFY 时再严格：那时是交付，
+                    # 跑不起来的 lint 不能算「没有新增」。
+                    print(f"[WARN] lint 命令跑不起来（exit {proc.returncode}）— 契约需要修，"
+                          "本次不建基线；VERIFY 会因此拒绝「不新增」的结论。")
+                else:
+                    print(f"[DENY] {slot} 没通过（exit {proc.returncode}）— 日志留下了，"
+                          "但它不能作为放行依据")
+                    print("        先把失败修掉；没过就记 pass，等于让闸门自己骗自己。")
+                    record_deny(state, target, f"{slot} exit {proc.returncode}")
+                    return 1
             if slot == "test-log":
                 args.test_log = out
+            if slot == "lint" and target == "VERIFY":
+                # 老项目在 VERIFY 才第一次配 lint，没有基线可比。用本次结果补一份，
+                # 让分母从这一轮开始存在；否则「新增 0 条」将永远无从验证。
+                base = paths.display("lint-baseline.txt")
+                if not Path(base).exists():
+                    print(f"[WARN] 没有 lint 基线（{base}）— 把本次结果当作基线建一份。"
+                          "下一次起就只比新增，不比总数。")
+                    Path(base).parent.mkdir(parents=True, exist_ok=True)
+                    Path(base).write_text(Path(out).read_text(encoding="utf-8"),
+                                          encoding="utf-8")
 
     # IMPLEMENT 出口：把"这一轮到底改了哪些文件"算成清单，交 VERIFY 与边界表对账。
     if result == "pass" and target == "IMPLEMENT":

@@ -54,7 +54,9 @@
   - 没有编译步骤的项目写：未配置：{为什么没有可跑的 build，如「纯 Python 脚本，无编译」}
 - [ ] test：{N} passed, 0 failed
 - [ ] test-log：`baseline_tests.txt` 与 `current_tests.txt` 均已产出，闸门可解析
-- [ ] lint：{命令} → PASS / 未配置：{理由}
+- [ ] lint：PASS（`{命令}`），证据 `lint.txt` + `lint.txt.meta.json`
+  - 存量本来就有告警时写：不新增：{N} 条（基线 {M} 条），证据 `lint.txt` + 来源戳
+  - 没有 lint 的项目写：未配置：{为什么没有，如「纯脚本仓库，只跑 unittest」}
 - [ ] coverage：{数值} / 未配置：{理由}（缺省时完成度只用追溯反推）
 
 ## 回归裁决

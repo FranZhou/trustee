@@ -43,7 +43,7 @@ P3 不报。"假设性边界""投机式未来扩展"也不报——制造无病�
 
 - [ ] 每条验收标准有对应证据（自动化测试结果 / 手工走查记录）
 - [ ] 必要检查已通过（build / test / lint）——build 写 PASS 就必须有 `build.txt` 与来源戳，
-      单测全绿不能替它背书
+      单测全绿不能替它背书；lint 判「本轮新增几条」，不判总数（存量不干净是常态）
 - [ ] 未侵犯受保护边界（契约里的红线）
 - [ ] 阻塞问题已解决
 - [ ] 残余风险已记录
@@ -155,8 +155,7 @@ P3 不报。"假设性边界""投机式未来扩展"也不报——制造无病�
 ## 门禁脚本
 
 VERIFY 出门禁前跑七个脚本，判定**三重闭合 + 一个批准闸门 + 一次独立审查 + 一次原文回看**。
-build 与 test 由 `gate VERIFY pass --run-checks` 先真跑一遍（各自留下 `build.txt` / `current_tests.txt` 与来源戳），下面这些是在产物上跑的裁决：
-```bash
+build / lint / test 由 `gate VERIFY pass --run-checks` 先真跑一遍（各自留下 `build.txt` / `lint.txt` / `current_tests.txt` 与来源戳），下面这些是在产物上跑的裁决：```bash
 python3 scripts/L4/check_evidence.py evidence.md spec.md changed.txt
 python3 scripts/L4/check_review.py review.md
 python3 scripts/L4/rollup_coverage.py traceability.md reality-audit.md
@@ -165,7 +164,7 @@ python3 scripts/L0/check_backcheck.py backcheck.md traceability.md spec.md
 python3 scripts/AS-IS/verify_evidence.py reality-audit.md . --test-log baseline_tests.txt
 python3 scripts/L4/replay_gate.py baseline_tests.txt current_tests.txt --require-green
 ```
-- `check_evidence.py` 检查：五条必需小节是否真存在且非占位（逐条验收证据 / 改动边界 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**`必要检查` 一节里 build 单独判**：写 PASS 就必须有同目录的 `build.txt` 且来源戳 exit 0、sha 对得上；写「未配置」就必须给理由，而项目里若有 `Package.swift` / `*.xcodeproj` / `go.mod` 之类的构建描述文件，声明未配置会被直接拒——能探测到的事实不能靠一句声明抹掉。**按二级标题判小节，不按全文关键词**——旧版用全文子串判「必要检查段存在」，`latest` 里就含 test，等于放行任意文档。「改动边界」是本版从 `diff-audit.md` 并进来的：那份文件当时没有任何脚本读它。
+- `check_evidence.py` 检查：五条必需小节是否真存在且非占位（逐条验收证据 / 改动边界 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**`必要检查` 一节里 build 单独判**：写 PASS 就必须有同目录的 `build.txt` 且来源戳 exit 0、sha 对得上；写「未配置」就必须给理由，而项目里若有 `Package.swift` / `*.xcodeproj` / `go.mod` 之类的构建描述文件，声明未配置会被直接拒——能探测到的事实不能靠一句声明抹掉。**lint 判法不同**：写 PASS 要求来源戳 exit 0；写「不新增：N 条」则拿 `lint.txt` 与 SURVEY 留下的 `lint-baseline.txt` 逐行比，**新增 0 条才放行**——总数里混着这一轮之前就存在的告警，要求清零等于让人先替历史还债，结果只会是把槽位写成「未配置」。两份日志都带来源戳，盖章之后就不存在「跑过没跑过」的争论。**按二级标题判小节，不按全文关键词**——旧版用全文子串判「必要检查段存在」，`latest` 里就含 test，等于放行任意文档。「改动边界」是本版从 `diff-audit.md` 并进来的：那份文件当时没有任何脚本读它。
 
 `改动边界` 现在是**逐片表**（切片 / 源码 / 工程与锁文件 / 生成物 / 本片自检），脚本逐格判：工程文件与锁文件（`*.pbxproj`、`Podfile.lock`、`package-lock.json`…）与生成物混进源码列会被拒；这两列列了文件就必须用括号写一句"为什么它必须进这次提交"；「本片自检」必须提到 build。理由来自真实项目：`pod install` 与 IDE 重写工程文件产生的无关行，"只保留相关改动""这条被带进去了"来回纠正了六轮——不是没审 diff，是**这类文件不在 diff 的可读范围内**：评审看源码，无关行全在锁文件与工程文件里。
 
@@ -196,7 +195,7 @@ python3 scripts/L4/replay_gate.py baseline_tests.txt current_tests.txt --require
 
 **基线日志怎么来**：走 `test-log` 槽位——它负责把测试输出导出成逐 case 状态行。SURVEY 阶段跑一次存 `baseline_tests.txt`，VERIFY 阶段再跑一次存 `current_tests.txt`，两份交给 replay_gate。
 
-**用 `runtests.py` 跑，别手抄**：`loopctl.py gate SURVEY pass --run-checks` 会真执行 build 与测试并各写下 `<日志>.meta.json`（命令 / 退出码 / HEAD / 日志 sha）。三个比测试日志的阶段都要求这份来源戳：**没有它，日志就只是"AI 交来的一纸自述"**——把基线复制成当前，闸门照样放行。`gate` 校验的是**实际参与裁决的那一份**：不带 `--test-log` 时它读上次登记在 `state` 里的日志，而那份必须还是登记时的字节——所以「改坏了就把日志换成副本」连 sidecar 一起伪造也过不了。`--run-checks` 把 build 也纳入同一条链：测试全绿却编译不过的交付走不到 G3。确已在 CI 跑过的，用 `--trust-log --note "<来源>"` 显式降级，`status` 会长期显示「未经验证」。
+**用 `runtests.py` 跑，别手抄**：`loopctl.py gate SURVEY pass --run-checks` 会真执行 build 与测试并各写下 `<日志>.meta.json`（命令 / 退出码 / HEAD / 日志 sha）。三个比测试日志的阶段都要求这份来源戳：**没有它，日志就只是"AI 交来的一纸自述"**——把基线复制成当前，闸门照样放行。`gate` 校验的是**实际参与裁决的那一份**：不带 `--test-log` 时它读上次登记在 `state` 里的日志，而那份必须还是登记时的字节——所以「改坏了就把日志换成副本」连 sidecar 一起伪造也过不了。`--run-checks` 把 build 与 lint 也纳入同一条链：测试全绿却编译不过的交付走不到 G3；lint 有存量告警不拦（那是基线的事），但**相对基线新增**会被拦。`gate SURVEY pass` 时会自动跑一次 lint 建基线——它不需要额外参数，因为它是后面所有「新增几条」的分母。确已在 CI 跑过的，用 `--trust-log --note "<来源>"` 显式降级，`status` 会长期显示「未经验证」。
 
 命令按固定顺序取，**不许跳级**：`.trustee/crosscut/CHARTER/commands.md` 的命令契约 → `toolchain-probe.py` 实测 → 都没有才问人。测试命令是代码库事实（躺在 `Package.swift`/`pyproject.toml`/`package.json`/`go.mod` 里），不是人的意图；反复问等于把可探测的事变成人的负担。问过之后必须写回 `commands.md`（存量项目写在 `AGENTS.md` 里的仍读得到，但新写只落 `.trustee/`）。契约细节见 `references/L0/command-contract.md`。
 

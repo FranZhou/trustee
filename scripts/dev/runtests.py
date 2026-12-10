@@ -242,14 +242,22 @@ def main() -> int:
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     rel = paths.display(str(out), root) if out.is_relative_to(root) else str(out)
-    state_word = "超时" if timed_out else ("通过" if code == 0 else "失败")
+    # lint 的退出码语义与测试不同：非 0 表示「有告警」，不是「这件事没成」。
+    # 拿测试的词去描述它，会让人以为这份日志废了——它恰恰是基线比对要用的。
+    if args.slot == "lint":
+        state_word = "超时" if timed_out else ("无告警" if code == 0 else "有告警")
+    else:
+        state_word = "超时" if timed_out else ("通过" if code == 0 else "失败")
     print(f"[{'OK' if code == 0 else 'FAIL'}] {args.slot} {state_word}：exit {code}，"
           f"解析到 {n} 个用例（{fmt}）")
     print(f"       日志 {rel}")
     print(f"       来源 {meta_path.name}：sha256 {meta['log_sha'][:16]}…"
           + (f"，HEAD {head[:7]}" if head else "") + (f"，工作区有未提交改动" if dirty else ""))
     if code != 0:
-        print("       测试没通过时日志照样留下——它是证据，不是草稿；但 gate 不会认它。")
+        if args.slot == "lint":
+            print("       有告警不影响这份日志的效力：裁决比的是与基线的「新增」，不是总数。")
+        else:
+            print("       测试没通过时日志照样留下——它是证据，不是草稿；但 gate 不会认它。")
     return code
 
 

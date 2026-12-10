@@ -21,6 +21,13 @@
 - 数据结构：沿用 Subscription 的 expiresAt（Date）与 lastAppliedPaymentId（String?）
 - 方法签名 / API：待定
 - 模块依赖变化：无新增依赖
+### 片内结构
+
+- 归属与触达：本片的状态与幂等键归 `Subscription` 唯一持有，入口是 `extendIfNeeded(byDays:paymentId:)`；调用方只经它触达，不自算到期日、不自建队列
+- 不在这一层做：调用方不做幂等判断、不重试、不直接改存储
+- 函数与错误：每个函数 ≤ 40 行；错误在存储边界转成 `RenewalError`，以返回值上报，不打日志
+- 依赖方向：调用方 → `Subscription` → 存储，单向；存储不反向引用调用方
+
 ### 新增符号（对外形态）
 
 | 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
@@ -75,6 +82,13 @@
 - 数据结构：LegacyExpiry 的 decode 统一走秒级解释
 - 方法签名 / API：`decodeExpiry(_:) -> Date`（internal）
 - 模块依赖变化：无
+### 片内结构
+
+- 归属与触达：解码分支归 `LegacyAdapter.decodeExpiry(_:)` 唯一持有；调用方只读已解码结果，不自行兼容旧格式
+- 不在这一层做：调用方不写兼容分支、不猜缺失字段
+- 函数与错误：每个函数 ≤ 40 行；解码失败抛 `DecodingError`，由 `LegacyAdapter` 统一转译
+- 依赖方向：调用方 → `LegacyAdapter` → 模型，单向
+
 ### 新增符号（对外形态）
 
 - 无新增符号：解码收敛复用 LegacyAdapter 现有的 decodeExpiry 入口，只改分支，不新增类型

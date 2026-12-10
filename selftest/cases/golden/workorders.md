@@ -22,6 +22,13 @@
 - 方法签名 / API：`extendIfNeeded(byDays:paymentId:)` 返回 Bool，表示本次是否真的延长
 - 模块依赖变化：无新增依赖
 
+### 片内结构
+
+- 归属与触达：`RenewalStateMachine` 唯一持有状态迁移与幂等键；`SubscriptionService` 只调 `stateMachine.advance(_:completion:)`，不自建队列、不缓存状态
+- 不在这一层做：Service 不做幂等判断、不重试、不直接改存储
+- 函数与错误：每个函数 ≤ 40 行；错误在 Store 边界转成 `RenewalError`，以 completion 回调返回，不打日志
+- 依赖方向：Service → StateMachine → Store，单向；StateMachine 不反向引用 Service
+
 ### 新增符号（对外形态）
 
 | 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
@@ -72,6 +79,13 @@
 - 数据结构：LegacyExpiry 的 decode 统一走秒级解释
 - 方法签名 / API：`decodeExpiry(_:) -> Date`（internal）
 - 模块依赖变化：无
+
+### 片内结构
+
+- 归属与触达：解码逻辑归 `LegacyAdapter` 唯一持有；`Subscription` 只读取已解码结果，不自行兼容旧格式
+- 不在这一层做：`Subscription` 不写兼容分支、不猜缺失字段
+- 函数与错误：每个函数 ≤ 40 行；解码失败抛 `DecodingError`，由 Adapter 统一转译
+- 依赖方向：`LegacyAdapter` → `Subscription`，单向
 
 ### 新增符号（对外形态）
 
