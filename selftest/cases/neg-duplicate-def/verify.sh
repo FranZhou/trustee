@@ -19,25 +19,25 @@ struct ExpiryDecoder {
 }
 EOF
 cat > Sources/Store.swift <<'EOF'
-final class CalendarStore {
+final class LocalStore {
 }
 EOF
 git add -A && git commit -qm base
 BASE=$(git rev-parse HEAD)
 
 cat > Sources/Service.swift <<'EOF'
-final class CalendarService {
+final class AppService {
 }
 EOF
 
 cat > .trustee/L2/DESIGN/workorders.md <<'EOF'
 # WORK ORDERS
 
-## DS-01 — 日历封存
+## DS-01 — 存储与服务的拆分
 
 ### 片内结构
 
-- 归属与触达：串行队列由 `CalendarStore` 唯一持有；`CalendarService` 只调 `store.perform(_:completion:)`
+- 归属与触达：共享写入的串行化由 `LocalStore` 唯一持有；`AppService` 只调 `store.perform(_:completion:)`
 - 不在这一层做：Service 不排队、不重试
 - 函数与错误：每函数 40 行，错误以回调返回
 - 依赖方向：Service → Store，单向
@@ -61,9 +61,9 @@ out=$(run)
 echo "$out" | grep -q "已有同名实现" || { echo "[FAIL] 重复实现没被报出"; fail=1; }
 echo "$out" | grep -q "ExpiryDecoder" || { echo "[FAIL] 重复的符号名没进表"; fail=1; }
 
-echo 'final class CalendarStore {}' > Sources/Other.swift
+echo 'final class LocalStore {}' > Sources/Other.swift
 out=$(run)
-echo "$out" | grep -q "CalendarStore" || { echo "[FAIL] 第二份持有者没被报出"; fail=1; }
+echo "$out" | grep -q "LocalStore" || { echo "[FAIL] 第二份持有者没被报出"; fail=1; }
 
 rm -f Sources/Other.swift
 python3 - <<'PY'
