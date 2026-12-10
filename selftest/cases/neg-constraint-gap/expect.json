@@ -1,0 +1,7 @@
+{
+  "why": "constrain 发编号只是第一步；如果 SPEC 可以不把它转成 CON，这条约束从 G1 起就消失了——门禁全绿，人说的话没人管。两份夹具钉住两端：台账里有 C-01 而 CON 表没接住必须拒；来源列写上 C-01 必须放行。",
+  "checks": [
+    {"script": "check_spec.py", "args": ["spec.md"], "exit": 1, "contains": ["C-01 没有对应的 CON 登记"]},
+    {"script": "check_spec.py", "args": ["spec-ok.md"], "exit": 0, "contains": []}
+  ]
+}

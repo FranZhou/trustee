@@ -109,6 +109,47 @@ STAGE_READS = {
     "VERIFY": ["spec.md", "raw.md", "gwt.md", "review.md"],
 }
 
+# 每个阶段「做完」的判据清单。**唯一权威在这里**：next 每次打印，
+# 各层方法文档只写理由，不再各抄一份步骤序列——四份等价描述里，执行者
+# 每次抓到的顺序都不一样，这是"流程不规范"的机械原因。
+# 一条一行，措辞是动作 + 可判据（谁判），不写成原则。
+STAGE_CHECKLIST = {
+    "CHARTER": [
+        "条件表四必答齐（kickoff 生成，不手抄模板）",
+        "命令契约 test 槽位实测能跑（toolchain-probe）",
+        "RUN 覆盖了 PROJECT 槽位时，偏离表已登记（commands.md）",
+    ],
+    "SPEC": [
+        "原文每句话有去向（check_l0 条款账本）",
+        "每条 RS 有维度标签 + 可量化验收 + 边界",
+        "constraints.md 的每条 C-xx 已转成 CON 并挂到 RS（check_spec）",
+        "歧义表逐类表态，没有 [NEEDS CLARIFICATION] 残留",
+    ],
+    "SURVEY": [
+        "六层影响半径填全，C-xx 都带 文件:行",
+        "声称的命中数/基线数字可回译（verify_evidence）",
+        "基线日志 + build/lint 基线已建（后面所有「新增几条」的分母）",
+    ],
+    "DESIGN": [
+        "每片四行片内结构都表态（check_units）",
+        "同一件事只有一个持有者，跨片不重复（check_units）",
+        "每条 DS 挂 GWT，含应判失败的样例（check_units）",
+    ],
+    "IMPLEMENT": [
+        "每片 build 与 test 全绿（gate --run-checks）",
+        "改动边界与 changed.txt 双向对账（改了没申报 → 拒）",
+        "暂存区 ⊆ 申报（产物、被 ignore 仍 add、未申报文件都拒）",
+        "review-input.md 已生成，六项外部输入有分母",
+    ],
+    "VERIFY": [
+        "六项外部输入逐条处置（check_review）",
+        "七维逐项表态 + 八类缺陷逐类表态（check_review）",
+        "证据是 auto/review，没有 self 自报（check_evidence）",
+        "回看逐条 RQ + 旅程断点（check_backcheck）",
+        "amend 过的话，impact.md 逐项写处置（check_backcheck）",
+    ],
+}
+
 
 def missing_artifacts(target: str, gate: dict | None) -> list[str]:
     """这个阶段还差哪几份产物没被裁决过。"""
@@ -1031,6 +1072,23 @@ def structural_spread(src: list[str]) -> list[tuple[str, str, str]]:
     return out
 
 
+def constraint_rows() -> list[tuple[str, str, str]]:
+    """读 constraints.md 的 C-xx 行：编号、约束、登记时间。
+
+    旧格式（没有编号的三列）不返回——那时没有 ID 可追，强行补号会把
+    「谁在什么时候说的」改写成「脚本猜的」。老项目继续可读，只是不受这条判据管。
+    """
+    p = paths.resolve("constraints.md")
+    if not p.exists():
+        return []
+    out = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^\|\s*(C-\d{2,})\s*\|([^|]*)\|([^|]*)\|", line)
+        if m:
+            out.append((m.group(1), m.group(3).strip(), m.group(2).strip()))
+    return out
+
+
 def write_review_input(state: dict) -> None:
     """IMPLEMENT 出口算一份 `review-input.md`：审查者该看、但实现者不会主动给的东西。"""
     base = state.get("implement_base") or ""
@@ -1136,6 +1194,17 @@ def write_review_input(state: dict) -> None:
             files_n = len({f for _, f, _ in hits})
             lines.append(f"| {concern} | {files_n} | {where} | "
                          f"⚠ 同一件事散在 {files_n} 个文件：说清谁唯一持有，或谁不做 |")
+    # 用户当次加的约束：实现者不会主动提，需求文档里也没有它。
+    # 这里不判「让开了没有」（脚本判不了语义），只保证它出现在审查者眼前，
+    # 并且 review.md 的外部输入一节必须逐条交代——和另外五项同一个机制。
+    cons = constraint_rows()
+    if cons:
+        lines += ["", "## 本轮约束（用户当次加的，不是原文里的）", "",
+                  "> 来源 `.trustee/crosscut/CHARTER/constraints.md`。审查必须逐条说明"
+                  "实现有没有让开；写「不影响」也要指出凭什么。",
+                  "", "| ID | 约束 | 登记时间 | 判定 |", "|---|---|---|---|"]
+        for cid, text_, at in cons:
+            lines.append(f"| `{cid}` | {text_} | {at} | ⚠ 这条约束在实现里让开了吗 |")
     out = paths.resolve("review-input.md")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -1401,6 +1470,16 @@ def cmd_enter(args) -> int:
         print(f"[DENY] {current} 的放行已失效：{stale}")
         print(f"        产物改动后必须重跑门禁并重新记录: {gate_hint(current)}")
         return 1
+    # 交付前最后一道：暂存区。门禁时刻核过，但之后仍可能 add 一次；
+    # 进 DONE 之前再看一眼，代价是一次 git diff --cached。
+    if target == "DONE":
+        commit_reasons, _ = check_commit_scope()
+        if commit_reasons:
+            print("[DENY] 交付前暂存区仍与本轮申报对不上：")
+            for r in commit_reasons:
+                print(f"  - {r}")
+            print("        撤出（git restore --staged）或补进设计声明的改动边界，再 enter DONE")
+            return 1
     state["state"] = target
     state["attempts"][target] = 0
     (state.get("deny") or {}).pop(target, None)
@@ -1899,6 +1978,21 @@ def cmd_gate(args) -> int:
             record_deny(state, target, "检测到已推送历史被改写")
             return 1
 
+    # 暂存区：diff 只说明工作区改过什么，**进历史的是暂存区**。
+    # 这道检查原先只挂在 IMPLEMENT 出口，而那时暂存区往往是空的——AI 先过门禁、
+    # 事后再 `git add`，检查就永远看不到那一步。所以每个门禁时刻都核一次：
+    # 早发现只是提醒，晚发现就是产物进了历史。
+    if result == "pass":
+        commit_reasons, commit_notes = check_commit_scope()
+        for note in commit_notes:
+            print(f"[WARN] {note}")
+        if commit_reasons:
+            print("[DENY] 暂存区与这一轮该提交的东西对不上：")
+            for r in commit_reasons:
+                print(f"  - {r}")
+            record_deny(state, target, "暂存区含未申报或产物文件")
+            return 1
+
     # IMPLEMENT 出口：把"这一轮到底改了哪些文件"算成清单，交 VERIFY 与边界表对账。
     if result == "pass" and target == "IMPLEMENT":
         write_changed_list(state)
@@ -1913,16 +2007,6 @@ def cmd_gate(args) -> int:
             return 1
         if design_declared_files():
             print("[OK] 设计声明的文件与本轮源码改动对得上")
-        # 提交范围：源码之外的文件（测试 / 文档 / 工程 / 产物）在这里才第一次被看。
-        commit_reasons, commit_notes = check_commit_scope()
-        for note in commit_notes:
-            print(f"[WARN] {note}")
-        if commit_reasons:
-            print("[DENY] 暂存区与这一轮该提交的东西对不上：")
-            for r in commit_reasons:
-                print(f"  - {r}")
-            record_deny(state, target, "暂存区含未申报或产物文件")
-            return 1
         write_review_input(state)
 
     if result == "pass" and target == "SURVEY" and not args.test_log:
@@ -2168,6 +2252,19 @@ def cmd_next(args) -> int:
               f"上面这条命令一次裁决全部")
     print("       失败时未通过项会直接打出来，按提示修产物而不是改期望")
     print(f"       失败后: loopctl.py gate {current} fail --note '失败原因'")
+    # 本阶段「做完」的判据：这里是唯一权威，各层方法文档只写理由。
+    # 跨会话的 AI 只会读 next 的输出，把清单写进文档等于没写。
+    checks = STAGE_CHECKLIST.get(current) or []
+    if checks:
+        print("       本阶段清单（逐项做完再记门禁）:")
+        for item in checks:
+            print(f"         □ {item}")
+    # 人沉淀的规矩在这里复述一遍：只渲染进视图等于没写，AI 不读那一页。
+    rules = state.get("rules") or []
+    if rules:
+        print(f"       已定 {len(rules)} 条规矩（落笔前让开，不必再问）:")
+        for r in rules:
+            print(f"         · [{r.get('scope', 'general')}] {r.get('text', '')}")
     return 0
 
 
@@ -2550,28 +2647,40 @@ def cmd_rule(args) -> int:
 
 
 def cmd_constrain(args) -> int:
-    """约束变化：写到 L0 约束台账，并回到 SPEC 重跑。"""
+    """约束变化：写到 L0 约束台账（带 C-xx 编号），并回到 SPEC 重跑。
+
+    **编号是这条约束后来能不能被裁决的唯一抓手。** 只有一行文字时，SPEC 抄不抄、
+    审查看不看，都没有判据——用户说「只在一处做、用回调返回」，写成约束之后
+    门禁照样全绿。所以这里必须发一个稳定 ID，`check_spec.py` 才能要求它进 CON 表，
+    `review-input.md` 才能把它摆到审查者面前。
+    """
     state = load()
     paths.ensure_layout()
     log_path = paths.target("constraints.md")
     if not log_path.exists():
         log_path.write_text(
             "# L0 约束变更记录（append-only）\n\n"
-            "> 改变「什么不可协商」时写这里；它不是新需求，也不是执行建议。\n\n"
-            "| 时间 | 新约束 | 理由/来源 |\n|---|---|---|\n",
+            "> 改变「什么不可协商」时写这里；它不是新需求，也不是执行建议。\n"
+            "> 每条带 `C-xx` 编号：SPEC 必须把它转成 CON 并挂到 RS，"
+            "审查必须逐条说明实现有没有让开。\n\n"
+            "| ID | 时间 | 新约束 | 理由/来源 |\n|---|---|---|---|\n",
             encoding="utf-8")
+    text = log_path.read_text(encoding="utf-8")
+    used = [int(m) for m in re.findall(r"\|\s*C-(\d{2,})\s*\|", text)]
+    cid = f"C-{max(used, default=0) + 1:02d}"
     safe = (lambda s: (s or "对话中补充").replace("|", "\\|").replace("\n", " "))
     with log_path.open("a", encoding="utf-8") as fh:
-        fh.write(f"| {now()} | {safe(args.text)} | {safe(args.reason)} |\n")
-    log(state, "constrain", text=args.text, reason=args.reason)
+        fh.write(f"| {cid} | {now()} | {safe(args.text)} | {safe(args.reason)} |\n")
+    log(state, "constrain", text=args.text, reason=args.reason, id=cid)
     state["state"] = "SPEC"
     state["gates"] = {}
     state["attempts"]["SPEC"] = 0
     state["escalation"] = None
     log(state, "rework", target="SPEC", reason="约束变化后重跑 L0→L1")
     save(state)
-    print(f"[OK] 约束已写入 {log_path.relative_to(Path.cwd())}")
-    print("[OK] 状态回到 SPEC；请更新 L1 的 CON 登记并重跑门禁")
+    print(f"[OK] 约束 {cid} 已写入 {log_path.relative_to(Path.cwd())}")
+    print(f"[OK] 状态回到 SPEC；把它转成 CON-xx 并挂到 RS，"
+          f"否则 check_spec 会拒（{cid} 未被任何 CON 承接）")
     return 0
 
 

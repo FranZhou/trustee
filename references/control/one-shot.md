@@ -40,31 +40,18 @@
 
 ## AI 收到这句话后的固定六步
 
-```bash
-# 0. 脚本在技能根，不在项目里。别假设 cwd 是仓库，也别猜客户端目录——
-#    技能目录因客户端而异，猜错的后果是"装好了但没人扫描"，看不出来。
-#    路径来源：项目 AGENTS.md 里 trustee:begin 块记录的绝对路径，或人手给的 $TRUSTEE。
-TRUSTEE="${TRUSTEE:?未设置 TRUSTEE。把它设成技能根（在克隆目录跑 ./install.sh --where 会打印），或从项目 AGENTS.md 的 trustee:begin 块里抄绝对路径}"
+**步骤不在这里复述**——`SKILL.md`「一句话启动」是唯一权威，`next` 每次把当前阶段的清单打出来。
+这里只留两条跑过一次才知道的坑：
 
-# 1. 从原文直接生成条件表（不要手抄模板：抄错标题会被误诊成"缺必答项"）
-python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.md \
-  --goal "付费用户在宽限期内续费后能拿回完整 30 天" \
-  --not-do "不动发票流程" \
-  --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
+1. **脚本在技能根，不在项目里。** 别假设 cwd 是仓库，也别猜客户端目录——技能目录因客户端而异，
+   猜错的后果是"装好了但没人扫描"，看不出来。路径来源：项目 `AGENTS.md` 里 `trustee:begin` 块
+   记录的绝对路径，或人手给的 `$TRUSTEE`。
+2. **第 1 步不要手抄模板。** 走 `--from` 时缺项会直接告诉你加哪个参数（`--goal` / `--not-do` /
+   `--accept`）；如果连条件表都认不出来（标题格式不对），脚本报的是**格式问题**而不是"你缺四项"——
+   把格式错伪装成内容缺失，会让人对着已经说过的需求重答一遍。
 
-# 2. 缺项 → exit 1，只列出真缺的几项与对应参数；齐备 → 生成三件产物
-#    .trustee/crosscut/CHARTER/charter.md + .trustee/L0/CHARTER/raw.md + .trustee/state.json + .trustee/README.md（由 state 渲染）
-# 3. 把 .trustee/README.md 的「我读到了什么」一节念给人听，十秒确认
-# 4. 从状态机推进，逐层跑门禁
-python3 "$TRUSTEE/scripts/control/loopctl.py" next
-
-# 5. 每层门禁 fail → 归桶 → 自修 → 重跑，连败到上限才升级
-# 6. VERIFY 全过后给收敛结论（.trustee/README.md 那一页 + 一句话说清交付了什么）
-```
-
-第 1 步是关键。走 `--from` 时，缺项会直接告诉你加哪个参数（`--goal` / `--not-do` / `--accept`）；如果连条件表都认不出来（标题格式不对），脚本报的是**格式问题**而不是"你缺四项"——把格式错伪装成内容缺失，会让人对着已经说过的需求重答一遍。
-
-只有需要精细控制时才手写 `intake.md` 再跑 `kickoff.py intake.md`。缺项时同样 **exit 1 且不生成任何产物**：必须在启动时把该问的问完，因为中途打断的代价是启动时的十倍。
+只有需要精细控制时才手写 `intake.md` 再跑 `kickoff.py intake.md`。缺项时同样 **exit 1 且不生成任何产物**：
+必须在启动时把该问的问完，因为中途打断的代价是启动时的十倍。
 
 ## 为什么「必答项」只有四个
 

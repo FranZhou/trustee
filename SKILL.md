@@ -79,7 +79,7 @@ AI 收到后固定六步：
 | 意图 | 判定问题 | 落点 | 是否回退 |
 |---|---|---|---|
 | 需求变化 | 交付物要不要多做/少做/改行为？ | `loopctl.py amend "..." --reason "..."` → `.trustee/L0/CHARTER/change-log.md` | 回到 SPEC |
-| 约束变化 | 什么不可协商的规则变了？（权限边界、合规、数据规则） | `loopctl.py constrain "..." --reason "..."` → `.trustee/crosscut/CHARTER/constraints.md` | 回到 SPEC |
+| 约束变化 | 什么不可协商的规则变了？（权限边界、合规、数据规则；用户当次说的做法要求也归这里） | `loopctl.py constrain "..." --reason "..."` → `.trustee/crosscut/CHARTER/constraints.md`（发 `C-xx`） | 回到 SPEC：必须转成 CON 并挂到 RS，审查逐条说明实现有没有让开 |
 | 项目规范 | 以后在这个项目里怎么做事？（命令、工具、目录、风格） | `loopctl.py rule "..." --scope commands` → `state.json` + 视图 | 不回退 |
 | 执行建议 | 这次 loop 怎么做得更好？不改交付物与约束 | `loopctl.py advice "..." --scope ...` → `.trustee/feedback.md` | 不回退 |
 
@@ -131,7 +131,9 @@ AI 收到后固定六步：
 
 ## 文档三轴：谁看、管哪层、落在哪
 
-同一份工件有两个坐标：在**方法**里管哪一层（L0–L4 / AS-IS / 横切），在**项目**里落在哪个阶段目录。读者只有三类：人（只看 `.trustee/README.md` 一页，1 份）、机器（脚本读它内容并据此拒绝，18 份）、AI（下一阶段落笔前读，由 `next` 点名，3 份）。
+同一份工件有两个坐标：在**方法**里管哪一层（L0–L4 / AS-IS / 横切），在**项目**里落在哪个阶段目录。读者只有三类：人（只看 `.trustee/README.md` 一页）、机器（脚本读它内容并据此拒绝）、AI（下一阶段落笔前读，由 `next` 点名）。三类各有几份不写死在这里——`references/ARTIFACT-MAP.md` 是那张表的唯一出处，手抄一个数字到本文，下一次就会对不上。
+
+**审查对象是本轮的项目改动，不是 trustee 自身。** 五层工件是给被交付的那件事用的：`RQ/RS/DS/AC/EV` 说的是项目里的需求与代码，不包括 skill 自己的文档与脚本。改 skill 的判据是 `selftest.py` 与 `check_release.py`（见「门禁自身的可靠性」），不套这条流水线——把自己的文档也塞进 L1 去写 spec，是把工具当成了工程。
 
 **逐份工件的三轴定位不在本文展开**：`references/ARTIFACT-MAP.md` 由 `scripts/paths.py` 的 `artifact_rows()` 生成，一行一份，给出读者、层、阶段、落点与门禁，并投影成项目里的 `.trustee/README.md`——同一份数据、两种视图。`check_release.py` 核对 `machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名；两者都兑不了现的工件，就是每轮白写一份没人打开的文件。
 
@@ -149,7 +151,7 @@ AI 收到后固定六步：
 | SPEC | L1 + L0 链接 | `spec.md` · `traceability.md`（原文条款账本） | `check_spec` + `check_l0` + `check_granularity` | 分叉无法消解、意图冲突、不可逆取舍 |
 | **SURVEY** | AS-IS 事实锚 | `reality-audit.md` · 逐 case 基线日志 · `build-baseline.txt` / `lint-baseline.txt`（分母） | `check_reality` + `verify_evidence`（回译核对） | 现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | `workorders.md` · `gwt.md`（含 `REG-xx`）+ traceability 链接 | `check_units`（两份各查一遍）+ `check_granularity` | 需新架构决策、不可逆取舍 |
-| IMPLEMENT | L4 代码 | 代码 + 测试（逐片记进 `evidence.md`）+ 现算 `changed.txt` + `review-input.md`（规模 / 测试缺口 / 返工热点 / 申报偏差 / 已有同名实现 / **结构原语分散**） | `replay_gate` + 每片 build/test 全绿 + 改动范围与声明文件对账（改了没声明 → 拒）+ **暂存区 ⊆ 声明**（产物、被 ignore 仍强加、未申报文件都拒） | 连败超限 |
+| IMPLEMENT | L4 代码 | 代码 + 测试（逐片记进 `evidence.md`）+ 现算 `changed.txt` + `review-input.md`（规模 / 测试缺口 / 返工热点 / 申报偏差 / 已有同名实现 / **结构原语分散** / **本轮约束**） | `replay_gate` + 每片 build/test 全绿 + 改动范围与声明文件对账（改了没声明 → 拒）+ **暂存区 ⊆ 声明**（产物、被 ignore 仍强加、未申报文件都拒；每个 `gate pass` 与 `enter DONE` 都核，不只这一格） | 连败超限 |
 | VERIFY | L4 证据 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · `build.txt`（含告警条数） | `check_evidence`（build：**新增告警必须 0**；lint 同）+ `check_review` + `rollup_coverage` + `check_convergence` + `check_backcheck`（含 `impact.md` 逐项处置）+ `replay_gate --require-green` | 连败超限、未处置 P0/P1、连续空转、越红线、回看缺口未回写 |
 
 **产出物的内容要求不在本表**，各归其层：`spec.md` 的必备小节（用户旅程 J / 枝干 BR / 交互闭环表 / ≤2000 字只告警）见 `references/L1/spec.md`；`workorders.md` 的片内结构（归属与触达 / 不在这一层做 / 函数与错误 / 依赖方向）与新增、既有符号表见 `references/L2/design.md`；`review.md` 的七个质量维度、八类缺陷逐类表态、P0/P1 分级锚点见 `references/L4/verify.md`。**每一格实际跑哪几个校验器、状态级裁决是什么，以 `references/control/loop-controller.md` 的「与门禁脚本的绑定」表为准**——本表只给一眼看全的骨架。
@@ -198,10 +200,11 @@ SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、
 | 找人的边界 | 按**改错了收不收得回来**划，不按「AI 有多不确定」划：可回滚的取舍由 AI 定默认值继续跑，只留一次否决窗口；不可逆的（迁移 / 对外契约 / 删数据 / 计费 / 法务口径）才 `BLOCKED` 停下等人 |
 | 返工定向 | 门禁 fail 后只能 `rework <目标> --reason '<归桶结论>'`，不许在当前层直接改代码；归因即 `--reason` |
 | 断点续跑 | 任何新会话先跑 `next`，不需要复述历史 |
-| 规则沉淀 | `answer --rule` 把人的选择写成规则；不带 `--rule` 会显式警告 |
+| 规则沉淀 | `answer --rule` 把人的选择写成规则；不带 `--rule` 会显式警告。`next` 每次都复述这些规则——只渲染进视图等于没写，AI 不读那一页 |
+| 约束有编号 | `constrain` 发 `C-xx`：SPEC 必须转成 CON 并挂到 RS（`check_spec` 拒没转的），审查必须逐条说明实现有没有让开（`review-input.md` 的「本轮约束」）。用户当次说的做法要求，终于有一条能被机器追问的路径 |
 | 需求追加的传播 | `amend` 落 `change-log.md` 并生成 `impact.md`（已有工件清单）；VERIFY 的回看要求逐项写处置——改了原文不等于仓库里的文档跟着改 |
 
-这十个机制合起来，才使"尽可能无人值守"成立：脚本能判的自动放行，脚本判不了的才找人，且找人的形式是选择题。完整语义、全部命令与反模式清单见 `references/control/loop-controller.md`。
+这些机制合起来，才使"尽可能无人值守"成立：脚本能判的自动放行，脚本判不了的才找人，且找人的形式是选择题。完整语义、全部命令与反模式清单见 `references/control/loop-controller.md`。
 
 ## git 红线：写历史是本流程唯一回滚不了的动作
 
@@ -219,7 +222,7 @@ SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、
 
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：`selftest/cases/golden/` 里填好的完整工件必须全部放行（误报会训练用户绕过门禁），`selftest/cases/neg-*` 的每类缺陷最小反例必须被指定脚本拦截（漏报则绿灯不再可信），`release` / `legacy-format` 验发布物齐备与旧格式可读。
 
-改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（397 条检查 / 99 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
+改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（402 条检查 / 102 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
 
 ## 返工归桶表（核心）
 
@@ -271,7 +274,7 @@ RS 的维度标签由 `check_spec.py` 强制，GWT 的维度×证据兼容由 `c
 
 ## 加载哪些文档
 
-**28 篇文档里没有"通读"这件事**：一次会话通常只读 2 篇——本阶段那篇方法，加一张索引。第 3 篇起基本是跑偏。
+**28 篇文档里没有"通读"这件事**：一次会话通常只读 2 篇——本阶段那篇方法，加一张索引。第 3 篇起基本是跑偏。**本阶段要做完哪几件事不在这 28 篇里**：`next` 每次把清单和已沉淀的规矩打出来，那是唯一权威——清单写进文档，跨会话的 AI 不会去翻。
 
 | 我要做什么 | 打开 |
 |---|---|

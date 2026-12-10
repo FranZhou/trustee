@@ -204,7 +204,7 @@ PURPOSE_OF = {
     "intake.md": "一句话启动的条件表（目标 / 不做 / 验收 / 已知现状），kickoff 的输入",
     "change-log.md": "对话里追加或改动过的需求与约束，每条都带来源与依据；没进这里的改动等于没发生",
     "charter.md": "这次运行的边界：目标、验收口径、不做清单、已知现状、授权红线",
-    "constraints.md": "不可协商的约束（权限、合规、数据规则），后续每层落笔都要让开它",
+    "constraints.md": "不可协商的约束（权限、合规、数据规则），每条带 C-xx；SPEC 必须转成 CON 挂到 RS，审查逐条表态",
     "commands.md": "本次开发的 build / test / lint 取值。与项目级（AGENTS.md）不一致的槽位必须登记偏离，否则 CHARTER 不放行",
     "spec.md": "需求怎么被理解 + 这一趟怎么走完 + 设计约束。写「必须做成什么」，不写「怎么实现」",
     "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
@@ -249,6 +249,14 @@ GATE_OF = {
     "IMPLEMENT": ["replay_gate.py"],
     "VERIFY": ["check_evidence.py", "check_review.py", "rollup_coverage.py",
                "check_convergence.py", "check_backcheck.py", "replay_gate.py"],
+}
+
+# ── 阶段 → 状态级裁决（没有独立工件，只在 gate / enter 时刻执行） ──────
+# 表 A 的「门禁」列原先只列 GATE_OF，于是 IMPLEMENT 那一行只有 replay_gate：
+# 照索引做的人不会知道还要申报改动、还要管住暂存区。索引低估门禁，
+# 等于把「有检查」写成「没检查」——这比写错一个脚本名更难发现。
+STATE_GATE_EXTRA = {
+    "IMPLEMENT": ["设计申报对账", "暂存区检查", "git 红线", "生成 review-input.md"],
 }
 
 # ── 阶段 → 必须被裁决的工件（enter 的准入条件） ───────────────────
@@ -643,7 +651,8 @@ def index_table() -> str:
     for stage in empty:
         # IMPLEMENT 不产独立工件（代码就在项目里，改动边界并入 evidence.md）。
         # 缺行会让人以为这张表漏了它，所以留一行占位。
-        gates = " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—"
+        names = list(GATE_OF.get(stage, [])) + list(STATE_GATE_EXTRA.get(stage, []))
+        gates = " + ".join(f"`{g}`" for g in names) or "—"
         lines.append(f"| — | — | {stage} | （无独立工件：代码在项目里） | — | {gates} |")
     return "\n".join(lines)
 
@@ -758,7 +767,8 @@ def stage_read_table() -> str:
             # 永远不存在的目录（ensure_layout 也不建它）。
             prod = "项目里的代码与测试（不落 `.trustee/`）"
         tpl = sep.join(f"`{t}`" for t in (template_of(a) for a in arts) if t) or "—"
-        gates = " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—"
+        names = list(GATE_OF.get(stage, [])) + list(STATE_GATE_EXTRA.get(stage, []))
+        gates = " + ".join(f"`{g}`" for g in names) or "—"
         lines.append(f"| {stage_layers(stage)} | **{stage}** | {must} | {maybe} "
                      f"| {prod} | {tpl} | {gates} |")
     return "\n".join(lines)

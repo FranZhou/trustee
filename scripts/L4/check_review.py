@@ -337,8 +337,8 @@ def check_external_input(path: Path, sections, problems: list[str]) -> None:
     if not hit:
         problems.append(
             f"缺少小节「外部输入」— 同目录 review-input.md 里有 {len(keys)} 项脚本现算的输入"
-            "（测试缺口 / 返工热点 / 申报少掉的调用方 / 已有同名实现）。它们实现者不会主动说；"
-            "不处置就等于这次审查只看了被审者递过来的材料")
+            "（测试缺口 / 返工热点 / 申报少掉的调用方 / 已有同名实现 / 结构原语分散 / "
+            "本轮约束）。它们实现者不会主动说；不处置就等于这次审查只看了被审者递过来的材料")
         return
     body = strip_marks("\n".join(hit[1]))
     for key in keys:

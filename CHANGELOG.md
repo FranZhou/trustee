@@ -25,6 +25,13 @@
 - 提交阶段没有检查：`changed.txt` 的对账只算源码，于是 `.trustee/` 产物、旧 `runs/`、`.gitignore`、非需求文件都是靠人五次纠正才没进历史。
 - `amend` 只保证原文与追溯链更新：需求改了六次、change-log 也有，仓库里的文档还是旧的，最后靠人说「我们得更新一下文档」。
 - git 没有红线：一次运行里四次 force push、用 amend 改掉已推送的提交，用户才说「不要 push，只创建 commit」。
+- 同一套流程有四处等价描述（入口六步、五流程、状态机、命令表），失败预算在六处复述。每次执行抓到的片段不同，顺序和完备性就跟着变——不是执行者不守规矩，是规矩没有唯一版本。
+- 每个阶段「做完」的判据散在方法文档里，只有 L1 有逐项清单。跨会话的 AI 只读 `next` 的输出，写进文档的清单它不会去翻。
+- 用户当次追加的约束只有一行 append-only 文字：SPEC 抄不抄、审查看不看，都没有判据。`constrain` 之后门禁照样全绿，等于这条意见在 G1 起就消失了。
+- 人沉淀的规矩只渲染进 `.trustee/README.md` 的视图，AI 在阶段推进时不读那一页。
+- 暂存区检查挂在 IMPLEMENT 出口，而那时暂存区往往还是空的；AI 先过门禁、事后再 `git add`，这道检查永远看不到那一步。
+- 索引与实现脱开：工件数量写成 18（实际 22），表 A 把 IMPLEMENT 的门禁写成只有 `replay_gate`，`review.template.md` 只列四项外部输入（实际六项）。
+- 「队列 / Store / Service」曾被当作片内结构的示例。那是某一个场景，不该成为判据的锚点。
 
 ### 改了什么
 
@@ -53,7 +60,7 @@
 **一致性**
 - `check_units.py` 判占位符：workorders / gwt 骨架原样提交直接拒（代码块与行内代码先剥掉，避免把示例花括号判成没填）；`workorders.template.md` 补上第二个设计单元缺的「既有符号」与「设计意见」两节。
 - 规模上限统一为「超 200 行只警告」：模板、`references/L2/design.md`、README 三处原来仍写硬限。
-- 入口文档的数量与清单对齐实际：机器工件 18 份、需求清单 21 条、模板 12 个、脚本 23 个（含 `install.sh`）；IMPLEMENT 门禁补上 `replay_gate.py`。
+- 入口文档的数量与清单对齐实际：需求清单 21 条、模板 12 个、脚本 23 个（含 `install.sh`）；IMPLEMENT 门禁补上 `replay_gate.py`。工件数量不再手抄——`ARTIFACT-MAP.md` 是唯一出处。
 - 门禁绑定表补上实际在执行的状态级裁决：CHARTER 的 `check_l0_anchor`、SPEC 的 `check_l0`、SURVEY 的 `verify_evidence`。
 - 升级四类统一为「意图冲突 / 不可逆取舍 / 连败超限 / 越红线」（原来同一件事有「业务取舍」「不可逆取舍」两种写法）；`description` 的「每层 7 项必答」改为 L1–L4 每层。
 - 工件索引的读者由「只有两种」改为三类（`machine` / `ai` / `human`），与实际表里的行一致。
@@ -69,6 +76,33 @@
 - **`amend` 生成 `impact.md`**：列出已有工件并留一列处置；`check_backcheck` 在 VERIFY 逐项追「已更新」或「无需同步：理由」。
 - **git 红线成机制**：`gate` 每次 pass 核「上游是否仍是 HEAD 的祖先」，rebase / amend 已推送提交 / force push 当场 DENY；要越过只能由用户明确同意后写 `rule "<原因>" --scope git`。`SKILL.md` 同时给出三档写法（可自行做 / 要问 / 红线）。
 
+### 流程收敛与用户约束可裁决
+
+**流程的单一权威**
+- `loopctl.py` 新增 `STAGE_CHECKLIST`：每个阶段「做完」的判据逐条列出，`next` 每次打印。清单只在代码里有一份，各层方法文档只写理由。
+- `next` 同时复述已沉淀的规矩——只渲染进视图等于没写。
+- 失败预算的六处复述改为指针，数字只在 `SKILL.md` 的持久化表里写一次；四类升级的枚举同理。
+- `control/state-machine.md` 文首写明它是状态与顺序的唯一语义权威，其余文档不重复抄步骤。
+- `control/one-shot.md` 删掉与入口文档重复的六步脚本块，只留两条跑过才知道的坑。
+
+**用户约束进门禁**
+- `constrain` 发稳定编号 `C-xx`，台账增加 ID 列；旧格式（没有编号）仍可读，只是不受新判据管。
+- `check_spec.py` 要求每条 `C-xx` 在 CON 表里有承接（来源列写编号）。不转写就拒——CON 表内部一致是不够的，它本来可以一条都不写。
+- `review-input.md` 增加「本轮约束」一节，列出台账里的每条 `C-xx`；`review.md` 的外部输入逐条交代实现有没有让开。复用同一个 ⚠ 处置机制，不新增概念。
+- 审查输入补上 `constraints.md`：不看它，用户追加的约束就在审查链路上彻底消失。
+
+**暂存区**
+- 从「IMPLEMENT 出口」改为**每次 `gate pass` 与 `enter DONE`** 都核。检查发生在门禁时刻，不是提交时刻；提交前最后一次门禁是拦截点。
+
+**边界**
+- 写明审查对象是本轮的项目改动，不含 trustee 自身：五层工件不套用在 skill 自己的文档与脚本上，改 skill 的判据是 `selftest.py` 与 `check_release.py`。
+
+**索引对齐**
+- 工件数量不再手抄进 `SKILL.md`，以 `ARTIFACT-MAP.md` 为准。
+- 表 A 的 IMPLEMENT 门禁补上设计申报对账、暂存区、git 红线、`review-input.md` 生成；这几项由 `paths.py` 的 `STATE_GATE_EXTRA` 提供，索引重新生成，不再靠人记。
+- `review.template.md` 的外部输入改为六项 + 本轮约束，与脚本现算的 `review-input.md` 一致。
+- 片内结构、跨片冲突、审查原语的示例全部改为中性表述，不再锚在某个场景上。
+
 ### 升级要做什么
 
 - 存量 workorders 每个设计单元补一行：`- 无既有符号改动：<这一片只新增什么>`。不补过不了 DESIGN 出口。
@@ -78,10 +112,14 @@
 - 存量 `review.md`：每条 P0/P1 补 `- 级别依据：…`，并补一张「缺陷类型覆盖」表（八类齐全）。
 - 有 build 槽位的项目：`gate SURVEY pass` 会顺手建 `build-baseline.txt`；第一次就已有告警的，基线就是那些告警的数量，判的是此后新增。
 - 用过 `amend` 的项目：跑一次 `amend` 会重写 `impact.md`；VERIFY 前把每份工件的处置写完。
+- 老项目的 `constraints.md` 是三列（无编号）格式：继续可读，`check_spec` 不会追它；要享受新判据就把新约束用 `constrain` 登记，它会从 `C-01` 起发号。
+- 以前沉淀的 `rules` 不动，但 `next` 现在会每次复述，跑一次就能看到它们是否还成立。
+- 暂存区检查提前到每个门禁时刻：以前先 `git add` 再记门禁的流程，现在会在那一步被拦，撤出再继续即可。
+- 模板换了小节（`review.template.md` 的外部输入、`spec.template.md` 的 CON 来源列）：从模板复制的新工件不受影响，已写好的旧工件不会因缺这些小节被拒，除非同目录有 `review-input.md`。
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py` → 397 checks / 99 个用例集 / 0 unexpected
+- `python3 scripts/dev/selftest.py` → 402 checks / 102 个用例集 / 0 unexpected
 - `python3 scripts/meta/check_release.py --root .` → exit 0
 
 ## [1.5.0] — 2026-12-07

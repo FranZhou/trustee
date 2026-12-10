@@ -1,0 +1,6 @@
+{
+  "why": "用户当次说的做法要求，以前只有一条 append-only 的文字行：SPEC 抄不抄、审查看不看，都没有判据。本用例钉住编号与传播的起点——C-xx 递增、状态回到 SPEC、next 把清单和约束承接项打出来。",
+  "checks": [
+    {"script": "selftest/cases/constrain-flow/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["编号递增 / 回到 SPEC / 清单打印 / 台账带 ID"]}
+  ]
+}
