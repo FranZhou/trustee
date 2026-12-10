@@ -319,8 +319,8 @@ def check_external_input(path: Path, sections, problems: list[str]) -> None:
 
     1.5.0 的 OK(tool)/OK(code:file:line) 挡住的是"没写"，挡不住"看漏"。看漏的根因不在
     态度，在**输入**：实现者给的需求、diff、自述，三样都出自同一个人。这份文件是机器
-    现算的第四样——测试缺口、返工热点、申报少掉的调用方。它不解题，只回答一句：
-    **这次审查里，有没有实现者之外的信息。**
+    现算的第四样——测试缺口、返工热点、申报少掉的调用方、别处已有的同名实现。它不解题，
+    只回答一句：**这次审查里，有没有实现者之外的信息。**
     """
     ext = path.parent / "review-input.md"
     if not ext.exists():
@@ -337,7 +337,7 @@ def check_external_input(path: Path, sections, problems: list[str]) -> None:
     if not hit:
         problems.append(
             f"缺少小节「外部输入」— 同目录 review-input.md 里有 {len(keys)} 项脚本现算的输入"
-            "（测试缺口 / 返工热点 / 申报少掉的调用方）。它们实现者不会主动说；"
+            "（测试缺口 / 返工热点 / 申报少掉的调用方 / 已有同名实现）。它们实现者不会主动说；"
             "不处置就等于这次审查只看了被审者递过来的材料")
         return
     body = strip_marks("\n".join(hit[1]))

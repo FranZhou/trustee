@@ -777,8 +777,100 @@ def source_churn(base: str, src: list[str]) -> tuple[int, int]:
     return added, removed
 
 
+# 「定义式」：类型与函数声明。只认定义，不认引用——同一个名字被引用多次是正常的，
+# 定义出现在两处才是第二份实现。语言无关的近似：认关键字，不认语义。
+_DEF_KINDS = ("class|struct|enum|protocol|trait|interface|actor|record|"
+              "func|def|function|fn|typealias|type")
+
+
+def _def_pattern(ident: str) -> str:
+    """POSIX ERE（git grep 的内置引擎），不用 \\b——BSD 与 GNU 的支持不一样。"""
+    return (r"(^|[^[:alnum:]_])(" + _DEF_KINDS + r")[[:space:]]+"
+            + re.escape(ident) + r"([^[:alnum:]_]|$)")
+
+
+def _definition_hits(ident: str) -> list[tuple[str, str]]:
+    """全仓（含未跟踪的新文件）该标识符的定义式出现，返回 (文件, 行号)。
+
+    `--untracked` 不能省：本轮新增的文件还没进索引，少了它，「同一次改动里造了
+    两份」就查不到——而那正是最常见的一种。
+    """
+    hits: list[tuple[str, str]] = []
+    for ln in _git(["grep", "-n", "-I", "--untracked", "-E", _def_pattern(ident)]).splitlines():
+        parts = ln.split(":", 2)
+        if len(parts) < 2:
+            continue
+        f, n = parts[0], parts[1]
+        if _is_source(f) and n.isdigit():
+            hits.append((f, n))
+    return hits
+
+
+def declared_owners(text: str) -> list[tuple[str, str]]:
+    """`片内结构 → 归属与触达` 里声明为「唯一」的符号。
+
+    只取「唯一 / 独占」所在的那一小句：同一句里往往还提到另一层的名字
+    （`Service` 只调 `store.perform`），那个是调用方不是持有者，抓进来只会误报。
+    """
+    out: list[tuple[str, str]] = []
+    from check_units import parse_units, subsection      # noqa: PLC0415
+    for uid, body in parse_units(text, r"^#{2,3}\s+(DS-\d+).*$"):
+        sec = subsection(body, ("片内结构", "结构约束", "片内约定"))
+        if not sec:
+            continue
+        for line in sec.splitlines():
+            if not re.search(r"唯一|独占", line):
+                continue
+            for clause in re.split(r"[，,；;。]", line):
+                if not re.search(r"唯一|独占", clause):
+                    continue
+                for ident in re.findall(r"`([A-Za-z_][\w]*)`", clause):
+                    out.append((ident, uid))
+    return out
+
+
+def duplicates_against_repo(text: str, declared: list[dict]) -> list[tuple[str, str, str]]:
+    """(符号, 声明位置, 另有定义处)：本轮新加的东西，仓库里是不是已经有了。
+
+    这一条覆盖的是「跨层重复」里机器能判的那一半：**新增的那一份在 diff 里，
+    已有的那一份在 diff 外**——只看 diff 的审查者结构上就看不见它。判据不靠
+    猜语言，只查定义式；是不是真的该复用，仍由审查判断。
+    """
+    files_of: dict[str, set[str]] = {}
+    for d in declared:
+        files_of.setdefault(d["uid"], set()).add(Path(d["file"]).name)
+    out: list[tuple[str, str, str]] = []
+    seen: set[str] = set()
+
+    def take(name: str, where: str, hit: tuple[str, str]) -> None:
+        seen.add(name)
+        out.append((name, where, f"{hit[0]}:{hit[1]}"))
+
+    # 新增符号：申报文件之外还有同名定义 → 可能是重复实现。
+    for d in declared:
+        if d["kind"] != "new":
+            continue
+        m = re.match(r"[A-Za-z_][\w]*", d["sym"])
+        if not m or m.group(0) in seen:
+            continue
+        name = m.group(0)
+        skip = set(files_of.get(d["uid"], set())) | {Path(d["file"]).name}
+        hits = [h for h in _definition_hits(name) if Path(h[0]).name not in skip]
+        if hits:
+            take(name, Path(d["file"]).name, hits[0])
+
+    # 声称「唯一持有」的符号：全仓定义应当恰好一处。多于一处即是第二份。
+    for ident, uid in declared_owners(text):
+        if ident in seen:
+            continue
+        hits = _definition_hits(ident)
+        if len(hits) > 1:
+            take(ident, uid, hits[0])
+    return out
+
+
 def write_review_input(state: dict) -> None:
-    """IMPLEMENT 出口算一份 `review-input.md`：审查者该看但手里没有的三件事。"""
+    """IMPLEMENT 出口算一份 `review-input.md`：审查者该看、但实现者不会主动给的东西。"""
     base = state.get("implement_base") or ""
     files = changed_files(base) if base else []
     src = [f for f in files if _is_source(f)]
@@ -794,11 +886,13 @@ def write_review_input(state: dict) -> None:
         fixes = _git(["log", "--format=%h", "-n", "300", "-i", "--grep=fix", "--", f]).split()
         hot.append((f, len(log), len(fixes)))
     declared = []
+    wo_text = ""
     try:
         wo = paths.resolve("workorders.md")
         if wo.exists():
             from check_units import declared_symbols
-            declared = declared_symbols(wo.read_text(encoding="utf-8"))
+            wo_text = wo.read_text(encoding="utf-8")
+            declared = declared_symbols(wo_text)
     except Exception:
         declared = []
     lines = ["# 审查外部输入", "",
@@ -846,6 +940,20 @@ def write_review_input(state: dict) -> None:
             else:
                 flag = "—"
             lines.append(f"| `{sym}` | {want if want >= 0 else '未填'} | {real} | {flag} |")
+    dupes = duplicates_against_repo(wo_text, declared) if wo_text else []
+    if dupes:
+        lines += ["", "## 已有同名实现", "",
+                  "> 口径：只认**定义式**（`class` / `struct` / `func` / `def` / `type` …），"
+                  "不认引用；同一名字被引用多处是正常的。命中只说明「别处已经有这个实现」，"
+                  "是不是重复、该复用还是该改名，由审查判断，不由脚本判。",
+                  "> 这一节存在的原因：新增的那一份在 diff 里，已有的那一份在 diff 外。"
+                  "只看 diff 的审查在结构上看不见它。",
+                  "", "| 符号 | 声明位置 | 另有定义 | 判定 |", "|---|---|---|---|"]
+        for sym, where, hit in dupes[:8]:
+            lines.append(f"| `{sym}` | {where} | `{hit}` | ⚠ 别处已有同名实现：确认不是第二份 |")
+        if len(dupes) > 8:
+            lines += ["", f"> 另有 {len(dupes) - 8} 个同类命中未逐条列出，"
+                          "需要时按上表口径自行 `git grep` 核。"]
     out = paths.resolve("review-input.md")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -853,7 +961,8 @@ def write_review_input(state: dict) -> None:
     print(f"[OK] 审查外部输入 → {paths.display('review-input.md')}"
           f"（{flagged} 项需要处置）")
     if flagged:
-        print("       这些是实现者不会主动说的：没有测试的改动、返工热点、申报少掉的调用方。")
+        print("       这些是实现者不会主动说的：没有测试的改动、返工热点、"
+              "申报少掉的调用方、别处已有的同名实现。")
 
 
 # ── 状态封印：让「手改 state.json」留下痕迹 ─────────────────────────
