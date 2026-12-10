@@ -1,0 +1,7 @@
+{
+  "why": "amend 只保证原文与追溯链更新，不保证仓库里其它文档跟着改。现场是需求改了六次、change-log 也有，最后仍是靠人说「我们现在需要更新一下文档」。这份用例钉住：追加需求必须产出影响清单（列出已有工件）、待确认必须拦、逐项处置后放行。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/neg-amend-impact/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["清单生成 / 待确认拦截 / 处置后放行"]}
+  ]
+}

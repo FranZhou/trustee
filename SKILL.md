@@ -147,10 +147,10 @@ AI 收到后固定六步：
 |---|---|---|---|---|
 | CHARTER | 横切 | `charter.md` · `raw.md` · `commands.md` | `toolchain-probe.py`（五槽位真跑一遍；没契约 exit 2，把三个必答问题摆到人面前） | 无 |
 | SPEC | L1 + L0 链接 | `spec.md` · `traceability.md`（原文条款账本） | `check_spec` + `check_l0` + `check_granularity` | 分叉无法消解、意图冲突、不可逆取舍 |
-| **SURVEY** | AS-IS 事实锚 | `reality-audit.md` · 逐 case 基线日志 | `check_reality` + `verify_evidence`（回译核对） | 现状与需求严重不符、需人做架构取舍 |
+| **SURVEY** | AS-IS 事实锚 | `reality-audit.md` · 逐 case 基线日志 · `build-baseline.txt` / `lint-baseline.txt`（分母） | `check_reality` + `verify_evidence`（回译核对） | 现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | `workorders.md` · `gwt.md`（含 `REG-xx`）+ traceability 链接 | `check_units`（两份各查一遍）+ `check_granularity` | 需新架构决策、不可逆取舍 |
-| IMPLEMENT | L4 代码 | 代码 + 测试（逐片记进 `evidence.md`）+ 现算 `changed.txt` + `review-input.md`（规模 / 测试缺口 / 返工热点 / 申报偏差 / **已有同名实现**） | `replay_gate` + 每片 build/test 全绿 + 改动范围与声明文件对账（改了没声明 → 拒） | 连败超限 |
-| VERIFY | L4 证据 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` | `check_evidence` + `check_review` + `rollup_coverage` + `check_convergence` + `check_backcheck` + `replay_gate --require-green` | 连败超限、未处置 P0/P1、连续空转、越红线、回看缺口未回写 |
+| IMPLEMENT | L4 代码 | 代码 + 测试（逐片记进 `evidence.md`）+ 现算 `changed.txt` + `review-input.md`（规模 / 测试缺口 / 返工热点 / 申报偏差 / 已有同名实现 / **结构原语分散**） | `replay_gate` + 每片 build/test 全绿 + 改动范围与声明文件对账（改了没声明 → 拒）+ **暂存区 ⊆ 声明**（产物、被 ignore 仍强加、未申报文件都拒） | 连败超限 |
+| VERIFY | L4 证据 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · `build.txt`（含告警条数） | `check_evidence`（build：**新增告警必须 0**；lint 同）+ `check_review` + `rollup_coverage` + `check_convergence` + `check_backcheck`（含 `impact.md` 逐项处置）+ `replay_gate --require-green` | 连败超限、未处置 P0/P1、连续空转、越红线、回看缺口未回写 |
 
 **产出物的内容要求不在本表**，各归其层：`spec.md` 的必备小节（用户旅程 J / 枝干 BR / 交互闭环表 / ≤2000 字只告警）见 `references/L1/spec.md`；`workorders.md` 的片内结构（归属与触达 / 不在这一层做 / 函数与错误 / 依赖方向）与新增、既有符号表见 `references/L2/design.md`；`review.md` 的七个质量维度、八类缺陷逐类表态、P0/P1 分级锚点见 `references/L4/verify.md`。**每一格实际跑哪几个校验器、状态级裁决是什么，以 `references/control/loop-controller.md` 的「与门禁脚本的绑定」表为准**——本表只给一眼看全的骨架。
 
@@ -199,14 +199,27 @@ SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、
 | 返工定向 | 门禁 fail 后只能 `rework <目标> --reason '<归桶结论>'`，不许在当前层直接改代码；归因即 `--reason` |
 | 断点续跑 | 任何新会话先跑 `next`，不需要复述历史 |
 | 规则沉淀 | `answer --rule` 把人的选择写成规则；不带 `--rule` 会显式警告 |
+| 需求追加的传播 | `amend` 落 `change-log.md` 并生成 `impact.md`（已有工件清单）；VERIFY 的回看要求逐项写处置——改了原文不等于仓库里的文档跟着改 |
 
-这九个机制合起来，才使"尽可能无人值守"成立：脚本能判的自动放行，脚本判不了的才找人，且找人的形式是选择题。完整语义、全部命令与反模式清单见 `references/control/loop-controller.md`。
+这十个机制合起来，才使"尽可能无人值守"成立：脚本能判的自动放行，脚本判不了的才找人，且找人的形式是选择题。完整语义、全部命令与反模式清单见 `references/control/loop-controller.md`。
+
+## git 红线：写历史是本流程唯一回滚不了的动作
+
+**本 skill 不管 git，但 AI 会把「整理一下提交」理解成「可以改写历史」。** 现场是四次 force push、用 `amend` 改掉已推送的提交，用户后来才说「不要 push，只创建 commit」。按本 skill 自己的原则——不可逆的事必须停下来问——git 的写操作分三档：
+
+| 档 | 命令 | 默认 |
+|---|---|---|
+| 可自行做 | `add` / `commit` / `status` / `diff` / `log` | 允许 |
+| 要问 | `push`、`reset --hard`、`checkout --`、删分支、装 hook | 除非用户当次明确要求，否则不做 |
+| 红线 | `push --force`、rebase / `amend` **已推送**的提交、改写别人的分支 | 一律不做；检测到就停下 |
+
+`gate` 每次 pass 都核一次「上游是否仍是 HEAD 的祖先」：amend 掉已推送提交、rebase、force push 之后它就不再是，门禁当场 DENY。要越过这条线，只能由用户明确同意后写下 `loopctl.py rule "允许改写已推送历史：<原因>" --scope git`——一句话、留痕、下次还生效。
 
 ## 门禁自身的可靠性
 
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：`selftest/cases/golden/` 里填好的完整工件必须全部放行（误报会训练用户绕过门禁），`selftest/cases/neg-*` 的每类缺陷最小反例必须被指定脚本拦截（漏报则绿灯不再可信），`release` / `legacy-format` 验发布物齐备与旧格式可读。
 
-改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（392 条检查 / 94 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
+改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（397 条检查 / 99 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
 
 ## 返工归桶表（核心）
 

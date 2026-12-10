@@ -724,6 +724,133 @@ def check_design_scope(state: dict) -> tuple[list[str], list[str]]:
     return reasons, notes
 
 
+# ── 提交阶段：暂存区才是「即将成为历史」的那一份 ─────────────────────
+# diff 只证明工作区改过什么；git add 之后、commit 之前的那一刻，才决定哪些行
+# 会进入历史。现场是五轮纠正才把 .trustee/、runs/、.gitignore 和非需求文件从
+# 提交里摘出去——因为设计声明的对账只看源码，这些文件正好从那条缝里漏过去。
+#
+# 判据只有一条，但它对每类文件都成立：**暂存内容必须已经申报过**。
+#   · .trustee/ 产物被 add：它是本轮产物，不是代码；被 .gitignore 命中还 add，
+#     说明是 -f 强加的——没有哪种理由需要这么做，直接拒；
+#   · 无关文件被带进来：申报一行就够（写进改动边界或 rule），不申报就是夹带；
+#   · 同一个文件的非需求片段：机器判不了，归 review 的 diff 逐行看。
+def workorders_scope_files() -> set[str]:
+    """workorders 声明过的全部文件：两张符号表的「文件」列 + 改动边界点到的路径。
+
+    不合并成一份清单就会漏：符号表记的是"新增/改动的符号在哪个文件"，改动边界记的
+    是"这一片允许碰哪些模块"。提交时两类都算申报过。
+    """
+    out = design_declared_files()
+    try:
+        wo = paths.resolve("workorders.md")
+        if wo.exists():
+            text = wo.read_text(encoding="utf-8")
+        else:
+            text = ""
+    except Exception:
+        text = ""
+    if not text:
+        return out
+    # 改动边界一节：`- 会改的模块：A/B/C.swift`、`- 不动：...`。只取前半句里的路径。
+    m = re.search(r"(?ms)^#{2,4}\s*改动边界.*?(?=^#{2,4}\s|\Z)", text)
+    if m:
+        for line in m.group(0).splitlines():
+            for tok in re.findall(r"[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,6}\b", line):
+                out.add(tok.lstrip("./"))
+    return out
+
+
+def staged_files() -> list[str]:
+    """暂存区里待提交的文件（仓库根相对）。空表示还没 add——那时没什么可拦。"""
+    out: list[str] = []
+    for line in _git(["diff", "--cached", "--name-only"]).splitlines():
+        name = line.strip().replace("\\", "/")
+        # 不能用 lstrip("./")：它按字符集剥，会把 `.trustee/` 剥成 `trustee/`，
+        # 于是产物目录看起来像普通目录，判据整条失效。
+        while name.startswith("./"):
+            name = name[2:]
+        if name:
+            out.append(name)
+    return out
+
+
+def _git_ignored(path: str) -> bool:
+    """这个文件被 .gitignore 的规则命中吗。命中还被 add，就是 -f 强加的。
+
+    必须带 `--no-index`：默认的 `check-ignore` 会跳过已经在索引里的文件，
+    而这里问的恰恰是「已经 add 了、但规则说它不该在」——不给这个参数，
+    判据对目标场景恒为假。
+    """
+    try:
+        p = subprocess.run(["git", "check-ignore", "--no-index", "-q", path],
+                           capture_output=True, text=True, timeout=10)
+    except Exception:
+        return False
+    return p.returncode == 0
+
+
+def check_commit_scope() -> tuple[list[str], list[str]]:
+    """返回 (必须拦下的问题, 提示)。看的是暂存区，不是工作区。"""
+    staged = staged_files()
+    if not staged:
+        return [], []
+    declared = workorders_scope_files()
+    problems: list[str] = []
+    notes: list[str] = []
+
+    def covered(p: str) -> bool:
+        return any(p == d or p.endswith("/" + d) or d.endswith("/" + p)
+                   or Path(p).name == Path(d).name for d in declared)
+
+    out_root = ".trustee/"
+    artifacts = [p for p in staged if p.startswith(out_root)]
+    ignored = [p for p in staged if p not in artifacts and _git_ignored(p)]
+    stray = [p for p in staged if p not in artifacts and p not in ignored and not covered(p)]
+
+    def show(items: list[str]) -> str:
+        return "、".join(items[:6]) + ("…" if len(items) > 6 else "")
+
+    if artifacts:
+        problems.append(f"{len(artifacts)} 个 .trustee/ 下的产物在暂存区里（{show(artifacts)}）— "
+                        "产物是本轮的中间物，不是交付代码。撤出来（`git restore --staged`），"
+                        "需要忽略就把 `.trustee/` 交给项目自己的 .gitignore 决定")
+    if ignored:
+        problems.append(f"{len(ignored)} 个被 .gitignore 命中的文件仍被 add（{show(ignored)}）— "
+                        "忽略规则已经说了它不该进历史；能加进来只有 -f，没有哪种理由需要这么做")
+    if stray:
+        problems.append(f"{len(stray)} 个文件进了暂存区但设计里没申报（{show(stray)}）— "
+                        "申报一行就够：写进对应 DS 的改动边界（或落到 rule）；"
+                        "不申报的改动等于没人知道它为什么在这一轮里")
+    if staged and not declared:
+        notes.append("workorders 没有可解析的声明（符号表与改动边界都空）— "
+                     "提交范围只能靠 evidence 边界表一本账")
+    return problems, notes
+
+
+def git_history_rewrite() -> str:
+    """已推送的历史被改写了吗；返回被甩开的上游名，没问题时返回空串。
+
+    判据不需要 reflog：上游分支必须是 HEAD 的祖先。rebase、amend 已推送的提交、
+    force push 之后，原来的上游就不在 HEAD 的历史里了——这是可判的事实。
+    默认红线是「不改写已推送的历史」，因为它是本 skill 唯一无法自动回滚的操作；
+    用户明确同意后，用 `loopctl.py rule "<理由>" --scope git` 记下来，这句判据才放行。
+    """
+    up = _git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).strip()
+    if not up or up == "HEAD":
+        return ""
+    try:
+        p = subprocess.run(["git", "merge-base", "--is-ancestor", up, "HEAD"],
+                           capture_output=True, text=True, timeout=20)
+    except Exception:
+        return ""
+    return up if p.returncode == 1 else ""
+
+
+def git_redline_allowed(state: dict) -> bool:
+    """用户是否已把这条红线写下来（`rule --scope git`）。不写就不放行。"""
+    return any((r or {}).get("scope") == "git" for r in state.get("rules", []))
+
+
 # ── 审查外部输入：让审查者手里有实现者之外的东西 ─────────────────────
 # 1.5.0 把结论分成「跑过」与「只读过」，挡住的是"没写"；挡不住"看漏"。看漏的原因
 # 不在审查者的态度，在**输入**：他手上只有实现者给的 diff、需求和自述，三者都来自
@@ -869,6 +996,41 @@ def duplicates_against_repo(text: str, declared: list[dict]) -> list[tuple[str, 
     return out
 
 
+def structural_spread(src: list[str]) -> list[tuple[str, str, str]]:
+    """本轮改动里，同类「结构原语」出现在哪些文件/行：(关注点, 文件, 行号)。
+
+    这一项补的是审查的结构盲区：审查者手里只有 diff 与本轮契约。"两个类都在管队列"
+    在 diff 里只是两行 `= DispatchQueue(...)`，在结构上却是同一件事有了两个持有者；
+    只看 diff 读不出这件事，因为连"一共有几个持有者"这个分母都不在视野里。
+
+    口径是文本匹配，不是语义分析：命中不等于越界——两处各有理由（一个管落盘、
+    一个管内存）也是常见答案。所以它只进 ⚠ 项由审查处置，不做硬判。
+    """
+    patterns: dict[str, tuple[str, ...]] = {
+        "并发控制": (r"DispatchQueue\s*\(", r"OperationQueue\s*\(", r"NSLock\s*\(",
+                r"os_unfair_lock", r"@MainActor", r"\bactor\s+[A-Z]", r"\bMutex\s*\(",
+                r"threading\.Lock", r"\bsynchronized\b", r"Semaphore\s*\("),
+        "事务": (r"\btransaction\b", r"beginTransaction", r"\bTransaction\s*\("),
+        "呈现": (r"UIAlertController", r"\.alert\s*\(", r"\bpresent\s*\(", r"showDialog",
+               r"AlertDialog", r"\bsheet\s*\(", r"Modal\s*\("),
+        "缓存与可变状态": (r"\bNSCache\b", r"lru_cache", r"@Published", r"\bstatic\s+var\b"),
+    }
+    out: list[tuple[str, str, str]] = []
+    for f in src:
+        p = Path(f)
+        if not p.exists() or p.is_dir():
+            continue
+        try:
+            text = p.read_text(encoding="utf-8", errors="ignore")
+        except Exception:
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            for concern, pats in patterns.items():
+                if any(re.search(pat, line) for pat in pats):
+                    out.append((concern, f, str(i)))
+    return out
+
+
 def write_review_input(state: dict) -> None:
     """IMPLEMENT 出口算一份 `review-input.md`：审查者该看、但实现者不会主动给的东西。"""
     base = state.get("implement_base") or ""
@@ -954,6 +1116,26 @@ def write_review_input(state: dict) -> None:
         if len(dupes) > 8:
             lines += ["", f"> 另有 {len(dupes) - 8} 个同类命中未逐条列出，"
                           "需要时按上表口径自行 `git grep` 核。"]
+    spread = structural_spread(src)
+    grouped: dict[str, list[tuple[str, str, str]]] = {}
+    for concern, f, ln in spread:
+        grouped.setdefault(concern, []).append((concern, f, ln))
+    # 只有一个文件命中的不列：那时本来就没有「分散」，列出来只是噪音。
+    multi = {k: v for k, v in grouped.items() if len({f for _, f, _ in v}) >= 2}
+    if multi:
+        lines += ["", "## 结构原语分散", "",
+                  "> 口径：文本匹配，不是语义分析。命中不等于越界——两处各有理由也是常见答案；",
+                  "> 但**同一类结构原语散在多个文件里**这件事本身要有人看过。",
+                  "> 这一节存在的原因：审查者手里只有 diff 与本轮契约，「两个类都在管队列」",
+                  "> 在 diff 里只是两行，在结构上却是同一件事有了两个持有者。",
+                  "", "| 关注点 | 文件数 | 位置 | 判定 |", "|---|---|---|---|"]
+        for concern, hits in sorted(multi.items()):
+            where = "、".join(f"`{f}:{ln}`" for _, f, ln in hits[:4])
+            if len(hits) > 4:
+                where += f" 等 {len(hits)} 处"
+            files_n = len({f for _, f, _ in hits})
+            lines.append(f"| {concern} | {files_n} | {where} | "
+                         f"⚠ 同一件事散在 {files_n} 个文件：说清谁唯一持有，或谁不做 |")
     out = paths.resolve("review-input.md")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -1627,14 +1809,15 @@ def cmd_gate(args) -> int:
         elif args.run_tests:
             checks = ["test-log"]          # 保留旧名：只跑测试的那一档
         elif target == "SURVEY":
-            # 基线是后面所有「新增几条」的分母。不在这里钉住，VERIFY 的 lint 结论
-            # 就没有对照物——存量告警会被当成这一轮引入的，或者反过来被一笔抹掉。
-            # 只跑 lint：build / test 的基线各有自己的来源（--run-checks / --test-log），
+            # 基线是后面所有「新增几条」的分母。不在这里钉住，VERIFY 的 lint / build
+            # 结论就没有对照物——存量告警会被当成这一轮引入的，或者反过来被一笔抹掉。
+            # 只跑 lint 与 build：test 的基线有自己的来源（--test-log），
             # SURVEY 不该因为这里多跑一次就拦住。
             try:
                 from runtests import contract_path_command      # noqa: PLC0415
-                if contract_path_command(Path("."), "lint"):
-                    checks = ["lint"]
+                for slot in ("lint", "build"):
+                    if contract_path_command(Path("."), slot):
+                        checks.append(slot)
             except Exception:              # 契约读不出来时退回原行为，不阻断检查
                 checks = []
     provenance: dict | None = None
@@ -1645,12 +1828,12 @@ def cmd_gate(args) -> int:
     if target in PROVENANCE_STATES and checks:
         from runtests import contract_path_command       # noqa: PLC0415
         for slot in checks:
-            # lint 有两个落点：SURVEY 的是基线（分母），VERIFY 的是本轮结果。
+            # lint / build 都有两个落点：SURVEY 的是基线（分母），VERIFY 的是本轮结果。
             # 同名会互相覆盖，于是下一轮 SURVEY 一跑就把上一轮的结论抹掉。
-            if slot == "lint":
-                name = "lint-baseline.txt" if target == "SURVEY" else "lint.txt"
+            if slot in ("lint", "build") and target == "SURVEY":
+                name = f"{slot}-baseline.txt"
             else:
-                name = {"build": "build.txt"}.get(slot) or (
+                name = {"build": "build.txt", "lint": "lint.txt"}.get(slot) or (
                     "baseline_tests.txt" if target == "SURVEY" else "current_tests.txt")
             if not contract_path_command(Path("."), slot):
                 # 没配就不跑：纯脚本项目本来就没有编译步骤、也没有 lint。
@@ -1674,15 +1857,15 @@ def cmd_gate(args) -> int:
                 # 交给 check_evidence 拿它和 SURVEY 基线比——比的是**本轮新增了几条**。
                 # 126/127 例外：那是命令本身跑不起来（找不到工具），基线同样跑不起来，
                 # 两句错互相印证会让「lint 一直是绿的」这种假象过关。
-                if slot == "lint" and proc.returncode not in (126, 127):
+                if slot == "lint" and target != "SURVEY" and proc.returncode not in (126, 127):
                     print(f"[NOTE] lint 退出码 {proc.returncode} — 有告警是常态，"
                           "是否放行看「本轮新增」而不是总数；日志已留。")
-                elif slot == "lint" and target == "SURVEY":
-                    # 基线是这里顺手建的，不是用户要求的动作。工具没装好不该把 SURVEY 拦住——
-                    # 那会让人为了过门禁去删 lint 槽位。VERIFY 时再严格：那时是交付，
-                    # 跑不起来的 lint 不能算「没有新增」。
-                    print(f"[WARN] lint 命令跑不起来（exit {proc.returncode}）— 契约需要修，"
-                          "本次不建基线；VERIFY 会因此拒绝「不新增」的结论。")
+                elif slot in ("lint", "build") and target == "SURVEY":
+                    # 基线是这里顺手建的，不是用户要求的动作。工具没装好、工程本来就编不过，
+                    # 都不该把 SURVEY 拦住——那会让人为了过门禁去删槽位。VERIFY 时再严格：
+                    # 那时是交付，跑不起来的 lint / 编不过的工程不能算「没有新增」。
+                    print(f"[WARN] {slot} 基线没建成（exit {proc.returncode}）— 契约需要修；"
+                          "没有分母时 VERIFY 只能说清「本轮改动文件上的告警」，判不了全局新增。")
                 else:
                     print(f"[DENY] {slot} 没通过（exit {proc.returncode}）— 日志留下了，"
                           "但它不能作为放行依据")
@@ -1702,6 +1885,20 @@ def cmd_gate(args) -> int:
                     Path(base).write_text(Path(out).read_text(encoding="utf-8"),
                                           encoding="utf-8")
 
+    # 红线：改写已推送的历史是这条流水线上唯一回滚不了的操作。用户没有把
+    # 「允许改写」写下来（`rule --scope git`）时，这里一律拦——force push 之后
+    # 别人手里的分支、CI 上跑过的提交都对不上了，而没有任何一份产物能证明它发生过。
+    if result == "pass" and not git_redline_allowed(state):
+        rewritten = git_history_rewrite()
+        if rewritten:
+            print(f"[DENY] 已推送的历史被改写了：上游 {rewritten} 不再是 HEAD 的祖先 —")
+            print("       这可能是 rebase / amend 已推送的提交 / force push。它是本轮唯一")
+            print("       回滚不了的动作：别人的分支、CI 跑过的提交都对不上了。")
+            print("       若用户明确同意过，把这条写下来再重跑：")
+            print(f"         loopctl.py rule \"允许改写已推送历史：<原因>\" --scope git")
+            record_deny(state, target, "检测到已推送历史被改写")
+            return 1
+
     # IMPLEMENT 出口：把"这一轮到底改了哪些文件"算成清单，交 VERIFY 与边界表对账。
     if result == "pass" and target == "IMPLEMENT":
         write_changed_list(state)
@@ -1716,6 +1913,16 @@ def cmd_gate(args) -> int:
             return 1
         if design_declared_files():
             print("[OK] 设计声明的文件与本轮源码改动对得上")
+        # 提交范围：源码之外的文件（测试 / 文档 / 工程 / 产物）在这里才第一次被看。
+        commit_reasons, commit_notes = check_commit_scope()
+        for note in commit_notes:
+            print(f"[WARN] {note}")
+        if commit_reasons:
+            print("[DENY] 暂存区与这一轮该提交的东西对不上：")
+            for r in commit_reasons:
+                print(f"  - {r}")
+            record_deny(state, target, "暂存区含未申报或产物文件")
+            return 1
         write_review_input(state)
 
     if result == "pass" and target == "SURVEY" and not args.test_log:
@@ -2236,6 +2443,49 @@ def cmd_answer(args) -> int:
     return 0
 
 
+IMPACT_DOCS = ("spec.md", "traceability.md", "requirements-checklist.md",
+               "reality-audit.md", "workorders.md", "gwt.md")
+
+
+def write_impact_list(text: str) -> None:
+    """需求追加后，把「哪些已有工件可能已经不成立」摆出来。
+
+    `amend` 只保证原文与追溯链更新，不保证**仓库里其它文档**跟着改。现场是需求改了
+    六次、`amend` 用了、`change-log` 也有，最后仍然是靠人说「我们现在需要更新一下
+    文档」——因为没有任何东西把「要确认哪些」列出来。
+
+    脚本判不了「这份文档是否还成立」，那要读内容。它能做的只有一件：给出清单，
+    并要求逐项处置（已更新 / 无需同步：理由）。处置由 `check_backcheck` 在 VERIFY 追。
+    """
+    old: dict[str, str] = {}
+    p = paths.resolve("impact.md")
+    if p.exists():
+        for line in p.read_text(encoding="utf-8").splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) >= 3 and cells[0].startswith("`"):
+                old[cells[0].strip("`")] = cells[2]
+    lines = ["# 需求变更影响清单", "",
+             "> `amend` 时由脚本生成。追加需求只保证原文与追溯链更新，不保证仓库里"
+             "其它文档还成立。",
+             "> 逐项写处置：`已更新`（跟着改了哪一处）或 `无需同步：<理由>`。"
+             "VERIFY 的回看会追这一页。",
+             "> 追加内容：" + " ".join(text.split())[:120], "",
+             "| 工件 | 现在 | 处置 |", "|---|---|---|"]
+    any_row = False
+    for name in IMPACT_DOCS:
+        f = paths.resolve(name)
+        if not f.exists():
+            continue
+        any_row = True
+        lines.append(f"| `{name}` | 已存在 | {old.get(name, '待确认')} |")
+    if not any_row:
+        lines.append("| （无） | — | 这一轮还没有可受影响的工件 |")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"[OK] 影响清单 → {paths.display('impact.md')}（{len([n for n in IMPACT_DOCS if paths.resolve(n).exists()])} 份工件待确认）")
+    print("     它们不会自己更新：逐项写『已更新』或『无需同步：理由』，VERIFY 会追")
+
+
 def cmd_amend(args) -> int:
     """追加需求：必须落进 L0 变更记录，并把状态拉回 SPEC 重跑门禁。
 
@@ -2264,6 +2514,8 @@ def cmd_amend(args) -> int:
         fh.write(f"| {now()} | {safe_text} | {args.source} | {detail} |\n")
     log(state, "amend", text=args.text, reason=args.reason,
         source=args.source, evidence=args.evidence)
+    # 原文与追溯链只是「源头」；仓库里已经有六份写在旧需求上的文档。
+    write_impact_list(args.text)
     state["state"] = "SPEC"
     state["gates"] = {}
     state["attempts"]["SPEC"] = 0

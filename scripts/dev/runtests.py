@@ -174,6 +174,23 @@ def count_cases(text: str) -> tuple[int, str]:
         return 0, "unknown"
 
 
+def count_warnings(slot: str, text: str) -> int:
+    """数告警行，用裁决端（check_evidence）的解析器。
+
+    两处各写一套正则，迟早会一个说 33 条、一个说 0 条，然后没人知道该信哪个。
+    只有 build 与 lint 有告警概念；其余槽位返回 0。
+    """
+    try:
+        import check_evidence
+        if slot == "build":
+            return len(check_evidence.build_warnings(text))
+        if slot == "lint":
+            return len(check_evidence.lint_findings(text))
+    except Exception:            # 解析器坏掉不能连带丢掉执行结果
+        return 0
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="执行测试命令并写入带来源戳的日志")
     ap.add_argument("--root", default=".")
@@ -237,6 +254,8 @@ def main() -> int:
         "duration_s": round(time.monotonic() - t0, 2),
         "cases": n,
         "format": fmt,
+        # 告警条数写进来源戳：build 的退出码为 0 时，这一项才是「编得干不干净」的唯一数字。
+        "warnings": count_warnings(args.slot, body),
     }
     meta_path = Path(str(out) + ".meta.json")
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -248,6 +267,8 @@ def main() -> int:
         state_word = "超时" if timed_out else ("无告警" if code == 0 else "有告警")
     else:
         state_word = "超时" if timed_out else ("通过" if code == 0 else "失败")
+    if meta["warnings"]:
+        state_word += f"，{meta['warnings']} 条告警"
     print(f"[{'OK' if code == 0 else 'FAIL'}] {args.slot} {state_word}：exit {code}，"
           f"解析到 {n} 个用例（{fmt}）")
     print(f"       日志 {rel}")

@@ -193,10 +193,44 @@ def assumption_problems(spec_path: Path | None, text: str) -> list[str]:
     return problems
 
 
+def check_impact(problems: list[str]) -> None:
+    """需求追加后的影响清单：每一份已有工件都要有处置。
+
+    `amend` 生成清单，处置只能人/AI 写——脚本判不了「这份文档还成不成立」，
+    但判得了「有没有人看过」。它与回看是同一件事的两半：回看查原文有没有被交付物
+    覆盖，这一项查旧文档有没有被新需求推翻。现场正是后者：需求改了六次，
+    原文和追溯链都更新了，仓库里的 spec / workorders 还是旧的，最后靠人说。
+    """
+    p = paths.resolve("impact.md")
+    if not p.exists():
+        return
+    bad: list[str] = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 3 or not cells[0].startswith("`"):
+            continue
+        doc, todo = cells[0].strip("`"), cells[2]
+        if todo in ("", "待确认", "-", "—", "无"):
+            bad.append(doc)
+        elif "无需同步" in todo:
+            # 理由按非空白字符数算：「无需同步：这次只动 L1」里有空格，
+            # 用 \S{6,} 会把一条合格的理由判成没写。
+            reason = re.sub(r"\s", "", todo.split("无需同步", 1)[-1].lstrip("：: "))
+            if len(reason) < 6:
+                bad.append(doc)
+    if bad:
+        problems.append(
+            f"{len(bad)} 份工件在需求追加后没有处置（{'、'.join(bad[:5])}）— "
+            "amend 只保证原文与追溯链更新，仓库里的文档要靠这一栏说明它跟没跟上："
+            "写「已更新：<改了哪里>」或「无需同步：<理由>」")
+
+
 def check(backcheck: Path, traceability: Path, source: Path | None,
           spec: Path | None = None) -> list[str]:
     problems: list[str] = []
     text = backcheck.read_text(encoding="utf-8")
+    # 需求追加过就必须交代已有工件：漏了它，回看会把"原文覆盖了"当成"文档同步了"。
+    check_impact(problems)
 
     raw_path = source or paths.resolve("raw.md")
     if not raw_path.exists():

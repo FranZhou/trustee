@@ -74,6 +74,7 @@ STAGE_OF = {
     "constraints.md": "CHARTER",
     "commands.md": "CHARTER",
     # SPEC：L1 需求规格 + 追溯矩阵 + 自检清单
+    "impact.md": "CHARTER",
     "spec.md": "SPEC",
     "traceability.md": "SPEC",
     "requirements-checklist.md": "SPEC",
@@ -89,6 +90,7 @@ STAGE_OF = {
     # lint 分两份：基线（动手前）与结果（交付时）。合成一份会让「新增几条」失去分母，
     # 而那正是 lint 唯一有意义的判据——总数里混着上一轮之前就存在的告警。
     "build.txt": "VERIFY",
+    "build-baseline.txt": "SURVEY",
     "lint.txt": "VERIFY",
     "lint-baseline.txt": "SURVEY",
     # DESIGN：一个阶段产两层工件——L2 实施设计 + L3 验收契约
@@ -122,6 +124,7 @@ LAYER_OF = {
     "change-log.md": "L0",
     "constraints.md": "横切",
     "commands.md": "横切",
+    "impact.md": "L0",
     "spec.md": "L1",
     "traceability.md": "L1",
     "requirements-checklist.md": "L1",
@@ -129,6 +132,7 @@ LAYER_OF = {
     "baseline_tests.txt": "AS-IS",
     "current_tests.txt": "AS-IS",
     "build.txt": "L4",
+    "build-baseline.txt": "AS-IS",
     "lint.txt": "L4",
     "lint-baseline.txt": "AS-IS",
     "changed.txt": "L4",
@@ -167,10 +171,12 @@ READER_OF = {
     "spec.md": "machine",              # check_spec / check_granularity
     "traceability.md": "machine",      # check_units / check_l0 / check_backcheck
     "requirements-checklist.md": "ai",  # SPEC 自检清单，写完备查一遍
+    "impact.md": "machine",            # check_backcheck：需求变更后已有工件逐项处置
     "reality-audit.md": "machine",     # check_reality
     "baseline_tests.txt": "machine",   # runtests 与当前日志逐条比对
     "current_tests.txt": "machine",
     "build.txt": "machine",
+    "build-baseline.txt": "machine",
     "lint.txt": "machine",             # check_evidence 与基线比「新增几条」
     "lint-baseline.txt": "machine",    # 分母
     "changed.txt": "machine",
@@ -203,10 +209,12 @@ PURPOSE_OF = {
     "spec.md": "需求怎么被理解 + 这一趟怎么走完 + 设计约束。写「必须做成什么」，不写「怎么实现」",
     "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
     "requirements-checklist.md": "需求的单元测试：21 条问句逐条自查，打勾不等于功能做完",
+    "impact.md": "需求追加后的影响清单：哪些已有工件可能已经不成立，逐项写处置——amend 只保证原文与追溯链，不保证仓库里的文档跟着改",
     "reality-audit.md": "代码现状的快照与差距矩阵（C-xx）：动手前先说清哪里已经不一样",
     "baseline_tests.txt": "动手前的基线测试日志（带执行来源戳），用于证明旧行为没被弄坏",
     "current_tests.txt": "交付时的测试日志（带来源戳），与基线逐条比对",
     "build.txt": "本轮 build 的输出与来源戳：测试绿不代表工程能编译，这一份才是能编出产物的证据",
+    "build-baseline.txt": "动手前的 build 基线（带来源戳）：编译器告警是未来的错误，没有它「本轮新增 0 条」就没有分母",
     "lint.txt": "本轮 lint 的输出与来源戳：与基线比的是新增了几条告警，不是总数",
     "lint-baseline.txt": "动手前的 lint 基线（带来源戳）：没有它，「新增 0 条」就没有分母",
     "changed.txt": "IMPLEMENT 出口由 git 现算的改动文件清单（带来源戳）：与 evidence 的边界表对账，差集就是夹带或谎报",

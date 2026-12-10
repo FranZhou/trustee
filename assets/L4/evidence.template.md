@@ -50,11 +50,11 @@
 > 由 `loopctl.py gate VERIFY pass --run-checks` 一起产出；没有可跑的 build 也要
 > 写「未配置：<理由>」——沉默等于没人想过这件事。
 
-- [ ] build：PASS（`{命令}`），证据 `build.txt` + `build.txt.meta.json`
+- [ ] build：PASS（`{命令}`），证据 `build.txt` + `build.txt.meta.json`；相对 `build-baseline.txt` 新增告警 0 条（总数 {N} 条）
   - 没有编译步骤的项目写：未配置：{为什么没有可跑的 build，如「纯 Python 脚本，无编译」}
 - [ ] test：{N} passed, 0 failed
 - [ ] test-log：`baseline_tests.txt` 与 `current_tests.txt` 均已产出，闸门可解析
-- [ ] lint：PASS（`{命令}`），证据 `lint.txt` + `lint.txt.meta.json`
+- [ ] lint：PASS（`{命令}`）或「不新增：0 条」，证据 `lint.txt` + `lint.txt.meta.json`（与 `lint-baseline.txt` 比新增）
   - 存量本来就有告警时写：不新增：{N} 条（基线 {M} 条），证据 `lint.txt` + 来源戳
   - 没有 lint 的项目写：未配置：{为什么没有，如「纯脚本仓库，只跑 unittest」}
 - [ ] coverage：{数值} / 未配置：{理由}（缺省时完成度只用追溯反推）

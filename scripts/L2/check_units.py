@@ -286,6 +286,18 @@ INNER_KEYS: tuple[tuple[str, tuple[str, ...]], ...] = (
 # 「片内结构」里最贵的空话：它们让一段话看起来像结论，实际什么都没定。
 INNER_VAGUE = ("按需", "视情况", "酌情", "合理", "适当", "灵活", "看情况",
                "根据需要", "具体问题具体分析")
+# 跨片冲突只认这几类「同一件事」：并发、缓存、可变状态、事务、呈现、重试。
+# 不把任意名词都算进去——那会把「两个 DS 都在改同一个类型」这种正常情形
+# 也判成冲突；冲突的前提是**同一类资源**被两处各自声称唯一持有。
+# 一个关注点有多种说法（队列 / 串行 / 并发是同一件事），归到同一个族再比，
+# 否则同一处冲突会因为换了词而被报两遍，读的人以为有两件事。
+OWNER_CONCERNS: tuple[tuple[str, str], ...] = (
+    ("并发控制", "队列 串行 并发 线程 锁 Semaphore 信号量"),
+    ("状态与缓存", "状态 缓存"),
+    ("事务", "事务"),
+    ("呈现", "弹窗 呈现 模态 路由"),
+    ("重试与定时", "重试 定时 超时"),
+)
 
 
 def check_existing(uid: str, body: str, problems: list[str]) -> None:
@@ -430,6 +442,41 @@ def check_inner_shape(uid: str, body: str, problems: list[str]) -> None:
         if bad:
             problems.append(f"{uid} 『{label}』里写了『{bad}』— 这是「到时候再说」的写法："
                             "归属与触达必须点到具体的类型名与调用方式")
+
+
+def check_owner_conflicts(blocks: list[tuple[str, str]], problems: list[str]) -> None:
+    """同一件事被两个设计单元各声明一个 owner。
+
+    片内结构是**逐片**表态的，而「同一件事只能有一个持有者」是**跨片**的性质。
+    两个 DS 各写「队列由我唯一持有」，逐片看都合法，合起来就是两个队列——
+    正是 review 里最难发现的那类：单看每一处都不算错。
+    """
+    claimed: dict[str, dict[str, list[str]]] = {}
+    for uid, body in blocks:
+        sec = subsection(body, INNER_SECTION)
+        if not sec:
+            continue
+        for line in sec.splitlines():
+            if not re.search(r"唯一|独占", line):
+                continue
+            for clause in re.split(r"[，,；;。]", line):
+                if not re.search(r"唯一|独占", clause):
+                    continue
+                idents = re.findall(r"`([A-Za-z_][\w]*)`", clause)
+                if not idents:
+                    continue
+                owner = idents[0]
+                for family, words in OWNER_CONCERNS:
+                    if any(w in clause for w in words.split()):
+                        claimed.setdefault(family, {}).setdefault(owner, []).append(uid)
+    for concern, owners in sorted(claimed.items()):
+        if len(owners) < 2:
+            continue
+        detail = "；".join(f"{o} ← {', '.join(sorted(set(u)))}" for o, u in owners.items())
+        problems.append(
+            f"『{concern}』被 {len(owners)} 个类型各自声明为唯一持有（{detail}）— "
+            "片内结构逐片表态，「同一件事只能有一个 owner」却是跨片的性质："
+            "定下一个持有者，另一处改成「不持有它、只经它触达」")
 
 
 def declared_symbols(text: str) -> list[dict]:
@@ -620,6 +667,9 @@ def main() -> int:
 
     # 横向追溯：依赖必须指向存在的单元，且不得成环
     if not is_gwt:
+        # 跨片冲突：逐片自洽、合起来两个 owner。它是 review 里最难发现的形态，
+        # 因为每一处在自己的 DS 里都写得对。
+        check_owner_conflicts(blocks, problems)
         for uid, deps in dep_graph.items():
             for dep in deps:
                 if dep not in unit_ids:

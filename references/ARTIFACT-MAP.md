@@ -28,12 +28,14 @@
 |---|---|---|---|---|---|
 | human | 横切 | 全阶段 | `README.md` | `.trustee/` | — |
 | machine | L0 | CHARTER | `change-log.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` |
+| machine | L0 | CHARTER | `impact.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` |
 | machine | L0 | CHARTER | `intake.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` |
 | machine | L0 | CHARTER | `raw.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` |
 | machine | L0 | VERIFY | `backcheck.md` | `.trustee/L0/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
 | machine | L1 | SPEC | `spec.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
 | machine | L1 | SPEC | `traceability.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
 | machine | AS-IS | SURVEY | `baseline_tests.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
+| machine | AS-IS | SURVEY | `build-baseline.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
 | machine | AS-IS | SURVEY | `lint-baseline.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
 | machine | AS-IS | SURVEY | `reality-audit.md` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
 | machine | AS-IS | VERIFY | `current_tests.txt` | `.trustee/AS-IS/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |

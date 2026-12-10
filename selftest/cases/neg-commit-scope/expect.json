@@ -1,0 +1,7 @@
+{
+  "why": "diff 只证明工作区改过什么；暂存区才是即将成为历史的那一份。现场是五轮纠正才把 .trustee/、runs/、.gitignore 与非需求文件从提交里摘出去，因为设计对账只看源码，这些文件正好漏过去。用例钉住产物、被忽略仍强加、未申报三种拦截，以及申报过必须放行、改写已推送历史必须检出。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/neg-commit-scope/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["产物拦截 / 强加忽略拦截 / 未申报拦截 / 已申报放行 / 改写历史检出"]}
+  ]
+}
