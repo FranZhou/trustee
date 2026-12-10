@@ -174,6 +174,23 @@ def count_cases(text: str) -> tuple[int, str]:
         return 0, "unknown"
 
 
+def count_warnings(slot: str, text: str) -> int:
+    """数告警行，用裁决端（check_evidence）的解析器。
+
+    两处各写一套正则，迟早会一个说 33 条、一个说 0 条，然后没人知道该信哪个。
+    只有 build 与 lint 有告警概念；其余槽位返回 0。
+    """
+    try:
+        import check_evidence
+        if slot == "build":
+            return len(check_evidence.build_warnings(text))
+        if slot == "lint":
+            return len(check_evidence.lint_findings(text))
+    except Exception:            # 解析器坏掉不能连带丢掉执行结果
+        return 0
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="执行测试命令并写入带来源戳的日志")
     ap.add_argument("--root", default=".")
@@ -237,19 +254,31 @@ def main() -> int:
         "duration_s": round(time.monotonic() - t0, 2),
         "cases": n,
         "format": fmt,
+        # 告警条数写进来源戳：build 的退出码为 0 时，这一项才是「编得干不干净」的唯一数字。
+        "warnings": count_warnings(args.slot, body),
     }
     meta_path = Path(str(out) + ".meta.json")
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     rel = paths.display(str(out), root) if out.is_relative_to(root) else str(out)
-    state_word = "超时" if timed_out else ("通过" if code == 0 else "失败")
+    # lint 的退出码语义与测试不同：非 0 表示「有告警」，不是「这件事没成」。
+    # 拿测试的词去描述它，会让人以为这份日志废了——它恰恰是基线比对要用的。
+    if args.slot == "lint":
+        state_word = "超时" if timed_out else ("无告警" if code == 0 else "有告警")
+    else:
+        state_word = "超时" if timed_out else ("通过" if code == 0 else "失败")
+    if meta["warnings"]:
+        state_word += f"，{meta['warnings']} 条告警"
     print(f"[{'OK' if code == 0 else 'FAIL'}] {args.slot} {state_word}：exit {code}，"
           f"解析到 {n} 个用例（{fmt}）")
     print(f"       日志 {rel}")
     print(f"       来源 {meta_path.name}：sha256 {meta['log_sha'][:16]}…"
           + (f"，HEAD {head[:7]}" if head else "") + (f"，工作区有未提交改动" if dirty else ""))
     if code != 0:
-        print("       测试没通过时日志照样留下——它是证据，不是草稿；但 gate 不会认它。")
+        if args.slot == "lint":
+            print("       有告警不影响这份日志的效力：裁决比的是与基线的「新增」，不是总数。")
+        else:
+            print("       测试没通过时日志照样留下——它是证据，不是草稿；但 gate 不会认它。")
     return code
 
 

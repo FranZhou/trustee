@@ -32,6 +32,8 @@ import re
 import sys
 from pathlib import Path
 
+import paths          # 日志落点统一由它给：lint 基线与结果不在同一层目录
+
 # 必需小节 → (可接受的标题写法, 是否必须有实质内容)。按 `## ` 标题匹配，不扫全文。
 #
 # 只有「失败样例」强制实质：证据包标准要求显式给出应判失败的样例，
@@ -63,6 +65,53 @@ BUILD_MARKERS = ("Package.swift", "go.mod", "Cargo.toml", "Makefile",
 
 # build 的日志与来源戳落点：与 evidence.md 同目录，不另立一套路径规则。
 BUILD_LOG = "build.txt"
+
+# 编译器告警是「未来的错误」：Swift 6 的并发告警、Java 的 unchecked、
+# .NET 的 CS/NU 系列，现在 exit 0，升级工具链就变成 error。所以 build 的判据
+# 不能是退出码，必须是**本轮新增了几条告警**——与 lint 同一个口径，同一个分母。
+# 基线落 SURVEY：动手前的那一次 build 就是分母。
+BUILD_BASELINE = "build-baseline.txt"
+
+# 认「告警行」不认具体编译器：clang / swiftc / gcc 的 `: warning:`、MSBuild 的
+# `warning CS0168:`、Gradle / CMake 的 `[warning]`、Kotlin 的 `w:` 都在里面。
+# 不按格式解析是因为各工具链写法没有交集；按行比集合是唯一通用口径。
+BUILD_WARN_RE = re.compile(r"(?i)\bwarnings?\b|\[warn\]|(?:^|\s)w:")
+
+# 汇总行随条数变化，每次都像「新增」，但它不是一条告警。
+BUILD_SUMMARY_RE = re.compile(
+    r"(?i)(?:^|\s)(?:\d+|no)\s+warnings?\b"
+    r"|warnings?\s+generated"
+    r"|with\s+\d+\s+warnings?"
+    r"|warning\(s\)"
+    r"|treating\s+warnings?"
+    r"|^\*+\s*(?:build|compile|clean)")
+
+# lint 的日志与来源戳。两份分开：动手前（基线）与交付时（结果）。
+#
+# 判「新增几条」而不是「总共几条」：绝大多数存量项目的 lint 本来就不干净，
+# 要求 exit 0 等于要求先替历史还一遍债，结果是人把 lint 槽位写成「未配置」——
+# 一个恒假的绿灯，比没有这一项更糟。而「本轮新增 0 条」既可判，也不要求他清历史。
+LINT_LOG = "lint.txt"
+LINT_BASELINE = "lint-baseline.txt"
+
+# 能证明「这个项目本来就有 lint」的配置描述文件。有它们却说「未配置」，
+# 与 build 那边同一条理由：能探测到的事实不能靠一句声明抹掉。
+# 不收 pyproject.toml / setup.cfg：几乎每个 Python 项目都有，但里面未必配了 lint，
+# 把它们算成证据会让「未配置：纯脚本项目没有 lint」这句真话被判成谎报。
+LINT_MARKERS = (".swiftlint.yml", ".swift-format", ".eslintrc", ".eslintrc.js",
+                ".eslintrc.json", ".eslintrc.yaml", ".eslintrc.yml",
+                "eslint.config.js", "eslint.config.mjs", ".golangci.yml",
+                ".golangci.yaml", "ruff.toml", ".ruff.toml", ".pylintrc",
+                ".flake8", "biome.json", ".rubocop.yml", ".clang-tidy")
+
+# 汇总行随条数变化，每次都像"新增"，但它不是一条发现。
+LINT_SUMMARY_RE = re.compile(
+    r"(?:\d+\s+(?:problems?|errors?|warnings?|violations?|issues?)\b"
+    r"|Found\s+\d+\s+(?:error|warning|violation))", re.I)
+
+# lint 这一行常写成 `lint/format`（接的是 swiftlint + swiftformat 一类的组合），
+# 所以键不写死成 `lint`，否则最贴近真实项目的写法反而读不到。
+LINT_LINE_RE = re.compile(r"^\s*-\s*\[[xX]\]\s*lint(?:\s*/\s*[a-z]+)?\s*[：:]\s*(.+)$", re.M)
 
 PLACEHOLDERS = {"", "-", "—", "–", "无", "none", "n/a", "na", "待定", "待补",
                 "tbd", "todo", "…", "..."}
@@ -377,6 +426,187 @@ def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
     return problems
 
 
+def build_warnings(text: str) -> set[str]:
+    """把 build 输出里的告警行拆成可比的行。
+
+    与 `lint_findings` 同一个口径：按行比集合，不比条数、不解析格式。这样
+    「行号漂移算不算新增」这个老问题只有一种答案——算，于是要么顺手改掉，
+    要么在证据里说清它为什么不算这一轮带来的。
+    """
+    out: set[str] = set()
+    for raw in text.splitlines():
+        s = raw.strip()
+        if not s or len(s) > 400:
+            continue          # 极长的行是命令行回显，不是诊断
+        if BUILD_SUMMARY_RE.search(s):
+            continue          # 汇总行不是一条告警
+        if BUILD_WARN_RE.search(s):
+            out.add(s)
+    return out
+
+
+def check_build_warnings(sections, ev_dir: Path, root: Path,
+                         changed_path: Path | None = None) -> list[str]:
+    """build 写了 PASS 只说明「编过了」，不说明「编得干净」。
+
+    现场：Swift 6 的并发告警（Sendable / 跨 actor 传递）一次 33 条，退出码 0，
+    agent 连报数次 build pass。这些告警在 Swift 6 语言模式下就是未来的 error，
+    而门禁当时只看退出码，等于把「明年会崩」记成了「今天没问题」。
+
+    判据与 lint 同构，两种打法：
+      1. 有 SURVEY 基线 → 比集合差，**本轮新增必须为 0**。存量告警是历史债务，
+         要求清零只会让人把 build 槽位写成「未配置」。
+      2. 没有基线 → 退一步只看**本轮改动文件上的告警**：那些一定是这一轮带来的。
+         同时提示补基线，否则下一次又只能退到这条不够准的判据。
+    """
+    hit = find_section(sections, REQUIRED_SECTIONS["必要检查"][0])
+    if not hit:
+        return []
+    rows = {m.group(1).strip(): m.group(2).strip()
+            for m in SLOT_LINE_RE.finditer("\n".join(hit[1]))}
+    row = rows.get("build")
+    if row is None or "PASS" not in row.upper():
+        return []                 # 缺行 / 未配置 / 结论不成形都由 check_required_checks 报
+
+    log = ev_dir / BUILD_LOG
+    if not log.exists():
+        return []                 # 同上：PASS 没有日志由 check_required_checks 报
+    cur = build_warnings(log.read_text(encoding="utf-8", errors="ignore"))
+    if not cur:
+        return []
+
+    def show(items: list[str]) -> str:
+        head = "；".join(sorted(items)[:3])
+        return head + (f" 等 {len(items)} 条" if len(items) > 3 else "")
+
+    base_path = paths.resolve(BUILD_BASELINE, root)
+    if base_path.exists():
+        base = build_warnings(base_path.read_text(encoding="utf-8", errors="ignore"))
+        added = sorted(cur - base)
+        if not added:
+            return []
+        return [f"build 相对基线新增 {len(added)} 条告警（{show(added)}）— "
+                f"退出码为 0 不代表没问题：这些告警是本轮带进来的。"
+                f"要么修掉，要么说清为什么它不算（基线 {len(base)} 条，"
+                f"现在 {len(cur)} 条）"]
+
+    # 没有基线：只能拿「本轮改过的文件」当分母。改过的文件上冒出的告警一定是新的——
+    # 没改过的文件上的告警，至少在时间上不是这一轮的事。
+    problems = [f"没有 build 基线 {paths.display(BUILD_BASELINE, root)} — "
+                "「新增 0 条」没有分母；先 `gate SURVEY pass` 跑一次基线"]
+    if changed_path is not None and changed_path.exists():
+        files = [l.strip() for l in changed_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        names = {Path(f).name for f in files}
+        hits = sorted(w for w in cur if any(n and n in w for n in names))
+        if hits:
+            problems.append(f"本轮改动文件上出现 {len(hits)} 条编译告警（{show(hits)}）— "
+                            "改过的文件上冒出来的告警没有别的来源")
+        else:
+            problems = []      # 只在未改动的文件上有存量告警：不给基线前无从判定
+    return problems
+
+
+def lint_findings(text: str) -> set[str]:
+    """把 lint 输出拆成可比的行。
+
+    不解析任何 linter 的格式：swiftlint / eslint / ruff / golangci-lint / detekt
+    的行格式各不相同，按行比是唯一通用口径。代价是行号漂移会被算成本轮新增——
+    那正好逼人要么顺手修掉，要么在证据里说清它为什么不算新增。
+    """
+    out: set[str] = set()
+    for raw in text.splitlines():
+        s = raw.strip()
+        if not s or LINT_SUMMARY_RE.search(s):
+            continue          # 汇总行与空行不是发现
+        out.add(s)
+    return out
+
+
+def check_lint(sections, ev_dir: Path, root: Path) -> list[str]:
+    """lint 行只能有三种结论，其余都不成形。
+
+    1. `PASS` —— 真跑过且 exit 0，要 `lint.txt` + 来源戳。
+    2. `不新增：N 条` —— 真跑过，有存量的项目走这条。判据是**本轮新增**，
+       与 SURVEY 的底座比；总数多少不管。存量告警不是这一轮弄出来的，
+       要求清零等于让人先把与本次无关的历史债务还完，结果只会是「未配置」。
+    3. `未配置：<理由>` —— 契约里也确实没有 lint。契约配了还写未配置，拒。
+    """
+    hit = find_section(sections, REQUIRED_SECTIONS["必要检查"][0])
+    if not hit:
+        return []          # 缺小节由第 1 项统一报，不重复
+    m_row = LINT_LINE_RE.search("\n".join(hit[1]))
+    row = m_row.group(1).strip() if m_row else None
+    if row is None:
+        return ["『必要检查』里没有 lint 这一行 — 静态能判的那部分质量没人表态："
+                "没有 lint 的项目写「未配置：<理由>」，沉默等于没人想过这件事"]
+
+    problems: list[str] = []
+    lint_cmd = ""
+    try:
+        import runtests                                    # noqa: PLC0415
+        lint_cmd = runtests.contract_path_command(root, "lint") or ""
+    except Exception:                 # 契约读取失败不该让证据裁决整体崩掉
+        lint_cmd = ""
+
+    # 「不适用」是同一件事的另一种说法：没有 lint。两者都要求给理由。
+    if "未配置" in row or "不适用" in row:
+        if lint_cmd:
+            problems.append("契约里配了 lint 命令，但『必要检查』写「未配置/不适用」— "
+                            "配了就要跑，不跑等于把门禁当了摆设")
+            return problems
+        if not (re.search(r"(?:未配置|不适用)\s*(?:[：:（(])\s*\S{6,}", row)):
+            problems.append(f"lint 写了「{row}」，但没给理由 — "
+                            "要写成「未配置：<为什么这个项目没有 lint>」")
+        markers = [m for m in LINT_MARKERS if (root / m).exists()]
+        if markers:
+            problems.append(f"声明 lint 未配置，但项目里有 lint 配置（{', '.join(sorted(markers)[:3])}）— "
+                            "能探测到的事实不能靠声明抹掉，把命令写进契约再跑")
+        return problems
+
+    log = ev_dir / LINT_LOG
+    meta = ev_dir / (LINT_LOG + ".meta.json")
+    if not meta.exists():
+        return [f"lint 有结论但没有 {LINT_LOG}.meta.json — 没有来源戳的结论与"
+                "「AI 说它跑过了」同价。用 `loopctl.py gate VERIFY pass --run-checks` 跑一次"]
+    try:
+        import json                                         # noqa: PLC0415
+        import hashlib                                      # noqa: PLC0415
+        info = json.loads(meta.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return [f"{LINT_LOG}.meta.json 读不出来 — 来源戳已损坏"]
+    if not log.exists():
+        return [f"{LINT_LOG} 不存在，但来源戳在 — 来源戳不能独立于它描述的那份日志"]
+    sealed = info.get("log_sha") or info.get("sha256")
+    if sealed and hashlib.sha256(log.read_bytes()).hexdigest() != sealed:
+        return [f"{LINT_LOG} 与来源戳的 sha 不符 — 日志在盖章之后被改过"]
+    if info.get("exit") in (126, 127):
+        return [f"lint 那一次执行 exit={info.get('exit')} — 命令根本没跑起来"
+                "（工具不在 PATH / 脚本不存在），这个结论不成立"]
+
+    if "PASS" in row.upper():
+        if info.get("exit") != 0:
+            problems.append(f"lint 写了 PASS，但来源戳里 exit={info.get('exit')} — "
+                            "那一次执行本身就没通过")
+        return problems
+
+    if "不新增" not in row:
+        return [f"lint 的结论「{row}」不成形 — 只认 PASS（配来源戳）、"
+                "「不新增：N 条（基线 M 条）」或「未配置：理由」"]
+
+    base_path = paths.resolve(LINT_BASELINE, root)
+    if not base_path.exists():
+        return [f"写了「不新增」，但找不到基线 {paths.display(LINT_BASELINE, root)} — "
+                "没有分母就没有「新增」。先 `gate SURVEY pass` 跑一次基线"]
+    added = sorted(lint_findings(log.read_text(encoding="utf-8", errors="ignore"))
+                   - lint_findings(base_path.read_text(encoding="utf-8", errors="ignore")))
+    if added:
+        shown = "；".join(added[:3])
+        more = f" 等 {len(added)} 条" if len(added) > 3 else ""
+        problems.append(f"lint 相对基线新增 {len(added)} 条（{shown}{more}）— "
+                        "这些是本轮带进来的，要么修掉，要么别写「不新增」")
+    return problems
+
+
 def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> list[str]:
     evidence = ev_path.read_text(encoding="utf-8")
     problems: list[str] = []
@@ -454,6 +684,13 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
     # 顺序在这里：先判「勾没勾」，再判「勾了的那件事有没有发生」。
     # 契约按工作目录读（gate 与 selftest 都以项目根为 cwd，口径一致）。
     problems.extend(check_required_checks(sections, ev_path.parent, Path.cwd()))
+    # 退出码只证明「编过了」，不证明「编得干净」。编译器告警是未来的 error，
+    # 判据放在**新增**上：有基线比集合差，没基线只看改动文件上的。
+    problems.extend(check_build_warnings(sections, ev_path.parent, Path.cwd(), changed_path))
+    # lint 与 build 判两件事：build 看「能不能产出产物」，lint 看「有没有把已知的
+    # 坏形状又写一遍」。后者只在有 lint 的项目里有意义，所以它有自己的三种结论，
+    # 不与 build 共用一套。
+    problems.extend(check_lint(sections, ev_path.parent, Path.cwd()))
 
     # ---- 6. 点名引用的日志必须真实存在 ----
     # verify.md 承诺本脚本「检查测试日志是否被引用」，旧版从未实现；这里落地为

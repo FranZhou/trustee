@@ -1,0 +1,7 @@
+{
+  "why": "build 门禁只看退出码时，满屏 warning 也能连报数次 pass。这份用例钉住「新增告警」这条判据的四个方向：没有基线时按改动文件判、与基线相同放行、相对基线新增必须拦并指认、日志干净时不许误报。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/neg-build-warning/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["改动文件上的告警拦截 / 基线相同放行 / 新增拦截并指认 / 干净时不误报"]}
+  ]
+}

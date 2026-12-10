@@ -22,12 +22,22 @@
 - 方法签名 / API：`extendIfNeeded(byDays:paymentId:)` 返回 Bool，表示本次是否真的延长
 - 模块依赖变化：无新增依赖
 
+### 片内结构
+
+- 归属与触达：`RenewalStateMachine` 唯一持有状态迁移与幂等键；`SubscriptionService` 只调 `stateMachine.advance(_:completion:)`，不自建队列、不缓存状态
+- 不在这一层做：Service 不做幂等判断、不重试、不直接改存储
+- 函数与错误：每个函数 ≤ 40 行；错误在 Store 边界转成 `RenewalError`，以 completion 回调返回，不打日志
+- 依赖方向：Service → StateMachine → Store，单向；StateMachine 不反向引用 Service
+
 ### 新增符号（对外形态）
 
 | 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
 |---|---|---|---|---|---|
 | `extendIfNeeded(byDays:paymentId:)` | func | `Sources/BillingCore/Subscription.swift` | internal | 2 | 支付回调与后台补单两条路径都要自己算到期日，口径一分叉就会出现同一笔回调延长两次 |
 | `lastAppliedPaymentId` | type | `Sources/BillingCore/Subscription.swift` | internal | 3 | 幂等键没有落点时，重复回调只能靠时间窗口猜，补单与回滚对不上账 |
+### 既有符号（本片改动）
+
+- 无既有符号改动：这一片只新增延长入口与幂等键字段，`Subscription` 现有方法签名与调用方不动，旧数据字段原样保留
 
 ### 状态流转
 
@@ -70,9 +80,21 @@
 - 方法签名 / API：`decodeExpiry(_:) -> Date`（internal）
 - 模块依赖变化：无
 
+### 片内结构
+
+- 归属与触达：解码逻辑归 `LegacyAdapter` 唯一持有；`Subscription` 只读取已解码结果，不自行兼容旧格式
+- 不在这一层做：`Subscription` 不写兼容分支、不猜缺失字段
+- 函数与错误：每个函数 ≤ 40 行；解码失败抛 `DecodingError`，由 Adapter 统一转译
+- 依赖方向：`LegacyAdapter` → `Subscription`，单向
+
 ### 新增符号（对外形态）
 
 - 无新增符号：解码收敛复用 LegacyAdapter 现有的 decodeExpiry 入口，只改分支，不新增类型
+### 既有符号（本片改动）
+
+| 符号 | 动作 | 文件 | 调用方数 | 为什么改 |
+|---|---|---|---|---|
+| `LegacyAdapter.decodeExpiry(_:)` | 改语义 | `Sources/BillingCore/LegacyAdapter.swift` | 2 | 旧记录里秒与毫秒混存，继续按毫秒解释会把到期时间算差 1000 倍，续费提前或延后都不可接受 |
 
 ### 状态流转
 

@@ -1,0 +1,8 @@
+{
+  "why": "1.5.0 把结论分成「跑过」与「只读过」，挡住的是「没写」，挡不住「看漏」。看漏的根因不在态度，在输入：需求、diff、自述三样都出自同一个人。同目录的 review-input.md 是机器现算的第四样（测试缺口 / 返工热点 / 申报少掉的调用方）。三份夹具钉住三条路：完全不写「外部输入」小节、写了但跳过其中一项、逐项处置后放行。",
+  "checks": [
+    {"script": "check_review.py", "args": ["review-none.md"], "exit": 1, "contains": ["缺少小节「外部输入」", "只看了被审者递过来的材料"]},
+    {"script": "check_review.py", "args": ["review-skip.md"], "exit": 1, "contains": ["`extendIfNeeded` 没被处置", "这次审查和没做一样"]},
+    {"script": "check_review.py", "args": ["review-ok.md"], "exit": 0, "contains": []}
+  ]
+}

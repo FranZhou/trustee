@@ -1,0 +1,13 @@
+{
+  "why": "1.5.0 只看得见「多出来的一层」，看不见「被改坏的那一层」。真实返工多数在后者：签名一改调用方全错，职责一改旧测试还按老语义断言。这份夹具钉五条逃逸路径：不写既有符号表、动作不在枚举里、调用方数糊成「多个」、理由是「以后扩展」、意见钉在「整体」上。另三份钉意见表的边界：处置停在「记录待议」、四条意见超过上限（只警告）、合规意见放行。",
+  "checks": [
+    {"script": "check_units.py", "args": ["wo-missing-exist.md"], "exit": 1, "contains": ["没有『既有符号』表", "被改坏的那些永远不在分母里"]},
+    {"script": "check_units.py", "args": ["wo-bad-action.md"], "exit": 1, "contains": ["动作『优化一下』不在枚举里", "回归范围就无从确定"]},
+    {"script": "check_units.py", "args": ["wo-no-caller.md"], "exit": 1, "contains": ["调用方数『多个』不是数字"]},
+    {"script": "check_units.py", "args": ["wo-vague-why.md"], "exit": 1, "contains": ["『以后』", "现在不改会坏"]},
+    {"script": "check_units.py", "args": ["wo-opinion-unpinned.md"], "exit": 1, "contains": ["钉在『整体结构』上", "没有可改的东西"]},
+    {"script": "check_units.py", "args": ["wo-opinion-nodeal.md"], "exit": 1, "contains": ["『记录待议』不是有效结论", "只能写「已改」"]},
+    {"script": "check_units.py", "args": ["wo-opinion-many.md"], "exit": 0, "contains": ["设计意见 4 条 > 3", "不要攒意见"]},
+    {"script": "check_units.py", "args": ["wo-opinion-ok.md"], "exit": 0, "contains": []}
+  ]
+}

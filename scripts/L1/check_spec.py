@@ -1095,6 +1095,28 @@ def main() -> int:
                         problems.append(
                             f"{cid} 引用了不存在的需求 {rid} — 约束指向了未定义条目")
 
+    # 10. 用户当次加的约束必须有去向（constraints.md 的 C-xx → spec 的 CON）
+    #     只有 CON 表内部一致是不够的：CON 可以一条都不写，门禁照样全绿。
+    #     这条判的是「人说的那句有没有进规格」，不是「CON 写得对不对」。
+    #     旧格式（没有编号）的台账不在此列——没有 ID 就没有可追的东西。
+    cons_ids: list[str] = []
+    try:
+        import paths as _paths                      # noqa: PLC0415
+        _cp = _paths.resolve("constraints.md")
+        if _cp.exists():
+            cons_ids = re.findall(r"^\|\s*(C-\d{2,})\s*\|",
+                                  _cp.read_text(encoding="utf-8"), re.M)
+    except Exception:                              # 路径解析失败不改变本检查的结论
+        cons_ids = []
+    if cons_ids:
+        con_rows_text = "\n".join(re.findall(r"^\|.*\bCON-\d{2,}\b.*$", text, re.M))
+        for cid in dict.fromkeys(cons_ids):
+            if cid not in con_rows_text:
+                problems.append(
+                    f"约束 {cid} 没有对应的 CON 登记 — 用户当次加的约束必须转成 "
+                    "『| CON-xx | 约束内容 | 来源写 C-xx | 可判定方式 | 被哪些 RS 引用 |』"
+                    "并挂到 RS；不转写，SPEC 之后就没有任何东西替它把关")
+
     # 11. 规模纪律（见 SPEC_MAX_CHARS 的注释）
     #     枝干清单是结构化条目，不是散文：它越长越说明需求被想清楚了，不该被字数惩罚。
     #     膨胀风险由 BR_MAX_ROWS 单独兜住。

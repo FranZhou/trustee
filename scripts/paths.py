@@ -74,6 +74,7 @@ STAGE_OF = {
     "constraints.md": "CHARTER",
     "commands.md": "CHARTER",
     # SPEC：L1 需求规格 + 追溯矩阵 + 自检清单
+    "impact.md": "CHARTER",
     "spec.md": "SPEC",
     "traceability.md": "SPEC",
     "requirements-checklist.md": "SPEC",
@@ -86,7 +87,12 @@ STAGE_OF = {
     # build / lint 的执行日志与来源戳：与 current_tests.txt 同属「必要检查」的物证。
     # build 此前只活在 evidence.md 的一行 `build：PASS` 里，没有任何东西能证明
     # 工程真的编译过——测试绿不蕴含能产出产物。
+    # lint 分两份：基线（动手前）与结果（交付时）。合成一份会让「新增几条」失去分母，
+    # 而那正是 lint 唯一有意义的判据——总数里混着上一轮之前就存在的告警。
     "build.txt": "VERIFY",
+    "build-baseline.txt": "SURVEY",
+    "lint.txt": "VERIFY",
+    "lint-baseline.txt": "SURVEY",
     # DESIGN：一个阶段产两层工件——L2 实施设计 + L3 验收契约
     "workorders.md": "DESIGN",
     "gwt.md": "DESIGN",
@@ -95,6 +101,7 @@ STAGE_OF = {
     # 边界表是作者自述，只能证明"他说改了这些"，证明不了"改的就这些"。
     # 原来那份 diff-audit.md 没有任何脚本读过；这次不是再加一份文档，是加一本对账的账。
     "changed.txt": "VERIFY",
+    "review-input.md": "VERIFY",
     # VERIFY：L4 证据侧
     "evidence.md": "VERIFY",
     "review.md": "VERIFY",
@@ -117,6 +124,7 @@ LAYER_OF = {
     "change-log.md": "L0",
     "constraints.md": "横切",
     "commands.md": "横切",
+    "impact.md": "L0",
     "spec.md": "L1",
     "traceability.md": "L1",
     "requirements-checklist.md": "L1",
@@ -124,7 +132,11 @@ LAYER_OF = {
     "baseline_tests.txt": "AS-IS",
     "current_tests.txt": "AS-IS",
     "build.txt": "L4",
+    "build-baseline.txt": "AS-IS",
+    "lint.txt": "L4",
+    "lint-baseline.txt": "AS-IS",
     "changed.txt": "L4",
+    "review-input.md": "L4",
     "workorders.md": "L2",
     "gwt.md": "L3",
     "evidence.md": "L4",
@@ -159,11 +171,16 @@ READER_OF = {
     "spec.md": "machine",              # check_spec / check_granularity
     "traceability.md": "machine",      # check_units / check_l0 / check_backcheck
     "requirements-checklist.md": "ai",  # SPEC 自检清单，写完备查一遍
+    "impact.md": "machine",            # check_backcheck：需求变更后已有工件逐项处置
     "reality-audit.md": "machine",     # check_reality
     "baseline_tests.txt": "machine",   # runtests 与当前日志逐条比对
     "current_tests.txt": "machine",
     "build.txt": "machine",
+    "build-baseline.txt": "machine",
+    "lint.txt": "machine",             # check_evidence 与基线比「新增几条」
+    "lint-baseline.txt": "machine",    # 分母
     "changed.txt": "machine",
+    "review-input.md": "machine",
     "workorders.md": "machine",        # check_units / check_granularity
     "gwt.md": "machine",               # check_units / check_granularity
     "evidence.md": "machine",          # check_evidence（含改动边界）
@@ -187,16 +204,21 @@ PURPOSE_OF = {
     "intake.md": "一句话启动的条件表（目标 / 不做 / 验收 / 已知现状），kickoff 的输入",
     "change-log.md": "对话里追加或改动过的需求与约束，每条都带来源与依据；没进这里的改动等于没发生",
     "charter.md": "这次运行的边界：目标、验收口径、不做清单、已知现状、授权红线",
-    "constraints.md": "不可协商的约束（权限、合规、数据规则），后续每层落笔都要让开它",
+    "constraints.md": "不可协商的约束（权限、合规、数据规则），每条带 C-xx；SPEC 必须转成 CON 挂到 RS，审查逐条表态",
     "commands.md": "本次开发的 build / test / lint 取值。与项目级（AGENTS.md）不一致的槽位必须登记偏离，否则 CHARTER 不放行",
     "spec.md": "需求怎么被理解 + 这一趟怎么走完 + 设计约束。写「必须做成什么」，不写「怎么实现」",
     "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
     "requirements-checklist.md": "需求的单元测试：21 条问句逐条自查，打勾不等于功能做完",
+    "impact.md": "需求追加后的影响清单：哪些已有工件可能已经不成立，逐项写处置——amend 只保证原文与追溯链，不保证仓库里的文档跟着改",
     "reality-audit.md": "代码现状的快照与差距矩阵（C-xx）：动手前先说清哪里已经不一样",
     "baseline_tests.txt": "动手前的基线测试日志（带执行来源戳），用于证明旧行为没被弄坏",
     "current_tests.txt": "交付时的测试日志（带来源戳），与基线逐条比对",
     "build.txt": "本轮 build 的输出与来源戳：测试绿不代表工程能编译，这一份才是能编出产物的证据",
+    "build-baseline.txt": "动手前的 build 基线（带来源戳）：编译器告警是未来的错误，没有它「本轮新增 0 条」就没有分母",
+    "lint.txt": "本轮 lint 的输出与来源戳：与基线比的是新增了几条告警，不是总数",
+    "lint-baseline.txt": "动手前的 lint 基线（带来源戳）：没有它，「新增 0 条」就没有分母",
     "changed.txt": "IMPLEMENT 出口由 git 现算的改动文件清单（带来源戳）：与 evidence 的边界表对账，差集就是夹带或谎报",
+    "review-input.md": "审查外部输入：测试缺口 / 返工热点 / 声明符号的实际出现次数，脚本现算，供 review 逐条处置",
     "workorders.md": "实施设计：模块、接口、状态机、设计单元 DS、实施顺序",
     "gwt.md": "验收契约：每个设计单元的可观测行为与失败样例，验收照它执行",
     "evidence.md": "实现证据：改了哪些文件、build 与 test 各跑出什么、哪条 AC 由哪条 EV 证明",
@@ -227,6 +249,14 @@ GATE_OF = {
     "IMPLEMENT": ["replay_gate.py"],
     "VERIFY": ["check_evidence.py", "check_review.py", "rollup_coverage.py",
                "check_convergence.py", "check_backcheck.py", "replay_gate.py"],
+}
+
+# ── 阶段 → 状态级裁决（没有独立工件，只在 gate / enter 时刻执行） ──────
+# 表 A 的「门禁」列原先只列 GATE_OF，于是 IMPLEMENT 那一行只有 replay_gate：
+# 照索引做的人不会知道还要申报改动、还要管住暂存区。索引低估门禁，
+# 等于把「有检查」写成「没检查」——这比写错一个脚本名更难发现。
+STATE_GATE_EXTRA = {
+    "IMPLEMENT": ["设计申报对账", "暂存区检查", "git 红线", "生成 review-input.md"],
 }
 
 # ── 阶段 → 必须被裁决的工件（enter 的准入条件） ───────────────────
@@ -621,7 +651,8 @@ def index_table() -> str:
     for stage in empty:
         # IMPLEMENT 不产独立工件（代码就在项目里，改动边界并入 evidence.md）。
         # 缺行会让人以为这张表漏了它，所以留一行占位。
-        gates = " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—"
+        names = list(GATE_OF.get(stage, [])) + list(STATE_GATE_EXTRA.get(stage, []))
+        gates = " + ".join(f"`{g}`" for g in names) or "—"
         lines.append(f"| — | — | {stage} | （无独立工件：代码在项目里） | — | {gates} |")
     return "\n".join(lines)
 
@@ -736,7 +767,8 @@ def stage_read_table() -> str:
             # 永远不存在的目录（ensure_layout 也不建它）。
             prod = "项目里的代码与测试（不落 `.trustee/`）"
         tpl = sep.join(f"`{t}`" for t in (template_of(a) for a in arts) if t) or "—"
-        gates = " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—"
+        names = list(GATE_OF.get(stage, [])) + list(STATE_GATE_EXTRA.get(stage, []))
+        gates = " + ".join(f"`{g}`" for g in names) or "—"
         lines.append(f"| {stage_layers(stage)} | **{stage}** | {must} | {maybe} "
                      f"| {prod} | {tpl} | {gates} |")
     return "\n".join(lines)

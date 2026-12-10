@@ -54,7 +54,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 |---|---|
 | `init <feature>` | 建状态文件，初始 CHARTER |
 | `status [--json]` | 当前状态、尝试次数、门禁结果、待答问题、已沉淀规则 |
-| `next` | **恢复入口**：输出下一步该跑什么，或卡在哪 |
+| `next` | **恢复入口**：输出下一步该跑什么、卡在哪，并打印本阶段清单与已沉淀的规矩 |
 | `view` | 打印人那一页视图（`.trustee/README.md`，现算），并顺手重写它；不用记路径 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
 | `gate <STATE> pass\|fail [--artifact] [--test-log] [--run-checks] [--run-tests] [--trust-log] [--note]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-checks` 先真跑 build 与 test 并各盖来源戳（`--run-tests` 是它的子集，只跑测试）；`--trust-log --note` 是显式降级。fail 累计尝试，连败超限进 BLOCKED |
@@ -64,9 +64,9 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `confirm <Q-01> [--note ...]` | 提前确认默认值，关掉窗口；不阻塞、不改状态 |
 | `answer <字母\|序号> --rule "..."` | 回答 `BLOCKED` 的选择题并执行该选项绑定的动作，答案可沉淀为规则 |
 | `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 门禁 fail 后定向回退，清空该层门禁；`--reason` 即归桶结论 |
-| `amend "新需求" [--reason ...]` | 把对话中追加的需求写进 `.trustee/L0/CHARTER/change-log.md`，并强制回到 SPEC 重跑门禁 |
+| `amend "新需求" [--reason ...]` | 把追加的需求写进 `.trustee/L0/CHARTER/change-log.md`，并强制回到 SPEC 重跑门禁；同时生成 `impact.md`（已有工件清单），VERIFY 的回看要求逐项处置 |
 | `rule "项目规范" [--scope commands]` | 项目/工具约定沉淀到 state，并出现在 `.trustee/README.md`。不写项目根 AGENTS.md，不回退状态 |
-| `constrain "新约束" [--reason ...]` | 约束变化写入 `.trustee/crosscut/CHARTER/constraints.md`，并回到 SPEC 重跑 |
+| `constrain "新约束" [--reason ...]` | 约束变化写入 `.trustee/crosscut/CHARTER/constraints.md`，**发一个 `C-xx` 编号**，并回到 SPEC 重跑。编号是后来能否被裁决的唯一抓手：SPEC 必须转成 CON 挂到 RS，审查必须逐条表态 |
 | `advice "执行建议" [--scope ...]` | loop 改进建议写入 `.trustee/feedback.md`，不改交付物、不回退；`enter DONE` 会报出累计条数 |
 | `archive <路径> [--label 名字]` | 把上一轮留下的一整套产物收进 `.trustee/archive/<名字>/`。层目录或 `层/阶段/` 目录、`state.json`、越界路径、重名一律拒绝 |
 | `reset` | 状态被改坏或要重来时的**唯一出口**：回到 CHARTER、清空门禁与尝试次数，并记一条 reset 事件（不验链，因为链正是坏的那部分） |
@@ -107,12 +107,16 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 
 | 状态 | 产物校验器（按 `--artifact`） | 状态级裁决（无条件执行） | 额外硬性要求 |
 |---|---|---|---|
-| CHARTER | — | `toolchain-probe.py --root .`（实测 test 槽位） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
-| SPEC | `check_spec` + `check_granularity`（spec.md） | — | `--artifact spec.md` |
-| SURVEY | `check_reality`（reality-audit.md） | — | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state |
+| CHARTER | — | `check_l0_anchor`（`raw.md` 指纹未变）+ `toolchain-probe.py --root .`（实测 test 槽位） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
+| SPEC | `check_spec` + `check_granularity`（spec.md） | `check_l0_anchor` + `check_l0.py traceability.md --source <raw.md> --spec spec.md`（条款覆盖与 L0 承接） | `--artifact spec.md`，且 `traceability.md` 必须已产出 |
+| SURVEY | `check_reality`（reality-audit.md） | `verify_evidence.py reality-audit.md . --test-log <基线>`（声称的行号/命中数/基线数字回译核对） | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
-| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写一份 `changed.txt`（`git diff --name-only <enter 时的 HEAD>` + 未跟踪文件，带来源戳） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
+| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写 `changed.txt`（`git diff --name-only <enter 时的 HEAD>` + 未跟踪文件，带来源戳）与 workorders 声明的文件对账（改了没声明 → 拒，测试/文档/工程文件不参与），并生成 `review-input.md`（改动规模按 200/400 分档；测试缺口；返工热点；申报偏差；已有同名实现；结构原语分散；本轮约束 `C-xx`） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
 | VERIFY | 每份产物各跑对应校验器（`evidence.md` 还会与 `changed.txt` 双向对账；`review.md` 的 `OK(tool: …)` 要能在本轮日志里找到）（`evidence.md` / `review.md` / `convergence.md` / `backcheck.md`） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | 四份产物全要记 pass，缺一份 `enter` 即拒 |
+
+**暂存区在每一次 `gate pass` 与 `enter DONE` 都核**，不再只挂 IMPLEMENT 出口：那时暂存区往往还是空的，
+AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.trustee/` 产物、被 `.gitignore` 命中仍被 `add`、
+设计未申报的文件，一律拒——diff 只证明工作区改过什么，暂存区才决定哪些行进历史。
 
 `--require-green` 的含义是"**现在全绿**"而不只是"旧的全部还绿"：新增用例挂着红灯不算实现完成。
 `replay_gate` 的 `--allow-changed` 清单由 `loopctl` 每次从 `gwt.md` 的
@@ -128,13 +132,15 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 | `--artifact` 指向不存在的文件 | 拒绝——为不存在的产物放行是最隐蔽的伪造 |
 | `gate` 产物名没登记校验器 | 拒绝——未知产物不能获得放行 |
 | SURVEY 记 pass 没带 `--test-log` | 拒绝——基线是后面所有回归裁决的唯一输入 |
-| 日志旁边没有 `<日志>.meta.json`（1.3.0 起） | 拒绝——没有来源戳的日志无法证明来自一次真实执行，复制基线成当前即可通过 |
+| 日志旁边没有 `<日志>.meta.json` | 拒绝——没有来源戳的日志无法证明来自一次真实执行，复制基线成当前即可通过 |
 | sidecar 的 `log_sha` 与日志不符 / 那次 `exit≠0` | 拒绝——日志在执行后被改过，或那次本来就没全绿 |
 | IMPLEMENT/VERIFY 记 pass 不带 `--test-log`，但上次登记的那份日志内容变了 | 拒绝——这次没有新执行，裁决依据只能是登记时那份；改了它就不再是那次执行的产物（连 sidecar 一起伪造也拦得住） |
 | `--trust-log` 没配 `--note` | 拒绝——降级可以，但要留下可复查的理由，且会长期显示在 `status` |
 | 「改动边界」列的文件与 `changed.txt` 对不上 | 拒绝——改了没申报是夹带，申报了没改是谎报；不在 git 仓库里则只告警，不生成清单 |
 | 质量维度标了 `OK(tool: …)`，但本轮日志里没有那条命令/测试 | 拒绝——没跑过的检查写成跑过，比不写更糟 |
-| 手改 `state.json`（1.3.0 起） | `status` 报「chain 校验失败」，`enter`/`gate`/`next` 一律拒绝，只能 `reset` |
+| 暂存区里有 `.trustee/` 产物 / 被 ignore 仍强加 / 设计未申报的文件 | 拒绝——源码对账看不见它们，`git add` 那一步正是它们进来的地方 |
+| 上游分支不再是 HEAD 的祖先（rebase / amend 已推送提交 / force push） | 拒绝——这是本流程唯一回滚不了的操作；用户明确同意后写 `rule "…" --scope git` 才放行 |
+| 手改 `state.json` | `status` 报「chain 校验失败」，`enter`/`gate`/`next` 一律拒绝，只能 `reset` |
 | `enter` 时该层多份产物只记了一份 | 拒绝，并逐份列出该跑的 `gate ... pass --artifact` |
 | IMPLEMENT/VERIFY 拿不到基线或当前日志 | 拒绝，并提示 `test-log` 槽位导出命令 |
 | 放行后产物又被修改 | `status` / `next` 标 `STALE`，`enter` 拒绝推进，要求重跑门禁 |

@@ -1,0 +1,7 @@
+{
+  "why": "跨层重复的形状是「新增的那一份在 diff 里，已有的那一份在 diff 外」——只看 diff 的审查结构上看不见它。这份用例钉住两件机器能判的事：新加的名字别处已有定义、声明为「唯一持有」的符号出现第二处定义；同时钉住不误报（干净时不许出现这一节），否则整节会变噪音被跳过。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/neg-duplicate-def/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["重复实现被报出 / 第二份持有被报出 / 干净时不误报"]}
+  ]
+}

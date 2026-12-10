@@ -1,0 +1,7 @@
+{
+  "why": "用户当次追加的约束在原文里没有，CON 表抄不抄全由实现者决定。所以它必须由脚本摆到审查者眼前：review-input.md 列「本轮约束」，review.md 的外部输入逐条交代。两份夹具钉住两条路：只处置了脚本算出来的事实、漏掉用户那条约束；以及逐条交代后放行。",
+  "checks": [
+    {"script": "check_review.py", "args": ["review-miss.md"], "exit": 1, "contains": ["C-01", "没被处置"]},
+    {"script": "check_review.py", "args": ["review-ok.md"], "exit": 0, "contains": []}
+  ]
+}

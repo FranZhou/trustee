@@ -20,11 +20,22 @@
 - 方法签名 / API：`report(_ event:)`
 - 模块依赖变化：无
 
+### 片内结构
+
+- 归属与触达：录制事件的序列化归 `RecordingReporter` 唯一持有；调用方只经 `report(_:)` 触达，不自建缓冲、不自己拼字段
+- 不在这一层做：调用方不做落盘、不做去重、不碰文件句柄
+- 函数与错误：每个函数 ≤ 40 行；写失败抛 `RecordingError`，由 `RecordingReporter` 统一转译并记一条日志
+- 依赖方向：调用方 → `RecordingReporter` → 文件，单向；存储层不反向上引调用方
+
 ### 新增符号（对外形态）
 
 | 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
 |---|---|---|---|---|---|
 | `RecordingReporter` | protocol | `Sources/Tracking/RecordingReporter.swift` | internal | 1 | 回放侧要按录制侧同一份序列化读回字段，两处各写一份必然分叉 |
+
+### 既有符号（本片改动）
+
+- 无既有符号改动：这一片只新增上报入口，Tracker 的既有方法签名与调用方都不动
 
 ### 状态流转
 

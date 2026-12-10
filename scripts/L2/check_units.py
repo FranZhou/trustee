@@ -132,6 +132,28 @@ def check_relations(tr: str, problems: list[str], link_section: str, src_col: st
                 problems.append(f"{child} 标为『新增』但未注明回写来源 — 视为需求漂移，必须回写上层")
 
 
+FENCE_RE = re.compile(r"```.*?```", re.S)
+INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
+PLACEHOLDER_RE = re.compile(r"\{[^{}\n]{1,60}\}")
+
+
+def check_placeholders(text: str, problems: list[str]) -> int:
+    """骨架整份照抄要能被拒：占位符还在，说明这份文档没被真正写过。
+
+    模板首行承诺「占位符未填时门禁会失败」。没有这条检查，这句承诺是空的：
+    模板每一节都在、每个字段都有值（值是 `{...}`），于是原样提交能一路通过 DESIGN 与
+    IMPLEMENT——设计层可以空手上桌，且门禁看起来在工作。代码块与行内代码先剥掉，
+    那里出现的花括号是示例，不是没填的格子。
+    """
+    body = INLINE_CODE_RE.sub("", FENCE_RE.sub("", text))
+    left = PLACEHOLDER_RE.findall(body)
+    if left:
+        shown = "、".join(sorted(set(left))[:3])
+        problems.append(f"还有 {len(left)} 处占位符没填（如 {shown}）— 这份还是骨架，"
+                        "不是设计")
+    return len(left)
+
+
 def subsection(body: str, aliases: tuple[str, ...]) -> str | None:
     """取单元体里某个 `### ` 小节（含标题行）。找不到返回 None。"""
     for part in re.split(r"(?m)^###\s+", body)[1:]:
@@ -219,6 +241,284 @@ def check_symbols(uid: str, body: str, problems: list[str]) -> None:
                 "变复杂；答不上就先别建")
 
 
+# 「既有符号」表：这一片要动哪些**已经存在**的类型/函数/协议。
+#
+# 1.5.0 的「新增符号」只看得见"多出来的一层"，看不见"被改坏的那一层"，而真实返工
+# 多数发生在后者：签名一改调用方全错，职责一改旧测试还在按老语义断言。这里不加
+# 判断题（命名好不好，门禁判不了），只逼出判断的原料：**动的是谁、几个调用方、
+# 为什么非动不可**。调用方数一写出来，"顺手重命名一下"就自己显出成本。
+EXIST_SECTION = ("既有符号", "改动的既有")
+ACTION_KINDS = ("改签名", "改职责", "改命名", "改语义", "合并", "拆分",
+                "移动", "删除", "降级")
+EXIST_COLS = ("符号", "动作", "文件", "调用方", "为什么改")
+
+# 「设计意见」表：落不到行的意见（命名、职责、过度封装）唯一合法的住处。
+#
+# 为什么要限流：这是全流程唯一一处门禁只能验"填了没"、验不了"对不对"的地方。
+# 不设上限，它必然长成免责声明——七条"建议关注"配七个"已记录"，看上去很负责。
+# 所以三条上限、必须钉到具体符号、处置只有"已改"与"不改+理由"两种：**意见要么
+# 变成 diff，要么变成一句能被下一个人否掉的话**，不允许停在"记录了"。
+OPINION_SECTION = ("设计意见", "落不到行")
+OPINION_COLS = ("意见", "符号", "处置", "owner")
+OPINION_LIMIT = 3
+# 不是符号的说法：钉在它们上面的意见等于没钉，因为它没有可以改的东西。
+NOT_A_SYMBOL = ("整体", "全局", "全部", "所有", "代码风格", "架构", "本文件")
+
+# 「片内结构」：文件内部怎么组织，以及**同一件事归谁做**。
+#
+# 四行都是与领域无关的设计判据：所有权唯一、职责边界、错误契约、依赖方向。
+# 它们补的是「新增符号 / 既有符号」两张表看不见的那一半——表说得清"多了哪些
+# 符号、放在哪个文件、谁调用"，说不清"这个文件内部怎么组织"。缺了这一半，
+# 同一件事在两层各落一份（各一个状态位、各一份缓存、各一把锁）在门禁眼里
+# 完全合法：单看每处都自洽，合起来才出问题。
+#
+# 项目特有的架构约束不在这里承载（"本项目只允许某一层持有队列"这类），那是
+# `constraints.md` 的事：它是这个项目的约定，不是方法的判据。所以这里不判
+# "设计得好不好"（判不了），只逼出四件能让下一个人当场否掉的事：归属与触达、
+# 不在这一层做、函数与错误、依赖方向。
+INNER_SECTION = ("片内结构", "结构约束", "片内约定")
+INNER_KEYS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("归属与触达", ("归属与触达", "归属与调用", "归属", "owner")),
+    ("不在这一层做", ("不在这一层做", "不在本层做", "不在这里做", "不做的事")),
+    ("函数与错误", ("函数与错误", "函数拆分与错误", "函数拆分", "错误处理")),
+    ("依赖方向", ("依赖方向", "调用方向", "谁调谁")),
+)
+# 「片内结构」里最贵的空话：它们让一段话看起来像结论，实际什么都没定。
+INNER_VAGUE = ("按需", "视情况", "酌情", "合理", "适当", "灵活", "看情况",
+               "根据需要", "具体问题具体分析")
+# 跨片冲突只认这几类「同一件事」：并发、缓存、可变状态、事务、呈现、重试。
+# 不把任意名词都算进去——那会把「两个 DS 都在改同一个类型」这种正常情形
+# 也判成冲突；冲突的前提是**同一类资源**被两处各自声称唯一持有。
+# 一个关注点有多种说法（队列 / 串行 / 并发是同一件事），归到同一个族再比，
+# 否则同一处冲突会因为换了词而被报两遍，读的人以为有两件事。
+OWNER_CONCERNS: tuple[tuple[str, str], ...] = (
+    ("并发控制", "队列 串行 并发 线程 锁 Semaphore 信号量"),
+    ("状态与缓存", "状态 缓存"),
+    ("事务", "事务"),
+    ("呈现", "弹窗 呈现 模态 路由"),
+    ("重试与定时", "重试 定时 超时"),
+)
+
+
+def check_existing(uid: str, body: str, problems: list[str]) -> None:
+    """设计单元必须表态：动了哪些既有符号、各自几个调用方、为什么非动不可。"""
+    sec = subsection(body, EXIST_SECTION)
+    if sec is None:
+        problems.append(
+            f"{uid} 没有『既有符号』表 — 这一片要改哪些已存在的类型/函数、动几个调用方、"
+            "为什么非改不可。只写新增不看修改，被改坏的那些永远不在分母里。"
+            "只新增时写一行：「- 无既有符号改动：<这一片只新增 X，不动既有结构>」")
+        return
+    m = re.search(r"无既有符号改动[：:]\s*(.+)", sec)
+    if m:
+        if len(m.group(1).strip()) < 8:
+            problems.append(f"{uid} 写了「无既有符号改动」但没给理由 — "
+                            "是这一片确实只新增，还是根本没查调用方？")
+        return
+    rows = md_rows(sec)
+    if len(rows) < 2:
+        problems.append(f"{uid} 『既有符号』表只有表头没有行 — 要么列符号，"
+                        "要么写「- 无既有符号改动：<理由>」，二选一")
+        return
+    header = rows[0]
+    missing = [c for c in EXIST_COLS if not any(c in h for h in header)]
+    if missing:
+        problems.append(f"{uid} 『既有符号』表缺列 {', '.join(missing)} — 五列缺一列，"
+                        "「调用方数」与「为什么改」正是它和新增表分开的理由")
+        return
+    idx = {c: next(i for i, h in enumerate(header) if c in h) for c in EXIST_COLS}
+    for cells in rows[1:]:
+        sym = cell_of(cells, idx, "符号").strip().strip("`").strip()
+        act = cell_of(cells, idx, "动作").strip()
+        where = cell_of(cells, idx, "文件").strip().strip("`")
+        n_raw = cell_of(cells, idx, "调用方").strip().strip("`")
+        why = cell_of(cells, idx, "为什么改").strip()
+        if sym in BLANK:
+            problems.append(f"{uid} 『既有符号』有一行没写符号名 — 空行不算表态，删掉它")
+            continue
+        if not any(a in act for a in ACTION_KINDS):
+            problems.append(f"{sym} 的动作『{act or '空'}』不在枚举里 — 写 "
+                            "改签名/改职责/改命名/改语义/合并/拆分/移动/删除/降级 之一；"
+                            "动作不清的改动，回归范围就无从确定")
+        if not re.search(r"[./]", where):
+            problems.append(f"{sym} 的文件『{where or '空'}』不像路径 — 至少写到 "
+                            "`Sources/X.swift`，否则无法与 IMPLEMENT 的改动清单对账")
+        if not re.fullmatch(r"\d+", n_raw):
+            problems.append(f"{sym} 的调用方数『{n_raw or '空'}』不是数字 — "
+                            "这一格决定这次改动是局部还是面状：答不出就是没查")
+        if len(why) < 10:
+            problems.append(f"{sym} 的「为什么改」太短（{why or '空'}）— "
+                            "回答『不改会怎样』，而不是『顺手优化』")
+        elif any(w in why for w in VAGUE_PAIN):
+            bad = next(w for w in VAGUE_PAIN if w in why)
+            problems.append(f"{sym} 的「为什么改」写的是『{bad}』— 这是「以后也许更好」，"
+                            "不是「现在不改会坏」。换成具体后果：哪个调用方、哪条需求")
+
+
+def check_opinions(uid: str, body: str, problems: list[str]) -> None:
+    """落不到行的设计意见：可以提，但必须钉到符号、给出处置、有 owner，且不超过三条。"""
+    sec = subsection(body, OPINION_SECTION)
+    if sec is None:
+        return                      # 没有意见就不必写这一节，空表比没有更浪费
+    if re.search(r"(?m)^\s*[-*]\s*无\s*$", sec):
+        return
+    rows = md_rows(sec)
+    if len(rows) < 2:
+        problems.append(f"{uid} 『设计意见』表只有表头没有行 — 这条意见要么写完整，"
+                        "要么删掉这一节")
+        return
+    header = rows[0]
+    missing = [c for c in OPINION_COLS if not any(c in h for h in header)]
+    if missing:
+        problems.append(f"{uid} 『设计意见』表缺列 {', '.join(missing)} — "
+                        "没钉到符号、没有处置的意见等于没提")
+        return
+    idx = {c: next(i for i, h in enumerate(header) if c in h) for c in OPINION_COLS}
+    if len(rows) - 1 > OPINION_LIMIT:
+        warn(f"{uid} 设计意见 {len(rows) - 1} 条 > {OPINION_LIMIT} — "
+             "这一节只收真的改不动的那几条；能落行的写进 diff，不要攒意见")
+    for cells in rows[1:]:
+        idea = cell_of(cells, idx, "意见").strip()
+        sym = cell_of(cells, idx, "符号").strip().strip("`").strip()
+        deal = cell_of(cells, idx, "处置").strip()
+        owner = cell_of(cells, idx, "owner").strip()
+        if len(idea) < 8:
+            problems.append(f"{uid} 有一条设计意见没写清（{idea or '空'}）— "
+                            "至少指出改哪里、改成什么")
+        if sym in BLANK or any(w in sym for w in NOT_A_SYMBOL):
+            problems.append(f"{uid} 的设计意见钉在『{sym or '空'}』上 — "
+                            "必须落到具体符号名：钉在「整体」上的意见没有可改的东西，"
+                            "下一个读到它的人只能照旧")
+        if "已改" not in deal and "不改" not in deal:
+            problems.append(f"{uid} 设计意见的处置『{deal or '空'}』不是有效结论 — "
+                            "只能写「已改」或「不改：<为什么现状是对的>」")
+        elif "不改" in deal:
+            reason = re.split(r"[：:]", deal, maxsplit=1)
+            if len(reason) < 2 or len(reason[1].strip()) < 8:
+                problems.append(f"{uid} 设计意见写了「不改」但没给理由 — "
+                                "不改是要辩护的：现状为什么已经成立？")
+        if owner in BLANK:
+            problems.append(f"{uid} 设计意见没写 owner — 没有人的意见不会被读第二遍")
+
+
+def check_inner_shape(uid: str, body: str, problems: list[str]) -> None:
+    """文件内部的怎么组织，以及同一件事归谁做。
+
+    这是 DESIGN 出口最后一处只能靠人补的空白：workorders 说清了"新增哪些符号、
+    放哪个文件、谁调用"，但**没说这个文件内部怎么组织**，也没说**同一件事
+    （并发、缓存、状态）由谁唯一持有、另一层通过什么方式触达它**。于是
+    "两层各放一份同样的锁或状态"在门禁眼里完全合法——它从没被问过。
+
+    判据只到"四条都表态、都不是空话"：归属归谁是对的，脚本判不了；但"没写"
+    与"写了个不管用的话"能判，而这两样正是返工的来源。
+    """
+    sec = subsection(body, INNER_SECTION)
+    if sec is None:
+        problems.append(
+            f"{uid} 没有『片内结构』— 说清了放哪个文件，没说文件内部怎么组织、"
+            "并发/状态这类东西归谁。必须写四行：「归属与触达」（一件事只能有一个 "
+            "owner，另一层通过什么调它）、「不在这一层做」、「函数与错误」、「依赖方向」")
+        return
+    for label, aliases in INNER_KEYS:
+        line = ""
+        for raw in sec.splitlines():
+            s = raw.strip().lstrip("-*").strip()
+            if any(s.startswith(a) for a in aliases):
+                line = s
+                break
+        if not line:
+            problems.append(f"{uid} 『片内结构』缺「{label}」— "
+                            "这一格空着，实现时就按自己的默认水平填，没有第二次机会")
+            continue
+        _, _, value = line.partition("：") if "：" in line else line.partition(":")
+        value = value.strip()
+        if re.fullmatch(r"\{[^{}]*\}", value):
+            continue              # 没填的格子由 check_placeholders 统一报，不重复
+        if len(value) < 6:
+            problems.append(f"{uid} 『片内结构』的「{label}」只有 "
+                            f"『{value or '空'}』— 至少说清是什么，不是只写个标题")
+            continue
+        bad = next((w for w in INNER_VAGUE if w in value), "")
+        if bad:
+            problems.append(f"{uid} 『{label}』里写了『{bad}』— 这是「到时候再说」的写法："
+                            "归属与触达必须点到具体的类型名与调用方式")
+
+
+def check_owner_conflicts(blocks: list[tuple[str, str]], problems: list[str]) -> None:
+    """同一件事被两个设计单元各声明一个 owner。
+
+    片内结构是**逐片**表态的，而「同一件事只能有一个持有者」是**跨片**的性质。
+    两个 DS 各写「队列由我唯一持有」，逐片看都合法，合起来就是两个队列——
+    正是 review 里最难发现的那类：单看每一处都不算错。
+    """
+    claimed: dict[str, dict[str, list[str]]] = {}
+    for uid, body in blocks:
+        sec = subsection(body, INNER_SECTION)
+        if not sec:
+            continue
+        for line in sec.splitlines():
+            if not re.search(r"唯一|独占", line):
+                continue
+            for clause in re.split(r"[，,；;。]", line):
+                if not re.search(r"唯一|独占", clause):
+                    continue
+                idents = re.findall(r"`([A-Za-z_][\w]*)`", clause)
+                if not idents:
+                    continue
+                owner = idents[0]
+                for family, words in OWNER_CONCERNS:
+                    if any(w in clause for w in words.split()):
+                        claimed.setdefault(family, {}).setdefault(owner, []).append(uid)
+    for concern, owners in sorted(claimed.items()):
+        if len(owners) < 2:
+            continue
+        detail = "；".join(f"{o} ← {', '.join(sorted(set(u)))}" for o, u in owners.items())
+        problems.append(
+            f"『{concern}』被 {len(owners)} 个类型各自声明为唯一持有（{detail}）— "
+            "片内结构逐片表态，「同一件事只能有一个 owner」却是跨片的性质："
+            "定下一个持有者，另一处改成「不持有它、只经它触达」")
+
+
+def declared_symbols(text: str) -> list[dict]:
+    """workorders 里声明要碰的全部符号（新增 + 既有），供 IMPLEMENT 出口与 diff 对账。
+
+    只读表，不做判断：两类表的列名不同（新增有可见性、既有有动作），但「符号 / 文件 /
+    调用方」三列是共同语言，对账只需要这三样。
+    """
+    out: list[dict] = []
+    pattern = r"^#{2,3}\s+((?:DS|W|U|T)-\d+).*$"
+    for uid, body in parse_units(text, pattern):
+        for kind, aliases, cols in (
+                ("new", SYMBOL_SECTION, ("符号", "文件", "调用方")),
+                ("exist", EXIST_SECTION, ("符号", "文件", "调用方"))):
+            sec = subsection(body, aliases)
+            if not sec:
+                continue
+            if re.search(r"无(?:新增|既有)符号", sec):
+                continue
+            rows = md_rows(sec)
+            if len(rows) < 2:
+                continue
+            header = rows[0]
+            idx = {}
+            for c in cols:
+                i = next((k for k, h in enumerate(header) if c in h), None)
+                if i is None:
+                    break
+                idx[c] = i
+            if len(idx) < len(cols):
+                continue
+            for cells in rows[1:]:
+                sym = cell_of(cells, idx, "符号").strip().strip("`").strip()
+                if sym in BLANK:
+                    continue
+                where = cell_of(cells, idx, "文件").strip().strip("`").strip()
+                raw = cell_of(cells, idx, "调用方").strip().strip("`")
+                out.append({"uid": uid, "sym": sym, "kind": kind,
+                            "file": where, "callers": int(raw) if raw.isdigit() else -1})
+    return out
+
+
 def symbol_rows(text: str) -> list[tuple[str, str, int]]:
     """读 workorders 里的新增符号，返回 [(单元, 符号, 调用方数)]。调用方数非法记 -1。
 
@@ -272,6 +572,8 @@ def main() -> int:
     if not blocks:
         hint = "『## AC-01a』" if is_gwt else "『## DS-01』"
         problems.append(f"未发现 {hint} 格式的单元 — 检查文档命名")
+    else:
+        check_placeholders(text, problems)
 
     unit_ids = {uid for uid, _ in blocks}
     dep_graph: dict[str, list[str]] = {}
@@ -347,6 +649,13 @@ def main() -> int:
             # 这一项比"接口契约写全没"更能挡住多余的那一层——契约只证明"写清楚了"，
             # 不证明"该存在"。
             check_symbols(uid, body, problems)
+            # 修改既有结构：新增表只管"多出来的一层"，改坏的从来不在它的分母里。
+            # 动作 + 调用方数 + 为什么改，三格拼起来才看得见"这是一次面状改动"。
+            check_existing(uid, body, problems)
+            # 落不到行的意见（命名、职责、过度封装）：允许存在，但必须钉到符号、有处置、限量。
+            check_opinions(uid, body, problems)
+            # 文件内部怎么组织、同一件事归谁：说清了"放哪个文件"不等于说清了"里面怎么放"。
+            check_inner_shape(uid, body, problems)
             if "验收契约指针" not in body:
                 problems.append(f"{uid} 未指向验收契约 — 设计单元无法被验证；应只列 AC-xx ID")
             elif not re.search(r"(?:REG|AC|G)-\d+[a-z]?", body.split("验收契约指针")[-1]):
@@ -358,6 +667,9 @@ def main() -> int:
 
     # 横向追溯：依赖必须指向存在的单元，且不得成环
     if not is_gwt:
+        # 跨片冲突：逐片自洽、合起来两个 owner。它是 review 里最难发现的形态，
+        # 因为每一处在自己的 DS 里都写得对。
+        check_owner_conflicts(blocks, problems)
         for uid, deps in dep_graph.items():
             for dep in deps:
                 if dep not in unit_ids:

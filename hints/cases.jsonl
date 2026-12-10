@@ -1,0 +1,20 @@
+# 「这句话该不该让 trustee 接管」的真实说法语料。
+#
+# 每行一条：say = 用户真会说的话；probes = 从这句话里摘出来的词，不是从 description 里抄的
+# （`check_release.py` 校验每个 probe 必须是 say 的有序子序列）。
+# expect=hit 的每条说法都必须在 description 里至少找到一个 probe 的落点；
+# expect=miss 的任一 probe 都不许出现在 description 里。
+#
+# 这份语料测的是词面可达性，不是模型召回率：后者要另一个独立模型跑，同一个人测等于没测。
+# 新增一条的说法要真的来自对话，不要为了凑覆盖率自己造句。
+{"say": "按 docs/req.md 把这个登录功能做完，验收看 pytest", "probes": ["做完", "验收"], "expect": "hit"}
+{"say": "这个需求交给 AI 一次做完，别中途问我", "probes": ["一次", "做完", "中途"], "expect": "hit"}
+{"say": "老是返工，帮我把整件事从头跑一遍", "probes": ["返工", "整件事"], "expect": "hit"}
+{"say": "用 trustee 跑这个任务", "probes": ["trustee"], "expect": "hit"}
+{"say": "把这份需求实现掉，要能证明真的做完了", "probes": ["证明", "做完"], "expect": "hit"}
+{"say": "从需求到交付走完整套流程", "probes": ["交付", "整套流程"], "expect": "hit"}
+{"say": "别再返工了，一次交付到位", "probes": ["返工", "交付"], "expect": "hit"}
+{"say": "把需求文档里的功能实现完，别来回找我确认", "probes": ["需求文档", "实现完"], "expect": "hit"}
+{"say": "改一下这个按钮的颜色", "probes": ["改颜色", "按钮颜色"], "expect": "miss"}
+{"say": "帮我写个正则匹配邮箱", "probes": ["写个正则", "正则匹配"], "expect": "miss"}
+{"say": "解释一下这段代码在干什么", "probes": ["解释这段代码", "这段代码在干"], "expect": "miss"}

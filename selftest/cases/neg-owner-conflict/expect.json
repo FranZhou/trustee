@@ -1,0 +1,6 @@
+{
+  "why": "片内结构是逐片表态的，而「同一件事只能有一个持有者」是跨片的性质。两个 DS 各写「队列由我唯一持有」，逐片看都合法，合起来就是两个队列——这正是 review 里最难发现的形态，因为每一处在自己的 DS 里都写得对。",
+  "checks": [
+    {"script": "check_units.py", "args": ["workorders.md"], "exit": 1, "contains": ["『并发控制』被 2 个类型各自声明为唯一持有", "RenewalStateMachine", "LegacyAdapter"]}
+  ]
+}

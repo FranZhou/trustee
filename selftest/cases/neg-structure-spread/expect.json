@@ -1,0 +1,7 @@
+{
+  "why": "审查者只有 diff 与本轮契约，而「两个类都在管队列」在 diff 里是两行、在结构上是一件事。这一项把「同一类结构原语散在几个文件」摆到审查输入里，作为 ⚠ 项由审查处置；只有一处时不出现，否则整节会变噪音被跳过。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/neg-structure-spread/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["分散被列出 / 关注点认得出 / 单处不误报"]}
+  ]
+}

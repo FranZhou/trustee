@@ -1,0 +1,45 @@
+{
+  "why": "说清「放哪个文件」不等于说清「里面怎么放」。三份夹具钉住三种返工来源：整节不写（= 并发/状态归谁从没被问过，两层各来一个队列在门禁眼里完全合法）、写成「按需/视情况」（= 看起来表态了，实际什么都没定）、四行缺一行（= 只想到归属，没想到另一层会怎么反过来调它）。",
+  "checks": [
+    {
+      "script": "check_units.py",
+      "args": [
+        "wo-missing.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "没有『片内结构』",
+        "一件事只能有一个 owner"
+      ]
+    },
+    {
+      "script": "check_units.py",
+      "args": [
+        "wo-vague.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "按需",
+        "到时候再说"
+      ]
+    },
+    {
+      "script": "check_units.py",
+      "args": [
+        "wo-partial.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "缺「依赖方向」"
+      ]
+    },
+    {
+      "script": "check_units.py",
+      "args": [
+        "wo-ok.md"
+      ],
+      "exit": 0,
+      "contains": []
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "why": "1.5.0 只在 VERIFY 对账，对的是 evidence 边界表——那时代码已经写完。设计说「这一片只动 Tracker」，落地却顺手重构了 LegacyAdapter，等 VERIFY 才发现，返工成本已经发生。这份用例把对账提前到 IMPLEMENT 出口，并钉住三个方向：改了没声明要拦、声明了没动要提示、对得上必须一声不吭（误报会训练人加 --note 绕过）。用真实 git 仓库，不 mock。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/neg-design-scope/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["夹带被拦 / 空转被提示 / 对得上放行"]}
+  ]
+}

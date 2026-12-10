@@ -1,0 +1,55 @@
+# WORK ORDERS — 录屏埋点（负例：既有符号调用方数不是数字）
+
+## DS-01 — 埋点上报
+
+- parent：RS-01
+- 关系：[解释]
+- 目标：录制结束后把事件上报到统计服务
+- 规模：80
+- 依赖：无
+- 可并行：是
+
+### 改动边界
+
+- 会改的模块：Sources/Tracking/Tracker.swift
+- 明确不能动的模块：Sources/Tracking/LegacyAdapter.swift — 存量口径不在本需求
+
+### 接口契约
+
+- 数据结构：RecordingEvent
+- 方法签名 / API：`report(_ event:)`
+- 模块依赖变化：无
+
+### 新增符号（对外形态）
+
+| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
+|---|---|---|---|---|---|
+| `RecordingReporter` | protocol | `Sources/Tracking/RecordingReporter.swift` | internal | 1 | 回放侧要按录制侧同一份序列化读回字段，两处各写一份必然分叉 |
+
+### 既有符号（本片改动）
+
+| 符号 | 动作 | 文件 | 调用方数 | 为什么改 |
+|---|---|---|---|---|
+| `Tracker.start()` | 改签名 | `Sources/Tracking/Tracker.swift` | 多个 | 录制要带 sessionId 才能和回放对齐，旧签名拿不到这个值 |
+
+无
+
+### 状态流转
+
+空闲 → 录制 → 上报 → 空闲。
+
+### 异常与恢复
+
+- 失败路径：上报失败丢弃事件并记一条日志
+- 超时 / 重试：不重试
+- 回滚 / 补偿：无
+
+### 验收契约指针
+
+- 对应 GWT：AC-01a
+
+### 现状勘察（来自 SURVEY，强制前置）
+
+- 基线快照：见 reality-audit.md
+- 关联变更项：C-01
+- 变更分类：新增
