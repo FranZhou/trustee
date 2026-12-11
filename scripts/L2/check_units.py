@@ -548,6 +548,58 @@ def symbol_rows(text: str) -> list[tuple[str, str, int]]:
     return out
 
 
+# ── 起始状态与验收契约的双向一致 ──────────────────────────────────
+# SPEC 里想清楚的「这一趟还有哪几种合法起点」，到 L3 必须有一条 AC 真的去验它。
+# 只在 SPEC 里写、L3 按主路径一条验完，等于那份 S 表写完就没人读——而它恰恰是
+# QA 用例的前置条件。反过来，AC 引用一个 spec 里不存在的 S-xx，是凭空造前置。
+# 与 CON↔RS 用同一套双向一致：不新增概念，只是换个对象。
+def spec_start_states(gwt_path: Path) -> dict[str, str] | None:
+    """找到本轮 spec.md 并读出 S 表；找不到返回 None（单测夹具常见）。
+
+    「没得比」不等于「不一致」：缺 spec 时跳过，而不是报错。
+    """
+    cands: list[Path] = [gwt_path.parent / "spec.md"]
+    try:
+        import paths as _paths                     # noqa: PLC0415
+        cands.append(_paths.resolve("spec.md"))
+    except Exception:
+        pass
+    for p in cands:
+        if p.exists():
+            try:
+                import check_spec                      # noqa: PLC0415
+                return check_spec.start_states(p.read_text(encoding="utf-8"))
+            except Exception:
+                return None
+    return None
+
+
+def check_start_consistency(blocks, gwt_path: Path, problems: list[str]) -> None:
+    states = spec_start_states(gwt_path)
+    if states is None:
+        return
+    refs: dict[str, list[str]] = {}
+    for uid, body in blocks:
+        m = re.search(r"^[-*]\s*起始状态[：:]\s*(.+)", body, re.M)
+        if not m:
+            continue
+        for sid in re.findall(r"S-\d{2,}", m.group(1)):
+            refs.setdefault(sid, []).append(uid)
+    for sid in sorted(refs):
+        if sid not in states:
+            problems.append(
+                f"{'、'.join(refs[sid])} 引用了起始状态 {sid}，但 spec 里没有这一条 — "
+                "验收契约不能凭空造前置状态：补进对应 J 的起始状态表，或改引用")
+    for sid, diff in sorted(states.items()):
+        if "基准" in diff:
+            continue          # 基准就是主路径，它本来就有主路径类型的 AC
+        if sid not in refs:
+            problems.append(
+                f"spec 的起始状态 {sid}（{diff[:24]}）没有任何验收契约引用 — "
+                "SPEC 想到了，L3 却按主路径一条验完，这条状态就没人验。"
+                f"在验它的 AC 里写「- 起始状态：{sid}」")
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print("用法: python3 check_units.py <workorders.md|gwt.md> [traceability.md]")
@@ -680,6 +732,10 @@ def main() -> int:
     # 验收契约文档的失败样例表
     if is_gwt and "失败样例" not in text:
         problems.append("验收契约文档缺少失败样例表 — 测试会只认正确路径")
+
+    # 起始状态 ↔ 验收契约：SPEC 想了的状态，L3 得有人去验
+    if is_gwt:
+        check_start_consistency(blocks, path, problems)
 
     # 对照追溯矩阵
     if len(sys.argv) >= 3:

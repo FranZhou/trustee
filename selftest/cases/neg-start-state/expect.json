@@ -1,0 +1,11 @@
+{
+  "why": "一条 testcase 的前置状态以前压在两块之间：主路径只写一条，枝干只接异常。这一节要拦三件机械可查的事：两个状态写成同一份差异（列了状态却没找到区别）、差异落到主路径之外的步骤号、以及 SPEC 想了而 L3 没人去验。前两件在 check_spec，后一件在 check_units 的双向核对；另有一份合格夹具钉住「不误报」。",
+  "checks": [
+    {"script": "check_spec.py", "args": ["spec.md"], "exit": 1, "contains": ["差异和步骤完全相同", "S-02"]},
+    {"script": "check_spec.py", "args": ["spec-range.md"], "exit": 1, "contains": ["说差异在第 9 步", "主路径只有 5 步"]},
+    {"script": "check_spec.py", "args": ["spec-ok.md"], "exit": 0, "contains": []},
+    {"script": "check_units.py", "args": ["gwt/gwt-ok.md"], "exit": 0, "contains": []},
+    {"script": "check_units.py", "args": ["gwt/gwt-unref.md"], "exit": 1, "contains": ["S-02", "没有任何验收契约引用"]},
+    {"script": "check_units.py", "args": ["gwt/gwt-fake.md"], "exit": 1, "contains": ["引用了起始状态 S-09"]}
+  ]
+}

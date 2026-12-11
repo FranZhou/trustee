@@ -157,6 +157,7 @@
   | 4 | 中 | 点一张已选中的图 | 该格选中标识消失，已选张数 -1 | RS-01 |
   | 5 | 终 | 点确认 | 弹窗关闭，调用方收到的集合只含标识且数量不超过上限 | RS-03、RS-04、RS-09 |
   | 6 | 断 | 点取消或下滑关闭 | 弹窗消失，调用方收不到任何回调 | RS-07 |
+- 起始状态（S）：单一起点：每次进入都是全新选择态，上次选择不保留（见「中断」），所以没有别的合法起点
 - 不落在步骤里：RS-10（加载时后台读权限，用户侧没有可见动作）
 - 本次实现：多选与上限、网格布局、显式确认、取消、确认后关闭、加载不请求授权
 - 改动位置：`Sources/ImagePickerCore/Presentation/ImagePickerViewModel.swift:1`、`Sources/ImagePickerCore/Presentation/ImagePickerView.swift:1`、`SelectionState.toggle()`、`ImagePickerViewModel.confirm()`
@@ -186,6 +187,13 @@
   | 2 | 中 | 点顶部 banner 或末尾修改 cell | 打开系统设置页或有限库管理界面 | RS-02、RS-06 |
   | 3 | 终 | 在系统界面增减可访问图片后返回 | 选择器按新集合重绘，失效的已选图片被移除 | RS-08 |
   | 4 | 断 | 在系统界面直接返回不做修改 | 集合不变，已选图片保留选中 | RS-08 |
+- 起始状态（S）：limited 下可访问集合有两种合法情形。
+
+  | ID | 起始状态 | 与主路径的差异 | 差在第几步 | 承接 |
+  |---|---|---|---|---|
+  | S-01 | 部分授权、可访问几张图（主路径按它走） | 基准 | — | RS-02 |
+  | S-02 | 权限被完全拒绝、可访问 0 张 | 第 1 步网格显示空状态，顶部提示与末尾修改 cell 仍出现 | 1 | RS-02 |
+
 - 本次实现：limited 两个入口、动作路由、图库变化后重载
 - 改动位置：`Sources/ImagePickerCore/Presentation/ImagePickerViewModel.swift:1`、`Sources/ImagePickerCore/Presentation/ImagePickerView.swift:1`、`ActionHandler.openSettings()`、`ActionHandler.openLimitedLibrary()`
 - 关联功能：authorized 分支沿用全量列表（沿用）；空集合仍保留入口（不受影响）；上传不实现（不受影响）

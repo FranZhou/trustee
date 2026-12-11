@@ -122,6 +122,7 @@ STAGE_CHECKLIST = {
     "SPEC": [
         "原文每句话有去向（check_l0 条款账本）",
         "每条 RS 有维度标签 + 可量化验收 + 边界",
+        "每个 J 写了起始状态表（或显式「单一起点」）：差异落到具体步骤（check_spec）",
         "constraints.md 的每条 C-xx 已转成 CON 并挂到 RS（check_spec）",
         "歧义表逐类表态，没有 [NEEDS CLARIFICATION] 残留",
     ],

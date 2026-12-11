@@ -27,6 +27,19 @@
 - 证据钩子：`swift test --filter test_duplicate_callback`
 - 证据强度：auto
 
+## AC-01c — 超出宽限期从当前时间重新起算
+
+- parent：DS-01
+- 对应需求：RS-01
+- 类型：边界
+- 维度：D-DOMAIN
+- 起始状态：S-02
+- Given：会员到期日为 D，当前时间在 D 后第 10 天（超出 7 天宽限期）
+- When：完成续费且支付校验通过
+- Then：到期日变为付款日 + 30 天，首页提示由「已失效」变为「已生效」
+- 证据钩子：`swift test --filter test_expiry_grace_overflow`
+- 证据强度：auto
+
 ## AC-02a — 存量秒级时间戳读出原值
 
 - parent：DS-02
