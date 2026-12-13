@@ -183,7 +183,7 @@ python3 scripts/L4/check_review.py review.md
 python3 scripts/L4/rollup_coverage.py traceability.md reality-audit.md
 python3 scripts/L4/check_convergence.py convergence.md
 python3 scripts/L0/check_backcheck.py backcheck.md traceability.md spec.md
-python3 scripts/AS-IS/verify_evidence.py reality-audit.md . --test-log baseline_tests.txt
+python3 scripts/AS-IS/verify_evidence.py reality-audit.md . --test-log baseline_tests.txt --at <SURVEY 时的 commit>
 python3 scripts/L4/replay_gate.py baseline_tests.txt current_tests.txt --require-green
 ```
 - `check_evidence.py` 检查：五条必需小节是否真存在且非占位（逐条验收证据 / 改动边界 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**`必要检查` 一节里 build 单独判**：写 PASS 就必须有同目录的 `build.txt` 且来源戳 exit 0、sha 对得上；写「未配置」就必须给理由，而项目里若有 `Package.swift` / `*.xcodeproj` / `go.mod` 之类的构建描述文件，声明未配置会被直接拒——能探测到的事实不能靠一句声明抹掉。**build 还要判告警**：退出码只说明「编过了」，不说明「编得干净」——Swift 6 的并发告警、
@@ -204,7 +204,8 @@ Java 的 unchecked、.NET 的 CS/NU 系列，现在 exit 0，升级工具链就�
 - `check_convergence.py` 检查：未消解分叉、回写四要素、连续无信息增量的自洽空转。
 - `check_backcheck.py` 检查：每条 RQ 都有结论、锚点逐字来自 `raw.md`、有缺口必须写回 SPEC 的具体位置、验证方式给出可查的指针。详见下节。
 - `check_review.py` 检查：审查输入里有没有 `raw.md`、「需求侧发现」有没有回答、每条发现能不能落到行、P0/P1 有没有处置与分级锚点（P0 必须指到不可逆的那一步，P1 必须指到 RS/AC 或阈值，指不到就拒）、裁决与发现是否矛盾，以及**七个通用质量维度有没有逐项表态**（缺维度、结论不成形、`见 Pn-m` 指向不存在的条目、全 OK 却说不出一个具体文件路径，全部拒）、**八类缺陷有没有逐类表态**（缺类、结论留空、N/A 不给理由都拒；6 类以上 N/A 只提醒）。
-- `verify_evidence.py` 检查：把 `reality-audit.md` 声称的文件/行号/命中数/可见性/基线数字回译到真实代码库核对。SURVEY 已跑过一次，这里复核——`check_reality.py` 只验格式，事实靠它。
+- `verify_evidence.py` 检查：把 `reality-audit.md` 声称的文件/行号/命中数/可见性/基线数字回译到真实代码库核对。SURVEY 已跑过一次，这里复核——`check_reality.py` 只验格式，事实靠它。**复核必须绑勘察那一刻的源码**（`--at <rev>`，由 `gate` 自动传 `state.survey_base`）：勘察写的是改动前的现状，用交付时的代码重数命中数，「0 处」必然变成几十处，那不是造假，是核对的时间点错了。快照取不到时退回当前源码并在失败信息里说明基准，不静默换口径。
+- `check_evidence.py` 还核一件事：`gwt.md` 证据列里写了路径（带目录的日志 / 二进制后缀）就必须在交付时找得到——契约写 `docs/evidence/x.txt` 而实际另存一处，等于没交；`.md` 与源码后缀是引用，不查。
 - `replay_gate.py`：**批准权闸门**——逐 test case 对比基线日志与当前日志，基线 PASS 变 FAIL/消失即否决。这是"提案权（AI）与批准权（闸门）分离"的物理边界，防的是 55% 类"修好一个弄坏一个"。门禁接入时一律带 `--require-green`：实现完成的标准是**现在全绿**，不只是"旧的全部还绿"。
 
 **已知盲点（闸门修不了，必须靠别的机制）**：用例名不变、状态从 FAIL 变 PASS，日志看起来是"修复"，但可能只是**断言被改松**了。闸门只看得到"这条现在还过"，看不到断言强弱。防它的位置在 IMPLEMENT 的 diff 审计（改动边界）与 review 证据，不在本闸门。别把"replay_gate 通过"误读成"测试没被动过"。

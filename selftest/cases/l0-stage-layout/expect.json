@@ -1,0 +1,6 @@
+{
+  "why": "追溯矩阵躺在 .trustee/L1/SPEC/ 下，而原文锚点 docs/req.md 相对的是项目根。旧版用 parent.parent.parent 往上数三层，算到的是 .trustee 而不是项目根，于是所有 docs/... 锚点一律报「不存在」——夹具此前都把 traceability 放在用例根目录，这个 bug 永远测不出来。这条用例把矩阵放进真实的阶段目录，钉住「根在 .trustee 之前截断」而不是「往上数 N 层」。",
+  "checks": [
+    {"script": "check_l0.py", "args": [".trustee/L1/SPEC/traceability.md", "--source", "docs/req.md", "--spec", ".trustee/L1/SPEC/spec.md"], "exit": 0, "contains": ["L0→L1 原子化、承接、解释裁决与事实保真均通过"]}
+  ]
+}

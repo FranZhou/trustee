@@ -107,10 +107,37 @@ MUST_TRIGGERS = {
 # 空断言：只有「成功/正常」而没有可观测结果。它无法区分对错，UT 全绿也证明不了交付达标。
 EMPTY_ASSERT = ["返回成功", "正常返回", "不报错", "功能正常", "符合预期", "工作正常",
                 "一切正常", "可用", "没有问题"]
+# 「可用」两栖：既是"只写了成功"的弱断言，也是「可用宽度 / 可用行数」这种正常量词的
+# 前半截。按子串判会把后者一律判成弱断言——实测「超出可用宽度」被迫补一截可观测结果
+# 才能过。中文没有词边界，用"后面不再跟汉字"近似：`可用。` / `可用$` 才算断言。
+WEAK_TAIL_ONLY = {"可用"}
 OBSERVABLE_ASSERT = ["状态码", "退出码", "403", "400", "401", "409", "422", "500", "为空",
                      "不为空", "重试", "幂等", "降级", "回滚", "抛", "记录", "提示", "跳转",
                      "重定向", "等于", "大于", "小于", "不超过", "不写入", "不返回", "只延长",
                      "条数", "计数", "耗时", "p95", "毫秒", "秒内", "字段值", "日志", "拒绝"]
+
+
+def weak_assert_in(line: str) -> str:
+    """这一行里的空断言词；没有就返回空串。`可用` 只在句尾算断言。"""
+    for w in EMPTY_ASSERT:
+        if w in WEAK_TAIL_ONLY:
+            if re.search(re.escape(w) + r"(?![\u4e00-\u9fff])", line):
+                return w
+        elif w in line:
+            return w
+    return ""
+
+
+def trigger_hit(cls: str, blob: str) -> bool:
+    """这一片是否覆盖了某类触发面。
+
+    词表里是「为空 / 空值 / …」这类具体说法，而模板给的示例是「空/边界/重复…之一」：
+    照模板写下类名的人，词表里找不到它，于是被判「没覆盖」。类名只在**当标签用**时
+    才算（后面跟冒号、分隔符或到边界），否则「空白」「空转」会被误判成覆盖了空值面。
+    """
+    if any(w in blob for w in TRIGGER_CLASSES.get(cls, [])):
+        return True
+    return bool(re.search(rf"(?<![\w]){re.escape(cls)}(?![\w\u4e00-\u9fff])", blob))
 
 # 正式名 + 旧名兼容（旧名见 references/crosscut/naming-system.md 迁移表）
 # 各维度的强制关键词：AC 正文必须出现其一
@@ -1141,8 +1168,8 @@ def main() -> int:
                     covered: set[str] = set()
                     for r in mine:
                         blob = (r.get("触发") or "")
-                        for cls, words in TRIGGER_CLASSES.items():
-                            if any(w in blob for w in words):
+                        for cls in TRIGGER_CLASSES:
+                            if trigger_hit(cls, blob):
                                 covered.add(cls)
                     need: set[str] = set()
                     for d in set(dims):
@@ -1165,7 +1192,7 @@ def main() -> int:
                 for line in segment.splitlines():
                     if not re.search(r"(AC|边界|When|If)\s*[:：]", line):
                         continue
-                    weak = next((w for w in EMPTY_ASSERT if w in line), "")
+                    weak = weak_assert_in(line)
                     if weak and not any(w in line for w in OBSERVABLE_ASSERT):
                         problems.append(
                             f"{rid} 有一条验收标准只写到「{weak}」而无任何可观测结果 — "

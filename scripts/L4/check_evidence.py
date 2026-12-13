@@ -385,7 +385,8 @@ def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
             problems.append(f"build 写了 PASS，但 {BUILD_LOG}.meta.json 不存在 — "
                             "没有来源戳的 PASS 与「AI 说它跑过了」同价。"
                             "用 `loopctl.py gate VERIFY pass --run-checks` 跑一次，"
-                            "它会连同来源戳一起写下日志")
+                            "它会连同来源戳一起写下日志"
+                            + misplaced_hint(ev_dir, BUILD_LOG))
         else:
             try:
                 import json                                     # noqa: PLC0415
@@ -699,7 +700,55 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
     for ref in sorted(set(LOG_REF_RE.findall(evidence))):
         if not any((r / ref).exists() for r in roots):
             problems.append(f"引用的日志不存在: {ref} — 证据里点了名就应当能找到")
+
+    # ---- 7. gwt 里点名的证据路径必须落地 ----
+    # 实测现场：契约写着 `docs/evidence/pty-snapshot.txt`，实际存到了 `.trustee/L4/`。
+    # 契约里的路径与真实位置对不上时，「证据在此」就只是一句承诺——审查者按图索骥
+    # 找不到，等于没交。只查带目录的二进制/日志类后缀：`.md`/源码后缀是引用不是证据。
+    problems.extend(check_declared_evidence_paths(roots))
     return problems
+
+
+EVIDENCE_FILE_RE = re.compile(
+    r"(?<![\w/.-])([\w./-]+/[^\s`'\"|]*\.(?:txt|log|json|jsonl|csv|png|jpe?g|gif|html|xml|pdf))(?![\w])")
+
+
+def misplaced_hint(ev_dir: Path, name: str) -> str:
+    """这份日志其实躺在布局规定的落点里吗——「写对阶段、放错目录」的典型现场。
+
+    证据包在实现期写，落点却是 VERIFY 目录。放错时门禁只说「build.txt 不存在」，
+    人看不出真正的原因是把证据包写进了 `.trustee/L4/IMPLEMENT/`；实测那次因此
+    复制了三份日志去凑。这里把它点名，且不自动改读别处——落点错就是落点错。
+    """
+    try:
+        want = paths.target(name)
+    except Exception:
+        return ""
+    try:
+        if want.exists() and want.parent.resolve() != ev_dir.resolve():
+            return (f"（顺带：{paths.display(name)} 确实存在——证据包要放进它所在的目录，"
+                    "而不是另起一个阶段目录）")
+    except OSError:
+        return ""
+    return ""
+
+
+def check_declared_evidence_paths(roots: list[Path]) -> list[str]:
+    """gwt 的证据列写了路径，就得在交付时找得到。读不到 gwt 就跳过（旧布局降级）。"""
+    try:
+        gwt = paths.resolve("gwt.md")
+        if not gwt.exists():
+            return []
+        text = gwt.read_text(encoding="utf-8", errors="ignore")
+    except Exception:
+        return []
+    out: list[str] = []
+    for ref in sorted(set(EVIDENCE_FILE_RE.findall(text))):
+        if ref.startswith("http") or any((r / ref).exists() for r in roots):
+            continue
+        out.append(f"gwt 声明的证据不存在: {ref} — 路径写了就要在交付时找得到（"
+                   "另存到别处等于没交；真写错位置就回 DESIGN 改契约）")
+    return out
 
 
 def main() -> int:

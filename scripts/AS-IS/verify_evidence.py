@@ -7,6 +7,11 @@
 用法:
   python3 verify_evidence.py <reality-audit.md> <项目根目录> [--test-log <测试输出文件>]
                              [--mutation-report <muter 的 mutation.json>]
+                             [--at <git rev>]
+
+`--at`：按**当时那一版**核对，而不是按现在的源码。勘察写的是改动前的事实，
+到 VERIFY 拿改完的代码重跑，「命中 0 处」自然变成几十处，诚实的勘察被判失实
+（实测 0 → 24）。所以 VERIFY 复核 SURVEY 的数字时必须绑快照。
 
 核对项（确定性优先，避免口径误伤）:
   1. 现状侧/复用位置的『文件:行号』——文件存在、行号有效、附近含声称的符号
@@ -38,7 +43,10 @@ sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
 
 import json
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 # 扫描范围：代码与文档同级。方法论、配置、文档驱动的仓库里，
@@ -49,6 +57,48 @@ EXTS = {".swift", ".m", ".h", ".mm", ".py", ".ts", ".tsx", ".js", ".jsx",
 SKIP_DIRS = {".build", "DerivedData", ".git", "Pods", ".swiftpm",
              "node_modules", "__pycache__", ".venv", "dist"}
 LOC_RE = re.compile(r"([\w/.\-]+\.(?:swift|m|h|mm|py|ts|js|java|kt|rb|go)):(\d+)")
+
+
+def snapshot_root(root: Path, rev: str, limit: int = 6000) -> Path | None:
+    """把 rev 时刻的树铺到临时目录，让核对读到当时的字节。
+
+    只铺普通文件（blob），并且一次 `cat-file --batch` 拉完——逐个 `git show`
+    在几千个文件的仓库上会把门禁拖成分钟级。取不到副本时返回 None，
+    调用方退回当前工作区（宁可沿用旧行为，也不要因为没有快照就静默判通过）。
+    """
+    try:
+        ls = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only", rev],
+                            capture_output=True, text=True, timeout=60)
+    except Exception:
+        return None
+    if ls.returncode != 0:
+        return None
+    names = [n for n in ls.stdout.splitlines() if n.strip()][:limit]
+    if not names:
+        return None
+    tmp = Path(tempfile.mkdtemp(prefix="trustee-snap-"))
+    try:
+        proc = subprocess.Popen(["git", "-C", str(root), "cat-file", "--batch"],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        assert proc.stdin and proc.stdout
+        for name in names:
+            proc.stdin.write(f"{rev}:{name}\n".encode())
+            proc.stdin.flush()
+            head = proc.stdout.readline().decode("utf-8", "replace").split()
+            if len(head) < 3 or head[1] != "blob":
+                continue                      # 子模块 / 取不到的对象：跳过
+            size = int(head[2])
+            body = proc.stdout.read(size)
+            proc.stdout.read(1)               # 对象内容后的换行
+            dst = tmp / name
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(body)
+        proc.stdin.close()
+        proc.wait(timeout=60)
+    except Exception:
+        shutil.rmtree(tmp, ignore_errors=True)
+        return None
+    return tmp
 
 
 def field(body: str, name: str) -> str:
@@ -248,12 +298,29 @@ def main() -> int:
     args = sys.argv[1:]
     if len(args) < 2:
         print("用法: python3 verify_evidence.py <reality-audit.md> <项目根目录> "
-              "[--test-log <file>] [--mutation-report <mutation.json>]")
+              "[--test-log <file>] [--mutation-report <mutation.json>] [--at <git rev>]")
         return 2
     audit, root = Path(args[0]), Path(args[1])
     if not audit.exists() or not root.exists():
         print(f"[ERROR] 文件/目录不存在: {audit} / {root}")
         return 2
+
+    # 核对基准：给了 --at 就按那一版的文件核对。勘察记录的是改动前的现状，
+    # 到 VERIFY 用改完的代码重数命中数，诚实的「0 处」会变成几十处——那不是造假，
+    # 是核对的时间点错了。快照取不到时退回工作区，并在失败信息里说明基准。
+    snap = None
+    if "--at" in args:
+        ai = args.index("--at")
+        rev = args[ai + 1] if ai + 1 < len(args) else ""
+        if rev:
+            snap = snapshot_root(root, rev)
+        if snap:
+            basis = f"（按 {rev[:7]} 的源码核对）"
+        else:
+            basis = f"（{rev[:7] or '指定版本'} 的快照取不到，按当前源码核对）"
+    else:
+        basis = ""
+    read_root = snap or root
 
     text = audit.read_text(encoding="utf-8")
     problems: list[str] = []
@@ -276,7 +343,7 @@ def main() -> int:
                 continue
             for loc in LOC_RE.findall(value):
                 rel, ln = loc
-                p = root / rel
+                p = read_root / rel
                 if not p.exists():
                     problems.append(f"{cid} {label}指向的文件不存在: {rel} — 疑似幻觉定位")
                     continue
@@ -292,7 +359,7 @@ def main() -> int:
         pattern, path_hints, exts = first_pattern(evidence)
         claims = claimed_counts(evidence)
         if pattern and claims:
-            actual = count_matches(root, pattern, path_hints, exts)
+            actual = count_matches(read_root, pattern, path_hints, exts)
             for claim in claims:
                 if claim == 0 and actual >= 3:
                     problems.append(
@@ -315,7 +382,7 @@ def main() -> int:
             claimed_vis = re.search(r"(internal|private|fileprivate|public)", m.group(0), re.I).group(1).lower()
         loc_m = LOC_RE.search(field(body, "现状侧"))
         if claimed_vis in ("internal", "private", "fileprivate") and loc_m:
-            near = line_near(root, loc_m.groups())
+            near = line_near(read_root, loc_m.groups())
             av = actual_visibility(near)
             if av == "public":
                 problems.append(
@@ -350,7 +417,7 @@ def main() -> int:
 
     if not problems:
         return 0
-    print(f"[EVIDENCE VERIFICATION FAILED] {audit} — {len(problems)} 项事实不符:")
+    print(f"[EVIDENCE VERIFICATION FAILED] {audit} — {len(problems)} 项事实不符{basis}:")
     for i, p in enumerate(problems, 1):
         print(f"  {i}. {p}")
     return 1

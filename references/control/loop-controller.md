@@ -118,6 +118,14 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.trustee/` 产物、被 `.gitignore` 命中仍被 `add`、
 设计未申报的文件，一律拒——diff 只证明工作区改过什么，暂存区才决定哪些行进历史。
 
+**暂存区为空时不拦，但也不装作查过**：只要这一轮真有改动（workorders 声明过文件，或 `changed.txt` 非空），
+就报一句「此刻没有可核对象」。空集恒真的检查给出的绿灯是假绿——实测现场全程没 `git add`，
+十几次门禁一路全绿，而那正是最需要看一眼的情形。
+
+**技能自己的家目录不算这一轮改动**：`.workbuddy/`、`.claude/`、`.codex/`、`.cursor/`、`.agents/`
+从 `changed.txt` 与提交范围里一并排除。`install.sh --project` 会把整个技能装进项目（实测 588 个文件），
+否则 IMPLEMENT 出口立刻 DENY「改了 217 个设计没声明的源码文件」——一条由安装行为触发、与需求无关的拒绝。
+
 `--require-green` 的含义是"**现在全绿**"而不只是"旧的全部还绿"：新增用例挂着红灯不算实现完成。
 `replay_gate` 的 `--allow-changed` 清单由 `loopctl` 每次从 `gwt.md` 的
 `基线变更：<case> — 理由/决策人/依据` 读出，不接受命令行临时豁免，也不接受基线里不存在的用例。

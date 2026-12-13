@@ -37,9 +37,44 @@
 - 老项目的 spec 没有起始状态表，G1 会拒：按提示为每个 J 补一张，只有一种起点就写一行「- 起始状态（S）：单一起点：{为什么只有一种}」。这是本轮唯一必须动手改的旧工件。
 - 老项目的 gwt 不用动：没有 S 表时不做双向核对——「没得比」不等于「不一致」。
 
+### 实战修正：一次真实工程跑完后的 12 处
+
+**为什么改**
+
+- 此前所有判据都只在 fixure 上验过，而夹具都摆在用例根目录、都很规整：于是「根往上数三层」「空集恒真」「按文件名找测试」这类错误，在自测里永远测不出来。
+- 拿一个真实 Python 工程从 CHARTER 走到 DONE：**代码一次没被拦，15 次拦截全在文档口径上**。其中 3 次有价值，其余是判据对写法过敏——「超出可用宽度」被要求补可观测结果、feature 命名的测试被判「三个源码文件都没有测试」。
+- 误报比漏报更贵：它训练人绕过门禁，而一个总被绕过的门禁等于没有。
+
+**改了什么 · 阻断（不绕过就跑不完）**
+
+- `check_l0.py` 的根改为「在 `.trustee` 之前截断」，不再用 `parent×3`：从 `.trustee/L1/SPEC/` 往上数三层算到的是 `.trustee`，`docs/...` 锚点一律报不存在，人只能把锚点改写成 `../docs/...` 才过。
+- 技能自己的家目录（`.workbuddy/ .claude/ .codex/ .cursor/ .agents/`）从改动清单与提交范围里排除：装进项目会带进 588 个文件，IMPLEMENT 出口随即 DENY「改了 217 个设计没声明的源码文件」——一条由安装行为触发的拒绝。
+- 阶段清单开始写落点：`{path:evidence.md}` 由 `paths.display` 现算。证据包在实现期写、落点在 VERIFY 目录，靠猜的代价是被拒一次再复制三份。
+- `runtests.py --out` 的相对路径按项目根展开（原先按 cwd）；裸名仍走统一解析，三处口径合一。
+- SPEC / DESIGN 清单补上 traceability 逐层补行：原先到 VERIFY 才被 `rollup_coverage` 要，一测就是 0/12。
+
+**改了什么 · 误报（会训练人绕过门禁）**
+
+- 触发面认类名标签：「空：描述缺失」算覆盖（模板示例写的就是类名），但「空白字符」不算。
+- 「可用」只在句尾算弱断言：「超出可用宽度」不再被要求补可观测结果。
+- 符号表文件列剥掉 `:行号`：不再同时报「改了没声明」和「声明了没动」两条假结论。
+- 测试缺口按 import 名认：feature 命名的测试（`test_x_y.py` 覆盖 `mod.py`）不再全量误报。
+- 点号符号（`Class.method`）退到末段成员名再数一次，`口径` 列写明数的是哪个词：原先字面量 grep 恒为 0，这一栏对方法和构造函数没有判别力，却照样占一格「实际 0」。
+
+**改了什么 · 机制缺口**
+
+- 暂存区为空不再假装查过：有改动时报「此刻没有可核对象」，不拦但也不假绿。
+- 事实回译绑快照：`verify_evidence.py --at <rev>`，SURVEY 门禁通过时记 `survey_base`，VERIFY 复核时自动按那一刻核对。原先拿交付时的代码重数，「命中 0 处」必然变成几十处，诚实的勘察被判失实。
+- `gwt.md` 证据列里的路径必须落地（只查带目录的日志/二进制后缀）：写了 `docs/evidence/x.txt` 却另存别处，等于没交。
+
+**升级要做什么**
+
+- 旧工件不用改。`--at` 由 `gate` 自动传，手工单跑时才需显式给。
+- 旧 `state.json` 没有 `survey_base`：VERIFY 退回旧行为（按当前源码核对），重跑一次 SURVEY 门禁即补上。
+
 ### 验证
 
-- `python3 scripts/dev/selftest.py` → 408 checks / 103 个用例集 / 0 unexpected（新增 `neg-start-state`：差异相同、步骤号越界、AC 引用不存在的 S、S 没人验、合格放行，共 6 条）。
+- `python3 scripts/dev/selftest.py` → 413 checks / 108 个用例集 / 0 unexpected（新增 `neg-start-state`、`l0-stage-layout`、`gate-noise`、`verify-at-snapshot`、`checklist-paths`、`evidence-path-declared`）。
 - `python3 scripts/meta/check_release.py --root .` → exit 0。
 
 ## [1.6.0] — 2026-12-09
