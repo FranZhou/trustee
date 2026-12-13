@@ -102,6 +102,55 @@
 - 中途升级的人：`status` 会出现一行 `[NOTE] 封印按 1.6.0 的口径核对通过`，照常推进即可，下一次写入自动重封，**不要 `reset`**。
 - 若之前为了过门禁把「内存/加密/并发」这类功能措辞改写过：现在不改也能过，提示仍在输出里。
 
+### 第三轮：文档审计——同一件事只留一处
+
+**为什么改**
+
+- 文档之间的漂移已经发生了：`loopctl.py` 的子命令表漏了 `view` / `archive`，而正文三处在用它们；`.trustee/` 根下的东西一处写「四种」一处写「五种」；CHARTER 门禁在入口、README、控制器三处写成三种口径（「五槽位真跑一遍」/「实测 test 槽位」/「实测 test 槽位」）。
+- 更贵的一类是**承诺超过脚本能力**：文档说「`check_convergence.py` 检查回写四要素」，脚本只判原因与影响面两项；说「两个指标可自动统计」，脚本只逐处报残留、不折算比率。读文档的人会以为自己已经具备了不存在的保护。
+- 还有一处是**术语自己违例**：命名原则禁止「位置词 / 相对时间词」，正文里却留着「上一版」「第五版」「你设想的」——读者无法知道指哪一版，第二人称则让方法论读起来像聊天记录。
+
+**改了什么 · 事实与口径**
+
+- `loopctl.py` 的完整子命令补齐 `view` 与 `archive`（17 个），正文引用不再指向一张不全的表。
+- CHARTER 门禁三处统一为「`check_l0_anchor` + 五槽位各实测一遍，`test` 跑不通即拒，无契约 `exit 2` 警告放行」。
+- `.trustee/` 根下统一为五项（`state.json` / `README.md` / `feedback.md` / 层目录 / `archive/`），`paths.py` 的注释一并改。
+- 回写四要素的第四项统一为「关系标记」（原有一处写成「时间」，两处写成「关系标记」）。
+- `spec.md` 的方法正文补上 `[NEEDS CONFIRMATION]`：`check_spec.py` 两种标记都拦，模板也写了，只有方法文档没提。
+- `control/state-machine.md` 的批准闸门不再写死 `.trustee/AS-IS/SURVEY/…` 路径，改为由 `gate` 从 state 取（旧布局项目读它当年的位置）。
+
+**改了什么 · 去掉不存在的保护**
+
+- `check_convergence.py` 的定位改为「判原因与影响面」，模板与三份文档同步说明另两项由评审看。
+- `crosscut/granularity-ladder.md` 的「占位符残留率 / 越界符号率」标注为人工口径，脚本只逐处拦残留。
+- `L4/understanding-fidelity.md` 的收敛判据标出哪一组由哪个脚本判：`check_convergence` 只读 `convergence.md`，判不了代码侧与回看项。
+
+**改了什么 · 旧前缀与不存在的状态**
+
+- `W-` / `G-` / `U/E` 等旧前缀全部改为 `DS-` / `AC-` / `RS·AC·EV`（三份文档 + `convergence.template.md` + `check_convergence.py` 的失败提示）。
+- 「把 traceability 条目状态改为『待重验』」改为**版本 +1**（`RS-01@2`）：状态词表里没有「待重验」这个词，写了也没人认；版本号会让旧链接与旧证据被判 `predated` / `outdated`，自动退出计分池。
+
+**改了什么 · 去重**
+
+同一件事写两处，就迟早一处对一处错。五处收敛到唯一出处：
+
+- `crosscut/layer-model.md` 的完成度公式与 ID 前缀表 → `layered-traceability.md` / `naming-system.md`（该文只留「为什么分层」的论证）。
+- `naming-system.md` 的边界裁决 5 条与横切标签表 → `L1/change-dimensions.md`（该文只钉名字）。
+- `L4/understanding-fidelity.md` 的三角色「看什么/禁止看什么」表 → `L4/verify.md` 的角色隔离。
+- `control/one-shot.md` 的三条入口表与降级咒语 → `SKILL.md`。
+- `L4/rework-routing.md` 的沉淀去处表 → `control/autonomous-loop.md` 的规则沉淀飞轮。
+
+**改了什么 · 表述**
+
+- 清掉第二人称与相对时间词（「你设想的」「上一版」「第五版」「这套 skill」），统一为客观陈述与「本 skill」。
+- `L1/change-dimensions.md` 的标题补齐第五维（原文只列视觉/交互/领域/数据）。
+- `references/ARTIFACT-MAP.md` 的列名「门禁」改为「阶段门禁」，并说明它是该阶段全部裁决脚本的并集、不是这一份产物的裁决者（生成器 `paths.py` 同步改，否则下次重新生成会回退）。
+- `meta/e2e-validation-findings.md` 的「v1.10 删除平台层」改为实际版本 1.3.0，并在文件头声明「文内数字都是当时值，当前值见 README / CHANGELOG」。
+
+**升级要做什么**
+
+- 什么都不用动。本轮只改文档与两处提示语，不改工件格式、不改状态文件、不改命令。
+
 ### 验证
 
 - `python3 scripts/dev/selftest.py` → 423 checks / 113 个用例集 / 0 unexpected（新增 `neg-start-state`、`l0-stage-layout`、`gate-noise`、`verify-at-snapshot`、`checklist-paths`、`evidence-path-declared`、`spec-nfr-hint`、`review-log-location`、`rework-downstream-gates`、`state-upgrade-seal`、`units-spec-root`）。

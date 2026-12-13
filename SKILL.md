@@ -135,7 +135,7 @@ AI 收到后固定六步：
 
 **审查对象是本轮的项目改动，不是 trustee 自身。** 五层工件是给被交付的那件事用的：`RQ/RS/DS/AC/EV` 说的是项目里的需求与代码，不包括 skill 自己的文档与脚本。改 skill 的判据是 `selftest.py` 与 `check_release.py`（见「门禁自身的可靠性」），不套这条流水线——把自己的文档也塞进 L1 去写 spec，是把工具当成了工程。
 
-**逐份工件的三轴定位不在本文展开**：`references/ARTIFACT-MAP.md` 由 `scripts/paths.py` 的 `artifact_rows()` 生成，一行一份，给出读者、层、阶段、落点与门禁，并投影成项目里的 `.trustee/README.md`——同一份数据、两种视图。`check_release.py` 核对 `machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名；两者都兑不了现的工件，就是每轮白写一份没人打开的文件。
+**逐份工件的三轴定位不在本文展开**：`references/ARTIFACT-MAP.md` 由 `scripts/paths.py` 的 `artifact_rows()` 生成，一行一份，给出读者、层、阶段、落点与**该阶段的门禁全集**，并投影成项目里的 `.trustee/README.md`——同一份数据、两种视图。`check_release.py` 核对 `machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名；两者都兑不了现的工件，就是每轮白写一份没人打开的文件。
 
 **人那一份不是工件，是投影**：`render_view()` 在每次 `save` 时从 `state.json` 现算重写，删掉会自动重建，所以不存在「忘了刷新」。规则见 `references/crosscut/document-architecture.md`。
 
@@ -147,8 +147,8 @@ AI 收到后固定六步：
 
 | 状态 | 工件层级 | 产出物 | 门禁（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
-| CHARTER | 横切 | `charter.md` · `raw.md` · `commands.md` | `toolchain-probe.py`（五槽位真跑一遍；没契约 exit 2，把三个必答问题摆到人面前） | 无 |
-| SPEC | L1 + L0 链接 | `spec.md` · `traceability.md`（原文条款账本） | `check_spec` + `check_l0` + `check_granularity` | 分叉无法消解、意图冲突、不可逆取舍 |
+| CHARTER | 横切 | `charter.md` · `raw.md` · `commands.md` | `check_l0_anchor`（`raw.md` 指纹未变）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 跑不通即拒，没契约 exit 2 则警告放行、把三个必答问题摆到人面前） | 无 |
+| SPEC | L1 + L0 链接 | `spec.md` · `traceability.md`（原文条款账本） | `check_l0_anchor`（`raw.md` 指纹未变）+ `check_spec` + `check_l0`（条款覆盖与 L0 承接）+ `check_granularity` | 分叉无法消解、意图冲突、不可逆取舍 |
 | **SURVEY** | AS-IS 事实锚 | `reality-audit.md` · 逐 case 基线日志 · `build-baseline.txt` / `lint-baseline.txt`（分母） | `check_reality` + `verify_evidence`（回译核对） | 现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | `workorders.md` · `gwt.md`（含 `REG-xx`）+ traceability 链接 | `check_units`（两份各查一遍）+ `check_granularity` | 需新架构决策、不可逆取舍 |
 | IMPLEMENT | L4 代码 | 代码 + 测试（逐片记进 `evidence.md`）+ 现算 `changed.txt` + `review-input.md`（规模 / 测试缺口 / 返工热点 / 申报偏差 / 已有同名实现 / **结构原语分散** / **本轮约束**） | `replay_gate` + 每片 build/test 全绿 + 改动范围与声明文件对账（改了没声明 → 拒）+ **暂存区 ⊆ 声明**（产物、被 ignore 仍强加、未申报文件都拒；每个 `gate pass` 与 `enter DONE` 都核，不只这一格） | 连败超限 |
@@ -188,7 +188,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → ①自主 diff → ②�
 
 ## 持久化 loop：让状态活过上下文
 
-SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、隔天继续，AI 就不知道上一轮卡在哪、试了几次、哪个门禁没过，只能靠人复述。解法是把状态外置。`loopctl.py` 的完整子命令是 `init` / `next` / `status` / `gate` / `enter` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule`，其中 `escalate` 必须表态 `--reversible`（给默认值继续跑）或 `--one-way`（停下等人），没有默认路径；日常只用到前四条：`init <feature>` → `next` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`。`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`）——**不要写成 `scripts/control/loopctl.py`**，cwd 是你的项目，那里没有这个文件。
+SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、隔天继续，AI 就不知道上一轮卡在哪、试了几次、哪个门禁没过，只能靠人复述。解法是把状态外置。`loopctl.py` 的完整子命令是 `init` / `next` / `status` / `view` / `gate` / `enter` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule` / `archive`，其中 `escalate` 必须表态 `--reversible`（给默认值继续跑）或 `--one-way`（停下等人），没有默认路径；日常只用到前四条：`init <feature>` → `next` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`。`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`）——**不要写成 `scripts/control/loopctl.py`**，cwd 是你的项目，那里没有这个文件。语义与反模式见 `references/control/loop-controller.md`。
 
 | 机制 | 规则 |
 |---|---|

@@ -107,7 +107,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 
 | 状态 | 产物校验器（按 `--artifact`） | 状态级裁决（无条件执行） | 额外硬性要求 |
 |---|---|---|---|
-| CHARTER | — | `check_l0_anchor`（`raw.md` 指纹未变）+ `toolchain-probe.py --root .`（实测 test 槽位） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
+| CHARTER | — | `check_l0_anchor`（`raw.md` 指纹未变）+ `toolchain-probe.py --root .`（五槽位各实测一遍，`test` 还要求能解析出用例） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
 | SPEC | `check_spec` + `check_granularity`（spec.md） | `check_l0_anchor` + `check_l0.py traceability.md --source <raw.md> --spec spec.md`（条款覆盖与 L0 承接） | `--artifact spec.md`，且 `traceability.md` 必须已产出 |
 | SURVEY | `check_reality`（reality-audit.md） | `verify_evidence.py reality-audit.md . --test-log <基线>`（声称的行号/命中数/基线数字回译核对） | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |

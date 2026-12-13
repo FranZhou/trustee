@@ -24,7 +24,7 @@
 ## 总表
 
 <!-- table:begin 由 paths.py --write-artifact-map 生成 -->
-| 读者 | 层 | 阶段 | 工件 | 位置 | 门禁 |
+| 读者 | 层 | 阶段 | 工件 | 位置 | 阶段门禁 |
 |---|---|---|---|---|---|
 | human | 横切 | 全阶段 | `README.md` | `.trustee/` | — |
 | machine | L0 | CHARTER | `change-log.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` |
@@ -66,6 +66,10 @@
 
 `human` 只有一行（`.trustee/README.md`）：它是 state 的视图，不是需要维护的工件，
 所以不进门禁。`—` 也只出现在 IMPLEMENT 行——那个阶段只产代码，没有工件。
+
+**「阶段门禁」是该阶段全部裁决脚本的并集，不是这一份产物的裁决者**：`backcheck.md` 只由
+`check_backcheck.py` 判，验收时却要和同阶段其它产物一起过整组门禁。逐份对应关系见
+`DOC-MAP.md` 表 A 与各层方法文档，不在这张表里重复。
 
 出现一份"脚本不读、`next` 也不点名"的工件，就是该删的：
 

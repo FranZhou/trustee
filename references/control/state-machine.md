@@ -118,7 +118,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 - **需求闭合**：`rollup_coverage.py traceability.md reality-audit.md` 覆盖缺口=0、回归缺口=0
 - **行为闭合**：`review.md` 无未处置的 P0/P1、无 self 证据
 - **现状闭合**：`check_reality.py` + `verify_evidence.py` 通过、每个 REG 有 auto/review 证据、全量测试结果 = 基线快照
-- **批准闸门**：`replay_gate.py .trustee/AS-IS/SURVEY/baseline_tests.txt .trustee/AS-IS/VERIFY/current_tests.txt` 退出码 0——受保护行为零回归。Gatekeeper 持批准权，AI 自述不算数
+- **批准闸门**：`replay_gate.py <基线日志> <当前日志>` 退出码 0——受保护行为零回归。Gatekeeper 持批准权，AI 自述不算数。两份日志的具体位置由 `gate` 从 `state.json` 取，不写死——旧布局项目读它当年的位置
 - 理解侧：无未消解分叉、`backcheck.md` 确认交付物与 L0 原文无偏差、L0→L1→L2 逐层承接完整
 - loop 侧：至少一轮有信息增量、最近 2 轮无 no-op（由 `check_convergence.py` 判定）；关键判据重复采样（pass^k，k=3）
 升级条件：连败超限、分叉消解不了、回看发现交付物偏离原文、连续空转、触及安全/资金/不可逆操作。

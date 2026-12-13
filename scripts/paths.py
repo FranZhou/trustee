@@ -421,8 +421,8 @@ LEGACY_LAYER_DIRS = ("L0", "L1", "SURVEY", "L2", "L3", "L4")
 LEGACY_ROOT_DIR = ".ai-workflow"
 
 # 归档位：上一轮跑完留下的一整套产物放这里，而不是让 agent 自己发明
-# `_previous_run_v2/` 之类的新目录名。`.trustee/` 根下因此只有四种东西：
-# state.json、README.md、层目录、archive/。
+# `_previous_run_v2/` 之类的新目录名。`.trustee/` 根下因此只有五项：
+# state.json、README.md、feedback.md、层目录、archive/。
 ARCHIVE_DIR = "archive"
 
 
@@ -667,7 +667,9 @@ def index_table() -> str:
     「读者」列同理：没有这一列，"这份文档到底谁看"只能靠人猜，而猜错的代价是
     AI 每轮白写一份没人读的文件。
     """
-    lines = ["| 读者 | 层 | 阶段 | 工件 | 位置 | 门禁 |", "|---|---|---|---|---|---|"]
+    # 列名是「阶段门禁」不是「门禁」：这一列是 GATE_OF[阶段] 的并集，一份产物通常只由
+    # 其中一个脚本裁决。写成「门禁」会让读者以为 backcheck.md 要过 VERIFY 的全部六道。
+    lines = ["| 读者 | 层 | 阶段 | 工件 | 位置 | 阶段门禁 |", "|---|---|---|---|---|---|"]
     for r in artifact_rows():
         lines.append(f"| {r['reader']} | {r['layer']} | {r['stage']} | `{r['name']}` "
                      f"| `{r['where']}` | {r['gates']} |")
