@@ -24,6 +24,8 @@ case 目录约定:
   - file_contains / file_not_contains: 形如 "路径::内容"，断言脚本跑完后**写出来的
     文件**里有没有这句话。有些承诺不在 stdout 里，而在 `.trustee/README.md` 这种
     「用户唯一会看」的文件里——只看 stdout 的用例发现不了它已经停在第一天。
+  - cwd: 相对用例目录的执行位置，默认用例根。真实工程里命令是从
+    `.trustee/L1/SPEC/` 这类阶段目录敲出来的，「换个目录就找不到根」必须能测。
 
 退出码: 0 = 全部符合期望；1 = 有偏差；2 = 用法/环境错误
 """
@@ -91,12 +93,32 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
     # env: 覆盖单条检查的环境变量。值里的 {case} 展开成用例目录——
     # 没有它就没法测"按 HOME 探测客户端目录"这类行为，只能测不需要环境的路径。
     env = os.environ.copy()
+    # 用例里的 `git init` / `git commit` 必须只受用例自己控制。
+    # 原先它们继承宿主机（或 Agent 环境）的全局配置，于是同一个仓库在两台机器上
+    # 结论不同：装了 commit-msg 钩子要求 Co-authored-by 的环境、开了 commit.gpgsign
+    # 而没配签名密钥的环境、把 init.defaultBranch 设成别的名字的环境，各让一批用例
+    # 失败——实测一份「提交必须带 trailer」的全局钩子能让 7 个用例同时变红，而它们
+    # 测的门禁逻辑一条都没错。这类失败最坏的后果不是误报本身，是人开始习惯
+    # 「自检有几条红的，正常」。要测环境相关的行为，用例自己用 env 声明。
+    # 注意是**覆盖**不是 setdefault：宿主或 Agent 环境一旦设了 GIT_CONFIG_GLOBAL，
+    # setdefault 就会把它原样传下去，隔离当场失效（实测：父进程设了指向敌意配置的
+    # GIT_CONFIG_GLOBAL，7 条用例照旧全红）。要测环境相关的行为，用例自己用 env 声明，
+    # 那一层在下面覆盖，晚于这里。
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
     for k, v in (check.get("env") or {}).items():
         env[str(k)] = str(v).replace("{case}", str(case_dir))
     limit = int(check.get("timeout") or TIMEOUT)
+    # cwd: 默认在用例根跑。要钉「在阶段目录里跑也成立」时必须能站在别处——
+    # AI 在真实工程里就是从 `.trustee/L1/SPEC/` 这种目录敲命令的。
+    cwd = case_dir
+    if check.get("cwd"):
+        cwd = (case_dir / str(check["cwd"])).resolve()
+        if not cwd.is_dir():
+            return False, f"cwd 不存在: {check['cwd']}", cmd
     try:
         proc = subprocess.run(
-            cmd, cwd=case_dir, capture_output=True, text=True, timeout=limit, env=env
+            cmd, cwd=cwd, capture_output=True, text=True, timeout=limit, env=env
         )
     except subprocess.TimeoutExpired:
         return False, f"超时 {limit}s", cmd

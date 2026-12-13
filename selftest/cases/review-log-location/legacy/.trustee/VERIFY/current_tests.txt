@@ -1,0 +1,3 @@
+collected 2 items
+test_other PASSED
+test_more PASSED

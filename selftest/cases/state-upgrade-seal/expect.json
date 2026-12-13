@@ -1,0 +1,7 @@
+{
+  "why": "封印覆盖的字段集会随版本增长（1.7.0 加了 survey_base）。按『当前全集』取摘要，1.6.0 写下的 state.json 一升级就必然对不上，load() 于是拒绝继续，理由是『它在 loopctl 之外被改过』——对一个一个字都没改过的文件，唯一出路是 reset（门禁记录与历史一起丢）。这条用例钉两件事：旧口径的封印要认下并明说是旧口径、下一次写入自动重封；同时证明这份宽恕不是后门——直接改 state 字段仍然必须判篡改。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/state-upgrade-seal/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["旧口径封印认下并重封 / 真改字段仍判篡改"]}
+  ]
+}

@@ -183,7 +183,7 @@ python3 scripts/L4/check_review.py review.md
 python3 scripts/L4/rollup_coverage.py traceability.md reality-audit.md
 python3 scripts/L4/check_convergence.py convergence.md
 python3 scripts/L0/check_backcheck.py backcheck.md traceability.md spec.md
-python3 scripts/AS-IS/verify_evidence.py reality-audit.md . --test-log baseline_tests.txt
+python3 scripts/AS-IS/verify_evidence.py reality-audit.md . --test-log baseline_tests.txt --at <SURVEY 时的 commit>
 python3 scripts/L4/replay_gate.py baseline_tests.txt current_tests.txt --require-green
 ```
 - `check_evidence.py` 检查：五条必需小节是否真存在且非占位（逐条验收证据 / 改动边界 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**`必要检查` 一节里 build 单独判**：写 PASS 就必须有同目录的 `build.txt` 且来源戳 exit 0、sha 对得上；写「未配置」就必须给理由，而项目里若有 `Package.swift` / `*.xcodeproj` / `go.mod` 之类的构建描述文件，声明未配置会被直接拒——能探测到的事实不能靠一句声明抹掉。**build 还要判告警**：退出码只说明「编过了」，不说明「编得干净」——Swift 6 的并发告警、
@@ -201,10 +201,11 @@ Java 的 unchecked、.NET 的 CS/NU 系列，现在 exit 0，升级工具链就�
 分母一旦由被审者提供，覆盖度就恒等于 100%。不在 git 仓库里时清单不生成，只报一行
 `[WARN]`——不把「必须是 git 仓库」变成用这个 skill 的前提。
 - `rollup_coverage.py` 从 L4 证据经 L3 验收契约、L2 实施设计逐层反推 L1/L0 完成度，列出覆盖缺口与兑现缺口；传 `reality-audit.md` 时追加**现状闭合度与回归缺口**。分母用上层节点总数，AI 自报证据权重为 0。
-- `check_convergence.py` 检查：未消解分叉、回写四要素、连续无信息增量的自洽空转。
+- `check_convergence.py` 检查：未消解分叉、回写的**原因与影响面**（四要素的前两项；版本号与关系标记脚本判不了，评审时看）、连续无信息增量的自洽空转。
 - `check_backcheck.py` 检查：每条 RQ 都有结论、锚点逐字来自 `raw.md`、有缺口必须写回 SPEC 的具体位置、验证方式给出可查的指针。详见下节。
 - `check_review.py` 检查：审查输入里有没有 `raw.md`、「需求侧发现」有没有回答、每条发现能不能落到行、P0/P1 有没有处置与分级锚点（P0 必须指到不可逆的那一步，P1 必须指到 RS/AC 或阈值，指不到就拒）、裁决与发现是否矛盾，以及**七个通用质量维度有没有逐项表态**（缺维度、结论不成形、`见 Pn-m` 指向不存在的条目、全 OK 却说不出一个具体文件路径，全部拒）、**八类缺陷有没有逐类表态**（缺类、结论留空、N/A 不给理由都拒；6 类以上 N/A 只提醒）。
-- `verify_evidence.py` 检查：把 `reality-audit.md` 声称的文件/行号/命中数/可见性/基线数字回译到真实代码库核对。SURVEY 已跑过一次，这里复核——`check_reality.py` 只验格式，事实靠它。
+- `verify_evidence.py` 检查：把 `reality-audit.md` 声称的文件/行号/命中数/可见性/基线数字回译到真实代码库核对。SURVEY 已跑过一次，这里复核——`check_reality.py` 只验格式，事实靠它。**复核必须绑勘察那一刻的源码**（`--at <rev>`，由 `gate` 自动传 `state.survey_base`）：勘察写的是改动前的现状，用交付时的代码重数命中数，「0 处」必然变成几十处，那不是造假，是核对的时间点错了。快照取不到时退回当前源码并在失败信息里说明基准，不静默换口径。
+- `check_evidence.py` 还核一件事：`gwt.md` 证据列里写了路径（带目录的日志 / 二进制后缀）就必须在交付时找得到——契约写 `docs/evidence/x.txt` 而实际另存一处，等于没交；`.md` 与源码后缀是引用，不查。
 - `replay_gate.py`：**批准权闸门**——逐 test case 对比基线日志与当前日志，基线 PASS 变 FAIL/消失即否决。这是"提案权（AI）与批准权（闸门）分离"的物理边界，防的是 55% 类"修好一个弄坏一个"。门禁接入时一律带 `--require-green`：实现完成的标准是**现在全绿**，不只是"旧的全部还绿"。
 
 **已知盲点（闸门修不了，必须靠别的机制）**：用例名不变、状态从 FAIL 变 PASS，日志看起来是"修复"，但可能只是**断言被改松**了。闸门只看得到"这条现在还过"，看不到断言强弱。防它的位置在 IMPLEMENT 的 diff 审计（改动边界）与 review 证据，不在本闸门。别把"replay_gate 通过"误读成"测试没被动过"。
@@ -224,6 +225,8 @@ Java 的 unchecked、.NET 的 CS/NU 系列，现在 exit 0，升级工具链就�
 **用 `runtests.py` 跑，别手抄**：`loopctl.py gate SURVEY pass --run-checks` 会真执行 build 与测试并各写下 `<日志>.meta.json`（命令 / 退出码 / HEAD / 日志 sha）。三个比测试日志的阶段都要求这份来源戳：**没有它，日志就只是"AI 交来的一纸自述"**——把基线复制成当前，闸门照样放行。`gate` 校验的是**实际参与裁决的那一份**：不带 `--test-log` 时它读上次登记在 `state` 里的日志，而那份必须还是登记时的字节——所以「改坏了就把日志换成副本」连 sidecar 一起伪造也过不了。`--run-checks` 把 build 与 lint 也纳入同一条链：测试全绿却编译不过的交付走不到 G3；lint 有存量告警不拦（那是基线的事），但**相对基线新增**会被拦。`gate SURVEY pass` 时会自动跑一次 lint 建基线——它不需要额外参数，因为它是后面所有「新增几条」的分母。确已在 CI 跑过的，用 `--trust-log --note "<来源>"` 显式降级，`status` 会长期显示「未经验证」。
 
 命令按固定顺序取，**不许跳级**：`.trustee/crosscut/CHARTER/commands.md` 的命令契约 → `toolchain-probe.py` 实测 → 都没有才问人。测试命令是代码库事实（躺在 `Package.swift`/`pyproject.toml`/`package.json`/`go.mod` 里），不是人的意图；反复问等于把可探测的事变成人的负担。问过之后必须写回 `commands.md`（存量项目写在 `AGENTS.md` 里的仍读得到，但新写只落 `.trustee/`）。契约细节见 `references/L0/command-contract.md`。
+
+> 这条顺序只适用于**运行中已经该无人值守的时候**。CHARTER 阶段相反：人在场就先问一次并落盘（问第二次才是流程缺陷）。两者不冲突——一个是立项时问，一个是漏问之后的兜底。
 
 若改动后新增了测试用例，用 `--protected` 限定只对比基线中已有的受保护 case，避免新增 case 干扰判定。若闸门报"未解析到任何 test case"，说明日志格式不在已支持的九种之内——用 `--format` 指定，或用 `--pattern` 给自定义正则兜底，**不要因此跳过闸门**：跳过等于把 55% 类回归放进来。
 
@@ -275,7 +278,7 @@ Java 的 unchecked、.NET 的 CS/NU 系列，现在 exit 0，升级工具链就�
 逐条 RQ 回答的是「这条需求做到了吗」。它回答不了另一件事：**用户从进来到结束这一趟，
 能不能走完。**
 
-两者的差别不是理论上的。上一版交付物里每条 RQ 拿出来看都成立：点图片确实选中了、
+两者的差别不是理论上的。有一版交付物里每条 RQ 拿出来看都成立：点图片确实选中了、
 确认确实回调了。但用户那一趟是断的——他点完图以为完事了，结果什么都没发生。因为
 「哪一刻算选完」从来没有被写进任何一条 RQ，而 RQ 的集合就是回看的分母。
 
@@ -301,7 +304,7 @@ VERIFY 发现问题，先判断根因在哪一层，再决定动作：
 - 根因在 L1（理解偏差、规格错）→ 回写 spec.md → 重新三视角交叉比对 → 重拆 L2 → 重跑；
 - 根因在 L0（原文自相矛盾）→ **不许回写**，升级给人做选择题。
 
-每次回写必须记入 `convergence.md` 的回写记录：变更原因、影响面（哪些 U/E 失效需重验）、版本号、是否有信息增量。只改文档不重验，是追溯链腐化的开始。
+每次回写必须记入 `convergence.md` 的回写记录：变更原因、影响面（哪些 `RS` / `AC` / `EV` 失效需重验）、版本号、是否有信息增量。只改文档不重验，是追溯链腐化的开始。
 
 ## 三振出局
 

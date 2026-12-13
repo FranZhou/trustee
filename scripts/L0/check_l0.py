@@ -402,6 +402,22 @@ def run_cases(path: Path) -> int:
     return 0
 
 
+def project_root_of(path: Path) -> Path:
+    """追溯矩阵所在的这一轮项目根。
+
+    矩阵在 `.trustee/<层>/<阶段>/` 下，而原文锚点（`docs/req.md`）相对的是项目根
+    ——解析基准必须切回 root，否则锚点会被找成不存在的相对路径。
+
+    **切法是在 `.trustee` 那里截断，不是「往上数三层」**：目录深度会随布局代数变
+    （v4 是 `<层>/<阶段>` 两级，v3 只有阶段一级，v2 是层号），数出来的根要么少跳
+    一级（实测把 `.trustee` 当成了项目根，于是所有 `docs/...` 锚点一律报不存在）。
+
+    实现搬到 `paths.root_of()`：别的脚本也要从工件反推根（审查要拿同轮日志对账），
+    各自写一遍必然各自漂一次。
+    """
+    return paths.root_of(path)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="L0→L1 保真门禁")
     ap.add_argument("traceability", nargs="?", help="traceability.md")
@@ -418,9 +434,7 @@ def main() -> int:
     if not path.exists():
         print(f"[ERROR] 文件不存在: {path}")
         return 2
-    # 追溯矩阵可能在阶段目录（.trustee/L1/SPEC/）下，而原文锚点相对的是项目根，
-    # 不是阶段目录——解析基准必须切回 root，否则 raw.md 会被找成不存在的相对路径。
-    root = path.parent.parent.parent if ".trustee" in path.parts else path.parent
+    root = project_root_of(path)
     problems = check_artifact(path, args.source or None, args.spec or None, root)
     if problems:
         print(f"[L0 CHECK FAILED] {path} — {len(problems)} 项:")

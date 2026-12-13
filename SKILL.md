@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 1.6.0
+version: 1.7.0
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，L1–L4 每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .trustee/state.json，门禁 pass 才推进，同层连败到上限强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/不可逆取舍/连败超限/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 user-invocable: true
@@ -135,7 +135,7 @@ AI 收到后固定六步：
 
 **审查对象是本轮的项目改动，不是 trustee 自身。** 五层工件是给被交付的那件事用的：`RQ/RS/DS/AC/EV` 说的是项目里的需求与代码，不包括 skill 自己的文档与脚本。改 skill 的判据是 `selftest.py` 与 `check_release.py`（见「门禁自身的可靠性」），不套这条流水线——把自己的文档也塞进 L1 去写 spec，是把工具当成了工程。
 
-**逐份工件的三轴定位不在本文展开**：`references/ARTIFACT-MAP.md` 由 `scripts/paths.py` 的 `artifact_rows()` 生成，一行一份，给出读者、层、阶段、落点与门禁，并投影成项目里的 `.trustee/README.md`——同一份数据、两种视图。`check_release.py` 核对 `machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名；两者都兑不了现的工件，就是每轮白写一份没人打开的文件。
+**逐份工件的三轴定位不在本文展开**：`references/ARTIFACT-MAP.md` 由 `scripts/paths.py` 的 `artifact_rows()` 生成，一行一份，给出读者、层、阶段、落点与**该阶段的门禁全集**，并投影成项目里的 `.trustee/README.md`——同一份数据、两种视图。`check_release.py` 核对 `machine` 确实有校验脚本在读、`ai` 确实被 `next` 点名；两者都兑不了现的工件，就是每轮白写一份没人打开的文件。
 
 **人那一份不是工件，是投影**：`render_view()` 在每次 `save` 时从 `state.json` 现算重写，删掉会自动重建，所以不存在「忘了刷新」。规则见 `references/crosscut/document-architecture.md`。
 
@@ -147,14 +147,14 @@ AI 收到后固定六步：
 
 | 状态 | 工件层级 | 产出物 | 门禁（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
-| CHARTER | 横切 | `charter.md` · `raw.md` · `commands.md` | `toolchain-probe.py`（五槽位真跑一遍；没契约 exit 2，把三个必答问题摆到人面前） | 无 |
-| SPEC | L1 + L0 链接 | `spec.md` · `traceability.md`（原文条款账本） | `check_spec` + `check_l0` + `check_granularity` | 分叉无法消解、意图冲突、不可逆取舍 |
+| CHARTER | 横切 | `charter.md` · `raw.md` · `commands.md` | `check_l0_anchor`（`raw.md` 指纹未变）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 跑不通即拒，没契约 exit 2 则警告放行、把三个必答问题摆到人面前） | 无 |
+| SPEC | L1 + L0 链接 | `spec.md` · `traceability.md`（原文条款账本） | `check_l0_anchor`（`raw.md` 指纹未变）+ `check_spec` + `check_l0`（条款覆盖与 L0 承接）+ `check_granularity` | 分叉无法消解、意图冲突、不可逆取舍 |
 | **SURVEY** | AS-IS 事实锚 | `reality-audit.md` · 逐 case 基线日志 · `build-baseline.txt` / `lint-baseline.txt`（分母） | `check_reality` + `verify_evidence`（回译核对） | 现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | `workorders.md` · `gwt.md`（含 `REG-xx`）+ traceability 链接 | `check_units`（两份各查一遍）+ `check_granularity` | 需新架构决策、不可逆取舍 |
 | IMPLEMENT | L4 代码 | 代码 + 测试（逐片记进 `evidence.md`）+ 现算 `changed.txt` + `review-input.md`（规模 / 测试缺口 / 返工热点 / 申报偏差 / 已有同名实现 / **结构原语分散** / **本轮约束**） | `replay_gate` + 每片 build/test 全绿 + 改动范围与声明文件对账（改了没声明 → 拒）+ **暂存区 ⊆ 声明**（产物、被 ignore 仍强加、未申报文件都拒；每个 `gate pass` 与 `enter DONE` 都核，不只这一格） | 连败超限 |
 | VERIFY | L4 证据 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · `build.txt`（含告警条数） | `check_evidence`（build：**新增告警必须 0**；lint 同）+ `check_review` + `rollup_coverage` + `check_convergence` + `check_backcheck`（含 `impact.md` 逐项处置）+ `replay_gate --require-green` | 连败超限、未处置 P0/P1、连续空转、越红线、回看缺口未回写 |
 
-**产出物的内容要求不在本表**，各归其层：`spec.md` 的必备小节（用户旅程 J / 枝干 BR / 交互闭环表 / ≤2000 字只告警）见 `references/L1/spec.md`；`workorders.md` 的片内结构（归属与触达 / 不在这一层做 / 函数与错误 / 依赖方向）与新增、既有符号表见 `references/L2/design.md`；`review.md` 的七个质量维度、八类缺陷逐类表态、P0/P1 分级锚点见 `references/L4/verify.md`。**每一格实际跑哪几个校验器、状态级裁决是什么，以 `references/control/loop-controller.md` 的「与门禁脚本的绑定」表为准**——本表只给一眼看全的骨架。
+**产出物的内容要求不在本表**，各归其层：`spec.md` 的必备小节（用户旅程 J / 主路径 F / 起始状态 S / 枝干 BR / 交互闭环表 / ≤2000 字只告警）见 `references/L1/spec.md`；`workorders.md` 的片内结构（归属与触达 / 不在这一层做 / 函数与错误 / 依赖方向）与新增、既有符号表见 `references/L2/design.md`；`review.md` 的七个质量维度、八类缺陷逐类表态、P0/P1 分级锚点见 `references/L4/verify.md`。**每一格实际跑哪几个校验器、状态级裁决是什么，以 `references/control/loop-controller.md` 的「与门禁脚本的绑定」表为准**——本表只给一眼看全的骨架。
 
 > **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` 都指 `loopctl.py gate SPEC pass --artifact spec.md`——**gate 自己跑 check_spec**，并绑定产物版本指纹。**人不签字**，只在视图上否决默认值或回答升级问题。
 
@@ -188,7 +188,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → ①自主 diff → ②�
 
 ## 持久化 loop：让状态活过上下文
 
-SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、隔天继续，AI 就不知道上一轮卡在哪、试了几次、哪个门禁没过，只能靠人复述。解法是把状态外置。`loopctl.py` 的完整子命令是 `init` / `next` / `status` / `gate` / `enter` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule`，其中 `escalate` 必须表态 `--reversible`（给默认值继续跑）或 `--one-way`（停下等人），没有默认路径；日常只用到前四条：`init <feature>` → `next` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`。`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`）——**不要写成 `scripts/control/loopctl.py`**，cwd 是你的项目，那里没有这个文件。
+SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、隔天继续，AI 就不知道上一轮卡在哪、试了几次、哪个门禁没过，只能靠人复述。解法是把状态外置。`loopctl.py` 的完整子命令是 `init` / `next` / `status` / `view` / `gate` / `enter` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule` / `archive`，其中 `escalate` 必须表态 `--reversible`（给默认值继续跑）或 `--one-way`（停下等人），没有默认路径；日常只用到前四条：`init <feature>` → `next` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`。`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`）——**不要写成 `scripts/control/loopctl.py`**，cwd 是你的项目，那里没有这个文件。语义与反模式见 `references/control/loop-controller.md`。
 
 | 机制 | 规则 |
 |---|---|
@@ -222,7 +222,7 @@ SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、
 
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：`selftest/cases/golden/` 里填好的完整工件必须全部放行（误报会训练用户绕过门禁），`selftest/cases/neg-*` 的每类缺陷最小反例必须被指定脚本拦截（漏报则绿灯不再可信），`release` / `legacy-format` 验发布物齐备与旧格式可读。
 
-改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（402 条检查 / 102 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
+改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（423 条检查 / 113 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
 
 ## 返工归桶表（核心）
 
@@ -292,7 +292,7 @@ RS 的维度标签由 `check_spec.py` 强制，GWT 的维度×证据兼容由 `c
 - `reality-audit.template.md`：基线快照 + C-xx 差距矩阵 + 三分法 + 六层影响半径 + REG 索引。
 - `convergence.template.md`：三视角比对、回写四要素、Loop 轮次与收敛签字。
 - `backcheck.template.md`：拿 `raw.md` 原文回看交付物——逐句核对、旅程回放、`assumed` 枝干收敛。
-- `requirements-checklist.template.md`：**需求的单元测试**，21 条问句，每条都对应一个脚本判据；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
+- `requirements-checklist.template.md`：**需求的单元测试**，22 条问句，每条都对应一个脚本判据；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
 - `commands.template.md`：命令契约五槽位；`toolchain-probe.py --root . --write` 落成 `.trustee/crosscut/CHARTER/commands.md`，填完再实测一遍。
 - `vale/`：Vale 配置与中文规则集（`.vale.ini` + `styles/DomainSpec/`），把 INCOSE R7–R10 做成声明式规则。用法：`vale --config assets/vale/.vale.ini spec.md`。
 

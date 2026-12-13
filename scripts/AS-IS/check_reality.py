@@ -112,7 +112,9 @@ def main() -> int:
                     # 而人看到这句话会去补一份重复的日志文件，问题反而被掩盖。
                     cand = path.parent / log_path
                     if not cand.exists():
-                        alt = paths.resolve(log_path.name)
+                        # 回退按**本轮项目根**解析，不按 cwd：基线日志的落点是
+                        # `.trustee/AS-IS/SURVEY/`，而命令从哪个目录敲是不定的。
+                        alt = paths.resolve(log_path.name, paths.root_of(path))
                         if alt.exists():
                             cand = alt
                     log_path = cand

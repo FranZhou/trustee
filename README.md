@@ -2,7 +2,7 @@
 
 **把整件事交给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-402%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.6.0-blue)
+![selftest](https://img.shields.io/badge/gates-423%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.7.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 
@@ -89,8 +89,8 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 
 | 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
-| **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约） | `toolchain-probe.py`（实测 test 槽位，含 smoke test） |
-| **SPEC** | `spec.md`（含用户旅程 J + 主路径 F + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本） | `check_spec.py` + `check_granularity.py` + `check_l0.py`（条款覆盖 = 0） |
+| **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约） | `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛） |
+| **SPEC** | `spec.md`（含用户旅程 J + 主路径 F + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本） | `check_l0_anchor`（原文指纹）+ `check_spec.py` + `check_granularity.py` + `check_l0.py`（条款覆盖 = 0） |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `check_reality.py` + `verify_evidence.py`（要基线日志） |
 | **DESIGN** | `workorders.md`（每个 DS 带一张**新增符号表**：调用方数 / 不做的话谁会疼）+ `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒；走完时打一行「新增对外符号 N 个，其中只有 1 个调用方的 M 个」 |
 | **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 出口现算 `changed.txt`（`git` 改动清单） | 失败测试先行 + 每片 build/test 全绿 + 改动范围内 + `replay_gate.py` |
@@ -160,7 +160,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-402 checks, 0 unexpected
+423 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -174,7 +174,7 @@ L0/ L1/ L2/ L3/ L4/     单层方法：这一层的产物怎么写才对
 AS-IS/                  代码现状——与 L0 并列的第二只读锚
 crosscut/               跨层规则：管 L1–L3、判全链下沉，塞进任何单层都错
 control/                跑流程：状态机、loop、度量，服务的是机器不是某一层
-meta/                   维护方法：改这套 skill 的人才读
+meta/                   维护方法：改本 skill 的人才读
 ```
 
 后三桶不是"分层失败的残渣"：一篇 `crosscut/layer-model.md` 同时管 L1–L3，硬标层号才会出现"半张表分不出层"的假象。判据只有一条——**这篇文档教人写某一层的产物吗？**是就进那一层，不是就进三个桶之一。
@@ -209,7 +209,7 @@ scripts/                  # 23 个脚本（含仓库根的 install.sh）：根�
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、布局迁移、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（102 个用例集 / 402 条检查）
+selftest/                 # 门禁自身的回归矩阵（113 个用例集 / 423 条检查）
 ```
 
 ## 原则
@@ -221,7 +221,7 @@ selftest/                 # 门禁自身的回归矩阵（102 个用例集 / 402
 改动走仓库自己的门禁：先改规格，再改脚本，最后跑 `selftest.py` 与 `check_release.py`。
 
 四份文档分工不重叠：`README.md` 讲它是什么、怎么用；`SKILL.md` 讲执行协议与原则；
-`references/` 是规格正文；`CHANGELOG.md` 只写给**从上一版升上来的人**——为什么改、
+`references/` 是规格正文；`CHANGELOG.md` 只写给**从旧版本升上来的人**——为什么改、
 要动什么、怎么确认改对了。设计推导属于 `references/`，写两处必然有一处不同步。
 
 ## License

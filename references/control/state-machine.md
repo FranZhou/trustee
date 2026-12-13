@@ -118,7 +118,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 - **需求闭合**：`rollup_coverage.py traceability.md reality-audit.md` 覆盖缺口=0、回归缺口=0
 - **行为闭合**：`review.md` 无未处置的 P0/P1、无 self 证据
 - **现状闭合**：`check_reality.py` + `verify_evidence.py` 通过、每个 REG 有 auto/review 证据、全量测试结果 = 基线快照
-- **批准闸门**：`replay_gate.py .trustee/AS-IS/SURVEY/baseline_tests.txt .trustee/AS-IS/VERIFY/current_tests.txt` 退出码 0——受保护行为零回归。Gatekeeper 持批准权，AI 自述不算数
+- **批准闸门**：`replay_gate.py <基线日志> <当前日志>` 退出码 0——受保护行为零回归。Gatekeeper 持批准权，AI 自述不算数。两份日志的具体位置由 `gate` 从 `state.json` 取，不写死——旧布局项目读它当年的位置
 - 理解侧：无未消解分叉、`backcheck.md` 确认交付物与 L0 原文无偏差、L0→L1→L2 逐层承接完整
 - loop 侧：至少一轮有信息增量、最近 2 轮无 no-op（由 `check_convergence.py` 判定）；关键判据重复采样（pass^k，k=3）
 升级条件：连败超限、分叉消解不了、回看发现交付物偏离原文、连续空转、触及安全/资金/不可逆操作。
@@ -133,3 +133,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 ## 状态文件
 
 主 Agent 通过 `scripts/control/loopctl.py` 把状态写入 `.trustee/state.json`（**唯一载体**，任何文档不得另造别名），记录：当前状态、当前设计单元、各层自检结果、失败次数计数器、返工归桶记录、**人工升级记录及沉淀去向**。计数器按「同层连续未通过」累计，触发三振时据此判断。禁止把状态只存在对话上下文里——上下文会腐烂，文件不会。
+
+**返工与推翻默认值作废的是「这一层及其后每一层」的放行**（`invalidate_from()`，两处共用一个实现）。一次 pass 是对当时那一版上游的裁决；上游改了下游就得重跑——否则回上游改一轮会顺手绕过下游那道门禁，而绕过它不需要任何伪造。
+
+**封印（`seal` / `head`）的判定边界**：它防的是同一版本内「手改 state.json 让门禁看起来过了」，不是敌意篡改，也不是版本间字段变多。可裁决字段集会随版本增长，所以核对封印时容许「旧版本字段集的口径」通过一次，并打一行 `[NOTE]` 说明——否则升级那一刻，一个没被改过的中途状态会被判成篡改，只能 `reset`。

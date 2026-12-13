@@ -1,0 +1,7 @@
+{
+  "why": "契约（gwt 的证据列）里点了名的证据路径，必须在交付时真的存在。实测那次：契约写 docs/evidence/pty-snapshot.txt，实际存到 .trustee/L4/VERIFY/，审查者按图索骥找不到——声明存在、机制缺失，正是假绿的一类。只查带目录的日志/二进制后缀，.md 与源码后缀是引用不是证据。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/evidence-path-declared/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["缺失证据拦截 / 存在证据放行 / 引用不误报"]}
+  ]
+}

@@ -112,7 +112,7 @@ def check(text):
         if is_blank(reason):
             errors.append(f"回写 {change_id}：缺少原因")
         if is_blank(impact):
-            errors.append(f"回写 {change_id}：缺少影响面（哪些 U/E 需重验）")
+            errors.append(f"回写 {change_id}：缺少影响面（哪些 RS / AC / EV 需重验）")
 
     # 3. 信息增量 / 空转检测
     loop_rows = parse_table(find_section(sections, "Loop 轮次"))

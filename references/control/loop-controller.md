@@ -31,7 +31,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
                                       BLOCKED ← 同层连续失败到上限 / 不可逆取舍
                                          │
                     人工选择题 → answer ─┼─ stay    → 回到原状态（预算清零）
-                                        ├─ rework  → 回退到上一层（清空该层门禁）
+                                        ├─ rework  → 回退到上一层（清空该层及之后的门禁）
                                         └─ handoff → 停在 BLOCKED，由人接管
 ```
 
@@ -63,7 +63,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `veto <Q-01> --choose B [--reason ...]` | 推翻可逆取舍的默认值：回到提出它的那一层，该层及之后的门禁全部作废（默认值已被下游用过） |
 | `confirm <Q-01> [--note ...]` | 提前确认默认值，关掉窗口；不阻塞、不改状态 |
 | `answer <字母\|序号> --rule "..."` | 回答 `BLOCKED` 的选择题并执行该选项绑定的动作，答案可沉淀为规则 |
-| `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 门禁 fail 后定向回退，清空该层门禁；`--reason` 即归桶结论 |
+| `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 门禁 fail 后定向回退，**清空该层及之后每一层的门禁**（一次 pass 是对当时那一版上游的裁决，上游改了就得逐层重跑）；`--reason` 即归桶结论 |
 | `amend "新需求" [--reason ...]` | 把追加的需求写进 `.trustee/L0/CHARTER/change-log.md`，并强制回到 SPEC 重跑门禁；同时生成 `impact.md`（已有工件清单），VERIFY 的回看要求逐项处置 |
 | `rule "项目规范" [--scope commands]` | 项目/工具约定沉淀到 state，并出现在 `.trustee/README.md`。不写项目根 AGENTS.md，不回退状态 |
 | `constrain "新约束" [--reason ...]` | 约束变化写入 `.trustee/crosscut/CHARTER/constraints.md`，**发一个 `C-xx` 编号**，并回到 SPEC 重跑。编号是后来能否被裁决的唯一抓手：SPEC 必须转成 CON 挂到 RS，审查必须逐条表态 |
@@ -107,7 +107,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 
 | 状态 | 产物校验器（按 `--artifact`） | 状态级裁决（无条件执行） | 额外硬性要求 |
 |---|---|---|---|
-| CHARTER | — | `check_l0_anchor`（`raw.md` 指纹未变）+ `toolchain-probe.py --root .`（实测 test 槽位） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
+| CHARTER | — | `check_l0_anchor`（`raw.md` 指纹未变）+ `toolchain-probe.py --root .`（五槽位各实测一遍，`test` 还要求能解析出用例） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
 | SPEC | `check_spec` + `check_granularity`（spec.md） | `check_l0_anchor` + `check_l0.py traceability.md --source <raw.md> --spec spec.md`（条款覆盖与 L0 承接） | `--artifact spec.md`，且 `traceability.md` 必须已产出 |
 | SURVEY | `check_reality`（reality-audit.md） | `verify_evidence.py reality-audit.md . --test-log <基线>`（声称的行号/命中数/基线数字回译核对） | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
@@ -117,6 +117,14 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 **暂存区在每一次 `gate pass` 与 `enter DONE` 都核**，不再只挂 IMPLEMENT 出口：那时暂存区往往还是空的，
 AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.trustee/` 产物、被 `.gitignore` 命中仍被 `add`、
 设计未申报的文件，一律拒——diff 只证明工作区改过什么，暂存区才决定哪些行进历史。
+
+**暂存区为空时不拦，但也不装作查过**：只要这一轮真有改动（workorders 声明过文件，或 `changed.txt` 非空），
+就报一句「此刻没有可核对象」。空集恒真的检查给出的绿灯是假绿——实测现场全程没 `git add`，
+十几次门禁一路全绿，而那正是最需要看一眼的情形。
+
+**技能自己的家目录不算这一轮改动**：`.workbuddy/`、`.claude/`、`.codex/`、`.cursor/`、`.agents/`
+从 `changed.txt` 与提交范围里一并排除。`install.sh --project` 会把整个技能装进项目（实测 588 个文件），
+否则 IMPLEMENT 出口立刻 DENY「改了 217 个设计没声明的源码文件」——一条由安装行为触发、与需求无关的拒绝。
 
 `--require-green` 的含义是"**现在全绿**"而不只是"旧的全部还绿"：新增用例挂着红灯不算实现完成。
 `replay_gate` 的 `--allow-changed` 清单由 `loopctl` 每次从 `gwt.md` 的

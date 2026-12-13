@@ -25,27 +25,28 @@
 | 9 | 主路径的终点，是否与这一趟的「成功判据」说同一件事？ | `check_spec.py`：两者无共同词即拒 |
 | 10 | AC 里出现的每个控件（cell / banner / 按钮 / 入口…）是否交代了点了怎么办？ | `check_spec.py`：元素生命周期，无去向即拒 |
 | 11 | 「原文没说、必须有的」与「考虑过但不做」，每条是否落到「做 / 不做 / 问人」？ | `check_spec.py`：无处置即拒；合计 0 条需说明 |
+| 12 | 这一趟从哪几种**合法**起点出发、各自差在哪一步，是否写了？ | `check_spec.py`：起始状态表；两行差异相同、步骤号越界即拒 |
 
 ## 规格侧
 
 | # | 问句 | 判据 |
 |---|---|---|
-| 12 | 每条 RS 是否有 ID、维度标签、用户故事、可观测 AC、证据钩子？ | `check_spec.py` |
-| 13 | 每条 RS 是否至少覆盖 2 类异常（空/边界/重复/并发/超时/越权/失败）？ | `check_spec.py`：枝干触发类 |
-| 14 | 该维度的必答异常面是否都在（DATA→空+越权；DOMAIN/INTERFACE→失败；INTERACTION/VISUAL→空）？ | `check_spec.py`：`MUST_TRIGGERS` |
-| 15 | 每条枝干是否标了来源（derived/observed/assumed/escalated）与锚点？`one-way` 的有没有升级给人？ | `check_spec.py`：枝干来源 × 可逆性 |
-| 16 | 交互维度是否列了控件清单，且每个控件的「触发 / 成功反馈 / 取消或离场 / 失败」都填了？ | `check_spec.py`：交互闭环表，空格即拒 |
-| 17 | 数据维度是否表态了查询范围（不受影响也要写）？ | `check_spec.py`：`READ_SCOPE_WORDS` |
-| 18 | 契约变更是否写了兼容策略与回归不变式（REG）？ | `check_spec.py`：`X-INTERFACE` |
-| 19 | 所有量化表述是否带数字与单位？模糊词是否清零？ | `check_spec.py` + Vale |
-| 20 | 是否没有残留的 `[NEEDS CLARIFICATION]` / `[NEEDS CONFIRMATION]`？ | `check_spec.py` |
-| 21 | 规格是否 ≤ 2000 字？（超限只告警） | `check_spec.py` |
+| 13 | 每条 RS 是否有 ID、维度标签、用户故事、可观测 AC、证据钩子？ | `check_spec.py` |
+| 14 | 每条 RS 是否至少覆盖 2 类异常（空/边界/重复/并发/超时/越权/失败）？ | `check_spec.py`：枝干触发类 |
+| 15 | 该维度的必答异常面是否都在（DATA→空+越权；DOMAIN/INTERFACE→失败；INTERACTION/VISUAL→空）？ | `check_spec.py`：`MUST_TRIGGERS` |
+| 16 | 每条枝干是否标了来源（derived/observed/assumed/escalated）与锚点？`one-way` 的有没有升级给人？ | `check_spec.py`：枝干来源 × 可逆性 |
+| 17 | 交互维度是否列了控件清单，且每个控件的「触发 / 成功反馈 / 取消或离场 / 失败」都填了？ | `check_spec.py`：交互闭环表，空格即拒 |
+| 18 | 数据维度是否表态了查询范围（不受影响也要写）？ | `check_spec.py`：`READ_SCOPE_WORDS` |
+| 19 | 契约变更是否写了兼容策略与回归不变式（REG）？ | `check_spec.py`：`X-INTERFACE` |
+| 20 | 所有量化表述是否带数字与单位？模糊词是否清零？ | `check_spec.py` + Vale |
+| 21 | 是否没有残留的 `[NEEDS CLARIFICATION]` / `[NEEDS CONFIRMATION]`？ | `check_spec.py` |
+| 22 | 规格是否 ≤ 2000 字？（超限只告警） | `check_spec.py` |
 
 ## 结论
 
 | 项 | 值 |
 |---|---|
-| 条目总数 | 21 |
+| 条目总数 | 22 |
 | 未通过 | {无 / 哪几条} |
 | 处理方式 | {回写位置} |
 | 判定人 / 日期 | {人} / {日期} |

@@ -10,18 +10,11 @@
 
 | 路径 | 做法 | 可靠性 | 代价 |
 |---|---|---|---|
-| 常驻契约 | `install.sh --with-agents --agents-dir <项目>` 写入 `AGENTS.md` | 最高，不依赖检索 | 改一次项目契约文件 |
-| 显式点名 | `按 trustee 跑` / `交给 trustee` / `照 trustee 来` / `走整套流程` | 高，直接命中 name | 你得记得名字 |
-| 场景命中 | 「按 docs/req.md 把这个功能做完，验收看 pytest」 | 中 | 硬上限：description ≤ 500 字符 |
+| 显式点名 | `按 trustee 跑` / `/trustee <需求>` | 最高：直接命中 `name` | 你得记得名字 |
+| 常驻契约 | `install.sh --with-agents --agents-dir <项目>` 写入 `AGENTS.md` | 高：不依赖检索 | 改一次项目契约文件 |
+| 场景命中 | 「按 docs/req.md 把这个功能做完，验收看 pytest」 | 中：靠 `description` 撞上 | 硬上限：`description` ≤ 500 字符 |
 
-三条都失效时的降级咒语——给路径而非概念名，读文件是确定性动作：
-
-```
-读 <技能根>/SKILL.md，按其中「一句话启动」执行：
-需求文档 docs/req.md，只动 Billing，验收 pytest -q，别碰发票。
-```
-
-`<技能根>` 随客户端而异（`~/.claude/skills/trustee` / `~/.codex/skills/trustee` / `~/.workbuddy/skills/trustee`），由 `install.sh --where` 打印。
+三条都失效时的降级咒语（给路径而非概念名，读文件是确定性动作）与 `<技能根>` 的取值，见 `SKILL.md`「入口：先被命中，再谈协议」——那里是唯一副本。
 
 **加载即自报**：进入协议后第一句必须说明当前阶段。不说这句，人无法区分"在跑协议"和"在普通聊天"——这比跑错更麻烦，因为人会以为有门禁在兜底。
 

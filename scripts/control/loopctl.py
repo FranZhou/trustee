@@ -109,10 +109,23 @@ STAGE_READS = {
     "VERIFY": ["spec.md", "raw.md", "gwt.md", "review.md"],
 }
 
+def _fill_artifact_paths(item: str) -> str:
+    """把清单里的 `{path:evidence.md}` 换成这一行真正的落点。
+
+    清单原来只写文件名，而它的阶段目录是**产出阶段 ≠ 落点阶段**：证据包在实现期
+    写，落点却在 VERIFY 目录。靠猜的代价是实测那一次——写对阶段、放错目录、
+    门禁报「缺少 .trustee/L4/VERIFY/evidence.md」，再复制三份去凑。
+    路径由 paths.display 现算，清单里不手抄任何目录名。
+    """
+    return re.sub(r"\{path:([\w.\-]+)\}",
+                  lambda m: paths.display(m.group(1), run_root()), item)
+
+
 # 每个阶段「做完」的判据清单。**唯一权威在这里**：next 每次打印，
 # 各层方法文档只写理由，不再各抄一份步骤序列——四份等价描述里，执行者
 # 每次抓到的顺序都不一样，这是"流程不规范"的机械原因。
 # 一条一行，措辞是动作 + 可判据（谁判），不写成原则。
+# 需要指到具体文件时写 `{path:<工件名>}`，由上一行那个函数换算，不手抄目录名。
 STAGE_CHECKLIST = {
     "CHARTER": [
         "条件表四必答齐（kickoff 生成，不手抄模板）",
@@ -122,8 +135,11 @@ STAGE_CHECKLIST = {
     "SPEC": [
         "原文每句话有去向（check_l0 条款账本）",
         "每条 RS 有维度标签 + 可量化验收 + 边界",
+        "每个 J 写了起始状态表（或显式「单一起点」）：差异落到具体步骤（check_spec）",
         "constraints.md 的每条 C-xx 已转成 CON 并挂到 RS（check_spec）",
         "歧义表逐类表态，没有 [NEEDS CLARIFICATION] 残留",
+        "traceability 的 RS 行挂上 RQ parent（后面的 DS/AC/EV 行也要逐层补，"
+        "VERIFY 的 rollup_coverage 靠它全局反推）",
     ],
     "SURVEY": [
         "六层影响半径填全，C-xx 都带 文件:行",
@@ -134,12 +150,15 @@ STAGE_CHECKLIST = {
         "每片四行片内结构都表态（check_units）",
         "同一件事只有一个持有者，跨片不重复（check_units）",
         "每条 DS 挂 GWT，含应判失败的样例（check_units）",
+        "traceability 补上本阶段的 DS/AC 行（缺的人到 VERIFY 才发现 0/12）",
     ],
     "IMPLEMENT": [
         "每片 build 与 test 全绿（gate --run-checks）",
         "改动边界与 changed.txt 双向对账（改了没申报 → 拒）",
         "暂存区 ⊆ 申报（产物、被 ignore 仍 add、未申报文件都拒）",
         "review-input.md 已生成，六项外部输入有分母",
+        "证据包写进 {path:evidence.md} —— 它是 VERIFY 的落点，实现期就开始逐片记；"
+        "写在本阶段目录里，VERIFY 会找不到",
     ],
     "VERIFY": [
         "六项外部输入逐条处置（check_review）",
@@ -147,6 +166,8 @@ STAGE_CHECKLIST = {
         "证据是 auto/review，没有 self 自报（check_evidence）",
         "回看逐条 RQ + 旅程断点（check_backcheck）",
         "amend 过的话，impact.md 逐项写处置（check_backcheck）",
+        "review 与 backcheck 由没参与实现的上下文产出——自己审自己等于没审；"
+        "证据里写明是谁写的（换会话 / 独立 agent / 人）",
     ],
 }
 
@@ -580,7 +601,10 @@ def load(verify: bool = True) -> dict:
     state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
     if not verify:
         return state
+    CHAIN_NOTES.clear()
     problems, _ = verify_chain(state)
+    for note in CHAIN_NOTES:
+        print(f"[NOTE] {note}")
     if problems:
         # 手改的 pass 一概不认：门禁结论必须以 loopctl 自己写下的记录为准。
         print("[ERROR] 状态文件与自身记录不一致 —— 它在 loopctl 之外被改过：")
@@ -611,6 +635,29 @@ def gate_of(state: dict, name: str | None = None) -> dict | None:
     return state.get("gates", {}).get(name or state["state"])
 
 
+def invalidate_from(state: dict, target: str) -> list[str]:
+    """作废 target 及**其后每一层**的放行，返回被作废的层名。
+
+    为什么是「及之后」而不是「这一层」：一次 pass 是对**当时那一版上游**的裁决。
+    上游一改，下游每条 pass 都在替它没见过的版本背书。最刺眼的一例是回设计层：
+    `rework DESIGN` 之后重新实现、`enter IMPLEMENT` 通过，而 IMPLEMENT 的旧 pass
+    还在——它冻结的证据文件（changed.txt / evidence.md）在重新实现之前一个字节
+    都没变，`gate_stale()` 判不出失效，`enter VERIFY` 直接放行。所以「回上游改
+    一轮」曾经能绕过它本该重跑的那道门禁，而绕的方式不需要任何伪造。
+
+    连败计数一并清零：那几次失败是对旧上游的失败，不该算在新一轮头上。
+    veto 与 rework 走同一个函数——同一件事只有一种实现。
+    """
+    start = STATES.index(target) if target in STATES else 0
+    dropped: list[str] = []
+    for st in STATES[start:]:
+        if state["gates"].pop(st, None):
+            dropped.append(st)
+        state.setdefault("attempts", {})[st] = 0
+        state.setdefault("deny", {}).pop(st, None)
+    return dropped
+
+
 def fingerprint(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
@@ -626,6 +673,12 @@ def git_head() -> str:
     except Exception:
         return ""
     return p.stdout.strip() if p.returncode == 0 else ""
+
+
+# 客户端 / 技能自己的家目录。它们出现在项目里只有一种原因：有人把 skill 装在了
+# 项目内（`install.sh --project`）。里面是几千个别人维护的文件，与本轮需求无关，
+# 既不该被算成改动，也不该被要求写进设计声明。
+AGENT_HOME_DIRS = {".workbuddy", ".claude", ".codex", ".cursor", ".agents"}
 
 
 def changed_files(base: str) -> list[str]:
@@ -662,6 +715,11 @@ def changed_files(base: str) -> list[str]:
             continue                    # 不在本项目目录里，不算这一轮
         if p == paths.TRUSTEE_DIR or p.startswith(paths.TRUSTEE_DIR + "/"):
             continue                    # 门禁自己的产物不是"这一轮的改动"
+        if p.split("/", 1)[0] in AGENT_HOME_DIRS:
+            # 技能/客户端自己的家目录。`install.sh --project` 会把整个技能装进项目
+            # （实测 588 个文件），它们既不是源码也不是这一轮的设计声明——算进来就是
+            # 「改了 217 个设计没声明的文件」，一条以安装行为触发、与需求无关的 DENY。
+            continue
         out.append(p)
     return sorted(set(out))
 
@@ -726,6 +784,10 @@ def design_declared_files() -> set[str]:
         name = (row.get("file") or "").strip().replace("\\", "/")
         while name.startswith("./"):
             name = name[2:]
+        # 符号表里写 `path/to/x.py:456` 是正常写法（要指到具体定义处），但比对的对象
+        # 是「文件」：带着行号去比，`declared` 里永远没有这个文件，于是同一次改动
+        # 既报「改了没声明」又报「声明了没动」，两条都是假的。行号在这里没有意义。
+        name = re.sub(r":\d+(?:-\d+)?$", "", name)
         if name:
             out.add(name)
     return out
@@ -830,11 +892,20 @@ def _git_ignored(path: str) -> bool:
     return p.returncode == 0
 
 
-def check_commit_scope() -> tuple[list[str], list[str]]:
+def check_commit_scope(state: dict | None = None) -> tuple[list[str], list[str]]:
     """返回 (必须拦下的问题, 提示)。看的是暂存区，不是工作区。"""
     staged = staged_files()
     if not staged:
-        return [], []
+        # 空暂存区放行是对的（还没到提交那一步），但**不能说成"查过了"**。实测现场：
+        # 全程没 `git add`，十几次门禁一路全绿，而这正是最需要看一眼的情形——
+        # 一个只核空集的检查永远为真，它给出的绿灯是假绿。
+        # 所以不拦，但把「此刻没有可核对象」说出来，并且只在真有改动时说。
+        notes: list[str] = []
+        if workorders_scope_files() or changed_files(_base_for_scope(state)):
+            notes.append("暂存区为空（还没 `git add`）— 这道检查此刻没有可核对象。"
+                         "要交付就把本轮改动 add 进来再记门禁，否则「暂存区 ⊆ 申报」"
+                         "一直是空集恒真")
+        return [], notes
     declared = workorders_scope_files()
     problems: list[str] = []
     notes: list[str] = []
@@ -845,8 +916,12 @@ def check_commit_scope() -> tuple[list[str], list[str]]:
 
     out_root = ".trustee/"
     artifacts = [p for p in staged if p.startswith(out_root)]
-    ignored = [p for p in staged if p not in artifacts and _git_ignored(p)]
-    stray = [p for p in staged if p not in artifacts and p not in ignored and not covered(p)]
+    # 技能自己的家目录：装进项目就有几千个文件，它们不是这一轮的交付物，
+    # 与 design_declared_files 的口径一致——那边不认它们，这边也不该要求申报。
+    homes = [p for p in staged if p.split("/", 1)[0] in AGENT_HOME_DIRS]
+    ignored = [p for p in staged if p not in artifacts and p not in homes and _git_ignored(p)]
+    stray = [p for p in staged if p not in artifacts and p not in homes
+             and p not in ignored and not covered(p)]
 
     def show(items: list[str]) -> str:
         return "、".join(items[:6]) + ("…" if len(items) > 6 else "")
@@ -862,10 +937,22 @@ def check_commit_scope() -> tuple[list[str], list[str]]:
         problems.append(f"{len(stray)} 个文件进了暂存区但设计里没申报（{show(stray)}）— "
                         "申报一行就够：写进对应 DS 的改动边界（或落到 rule）；"
                         "不申报的改动等于没人知道它为什么在这一轮里")
+    if homes:
+        notes.append(f"{len(homes)} 个客户端/技能家目录下的文件在暂存区（{show(homes)}）— "
+                     "安装产物不是交付物；要不要入库由项目自己决定，验收不认它")
     if staged and not declared:
         notes.append("workorders 没有可解析的声明（符号表与改动边界都空）— "
                      "提交范围只能靠 evidence 边界表一本账")
     return problems, notes
+
+
+def _base_for_scope(state: dict | None = None) -> str:
+    """这一轮改动清单的起点：IMPLEMENT 记过的 base，没有就用 HEAD。"""
+    try:
+        base = (state or {}).get("implement_base") or load().get("implement_base")
+        return base or git_head() or ""
+    except Exception:
+        return ""
 
 
 def git_history_rewrite() -> str:
@@ -1089,6 +1176,34 @@ def constraint_rows() -> list[tuple[str, str, str]]:
     return out
 
 
+def _module_name(f: str) -> str:
+    """源码文件的点分模块名：`src/calcure/data.py` → `calcure.data`。
+
+    只按文件名判，feature 命名的测试（`tests/test_ics_event_description.py` 覆盖
+    `data.py`）永远对不上，于是「三个源码文件都没有测试」全量误报——而实测里
+    那份测试把三个文件全盖住了。按 import 名判才对得上真实的依赖关系。
+    """
+    p = Path(f).with_suffix("")
+    parts = [x for x in p.parts if x not in ("src", "lib", "app")]
+    if parts and parts[-1] in ("__init__", "__main__"):
+        parts = parts[:-1]
+    return ".".join(parts)
+
+
+def _has_test(f: str, test_stems: list[str], test_files: set[str]) -> bool:
+    """这个文件有没有测试兜底：按文件名命中，或按 import 名在测试里被引用。"""
+    stem = Path(f).stem
+    if any(stem in s or s.startswith(stem) for s in test_stems):
+        return True
+    mod = _module_name(f)
+    # 单段名（`data.py` 之于无包项目）在测试里是通用词，按它判会把「没测试」
+    # 一律判成「有测试」——那比误报更糟，所以只认带包前缀的点分名。
+    if "." not in mod:
+        return False
+    hits = _git(["grep", "-l", "-F", mod]).splitlines()
+    return any(Path(h).as_posix() in test_files for h in hits if h.strip())
+
+
 def write_review_input(state: dict) -> None:
     """IMPLEMENT 出口算一份 `review-input.md`：审查者该看、但实现者不会主动给的东西。"""
     base = state.get("implement_base") or ""
@@ -1097,9 +1212,9 @@ def write_review_input(state: dict) -> None:
     if not base or not src:
         return
     tracked = [f for f in _git(["ls-files"]).splitlines() if f.strip()]
-    test_stems = [Path(t).stem for t in tracked if TEST_PATH_RE.search(t)]
-    gaps = [f for f in src
-            if not any(Path(f).stem in s or s.startswith(Path(f).stem) for s in test_stems)]
+    test_files = {Path(t).as_posix() for t in tracked if TEST_PATH_RE.search(t)}
+    test_stems = [Path(t).stem for t in test_files]
+    gaps = [f for f in src if not _has_test(f, test_stems, test_files)]
     hot = []
     for f in src:
         log = _git(["log", "--format=%h", "-n", "300", "--", f]).split()
@@ -1147,19 +1262,32 @@ def write_review_input(state: dict) -> None:
     if declared:
         lines += ["", "## 声明符号的实际出现", "",
                   "> 口径：按标识符文本 `git grep`，跨语言不保证全覆盖；只用来发现数量级差异。",
-                  "", "| 符号 | 设计申报 | 实际文件数 | 判定 |", "|---|---|---|---|"]
+                  "> 点号符号（`Class.method`）在源码里通常不连写，按字面量 grep 恒为 0；"
+                  "这类退到末段成员名再数一次，`口径` 列写明数的是哪个词。",
+                  "", "| 符号 | 设计申报 | 实际文件数 | 口径 | 判定 |", "|---|---|---|---|---|"]
         for row in declared[:12]:
             sym = row["sym"]
             ident = re.match(r"[A-Za-z_][\w.]*", sym)
-            hits = _git(["grep", "-l", "-F", ident.group(0)]).splitlines() if ident else []
+            probe = ident.group(0) if ident else ""
+            hits = _git(["grep", "-l", "-F", probe]).splitlines() if probe else []
+            how = probe
+            if probe and "." in probe and not hits:
+                # `UserEvent.__init__` 这类：字面量恒 0，退到成员名。这一栏原本对
+                # 构造函数/方法没有判别力，却照样占一格「实际 0」——读的人只会以为设计夸大了。
+                probe = probe.split(".")[-1]
+                hits = _git(["grep", "-l", "-F", probe]).splitlines() if probe else []
+                how = probe
             real, want = len(hits), row.get("callers", -1)
-            if want < 0 or not real:
+            if not probe:
+                how, flag = "—", "—"
+            elif want < 0 or not real:
                 flag = "—"
             elif real > want + 1:
                 flag = f"⚠ 申报少 {real - want} 处：设计阶段没查全调用点"
             else:
                 flag = "—"
-            lines.append(f"| `{sym}` | {want if want >= 0 else '未填'} | {real} | {flag} |")
+            lines.append(f"| `{sym}` | {want if want >= 0 else '未填'} | {real} | "
+                         f"{how or '—'} | {flag} |")
     dupes = duplicates_against_repo(wo_text, declared) if wo_text else []
     if dupes:
         lines += ["", "## 已有同名实现", "",
@@ -1229,7 +1357,13 @@ def write_review_input(state: dict) -> None:
 # 它防的是"顺手改"，不是"读完源码再重算"——后者需要密钥，会让 CI 与迁移都变复杂，
 # 不在本版范围。文档里明说这个边界，不假装它是密码学保证。
 SEALED_FIELDS = ("version", "feature", "state", "attempts", "deny", "gates",
-                 "escalation", "pendings", "rules", "l0", "baseline_log", "current_log")
+                 "escalation", "pendings", "rules", "l0", "baseline_log", "current_log",
+                 "survey_base")
+# 1.6.0 及以前的字段集（= 上面去掉 `survey_base`）。只用于**读取**旧状态时认一次
+# 旧口径的封印：字段集增长不该让途中的一次运行被判成篡改。见 verify_chain。
+LEGACY_SEALED_FIELDS = tuple(f for f in SEALED_FIELDS if f != "survey_base")
+# 跨版本核对通过这类"不是问题但要让人知道"的事实，由 load() 打一行 NOTE。
+CHAIN_NOTES: list[str] = []
 
 
 def _canon(obj) -> str:
@@ -1240,8 +1374,13 @@ def _sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _digest_with(state: dict, fields: tuple[str, ...]) -> str:
+    """按给定字段集算摘要（缺字段按 None 计入）——口径必须显式传，不许隐式取当前全集。"""
+    return _sha(_canon({k: state.get(k) for k in fields}))
+
+
 def material_digest(state: dict) -> str:
-    return _sha(_canon({k: state.get(k) for k in SEALED_FIELDS}))
+    return _digest_with(state, SEALED_FIELDS)
 
 
 def seal(state: dict) -> None:
@@ -1274,7 +1413,17 @@ def verify_chain(state: dict) -> tuple[list[str], bool]:
     if state.get("head") != prev:
         problems.append("head 与 history 末条不一致 — 结尾的事件被摘掉了")
     if state.get("seal") != material_digest(state):
-        problems.append("门禁/尝试次数/当前状态在最后一次事件之后被改动过")
+        # 升级当天最常见的"不一致"根本不是篡改：封印覆盖的字段集会随版本增长
+        # （1.7.0 加了 `survey_base`），旧版本写下的摘要按新口径算必然对不上。
+        # 只认「上一版口径也能对上」这一种情况，且明说是旧口径——宽恕一个已知的
+        # 历史形状，不等于放弃判定。下一版可以直接删掉这条，前提是那时已经没人
+        # 拿着 1.6.0 的中途状态；现在删等于让升级的人只能 reset。
+        if state.get("seal") == _digest_with(state, LEGACY_SEALED_FIELDS):
+            CHAIN_NOTES.append(
+                "封印按 1.6.0 的口径核对通过（本版多了 survey_base 字段）；"
+                "下一次写入会自动重封，无需 reset")
+        else:
+            problems.append("门禁/尝试次数/当前状态在最后一次事件之后被改动过")
     return problems, True
 
 
@@ -1363,7 +1512,10 @@ def cmd_init(args) -> int:
 def cmd_status(args) -> int:
     # status 用不验链的方式读：状态被改坏时，它恰恰是唯一还能说清"坏在哪"的命令。
     state = load(verify=False)
+    CHAIN_NOTES.clear()
     chain_problems, _ = verify_chain(state)
+    for note in CHAIN_NOTES:
+        print(f"[NOTE] {note}")
     if not args.json and not chain_problems and sweep(state):
         # 只有链是好的才落盘结算：链坏了还 save 会把「被改过」这件事顺手修好。
         save(state)
@@ -1475,7 +1627,7 @@ def cmd_enter(args) -> int:
     # 交付前最后一道：暂存区。门禁时刻核过，但之后仍可能 add 一次；
     # 进 DONE 之前再看一眼，代价是一次 git diff --cached。
     if target == "DONE":
-        commit_reasons, _ = check_commit_scope()
+        commit_reasons, _ = check_commit_scope(state)
         if commit_reasons:
             print("[DENY] 交付前暂存区仍与本轮申报对不上：")
             for r in commit_reasons:
@@ -1780,6 +1932,11 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
             cmds = [["verify_evidence.py", paths.display("reality-audit.md"), "."]]
             if base:
                 cmds[0] += ["--test-log", base]
+            # 数字必须按 SURVEY 那一刻的源码核：那时写的「命中 0 处」是对的，
+            # 用交付时的代码重数只会得到「勘察失实」这一条假结论。
+            survey_base = state.get("survey_base") or ""
+            if survey_base:
+                cmds[0] += ["--at", survey_base]
             reasons.extend(run_scripts(cmds))
     return reasons
 
@@ -1985,7 +2142,7 @@ def cmd_gate(args) -> int:
     # 事后再 `git add`，检查就永远看不到那一步。所以每个门禁时刻都核一次：
     # 早发现只是提醒，晚发现就是产物进了历史。
     if result == "pass":
-        commit_reasons, commit_notes = check_commit_scope()
+        commit_reasons, commit_notes = check_commit_scope(state)
         for note in commit_notes:
             print(f"[WARN] {note}")
         if commit_reasons:
@@ -2117,6 +2274,9 @@ def cmd_gate(args) -> int:
     if result == "pass" and target == "SURVEY" and args.test_log:
         tp = Path(args.test_log)
         state["baseline_log"] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}
+        # 勘察写的是「改动前」的事实。VERIFY 再核这些数字时必须回到这一刻，
+        # 否则改完的代码自然对不上（实测「命中 0 处」变成 24 处，被判失实）。
+        state["survey_base"] = git_head()
     if result == "pass" and target in ("IMPLEMENT", "VERIFY") and args.test_log:
         tp = Path(args.test_log)
         state["current_log"] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}
@@ -2260,7 +2420,7 @@ def cmd_next(args) -> int:
     if checks:
         print("       本阶段清单（逐项做完再记门禁）:")
         for item in checks:
-            print(f"         □ {item}")
+            print(f"         □ {_fill_artifact_paths(item)}")
     # 人沉淀的规矩在这里复述一遍：只渲染进视图等于没写，AI 不读那一页。
     rules = state.get("rules") or []
     if rules:
@@ -2428,11 +2588,7 @@ def cmd_veto(args) -> int:
         target = BACK_LAYER.get(target, target)
     # 默认值已经被下游用过：只改回状态不够，还要清掉该层及之后的门禁，
     # 否则回到 SPEC 后旧的 pass 仍然有效，等于没有真的重做。
-    start = STATES.index(target) if target in STATES else 0
-    for st in STATES[start:]:
-        state["gates"].pop(st, None)
-        state.setdefault("attempts", {})[st] = 0
-        state.setdefault("deny", {}).pop(st, None)
+    invalidate_from(state, target)
     p["status"], p["how"] = "vetoed", "human"
     p["resolved_at"], p["chosen"] = now(), chosen["label"]
     p["note"] = args.reason or ""
@@ -2715,10 +2871,15 @@ def cmd_rework(args) -> int:
     state["state"] = target
     state["attempts"][target] = 0
     (state.get("deny") or {}).pop(target, None)
-    state["gates"].pop(target, None)
-    log(state, "rework", target=target, reason=args.reason)
+    # 返工作废的不只是这一层的放行，是**它下游全部的放行**（理由见 invalidate_from）。
+    dropped = invalidate_from(state, target)
+    log(state, "rework", target=target, reason=args.reason,
+        dropped_gates=dropped)
     save(state)
     print(f"[OK] 返工到 {target}；原因已记录。修正后重跑该层门禁")
+    if dropped:
+        print(f"     顺带作废了下游放行：{', '.join(dropped)} — "
+              "它们证明的是改动之前的那一版上游，必须逐层重跑")
     return 0
 
 

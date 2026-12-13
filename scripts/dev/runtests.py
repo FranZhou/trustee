@@ -218,7 +218,13 @@ def main() -> int:
     command = _strip_tee(command)
     out = Path(args.out) if args.out else paths.target("current_tests.txt", root)
     if not out.is_absolute():
-        out = (Path.cwd() / out).resolve()
+        # 相对路径按**项目根**展开，不从 cwd 算：cwd 可能不是项目根（`kickoff --root`
+        # 允许在别处启动），那时 log 会写到另一个目录，而门禁按 root 去找同一份文件，
+        # 结果是「明明跑过却报日志不存在」。
+        # 裸文件名只对**登记过的工件名**走统一解析（与 `gate --test-log` 同一套落点）；
+        # 随便一个名字不能因为「裸」就被塞进 `.trustee/`，那是别的口径。
+        bare = out.parent == Path(".")
+        out = paths.resolve(out, root) if bare and paths.stage_for(out.name) else (root / out)
     out.parent.mkdir(parents=True, exist_ok=True)
 
     started = datetime.now().astimezone()

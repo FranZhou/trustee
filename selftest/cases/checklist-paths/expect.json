@@ -1,0 +1,7 @@
+{
+  "why": "阶段清单原来只写文件名、不写落点，而产出阶段与落点阶段可以不同：证据包在实现期写，落点却在 VERIFY 目录。实测那次写对阶段、放错目录，门禁报「缺少 .trustee/L4/VERIFY/evidence.md」，随后复制三份去凑。同一次还暴露两处：traceability 的 DS/AC/EV 行到 VERIFY 才被要求、审查与回看由实现者自己在同一上下文里写。这条用例钉住清单必须交代这三件事。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/checklist-paths/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["证据落点换算 / 实现期点名 / traceability 逐层 / 审查换上下文"]}
+  ]
+}

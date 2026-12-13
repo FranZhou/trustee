@@ -154,7 +154,7 @@ OpenFastTrace（OFT）是 Java 写的需求追溯套件，2026-08 发布 4.7.0�
 
 **决策**：轻量/单人项目继续用 `rollup_coverage.py`；**多人协作、需要交付审计或进入受监管行业的项目，直接整接 OFT**，我们只保留层位与自证两道自建闸门。已在 `toolchain-probe.py` 加入探测，装了就在 `.trustee/crosscut/CHARTER/commands.md` 里登记。
 
-**立刻可做的借鉴**（已记入待办）：把 `duplicate`、`unwanted`、`transitive defect` 三个检查维度补进 `rollup_coverage.py` 的报告段——不需要换引擎，加上检查项即可。
+**立刻可做的借鉴**：把 `duplicate`、`unwanted`、`transitive defect` 三个检查维度补进 `rollup_coverage.py` 的报告段——不需要换引擎，加上检查项即可。三项均已落地，见第七节采纳清单。
 
 ### 4. Muter —— 补上"证据强度"的最大漏洞
 
@@ -216,7 +216,7 @@ toolchain-probe.py 探测 → 装了 → 门禁调用外部工具
 | `verify_evidence.py` 回译核对 | 传统工具假设作者诚实；我们需要核对"文档声称的文件/行号/命中数是否真实存在" |
 | `replay_gate.py` 提案权/批准权分离 | 传统工具假设改动经过人工 review；我们需要机械地防止"AI 自己改、自己判通过" |
 
-这三件是这套 skill 的真正价值所在，也是最不该外包的部分。
+这三件是本 skill 的真正价值所在，也是最不该外包的部分。
 
 ## 七、采纳清单（行动项）
 

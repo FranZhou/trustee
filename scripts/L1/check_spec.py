@@ -107,10 +107,37 @@ MUST_TRIGGERS = {
 # 空断言：只有「成功/正常」而没有可观测结果。它无法区分对错，UT 全绿也证明不了交付达标。
 EMPTY_ASSERT = ["返回成功", "正常返回", "不报错", "功能正常", "符合预期", "工作正常",
                 "一切正常", "可用", "没有问题"]
+# 「可用」两栖：既是"只写了成功"的弱断言，也是「可用宽度 / 可用行数」这种正常量词的
+# 前半截。按子串判会把后者一律判成弱断言——实测「超出可用宽度」被迫补一截可观测结果
+# 才能过。中文没有词边界，用"后面不再跟汉字"近似：`可用。` / `可用$` 才算断言。
+WEAK_TAIL_ONLY = {"可用"}
 OBSERVABLE_ASSERT = ["状态码", "退出码", "403", "400", "401", "409", "422", "500", "为空",
                      "不为空", "重试", "幂等", "降级", "回滚", "抛", "记录", "提示", "跳转",
                      "重定向", "等于", "大于", "小于", "不超过", "不写入", "不返回", "只延长",
                      "条数", "计数", "耗时", "p95", "毫秒", "秒内", "字段值", "日志", "拒绝"]
+
+
+def weak_assert_in(line: str) -> str:
+    """这一行里的空断言词；没有就返回空串。`可用` 只在句尾算断言。"""
+    for w in EMPTY_ASSERT:
+        if w in WEAK_TAIL_ONLY:
+            if re.search(re.escape(w) + r"(?![\u4e00-\u9fff])", line):
+                return w
+        elif w in line:
+            return w
+    return ""
+
+
+def trigger_hit(cls: str, blob: str) -> bool:
+    """这一片是否覆盖了某类触发面。
+
+    词表里是「为空 / 空值 / …」这类具体说法，而模板给的示例是「空/边界/重复…之一」：
+    照模板写下类名的人，词表里找不到它，于是被判「没覆盖」。类名只在**当标签用**时
+    才算（后面跟冒号、分隔符或到边界），否则「空白」「空转」会被误判成覆盖了空值面。
+    """
+    if any(w in blob for w in TRIGGER_CLASSES.get(cls, [])):
+        return True
+    return bool(re.search(rf"(?<![\w]){re.escape(cls)}(?![\w\u4e00-\u9fff])", blob))
 
 # 正式名 + 旧名兼容（旧名见 references/crosscut/naming-system.md 迁移表）
 # 各维度的强制关键词：AC 正文必须出现其一
@@ -520,9 +547,14 @@ FLOW_GAP_RE = re.compile(r"^[-*]\s*不落在步骤里[^：:]*[：:]\s*(.+)$", re
 
 
 def flow_table(block: str) -> list[dict[str, str]]:
-    """J 块里的主路径表。用列名认，不用位置认——顺序可以换，语义不能丢。"""
+    """J 块里的主路径表。用列名认，不用位置认——顺序可以换，语义不能丢。
+
+    四个列名一起认：同一个 J 块里还有起始状态表，它的「起始状态」列也含「状态」，
+    只看两列会把起始状态表当成流程表，然后报「阶段写了不合法」这种驴唇不对马嘴的错。
+    """
     for header, rows in tables_in(block):
-        if any("动作" in h for h in header) and any("状态" in h for h in header):
+        if (any("动作" in h for h in header) and any("状态" in h for h in header)
+                and any("阶段" in h for h in header) and any("去向" in h for h in header)):
             return rows
     return []
 
@@ -663,6 +695,154 @@ def check_flow(text: str) -> list[str]:
                     "成功判据说的那件事。要么终点写错了，要么成功判据本身不可观测，"
                     "两边至少改一边")
 
+    return problems
+
+
+# ── 起始状态（S）：同一趟旅程，从不同的合法起点出发，期望不一样 ──────────
+# 一条 testcase 拆成三段：前置状态 / 步骤 / 预期。后两段都有承接——步骤在 flow 表，
+# 预期在 AC 与交互闭环表；只有「前置」这一段两块都不管：
+#   · flow 按定义只写一条主路径（异常分支不进那张表）；
+#   · BR 只接异常与边界（空 / 重复 / 并发 / 超时 / 越权 / 失败）。
+# 于是「正常但起点不同」落在两块之间的缝里。它是产品决策而不是实现细节：
+# 「进行中的请求再提交一次」该幂等还是该拒，只有人能定。实现按一条主路径做完，
+# QA 一测就异——这类返工不是做得不细，是需求里根本没有这一格。
+#
+# 判据只拦三件机械可查的事：差异说不清（感受词 / 无可观测动词）、
+# 差异落不到具体步骤、以及**两个状态写成同一份差异**（列了状态却没找到区别）。
+# 最后一条是这一节的全部意义：它把「列状态」从形式主义变成「必须找到真实差异」。
+START_ID_RE = re.compile(r"^S-\d{2,}$")
+START_EXEMPT_RE = re.compile(r"^[-*]\s*起始状态[^\n：:]*[：:]\s*单一起点[：:]\s*(.{6,})$", re.M)
+START_DEST_RE = re.compile(
+    r"^(?:(?:RS|BR)-\d+(?:\s*[、,，]\s*(?:RS|BR)-\d+)*|无[:：].{4,})$")
+
+
+def cell_by(row: dict[str, str], *needles: str) -> str:
+    """按列名里的关键词取值：表头允许写成「与主路径的差异」「差在第几步」。"""
+    for key, val in row.items():
+        if any(n in key for n in needles):
+            return (val or "").strip()
+    return ""
+
+
+def start_table(block: str) -> list[dict[str, str]]:
+    """J 块里的起始状态表：有「起始」与「差异」，且不含「动作」（那是 flow 表）。"""
+    for header, rows in tables_in(block):
+        if (any("起始" in h for h in header) and any("差异" in h for h in header)
+                and not any("动作" in h for h in header)):
+            return rows
+    return []
+
+
+def start_states(text: str) -> dict[str, str]:
+    """全规格的起始状态：S-xx → 与主路径的差异。L3 的双向一致要用它。"""
+    out: dict[str, str] = {}
+    for _jid, block in journey_blocks(text):
+        for row in start_table(block):
+            sid = cell_by(row, "ID").strip("`")
+            if START_ID_RE.match(sid):
+                out[sid] = cell_by(row, "差异")
+    return out
+
+
+def check_start_states(text: str) -> list[str]:
+    """起始状态等价类：这一趟从哪几种合法状态出发，各自差在哪一步。"""
+    problems: list[str] = []
+    blocks = journey_blocks(text)
+    if not blocks:
+        return []          # 没有 J 由 check_journey 报
+    for jid, block in blocks:
+        rows = start_table(block)
+        flow_rows = flow_table(block)
+        if not rows:
+            # 整趟没有用户步骤时一起豁免：没有步骤，也就没有「从哪种状态出发」。
+            if START_EXEMPT_RE.search(block) or FLOW_EXEMPT_RE.search(block):
+                continue
+            problems.append(
+                f"{jid} 没有起始状态表 — 这一趟从哪几种合法状态出发、各自差在哪一步，"
+                "现在没有落点：flow 只写一条主路径，BR 只接异常。补一张表"
+                "（ID / 起始状态 / 与主路径的差异 / 差在第几步 / 承接）；"
+                "确实只有一种起点就写「- 起始状态（S）：单一起点：{为什么只有一种}」")
+            continue
+
+        if len(rows) < 2:
+            problems.append(
+                f"{jid} 的起始状态表只有 {len(rows)} 行 — 只有基准行等于「这一趟只有一种"
+                "起点」，那就不该建表。建了表就说明还有别的起点，至少列两个；"
+                "真的只有一种，改写「- 起始状态（S）：单一起点：{为什么只有一种}」")
+            continue
+
+        base_diff = cell_by(rows[0], "差异")
+        if not any(w in base_diff for w in ("基准", "主路径")):
+            problems.append(
+                f"{jid} 起始状态表第一行没标「基准」（差异列现在写的是「{base_diff[:16]}」）— "
+                "主路径表按基准起点走，下面几行的「差在第几步」都相对它；"
+                "没有基准，步骤号就没有参照")
+
+        cover = set(re.findall(r"RS-\d+", " ".join(field_items(block, "覆盖"))))
+        flow_ids = {str(i) for i in range(1, len(flow_rows) + 1)}
+        seen: dict[str, str] = {}
+        for row in rows[1:]:
+            sid = cell_by(row, "ID").strip("`")
+            diff = cell_by(row, "差异")
+            steps = cell_by(row, "步")
+            dest = cell_by(row, "承接", "去向")
+
+            if not START_ID_RE.match(sid):
+                problems.append(
+                    f"{jid} 的起始状态行 ID 写成「{sid}」— 必须是 S-01、S-02 这样的编号："
+                    "L3 的验收契约要靠它引用，没有编号就追不到")
+            if not diff:
+                problems.append(
+                    f"{jid} {sid or '某条起始状态'} 没写「与主路径的差异」— 与基准走同一条路、"
+                    "期望也一样，那它不是一个独立的状态；要么写出差在哪，要么合并进基准")
+                continue
+            if len(re.sub(r"\s", "", diff)) < FLOW_STATE_MIN:
+                problems.append(
+                    f"{jid} {sid} 的差异只写了「{diff}」— 太短，写清用户看到的具体变化")
+            else:
+                feel = next((w for w in FLOW_FEELING if w in diff), None)
+                if feel:
+                    problems.append(
+                        f"{jid} {sid} 的差异出现「{feel}」— 这是感受不是差异。"
+                        "要写用户看得见的变化：出现/显示/置灰/不出现/提示")
+                elif not any(w in diff for w in FLOW_OBSERVABLE):
+                    problems.append(
+                        f"{jid} {sid} 的差异「{diff[:18]}」没有一个可观测动词 — "
+                        "「表现不同」「处理方式不同」这种写法，QA 拿不到断言")
+
+            nums = re.findall(r"\d+", steps)
+            if not nums:
+                problems.append(
+                    f"{jid} {sid} 没写「差在第几步」— 差异必须落到具体步骤，"
+                    "否则实现和验收都不知道该改哪一步")
+            elif flow_rows:
+                for n in nums:
+                    if n not in flow_ids:
+                        problems.append(
+                            f"{jid} {sid} 说差异在第 {n} 步，但主路径只有 "
+                            f"{len(flow_rows)} 步 — 步骤号对不上，S 表与 flow 表不是同一趟")
+
+            if not dest:
+                problems.append(
+                    f"{jid} {sid} 没写「承接」— 这个状态的差异由哪条需求或枝干定义？")
+            elif not START_DEST_RE.match(dest):
+                problems.append(
+                    f"{jid} {sid} 的承接「{dest}」不合法 — 只能是 RS-xx / BR-xx，"
+                    "或「无：{为什么这一步不需要规格}」")
+            else:
+                for rid in sorted(set(re.findall(r"RS-\d+", dest)) - cover):
+                    problems.append(
+                        f"{jid} 的起始状态引用了 {rid}，但「覆盖」里没登记 — "
+                        "这条状态不属于这趟旅程")
+
+            # 两个状态写成同一份差异：列了状态却没找到区别，正是这一节要拦的形式主义。
+            key = squash(diff) + "|" + ",".join(sorted(set(nums)))
+            if key in seen:
+                problems.append(
+                    f"{jid} {sid} 与 {seen[key]} 的差异和步骤完全相同 — 两个状态走同一条路、"
+                    "期望也一样，那它们不是两个等价类：要么找出真实差异，要么合并成一条")
+            else:
+                seen[key] = sid or "另一行"
     return problems
 
 
@@ -880,6 +1060,10 @@ def main() -> int:
     # 0.5 主路径：J 的四段是定性（这一趟存在吗、从哪到哪），流程是定量（几步、
     #     每步看到什么、哪一步算完成）。四段齐全但流程是空的，等于只有意图没有路径。
     problems.extend(check_flow(text))
+    # 0.6 起始状态：主路径只写一条（基准起点），而同一趟旅程从别的合法状态出发
+    #     期望会变。这一段是 QA 写 testcase 时的「前置条件」，两块都不接：
+    #     flow 不写分支，BR 只接异常。缺了它，实现按一条做完，验收一测就异。
+    problems.extend(check_start_states(text))
 
     # 1. 散文规则：Vale 优先（跳过代码块、带行列号），未安装时退回内置词表
     vale_hits, vale_note = run_vale(path)
@@ -984,8 +1168,8 @@ def main() -> int:
                     covered: set[str] = set()
                     for r in mine:
                         blob = (r.get("触发") or "")
-                        for cls, words in TRIGGER_CLASSES.items():
-                            if any(w in blob for w in words):
+                        for cls in TRIGGER_CLASSES:
+                            if trigger_hit(cls, blob):
                                 covered.add(cls)
                     need: set[str] = set()
                     for d in set(dims):
@@ -1008,7 +1192,7 @@ def main() -> int:
                 for line in segment.splitlines():
                     if not re.search(r"(AC|边界|When|If)\s*[:：]", line):
                         continue
-                    weak = next((w for w in EMPTY_ASSERT if w in line), "")
+                    weak = weak_assert_in(line)
                     if weak and not any(w in line for w in OBSERVABLE_ASSERT):
                         problems.append(
                             f"{rid} 有一条验收标准只写到「{weak}」而无任何可观测结果 — "
@@ -1023,14 +1207,22 @@ def main() -> int:
                         "兼容" in segment or "REG-" in segment or "版本" in segment):
                     problems.append(f"{rid} 标了 X-INTERFACE 但无兼容性 AC / REG 回归契约 — "
                                     "跨端契约变更必须证明旧调用方不破")
-                # 未打标签但正文出现接口/性能信号：提示补标签（不算失败，避免误伤）
+                # 未打标签但正文出现了质量属性/接口词：**提示，不拦**。
+                # 这里判的是"文字里有没有这几个字"，不是"这条需求是不是质量属性"：
+                # 「事件先在内存事件对象里合并」、`加密文件夹`、`支持并发下载` 全是
+                # 功能需求，命中「内存/加密/并发」却与性能、安全、无障碍无关。
+                # 判据一硬拦，写对的人也过不去——而误报的代价不是多写三个字，是教会
+                # 用户绕过门禁。真要说清楚的是**标了 X-NFR 就必须量化**：那是自己认领
+                # 的义务，量化是它唯一的验收形状，所以那一条（上面）仍然硬拦。
                 if "X-INTERFACE" not in segment and any(w in segment for w in INTERFACE_WORDS):
                     if "兼容" not in segment and "REG-" not in segment:
-                        problems.append(f"{rid} 提到接口/协议变更但未标 X-INTERFACE 且无兼容性 AC")
+                        warn(f"{rid} 提到接口/协议变更但未标 X-INTERFACE 且无兼容性 AC — "
+                             "确实是契约变更就补标签与回归契约")
                 if "X-NFR" not in segment and any(w in segment for w in NFR_WORDS):
                     if not QUANTIFIED.search(segment):
-                        problems.append(f"{rid} 提到质量属性（性能/安全/无障碍等）但无量化阈值 — "
-                                        "请补数字+单位并标 X-NFR")
+                        hit = next(w for w in NFR_WORDS if w in segment)
+                        warn(f"{rid} 正文出现「{hit}」但未标 X-NFR — 若这条需求确实在讲"
+                             "质量属性，补数字+单位并标 X-NFR；若只是功能措辞可忽略")
 
     # 3. 非目标检查
     if "非目标" not in text:

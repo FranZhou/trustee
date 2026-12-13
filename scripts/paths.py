@@ -206,7 +206,7 @@ PURPOSE_OF = {
     "charter.md": "这次运行的边界：目标、验收口径、不做清单、已知现状、授权红线",
     "constraints.md": "不可协商的约束（权限、合规、数据规则），每条带 C-xx；SPEC 必须转成 CON 挂到 RS，审查逐条表态",
     "commands.md": "本次开发的 build / test / lint 取值。与项目级（AGENTS.md）不一致的槽位必须登记偏离，否则 CHARTER 不放行",
-    "spec.md": "需求怎么被理解 + 这一趟怎么走完 + 设计约束。写「必须做成什么」，不写「怎么实现」",
+    "spec.md": "需求怎么被理解 + 这一趟怎么走完（含从哪几种合法起点出发） + 设计约束。写「必须做成什么」，不写「怎么实现」",
     "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
     "requirements-checklist.md": "需求的单元测试：21 条问句逐条自查，打勾不等于功能做完",
     "impact.md": "需求追加后的影响清单：哪些已有工件可能已经不成立，逐项写处置——amend 只保证原文与追溯链，不保证仓库里的文档跟着改",
@@ -421,8 +421,8 @@ LEGACY_LAYER_DIRS = ("L0", "L1", "SURVEY", "L2", "L3", "L4")
 LEGACY_ROOT_DIR = ".ai-workflow"
 
 # 归档位：上一轮跑完留下的一整套产物放这里，而不是让 agent 自己发明
-# `_previous_run_v2/` 之类的新目录名。`.trustee/` 根下因此只有四种东西：
-# state.json、README.md、层目录、archive/。
+# `_previous_run_v2/` 之类的新目录名。`.trustee/` 根下因此只有五项：
+# state.json、README.md、feedback.md、层目录、archive/。
 ARCHIVE_DIR = "archive"
 
 
@@ -447,6 +447,31 @@ def pair_of(name: str) -> tuple[str, str] | None:
     if not layer or not stage:
         return None
     return DIR_OF_LAYER.get(layer, layer), stage
+
+
+def root_of(path: str | Path) -> Path:
+    """从一个**已经存在**的工件路径回到它所属的项目根。
+
+    为什么这个推导只能有一份：工件的落点是 `.trustee/<层>/<阶段>/`，而它引用的
+    东西（`docs/req.md`、同轮日志、`AGENTS.md` 的命令契约）都相对项目根。脚本按
+    自己拿到的那份文件反推根，是一类反复出现的错：
+
+      - 数层数（`parent.parent.parent`）：布局换一代，数出来的就是 `.trustee/` 而不是
+        根，于是所有 `docs/...` 锚点一律报「不存在」；
+      - 认「同目录」（`审查日志就在 review.md 旁边`）：v4 把 `current_tests.txt` 放进
+        `AS-IS/VERIFY/`、把 `review.md` 放进 `L4/VERIFY/`，两个文件根本不同目录——
+        检查读不到日志，**静默降级成不判**，比报错更难发现。
+
+    所以切法统一成「在 `.trustee` 之前截断」，谁需要根就来问这里。传进来的路径
+    必须是已经 resolve 过真实位置的工件；不在 `.trustee/` 下（v1 的根级工件、
+    临时目录里的夹具）就取它所在目录，这与 v1 布局本来就一致。
+    """
+    p = Path(path).resolve()
+    for marker in (TRUSTEE_DIR, LEGACY_ROOT_DIR):
+        if marker in p.parts:
+            cut = p.parts.index(marker)
+            return Path(*p.parts[:cut]) if cut else Path(p.anchor or ".")
+    return p.parent
 
 
 def stage_dir(stage: str, root: Path | None = None) -> Path:
@@ -642,7 +667,9 @@ def index_table() -> str:
     「读者」列同理：没有这一列，"这份文档到底谁看"只能靠人猜，而猜错的代价是
     AI 每轮白写一份没人读的文件。
     """
-    lines = ["| 读者 | 层 | 阶段 | 工件 | 位置 | 门禁 |", "|---|---|---|---|---|---|"]
+    # 列名是「阶段门禁」不是「门禁」：这一列是 GATE_OF[阶段] 的并集，一份产物通常只由
+    # 其中一个脚本裁决。写成「门禁」会让读者以为 backcheck.md 要过 VERIFY 的全部六道。
+    lines = ["| 读者 | 层 | 阶段 | 工件 | 位置 | 阶段门禁 |", "|---|---|---|---|---|---|"]
     for r in artifact_rows():
         lines.append(f"| {r['reader']} | {r['layer']} | {r['stage']} | `{r['name']}` "
                      f"| `{r['where']}` | {r['gates']} |")
