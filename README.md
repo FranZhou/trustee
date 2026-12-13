@@ -2,7 +2,7 @@
 
 **把整件事交给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-423%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.7.0-blue)
+![selftest](https://img.shields.io/badge/gates-423%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.8.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 

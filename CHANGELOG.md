@@ -6,6 +6,29 @@
 `references/` 是规格正文。这里只写变化与代价。版本号随合并提交递增：一次合并涨一个 minor。
 没做的事不进本文件：未采纳的方案、放弃的选项只留在 commit message 里。
 
+## [1.8.0] — 未发布
+
+1.7.0 已并入 `main`，这一版从那里起算。**当前没有功能改动**：本节只记起点状态，首个改动落地时整段重写。
+
+### 为什么改
+
+- 1.7.0 已合并（`92b4924`），后续改动需要与 `main` 分叉的版本号；否则每落一个改动都要回头改一段已经发布的记录。
+- 版本号是跨文件的唯一基准（`SKILL.md` frontmatter → `README` 徽章 → `install.sh` 的 `VERSION`），三处不同步会让按版本找 CHANGELOG 的人翻到错误的一段。
+
+### 改了什么
+
+- 版本号 1.7.0 → 1.8.0：`SKILL.md` frontmatter、`README.md` 徽章、`install.sh` 的 `VERSION`。
+- 无工件、无命令、无判据改动；代码行为与 1.7.0 完全等价。
+
+### 升级要做什么
+
+- 无。与 1.7.0 等价，不需要动任何工件或 `state.json`。
+
+### 验证
+
+- `python3 scripts/dev/selftest.py` → 423 checks / 113 个用例集 / 0 unexpected
+- `python3 scripts/meta/check_release.py --root .` → exit 0
+
 ## [1.7.0] — 2026-12-11
 
 需求侧补上 QA 写 testcase 时的第一件事：这一趟从哪几种合法起点出发，各自差在哪一步。
