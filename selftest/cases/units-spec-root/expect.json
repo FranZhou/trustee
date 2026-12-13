@@ -1,0 +1,7 @@
+{
+  "why": "L3 的 gwt 与 L1 的 spec 在 v4 布局里是两个目录（`.trustee/L3/DESIGN/` 与 `.trustee/L1/SPEC/`）。check_units 找 spec 时先看 gwt 同目录，再退回 `paths.resolve('spec.md')`——后者按 cwd 解析，而命令从哪个目录敲是不定的：站在 `.trustee/L3/DESIGN/` 里跑，解析出的是这个目录下的 `.trustee/L1/SPEC/`，不存在，于是『找不到 spec 就跳过』（这个跳过本身是对的：没得比不等于不一致）把整道 S↔AC 双向核对静默关掉。跳过设计得越温和，基准就越不能靠 cwd。这条用例站在阶段目录里跑，钉住『按工件所属项目根解析』。",
+  "checks": [
+    {"script": "check_units.py", "args": ["gwt.md"], "cwd": ".trustee/L3/DESIGN", "exit": 1, "contains": ["S-02", "没有任何验收契约引用"]},
+    {"script": "check_units.py", "args": [".trustee/L3/DESIGN/gwt.md"], "exit": 1, "contains": ["S-02", "没有任何验收契约引用"]}
+  ]
+}

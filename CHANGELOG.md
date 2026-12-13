@@ -72,9 +72,40 @@
 - 旧工件不用改。`--at` 由 `gate` 自动传，手工单跑时才需显式给。
 - 旧 `state.json` 没有 `survey_base`：VERIFY 退回旧行为（按当前源码核对），重跑一次 SURVEY 门禁即补上。
 
+### 第二轮：状态机、路径归属与「环境触发的红」
+
+**为什么改**
+
+- 上一轮的修正都是「拿真工程跑出来的」，但只跑了一趟。第二趟换三处看：状态机本身、脚本从工件反推项目根的口径、以及自检矩阵在别人机器上跑不跑得动。
+- 三类问题混在一起最容易误判：**设计缺陷**（谁守哪条不变式写错了）、**路径归属**（同一件事有两处实现，一处对一处错）、**环境触发**（宿主/Agent 配置让夹具红，产品逻辑没错）。第三类的危害不是误报本身，是人开始习惯「自检有几条红的，正常」。
+
+**改了什么 · 设计缺陷**
+
+- `rework <目标>` 作废该层及其后**每一层**的放行（与 `veto` 共用一个 `invalidate_from()`）。原先只 pop 目标层：IMPLEMENT 记过 pass 之后 rework 到 DESIGN，改完重新过设计门禁、`enter IMPLEMENT`——IMPLEMENT 的旧 pass 还在，而它冻结的证据文件在重新实现之前没变，`gate_stale()` 判不出失效，`enter VERIFY` 直接放行。**「回上游改一轮」曾能绕过它本该重跑的那道门禁，且不需要任何伪造。**
+- 封印口径跨版本兼容：可裁决字段集增长（本版加了 `survey_base`）后，旧口径的 `seal` 认一次并打 `[NOTE]`，下次写入自动重封。原先按「当前全集」取摘要，1.6.0 写下的中途状态一升级就被判「在 loopctl 之外被改过」，唯一出路是 `reset`——门禁记录与历史一起丢。
+- 未标 `X-NFR` / `X-INTERFACE` 而正文命中关键词，降为提示（`warn`），不再拦放行。判据判的是「文字里有没有这几个字」，不是「这条需求是不是质量属性」：「事件先在内存事件对象里合并」「加密文件夹」「支持并发下载」都是功能需求。**标了 `X-NFR` 就必须量化**那一条仍然硬拦——那是自己认领的义务。
+
+**改了什么 · 路径归属**
+
+- `paths.root_of()` 收编「工件路径 → 项目根」的唯一实现，`check_l0` 改为调用它。
+- `check_units` 找 spec 与 `check_reality` 找基线日志都按**工件所属项目根**解析（`paths.root_of`），不再按 cwd：站在 `.trustee/L3/DESIGN/` 里跑时，原先解析到的 spec 不存在，于是「找不到就跳过」把整道 S↔AC 双向核对静默关掉。
+- `check_review` 的日志核对改走 `paths.resolve()`：日志在 v4 里**不与 `review.md` 同目录**（`build.txt` 属 L4，`current_tests.txt` 属 AS-IS），原先按同目录找，永远读不到测试日志；读不到时它的约定是「不判」——两道合起来让 `OK(tool: …)` 这句声明没人核对。同目录只作旧布局兜底。
+
+**改了什么 · 环境触发**
+
+- 自检矩阵把 `GIT_CONFIG_GLOBAL` / `GIT_CONFIG_NOSYSTEM` 钉成隔离值：用例里的 `git init` / `git commit` 只受用例自己控制。一份「提交必须带 `Co-authored-by` trailer」的全局钩子能让 7 个用例同时变红，而它们测的门禁逻辑一条都没错。
+- 自检矩阵支持 `cwd`：真实工程里命令是从 `.trustee/L1/SPEC/` 这类目录敲出来的，「换个目录就找不到根」必须能测。
+
+**升级要做什么**
+
+- 旧工件不用改。
+- 中途升级的人：`status` 会出现一行 `[NOTE] 封印按 1.6.0 的口径核对通过`，照常推进即可，下一次写入自动重封，**不要 `reset`**。
+- 若之前为了过门禁把「内存/加密/并发」这类功能措辞改写过：现在不改也能过，提示仍在输出里。
+
 ### 验证
 
-- `python3 scripts/dev/selftest.py` → 413 checks / 108 个用例集 / 0 unexpected（新增 `neg-start-state`、`l0-stage-layout`、`gate-noise`、`verify-at-snapshot`、`checklist-paths`、`evidence-path-declared`）。
+- `python3 scripts/dev/selftest.py` → 423 checks / 113 个用例集 / 0 unexpected（新增 `neg-start-state`、`l0-stage-layout`、`gate-noise`、`verify-at-snapshot`、`checklist-paths`、`evidence-path-declared`、`spec-nfr-hint`、`review-log-location`、`rework-downstream-gates`、`state-upgrade-seal`、`units-spec-root`）。
+- 同一套用例在「全局 git 钩子要求 Co-authored-by」的环境下复跑：同样 423 checks / 0 unexpected。
 - `python3 scripts/meta/check_release.py --root .` → exit 0。
 
 ## [1.6.0] — 2026-12-09

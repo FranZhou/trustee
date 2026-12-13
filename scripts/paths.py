@@ -449,6 +449,31 @@ def pair_of(name: str) -> tuple[str, str] | None:
     return DIR_OF_LAYER.get(layer, layer), stage
 
 
+def root_of(path: str | Path) -> Path:
+    """从一个**已经存在**的工件路径回到它所属的项目根。
+
+    为什么这个推导只能有一份：工件的落点是 `.trustee/<层>/<阶段>/`，而它引用的
+    东西（`docs/req.md`、同轮日志、`AGENTS.md` 的命令契约）都相对项目根。脚本按
+    自己拿到的那份文件反推根，是一类反复出现的错：
+
+      - 数层数（`parent.parent.parent`）：布局换一代，数出来的就是 `.trustee/` 而不是
+        根，于是所有 `docs/...` 锚点一律报「不存在」；
+      - 认「同目录」（`审查日志就在 review.md 旁边`）：v4 把 `current_tests.txt` 放进
+        `AS-IS/VERIFY/`、把 `review.md` 放进 `L4/VERIFY/`，两个文件根本不同目录——
+        检查读不到日志，**静默降级成不判**，比报错更难发现。
+
+    所以切法统一成「在 `.trustee` 之前截断」，谁需要根就来问这里。传进来的路径
+    必须是已经 resolve 过真实位置的工件；不在 `.trustee/` 下（v1 的根级工件、
+    临时目录里的夹具）就取它所在目录，这与 v1 布局本来就一致。
+    """
+    p = Path(path).resolve()
+    for marker in (TRUSTEE_DIR, LEGACY_ROOT_DIR):
+        if marker in p.parts:
+            cut = p.parts.index(marker)
+            return Path(*p.parts[:cut]) if cut else Path(p.anchor or ".")
+    return p.parent
+
+
 def stage_dir(stage: str, root: Path | None = None) -> Path:
     """**已废弃**：一个阶段现在对应多个 `层/阶段/` 目录，没有单一阶段目录。
 

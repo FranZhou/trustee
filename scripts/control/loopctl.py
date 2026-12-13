@@ -601,7 +601,10 @@ def load(verify: bool = True) -> dict:
     state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
     if not verify:
         return state
+    CHAIN_NOTES.clear()
     problems, _ = verify_chain(state)
+    for note in CHAIN_NOTES:
+        print(f"[NOTE] {note}")
     if problems:
         # 手改的 pass 一概不认：门禁结论必须以 loopctl 自己写下的记录为准。
         print("[ERROR] 状态文件与自身记录不一致 —— 它在 loopctl 之外被改过：")
@@ -630,6 +633,29 @@ def log(state: dict, event: str, **extra) -> None:
 
 def gate_of(state: dict, name: str | None = None) -> dict | None:
     return state.get("gates", {}).get(name or state["state"])
+
+
+def invalidate_from(state: dict, target: str) -> list[str]:
+    """作废 target 及**其后每一层**的放行，返回被作废的层名。
+
+    为什么是「及之后」而不是「这一层」：一次 pass 是对**当时那一版上游**的裁决。
+    上游一改，下游每条 pass 都在替它没见过的版本背书。最刺眼的一例是回设计层：
+    `rework DESIGN` 之后重新实现、`enter IMPLEMENT` 通过，而 IMPLEMENT 的旧 pass
+    还在——它冻结的证据文件（changed.txt / evidence.md）在重新实现之前一个字节
+    都没变，`gate_stale()` 判不出失效，`enter VERIFY` 直接放行。所以「回上游改
+    一轮」曾经能绕过它本该重跑的那道门禁，而绕的方式不需要任何伪造。
+
+    连败计数一并清零：那几次失败是对旧上游的失败，不该算在新一轮头上。
+    veto 与 rework 走同一个函数——同一件事只有一种实现。
+    """
+    start = STATES.index(target) if target in STATES else 0
+    dropped: list[str] = []
+    for st in STATES[start:]:
+        if state["gates"].pop(st, None):
+            dropped.append(st)
+        state.setdefault("attempts", {})[st] = 0
+        state.setdefault("deny", {}).pop(st, None)
+    return dropped
 
 
 def fingerprint(path: Path) -> str:
@@ -1333,6 +1359,11 @@ def write_review_input(state: dict) -> None:
 SEALED_FIELDS = ("version", "feature", "state", "attempts", "deny", "gates",
                  "escalation", "pendings", "rules", "l0", "baseline_log", "current_log",
                  "survey_base")
+# 1.6.0 及以前的字段集（= 上面去掉 `survey_base`）。只用于**读取**旧状态时认一次
+# 旧口径的封印：字段集增长不该让途中的一次运行被判成篡改。见 verify_chain。
+LEGACY_SEALED_FIELDS = tuple(f for f in SEALED_FIELDS if f != "survey_base")
+# 跨版本核对通过这类"不是问题但要让人知道"的事实，由 load() 打一行 NOTE。
+CHAIN_NOTES: list[str] = []
 
 
 def _canon(obj) -> str:
@@ -1343,8 +1374,13 @@ def _sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _digest_with(state: dict, fields: tuple[str, ...]) -> str:
+    """按给定字段集算摘要（缺字段按 None 计入）——口径必须显式传，不许隐式取当前全集。"""
+    return _sha(_canon({k: state.get(k) for k in fields}))
+
+
 def material_digest(state: dict) -> str:
-    return _sha(_canon({k: state.get(k) for k in SEALED_FIELDS}))
+    return _digest_with(state, SEALED_FIELDS)
 
 
 def seal(state: dict) -> None:
@@ -1377,7 +1413,17 @@ def verify_chain(state: dict) -> tuple[list[str], bool]:
     if state.get("head") != prev:
         problems.append("head 与 history 末条不一致 — 结尾的事件被摘掉了")
     if state.get("seal") != material_digest(state):
-        problems.append("门禁/尝试次数/当前状态在最后一次事件之后被改动过")
+        # 升级当天最常见的"不一致"根本不是篡改：封印覆盖的字段集会随版本增长
+        # （1.7.0 加了 `survey_base`），旧版本写下的摘要按新口径算必然对不上。
+        # 只认「上一版口径也能对上」这一种情况，且明说是旧口径——宽恕一个已知的
+        # 历史形状，不等于放弃判定。下一版可以直接删掉这条，前提是那时已经没人
+        # 拿着 1.6.0 的中途状态；现在删等于让升级的人只能 reset。
+        if state.get("seal") == _digest_with(state, LEGACY_SEALED_FIELDS):
+            CHAIN_NOTES.append(
+                "封印按 1.6.0 的口径核对通过（本版多了 survey_base 字段）；"
+                "下一次写入会自动重封，无需 reset")
+        else:
+            problems.append("门禁/尝试次数/当前状态在最后一次事件之后被改动过")
     return problems, True
 
 
@@ -1466,7 +1512,10 @@ def cmd_init(args) -> int:
 def cmd_status(args) -> int:
     # status 用不验链的方式读：状态被改坏时，它恰恰是唯一还能说清"坏在哪"的命令。
     state = load(verify=False)
+    CHAIN_NOTES.clear()
     chain_problems, _ = verify_chain(state)
+    for note in CHAIN_NOTES:
+        print(f"[NOTE] {note}")
     if not args.json and not chain_problems and sweep(state):
         # 只有链是好的才落盘结算：链坏了还 save 会把「被改过」这件事顺手修好。
         save(state)
@@ -2539,11 +2588,7 @@ def cmd_veto(args) -> int:
         target = BACK_LAYER.get(target, target)
     # 默认值已经被下游用过：只改回状态不够，还要清掉该层及之后的门禁，
     # 否则回到 SPEC 后旧的 pass 仍然有效，等于没有真的重做。
-    start = STATES.index(target) if target in STATES else 0
-    for st in STATES[start:]:
-        state["gates"].pop(st, None)
-        state.setdefault("attempts", {})[st] = 0
-        state.setdefault("deny", {}).pop(st, None)
+    invalidate_from(state, target)
     p["status"], p["how"] = "vetoed", "human"
     p["resolved_at"], p["chosen"] = now(), chosen["label"]
     p["note"] = args.reason or ""
@@ -2826,10 +2871,15 @@ def cmd_rework(args) -> int:
     state["state"] = target
     state["attempts"][target] = 0
     (state.get("deny") or {}).pop(target, None)
-    state["gates"].pop(target, None)
-    log(state, "rework", target=target, reason=args.reason)
+    # 返工作废的不只是这一层的放行，是**它下游全部的放行**（理由见 invalidate_from）。
+    dropped = invalidate_from(state, target)
+    log(state, "rework", target=target, reason=args.reason,
+        dropped_gates=dropped)
     save(state)
     print(f"[OK] 返工到 {target}；原因已记录。修正后重跑该层门禁")
+    if dropped:
+        print(f"     顺带作废了下游放行：{', '.join(dropped)} — "
+              "它们证明的是改动之前的那一版上游，必须逐层重跑")
     return 0
 
 

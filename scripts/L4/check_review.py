@@ -41,6 +41,11 @@ import re
 import sys
 from pathlib import Path
 
+import paths
+
+# 日志来源戳的后缀与 runtests 一致（`<日志>.meta.json`）。
+META_SUFFIX = ".meta.json"
+
 # 发现条目必须自带 ID，否则「处置」表无从对应。
 # 例：`### [P0-1] 续费分支没有回滚`
 FINDING_RE = re.compile(r"^###\s*\[(P[012])-(\d+)\]\s*(\S.*)$")
@@ -129,21 +134,43 @@ def parse_ok(verdict: str) -> tuple[str, str] | None:
 
 
 def certified_texts(rev_dir: Path) -> str:
-    """本轮真正跑出来的东西：日志正文 + 来源戳里的命令。"""
+    """本轮真正跑出来的东西：日志正文 + 来源戳里的命令。
+
+    日志**不按「review.md 同目录」找**。v4 把两份日志分在两层：`build.txt` 属 L4、
+    `current_tests.txt` 属 AS-IS，而 `review.md` 也在 L4——于是「同目录」只对得上一半，
+    `current_tests.txt` 永远读不到。读不到时本函数返回空串，而 `tool_not_attested()`
+    约定「没有日志就不判」，两道合起来的结果是：**review 里随手写一条跑过的测试名，
+    没有任何东西会来核对**。夹具以前把日志摆在与 review 同目录的用例根下，所以这条
+    失效在自测里看不见。
+
+    现在按 `paths.resolve()` 取权威位置（含 v3 / v2 / v1 回退），同目录只作为旧布局
+    的兜底：v3 项目里 VERIFY 本来就只有 `.trustee/VERIFY/` 一级。
+    """
     parts: list[str] = []
+    root = None
+    try:
+        root = paths.root_of(rev_dir / "review.md")
+    except Exception:                  # 路径推导失败时退回旧行为，不因它挡审查
+        root = None
     for name in ("build.txt", "current_tests.txt"):
-        f = rev_dir / name
-        if f.exists():
+        cands: list[Path] = []
+        if root is not None:
+            cands.append(paths.resolve(name, root))
+        cands.append(rev_dir / name)
+        for f in cands:
+            if not f.exists():
+                continue
             try:
                 parts.append(f.read_text(encoding="utf-8", errors="ignore"))
             except Exception:
                 pass
-        meta = rev_dir / (name + ".meta.json")
-        if meta.exists():
-            try:
-                parts.append(str(json.loads(meta.read_text(encoding="utf-8")).get("cmd", "")))
-            except Exception:
-                pass
+            meta = Path(str(f) + META_SUFFIX)
+            if meta.exists():
+                try:
+                    parts.append(str(json.loads(meta.read_text(encoding="utf-8")).get("cmd", "")))
+                except Exception:
+                    pass
+            break                      # 同一份日志只认命中的那一处，不要读两遍
     return "\n".join(parts)
 
 

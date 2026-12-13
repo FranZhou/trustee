@@ -1,0 +1,3 @@
+collected 3 items
+test_perf_alpha PASSED
+test_other PASSED

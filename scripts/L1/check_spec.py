@@ -1207,14 +1207,22 @@ def main() -> int:
                         "兼容" in segment or "REG-" in segment or "版本" in segment):
                     problems.append(f"{rid} 标了 X-INTERFACE 但无兼容性 AC / REG 回归契约 — "
                                     "跨端契约变更必须证明旧调用方不破")
-                # 未打标签但正文出现接口/性能信号：提示补标签（不算失败，避免误伤）
+                # 未打标签但正文出现了质量属性/接口词：**提示，不拦**。
+                # 这里判的是"文字里有没有这几个字"，不是"这条需求是不是质量属性"：
+                # 「事件先在内存事件对象里合并」、`加密文件夹`、`支持并发下载` 全是
+                # 功能需求，命中「内存/加密/并发」却与性能、安全、无障碍无关。
+                # 判据一硬拦，写对的人也过不去——而误报的代价不是多写三个字，是教会
+                # 用户绕过门禁。真要说清楚的是**标了 X-NFR 就必须量化**：那是自己认领
+                # 的义务，量化是它唯一的验收形状，所以那一条（上面）仍然硬拦。
                 if "X-INTERFACE" not in segment and any(w in segment for w in INTERFACE_WORDS):
                     if "兼容" not in segment and "REG-" not in segment:
-                        problems.append(f"{rid} 提到接口/协议变更但未标 X-INTERFACE 且无兼容性 AC")
+                        warn(f"{rid} 提到接口/协议变更但未标 X-INTERFACE 且无兼容性 AC — "
+                             "确实是契约变更就补标签与回归契约")
                 if "X-NFR" not in segment and any(w in segment for w in NFR_WORDS):
                     if not QUANTIFIED.search(segment):
-                        problems.append(f"{rid} 提到质量属性（性能/安全/无障碍等）但无量化阈值 — "
-                                        "请补数字+单位并标 X-NFR")
+                        hit = next(w for w in NFR_WORDS if w in segment)
+                        warn(f"{rid} 正文出现「{hit}」但未标 X-NFR — 若这条需求确实在讲"
+                             "质量属性，补数字+单位并标 X-NFR；若只是功能措辞可忽略")
 
     # 3. 非目标检查
     if "非目标" not in text:

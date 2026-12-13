@@ -411,12 +411,11 @@ def project_root_of(path: Path) -> Path:
     **切法是在 `.trustee` 那里截断，不是「往上数三层」**：目录深度会随布局代数变
     （v4 是 `<层>/<阶段>` 两级，v3 只有阶段一级，v2 是层号），数出来的根要么少跳
     一级（实测把 `.trustee` 当成了项目根，于是所有 `docs/...` 锚点一律报不存在）。
+
+    实现搬到 `paths.root_of()`：别的脚本也要从工件反推根（审查要拿同轮日志对账），
+    各自写一遍必然各自漂一次。
     """
-    p = path.resolve()
-    if ".trustee" in p.parts:
-        cut = p.parts.index(".trustee")
-        return Path(*p.parts[:cut]) if cut else Path(p.anchor or ".")
-    return p.parent
+    return paths.root_of(path)
 
 
 def main() -> int:
