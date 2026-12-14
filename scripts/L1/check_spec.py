@@ -739,7 +739,134 @@ SURFACE_COLS = ("端", "本仓库", "本轮", "依赖契约")
 SURFACE_PLACEHOLDER_RE = re.compile(r"^\{.*\}$")
 
 
-def check_surfaces(text: str) -> list[str]:
+# ── 链路步骤（本端在这一趟里负责哪几步）───────────────────────────────
+# 「本仓库是哪一端」只回答了一个词，回答不了「这一端在链路上负责哪几步」。
+# 「后端给全量日程 → web 调接口 → web 经 jsbridge 写入设备 → 结果回传后端标记」这样的需求，
+# 两端的活都不是同一件事：客户端是实现 bridge，web 是编排 + 兜失败 + 回传。
+# 只写「本仓库 = Web 端」，AI 动手时才开始猜 bridge 的方法名、入参结构、回调时序与失败语义，
+# 整条链路就建在一个假设上——而每条 AC 单看都成立，到联调才炸。
+#
+# 判据只拦机械可查的三件事：跨端需求有没有步骤表、本端有没有一步是「实现」、
+# 以及**每处跨端调用的契约能不能指到具体位置**。
+# 最后一条是这一节的全部意义：指不出来的契约，就是两端各写各的、联调对不上的那一处。
+STEP_TITLE_RE = re.compile(r"^###?\s*链路步骤.*$", re.M)
+STEP_COLS = ("步", "动作", "实现方", "本端角色", "契约出处")
+STEP_OTHER_RE = re.compile(r"^他端\s*[:：]\s*(\S+)")
+STEP_UNDEFINED_RE = re.compile(
+    r"^(?:未知|待确认|待定|待补|TBD|TODO|\{.*\}|—+|-+|无|无\.|/|N/?A|na)$", re.I)
+STEP_PATH_RE = re.compile(
+    r"(?<![\w:/])[\w./@-]*[/\w.-]*[\w-]\.(?:md|markdown|ya?ml|json|ts|tsx|js|jsx|"
+    r"java|kt|swift|py|go|rs|proto|sql|txt|pdf|docx?)(?::\d+(?:-\d+)?)?")
+STEP_URL_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://\S+")
+
+
+def contract_unreadable(dep: str, root: Path | None) -> str:
+    """契约出处指到的本地文件在不在。只判「看起来是本地路径」的那一类。
+
+    不判「服务端文档在 Confluence 第 3 节」这种：它没有可解析的落点，硬判会把
+    真契约挡在门外。但**写了路径就要求文件在**——编一个不存在的 bridge 文档
+    恰恰是最常见的假契约形态，而它在这张表里和真契约长得一模一样。
+    """
+    text = STEP_URL_RE.sub(" ", dep)     # URL 先整段剔掉：它里面的 .md 不是本地文件
+    for token in STEP_PATH_RE.findall(text):
+        rel = token.split(":")[0].strip()
+        if not rel or STEP_URL_RE.search(rel):
+            continue
+        if root is None:
+            return ""
+        if (root / rel).exists():
+            continue
+        return rel
+    return ""
+
+
+def check_surface_steps(chunk: str, other_ends: set[str], root: Path | None) -> list[str]:
+    """交付边界里跨端那一半：别端出现了，就得写清本端落在链路的哪几步。"""
+    if not other_ends:
+        return []
+    m = STEP_TITLE_RE.search(chunk)
+    if not m:
+        return ["「## 交付边界」有 " + "、".join(sorted(other_ends)) + " 等别端，但没有「链路步骤」表 — "
+                "「本仓库是哪一端」只说了一个词，说不出本端要做什么。"
+                "按 `| 步 | 动作 | 实现方 | 本端角色 | 契约出处 |` 铺一遍："
+                "哪些步他端做、本端只是调用，哪些步是本端实现"]
+    rest = chunk[m.end():]
+    nxt = re.search(r"^##\s", rest, re.M)
+    block = rest[:nxt.start()] if nxt else rest
+
+    tables = tables_in(block)
+    if not tables:
+        return ["「链路步骤」下没有表 — 列名应为 | 步 | 动作 | 实现方 | 本端角色 | 契约出处 |"]
+    header, rows = tables[0]
+    missing = [c for c in STEP_COLS if not any(c in h for h in header)]
+    if missing:
+        return ["链路步骤表缺列：" + "、".join(missing) +
+                " — 应为 | 步 | 动作 | 实现方 | 本端角色 | 契约出处 |"]
+
+    problems: list[str] = []
+    mine = 0
+    for row in rows:
+        action = cell_by(row, "动作")
+        who = cell_by(row, "实现方")
+        role = cell_by(row, "本端角色")
+        dep = cell_by(row, "契约出处")
+        label = f"链路步骤「{action[:12] or '（未写动作）'}」"
+        if not action or SURFACE_PLACEHOLDER_RE.match(action):
+            problems.append("链路步骤表有一行没写动作 — 空行看起来像已经分过工")
+            continue
+        if not who:
+            problems.append(f"{label} 没写「实现方」— 写「本仓库」或「他端: <端名>」")
+            continue
+        other = STEP_OTHER_RE.match(who)
+        if "本仓库" in who:
+            # 只认「实现」：本端一行「调用」只是发起请求，产出仍在对端。
+            # 整张表只有调用没有实现，说明这一趟在本仓库只剩转发——那是要问人的形态，
+            # 不是能直接开工的形态。
+            if "实现" in role:
+                mine += 1
+            continue
+        if not other:
+            problems.append(f"{label} 的「实现方」是「{who[:10]}」— 只认「本仓库」或"
+                            "「他端: <端名>」：后者必须点名是哪一端")
+            continue
+        end = other.group(1).strip("`* ，,。")
+        if end not in other_ends:
+            problems.append(f"{label} 的「实现方」写作「他端: {end}」，但交付边界端表里没有"
+                            f"这个别端（已有的别端：{'、'.join(sorted(other_ends))}）— "
+                            "端名两端对不上，等于这一端谁都没认领")
+            continue
+        if "实现" in role:
+            problems.append(f"{label} 由「{end}」执行，本端却写「实现」— "
+                            "跨端那一步的实现方只有一处，写反了会导致本端去实现别人的接口")
+            continue
+        if "调用" in role or "依赖" in role:
+            mine += 0
+            dep_s = dep.strip("`* ")
+            if not dep_s or STEP_UNDEFINED_RE.match(dep_s):
+                problems.append(f"{label} 由「{end}」执行、本端只调用，但「契约出处」是空的 — "
+                                "写清调用的方法名 / 入参 / 返回 / 失败语义，以及它写在哪"
+                                "（file:line、URL，或文档名 + 小节）")
+                continue
+            bad = contract_unreadable(dep_s, root)
+            if bad:
+                problems.append(f"{label} 的契约出处「{bad}」在本仓库里不存在 — "
+                                "契约指到不存在的文件，等于按假设对接")
+    if not mine:
+        problems.append("链路步骤表里本端没有一步是「本仓库 + 实现」— 那这一趟在本仓库"
+                        "只剩转发，先确认本端是不是真的没有实现工作（还是端选错了）")
+    return problems
+
+
+def root_of_spec(path: Path) -> Path | None:
+    """契约出处里的相对路径按项目根解析。反推失败就不判路径，只判「有没有写」。"""
+    try:
+        import paths as _paths                                  # noqa: PLC0415
+        return _paths.root_of(path)
+    except Exception:                                            # noqa: BLE001
+        return None
+
+
+def check_surfaces(text: str, root: Path | None = None) -> list[str]:
     m = SURFACE_TITLE_RE.search(text)
     if not m:
         return ["缺「## 交付边界」小节 — 一条需求横跨几个端时，「本仓库做哪一端」没有落点："
@@ -765,6 +892,7 @@ def check_surfaces(text: str) -> list[str]:
     problems: list[str] = []
     mine = other = 0
     seen: set[str] = set()
+    other_ends: set[str] = set()
     for row in rows:
         name = cell_by(row, "端").strip("`* ")
         here = cell_by(row, "本仓库")
@@ -787,6 +915,8 @@ def check_surfaces(text: str) -> list[str]:
         is_now = "是" in now
         if is_here:
             mine += 1
+        else:
+            other_ends.add(name)
         if is_here and is_now:
             continue
         # 不是本端本轮的事：必须交代依赖谁的什么契约，否则这一端的条款在两端之间悬空。
@@ -799,6 +929,7 @@ def check_surfaces(text: str) -> list[str]:
     if not mine:
         problems.append("交付边界表里没有任何一端的「本仓库」写「是」— 那本轮在这个仓库里"
                         "没有活可做，先确认是不是开错了仓库或写错了端")
+    problems.extend(check_surface_steps(chunk, other_ends, root))
     return problems
 
 
@@ -1144,7 +1275,7 @@ def main() -> int:
     problems.extend(check_start_states(text))
     # 0.7 交付边界：一条需求常横跨多个端。不写它，本端会把别端的条款照抄成 AC，
     #     而每条 AC 单看都成立——错在实现的是别人的活，覆盖统计也看不出来。
-    problems.extend(check_surfaces(text))
+    problems.extend(check_surfaces(text, root_of_spec(path)))
 
     # 1. 散文规则：Vale 优先（跳过代码块、带行列号），未安装时退回内置词表
     vale_hits, vale_note = run_vale(path)

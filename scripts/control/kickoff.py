@@ -89,17 +89,31 @@ FIELD_ALIASES = {
 # 错在「实现的是别人的活」，到 VERIFY 才发现时返工面已经铺开。
 # 只在原文出现两个以上端时才问；单端项目一句都不多问，否则启动成本会被这一项吃掉。
 SURFACE_SIGNALS = {
-    "客户端": ("客户端", "移动端", "桌面端", "iOS", "Android", "安卓", "小程序", "App", "APP"),
+    "客户端": ("客户端", "移动端", "桌面端", "iOS", "Android", "安卓", "小程序", "App",
+             "设备", "本地", "Native", "宿主", "WebView", "JSBridge", "jsbridge"),
     "服务端": ("服务端", "后端", "后端服务", "server", "接口服务"),
+    "Web 端": ("web", "H5", "前端", "网页", "浏览器", "页面"),
     "管理端": ("管理后台", "管理端", "运营后台", "后台管理", "CMS"),
     "开放接口": ("开放平台", "开放接口", "OpenAPI", "第三方对接"),
 }
 
 
+def _signal_hit(raw: str, word: str) -> bool:
+    """英文短词按词边界比，中文按子串比。
+
+    词边界不是洁癖：`app` 直接子串命中 "happen"/"applied"，一个与端无关的英文词
+    就能把单端项目拖进「跨端」问询里；反过来 `web` 又常以 `web 端`/`WebView` 出现，
+    所以查的是边界内出现，而不是整段等于。
+    """
+    if word.isascii():
+        return re.search(rf"\b{re.escape(word)}\b", raw, re.I) is not None
+    return word in raw
+
+
 def surfaces_in(raw: str) -> list[str]:
     """原文提到的交付端。只认信号词，不做语义判断——它的用途是决定「要不要问人」。"""
     return [name for name, words in SURFACE_SIGNALS.items()
-            if any(w in raw for w in words)]
+            if any(_signal_hit(raw, w) for w in words)]
 
 
 def surface_question(ends: list[str]) -> tuple[str, str]:
@@ -110,8 +124,9 @@ def surface_question(ends: list[str]) -> tuple[str, str]:
         "只能你定。猜错的代价是整篇 AC 按别端的视角写，而每条 AC 单看都成立，"
         "错在「实现的是别人的活」",
         f"`## 交付端` 下写一个端名（如「{ends[0]}」），或用 `--surface {ends[0]}`；"
-        f"其余端的条款在条款账本里记 `他端: {ends[1] if len(ends) > 1 else ends[0]}`，"
-        "并在 spec 的「交付边界」里写清依赖谁的什么契约",
+        "其余端的条款在条款账本里记 `他端: <端名>`，"
+        "并在 spec 的「交付边界」里写清依赖谁的什么契约、本端负责哪几步，"
+        "`check_spec.py` 会按「链路步骤」表核对",
     )
 
 
@@ -489,7 +504,12 @@ def main() -> int:
                 print(f"  - {k}：{OPTIONAL_DEFAULTS[k]}")
         if args.from_doc:
             flags = {"目标": "--goal", "不做清单": "--not-do", "验收口径": "--accept"}
-            hints = [f"{flags[k]} \"...\"" for k in missing if k in flags]
+            hints = []
+            for k in missing:
+                if k == "交付端" and ends:
+                    hints.append(f'--surface "{ends[0]}"')   # 端名可能带空格，给个能直接抄的值
+                elif k in flags:
+                    hints.append(f'{flags[k]} "..."')
             if hints:
                 print(f"\n补齐只需加参数重跑：{' '.join(hints)}")
         else:

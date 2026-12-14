@@ -148,7 +148,7 @@ AI 收到后固定六步：
 | 状态 | 工件层级 | 产出物 | 门禁（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
 | CHARTER | 横切 | `charter.md` · `raw.md` · `commands.md` | `check_l0_anchor`（`raw.md` 指纹未变）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 跑不通即拒，没契约 exit 2 则警告放行、把三个必答问题摆到人面前） | 无 |
-| SPEC | L1 + L0 链接 | `spec.md`（含 **交付边界**：本仓库是哪一端）+ `traceability.md`（原文条款账本，别端条款记 `他端: <端名>`） | `check_l0_anchor`（`raw.md` 指纹未变）+ `check_spec`（含交付边界与跨端契约）+ `check_l0`（条款覆盖、L0 承接、他端须写契约）+ `check_granularity` | 分叉无法消解、意图冲突、不可逆取舍、本端做成了别端的活 |
+| SPEC | L1 + L0 链接 | `spec.md`（含 **交付边界**：本仓库是哪一端 + **链路步骤**：本端负责哪几步、每处跨端调用的契约写在哪）+ `traceability.md`（原文条款账本，别端条款记 `他端: <端名>`） | `check_l0_anchor`（`raw.md` 指纹未变）+ `check_spec`（交付边界 + 链路步骤：有他端无步骤表、契约指到不存在的文件、本端无一步实现，都拒）+ `check_l0`（条款覆盖、L0 承接、他端须写契约）+ `check_granularity` | 分叉无法消解、意图冲突、不可逆取舍、本端做成了别端的活、本端只剩转发 |
 | **SURVEY** | AS-IS 事实锚 | `reality-audit.md` · 逐 case 基线日志 · `build-baseline.txt` / `lint-baseline.txt`（分母） | `check_reality` + `verify_evidence`（回译核对） | 现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | `workorders.md` · `gwt.md`（含 `REG-xx`）+ traceability 链接 | `check_units`（两份各查一遍）+ `check_granularity` | 需新架构决策、不可逆取舍 |
 | IMPLEMENT | L4 代码 | 代码 + 测试（逐片记进 `evidence.md`）+ 现算 `changed.txt` + `review-input.md`（规模 / 测试缺口 / 返工热点 / 申报偏差 / 已有同名实现 / **结构原语分散** / **本轮约束**） | `replay_gate` + 每片 build/test 全绿 + 改动范围与声明文件对账（改了没声明 → 拒）+ **暂存区 ⊆ 声明**（产物、被 ignore 仍强加、未申报文件都拒；每个 `gate pass` 与 `enter DONE` 都核，不只这一格） | 连败超限 |
@@ -222,7 +222,7 @@ SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、
 
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：`selftest/cases/golden/` 里填好的完整工件必须全部放行（误报会训练用户绕过门禁），`selftest/cases/neg-*` 的每类缺陷最小反例必须被指定脚本拦截（漏报则绿灯不再可信），`release` / `legacy-format` 验发布物齐备与旧格式可读。
 
-改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（430 条检查 / 116 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
+改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（436 条检查 / 118 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
 
 ## 返工归桶表（核心）
 
