@@ -59,6 +59,11 @@ def set_root(root) -> None:
 def state_path() -> Path:
     return STATE_FILE
 
+
+def state_read_path() -> Path:
+    """读取位：v4 优先，旧代 `.ai-workflow/state.json` 可读；写入仍只落 STATE_FILE。"""
+    return paths.state_read_file(run_root())
+
 STATES = ["CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "DONE", "BLOCKED"]
 FORWARD = {
     "CHARTER": "SPEC",
@@ -595,10 +600,11 @@ def load_loop() -> dict:
 
 
 def load(verify: bool = True) -> dict:
-    if not STATE_FILE.exists():
-        sys.exit("[ERROR] 未找到 .trustee/state.json — 有需求文档就跑 kickoff.py（推荐），\n"
-                 "        没有文档才用 loopctl.py init <feature>")
-    state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    src = state_read_path()
+    if not src.exists():
+        sys.exit("[ERROR] 未找到 .trustee/state.json（旧代布局的 .ai-workflow/state.json 也没有）\n"
+                 "        — 有需求文档就跑 kickoff.py（推荐），没有文档才用 loopctl.py init <feature>")
+    state = json.loads(src.read_text(encoding="utf-8"))
     if not verify:
         return state
     CHAIN_NOTES.clear()
@@ -1647,8 +1653,8 @@ def gate_stale(state: dict, name: str | None = None) -> str:
 
 
 def cmd_init(args) -> int:
-    if STATE_FILE.exists() and not args.force:
-        print(f"[SKIP] 已存在 {STATE_FILE}；如需重建加 --force")
+    if state_read_path().exists() and not args.force:
+        print(f"[SKIP] 已存在 {state_read_path()}；如需重建加 --force")
         return 1
     state = {
         "version": 1,

@@ -491,8 +491,20 @@ def dirs_of_stage(stage: str, root: Path | None = None) -> list[Path]:
 
 
 def state_file(root: Path | None = None) -> Path:
-    """机器状态。与工件同根，不再有第二个 .trustee/。"""
+    """机器状态**写入位**。与工件同根，不再有第二个 .trustee/。"""
     return (root or Path.cwd()) / TRUSTEE_DIR / STATE_NAME
+
+
+def state_read_file(root: Path | None = None) -> Path:
+    """机器状态**读取位**：v4 优先，旧代 `.ai-workflow/state.json` 可读。
+
+    写入永远只落 `state_file()`，所以老项目第一次 `save()` 就在 v4 建出新基线，
+    旧文件留在原地不再被读——不需要先搬，也不会两份同时被写。
+
+    读与写必须分成两个名字：只用一个的话，写入会跟着读到哪写到哪，旧代项目
+    永远升不到 v4；而只认写入位的话，v1/v2 项目连 `status` 都起不来。
+    """
+    return resolve(STATE_NAME, root)
 
 
 def target(name: str, root: Path | None = None) -> Path:
