@@ -73,7 +73,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 `.trustee/` 根下只有五种东西：`state.json`、`README.md`、`feedback.md`、层目录、`archive/`。前三种是运行态（状态源、人的视图、执行建议），`archive/` 是**上一轮的唯一去处**——没有这个位置时，agent 会自己发明 `_previous_run_v2/` 之类的新目录，把整套旧工件混进运行目录，同一个 `spec.md` 出现两份，改错版本就是整轮返工。
 
-工件路径按 `.trustee/<层>/<阶段>/` 组织（层决定回哪一层改，阶段决定谁产出），由 `scripts/paths.py` 统一解析；旧项目根目录与 `.ai-workflow/<层号>/` 的文件继续可读，`migrate_layout.py` 负责把它们搬进来（搬完会收掉 `.ai-workflow/`，还剩文件就非零退出并列出清单，不静默）。用户只需要看 `.trustee/README.md`——它是 `state.json` 的视图，每次状态变更自动重写。
+工件路径按 `.trustee/<层>/<阶段>/` 组织（层决定回哪一层改，阶段决定谁产出），由 `scripts/paths.py` 统一解析；旧项目根目录与 `.ai-workflow/` 里的文件继续可读——只读回退，没有搬迁工具，新写入一律落 v4。用户只需要看 `.trustee/README.md`——它是 `state.json` 的视图，每次状态变更自动重写。
 
 选项写法：`--option "A|改契约：代价一|rework"` ——分隔符前只认**单个字母/数字**作编号，
 最后一段可写 `stay` / `rework` / `handoff` 绑定选后行为（省略即 `stay`）；

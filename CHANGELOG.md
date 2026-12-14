@@ -8,7 +8,7 @@
 
 ## [1.8.0] — 未发布
 
-两处结构性缺口：需求横跨多个交付端时，AI 认不出「本仓库做哪一端」，也答不出「这一端在链路上负责哪几步」；CR 只看当次 diff，看不出「这段改动在需求里是哪一条、在整仓里排第几」。另有三处在 VERIFY 最后一公里失效：收敛判定只认自己填的 yes/no，依赖未就绪时没有任何出口，改动对账在非 git 仓库里悄悄降级成一行警告。
+两处结构性缺口：需求横跨多个交付端时，AI 认不出「本仓库做哪一端」，也答不出「这一端在链路上负责哪几步」；CR 只看当次 diff，看不出「这段改动在需求里是哪一条、在整仓里排第几」。另有三处在 VERIFY 最后一公里失效：收敛判定只认自己填的 yes/no，依赖未就绪时没有任何出口，改动对账在非 git 仓库里悄悄降级成一行警告。同时撤掉升级路径：布局迁移脚本与其三个用例一并删除。
 
 ### 为什么改
 
@@ -36,6 +36,12 @@
 - **全局现状**：改动文件的入度（按文件名主干 `git grep`，口径粗糙只看数量级）+ `HEAD..主干` 上动过同一批文件的提交。范围按 `HEAD..主干` 而不是 `base..主干`——按 base 算，本轮自己的提交也会被列成「别人同期改的」，这一节对每次运行恒真。
 - `review.md` 的「外部输入」小节要逐条处置这两节里标 ⚠ 的行（复用原有机制，跳过即拒）。
 
+**维护面：撤掉升级路径**
+
+- 删 `scripts/control/migrate_layout.py`（213 行、三代搬迁器）与它的三个用例 `migrate-v1` / `migrate-v2` / `migrate-skip`。全仓对它的代码引用只有一处，反例 0 个——这条升级通道从没被证明能走通，坏在哪个项目上没人会先知道。不维护它，就得删掉，而不是留一份没人验证的脚本当安慰。
+- 旧代布局（v3 阶段目录 / v2 层号目录 / v1 项目根与 `.ai-workflow/`）的**读取回退不动**：那不是升级路径，是 `paths.resolve()` 的底座——摘掉它，443 条检查里立刻 93 条失败。写入一律落 v4。
+- 连带清理：`DOC-MAP` 的脚本登记行（由 `paths.py` 重新生成）、`ARTIFACT-MAP` 的搬迁说明、`loop-controller.md` 与 `SKILL.md`/`README.md` 的五处说法、脚本总数 23 → 22；`paths.py` 里只被它调用的 `layout_report()` 与三个标着「已废弃」「保留给老调用方」的垫片（`stage_dir()` / `reader_for()` / `unregistered_docs()`）一并删掉——不再维护向下兼容，就没有理由留着兼容层。
+
 **VERIFY：把最后三公里的判据补上分母**
 
 - `check_convergence.py`：`有信息增量` 必须与五项计数对账——全 0 写 `yes`、合计 > 0 写 `no`、计数写成「有/无」，都拒；三视角三列归一化后逐字相同也拒（那是「一个人写了三遍」，不是三人都想到了）；「一致」只认 yes/no（写「基本一致」等于没有判据）；「收敛签字」三行没勾也拒。这个脚本原先全仓只有一个 exit 0 的用例，从没被证明会红。
@@ -50,11 +56,12 @@
 - `convergence.md` 的 Loop 轮次表要五项都填数字，且与「有信息增量」一致：以前全 0 写 yes 也能过，现在不行。三视角三列要真的是三句话；签字三行要真勾上。
 - 有依赖他端、这轮等不到证据的条目，别写 `self`（必然被拒），写 `BLOCKED: 依赖 <端> 的 <契约> 未就绪` 并登记进残余风险——它不计入通过，但能让这一轮交得出去。
 - 项目不在 git 工作区时，在 `evidence.md` 的「改动边界」补一句 `- 改动清单：不可用（<为什么>）`，否则 G3 会拒一次。
+- 还停在旧布局的项目没有搬迁工具了：旧代工件继续可读、新写入落 v4，所以能不动就跑，只是同一工件会在新旧两处各留一份（读取取新的那份）。想收干净，就按 `.trustee/<层>/<阶段>/` 把还在用的工件重写一遍。
 - 其余不动：`state.json` 格式没变，`--at`、`--surface` 这类参数都是新增的，旧命令原样可用。
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py` → 446 checks / 123 个用例集 / 0 unexpected（新增 `spec-surfaces`、`l0-other-end`、`review-input-views`、`kickoff-surfaces`、`spec-surface-steps`、`end-name-consistency`、`convergence-self-proof`、`evidence-blocked`、`evidence-changed-missing`）
+- `python3 scripts/dev/selftest.py` → 443 checks / 120 个用例集 / 0 unexpected（新增 `spec-surfaces`、`l0-other-end`、`review-input-views`、`kickoff-surfaces`、`spec-surface-steps`、`end-name-consistency`、`convergence-self-proof`、`evidence-blocked`、`evidence-changed-missing`；删除 `migrate-v1`、`migrate-v2`、`migrate-skip`）
 - `python3 scripts/meta/check_release.py --root .` → exit 0
 
 ## [1.7.0] — 2026-12-11

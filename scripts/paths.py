@@ -391,7 +391,6 @@ SCRIPT_LAYER = {
     # 流程控制：状态机与启动
     "kickoff.py": "control",
     "loopctl.py": "control",
-    "migrate_layout.py": "control",
     "agents_hook.py": "control",
     # 开发：跑自检与测试
     "selftest.py": "dev",
@@ -408,16 +407,16 @@ SCRIPT_SHARED = ("paths.py", "cli.py")
 TEMPLATE_STANDALONE: tuple[str, ...] = ()
 
 # 查找顺序：先根，再按层目录。脚本按裸名互相调用（loopctl 找 gate、selftest 找门禁），
-# 有了这张表，搬迁不需要改调用方。
+# 有了这张表，脚本换层目录不需要改调用方。
 SCRIPT_DIRS = ("",) + ("control", "L0", "L1", "L2", "L3", "L4", "AS-IS",
                        "crosscut", "dev", "meta")
 
-# v2 布局的层号目录（已随 SKILL.md 发布过，必须继续可读、可迁移）
+# v2 布局的层号目录（已随 SKILL.md 发布过，必须继续可读）
 LEGACY_LAYER_DIRS = ("L0", "L1", "SURVEY", "L2", "L3", "L4")
 
 # 1.6–1.9 的根：工件与状态一起住在 `.ai-workflow/`，且同样按层号分目录。
 # 这一段曾经只按「单独一个 state.json」处理，于是 `.ai-workflow/L0/charter.md`
-# 这类文件全被漏搬——目录永远非空，收尾的 rmdir 从来不执行，而报告说「搬迁完成」。
+# 这类文件读不到——旧项目一进 SPRINT 就报「工件缺失」，而文件就在磁盘上。
 LEGACY_ROOT_DIR = ".ai-workflow"
 
 # 归档位：上一轮跑完留下的一整套产物放这里，而不是让 agent 自己发明
@@ -434,11 +433,6 @@ def stage_for(name: str) -> str | None:
 def layer_for(name: str) -> str | None:
     """工件属于哪一层（目录的第一级，同时是「回哪一层改」的答案）。"""
     return LAYER_OF.get(Path(name).name)
-
-
-def reader_for(name: str) -> str | None:
-    """工件的主要读者是谁（machine / ai / human）。"""
-    return READER_OF.get(Path(name).name)
 
 
 def pair_of(name: str) -> tuple[str, str] | None:
@@ -472,15 +466,6 @@ def root_of(path: str | Path) -> Path:
             cut = p.parts.index(marker)
             return Path(*p.parts[:cut]) if cut else Path(p.anchor or ".")
     return p.parent
-
-
-def stage_dir(stage: str, root: Path | None = None) -> Path:
-    """**已废弃**：一个阶段现在对应多个 `层/阶段/` 目录，没有单一阶段目录。
-
-    保留只是为了不打断老调用方——它返回 `.trustee/<stage>/`（v3 形状），
-    新代码请用 `chain_dir()` 或 `dirs_of_stage()`。
-    """
-    return (root or Path.cwd()) / TRUSTEE_DIR / stage
 
 
 def dirs_of_stage(stage: str, root: Path | None = None) -> list[Path]:
@@ -527,8 +512,9 @@ def _legacy_candidates(p: Path, root: Path) -> list[Path]:
     """回退候选，顺序即优先级：v3 阶段目录 → v2 层号目录 → v1 项目根 → v1 .ai-workflow。
 
     v3 也必须留着：v4 之前的项目 `.trustee/DESIGN/workorders.md` 不会自己变成
-    `L2/DESIGN/workorders.md`，而 `migrate_layout.py` 只在显式调用时搬。
-    读取方先认新布局、再逐代回退，所以旧项目不需要先迁移也能继续跑。
+    `L2/DESIGN/workorders.md`，而这些文件不会再有人搬（搬迁工具已移除）。
+    读取方先认新布局、再逐代回退，所以旧项目不用先迁移也能继续跑，只是新旧两份
+    同名工件会同时留在磁盘上，读取取新的那份。
     """
     out: list[Path] = []
     for d in STAGES:                       # v3：`.trustee/<阶段>/x`
@@ -579,41 +565,13 @@ def trustee_file(name: str, root: Path | None = None) -> Path:
     return root / TRUSTEE_DIR / name
 
 
-def layout_report(root: Path | None = None) -> dict:
-    """自检用：当前项目实际躺在哪一代布局上。
-
-    四代的分界不是「路径长什么样」，而是**工件住哪个根**：
-    v4 `.trustee/<层>/<阶段>/`、v3 `.trustee/<阶段>/`、
-    v2 `.trustee/<层号>/`、v1 项目根或 `.ai-workflow/<层号>/`。
-    判定顺序按深度从深到浅，否则 v4 会被当成 v2（两者第一级都叫 L0）。
-    """
-    root = root or Path.cwd()
-
-    def has(base: Path, dirs) -> bool:
-        return any((base / d / n).exists() for d in dirs for n in ARTIFACT_NAMES)
-
-    v4 = any((root / TRUSTEE_DIR / DIR_OF_LAYER[l] / s / n).exists()
-             for n, s in STAGE_OF.items()
-             for l in [LAYER_OF.get(n)] if l in DIR_OF_LAYER)
-    legacy = root / LEGACY_ROOT_DIR
-    v3 = has(root / TRUSTEE_DIR, STAGES)
-    # `SURVEY` 既是 v2 的层号目录、也是 v3 的阶段名，两边都算的话一个 v3 项目会
-    # 同时被报成 v2。判 v2 时把它排除：v2 的真身是「L0..L4 下直接躺工件」。
-    v2 = has(root / TRUSTEE_DIR, [d for d in LEGACY_LAYER_DIRS if d not in STAGES])
-    v1 = (any((root / n).exists() for n in ARTIFACT_NAMES)
-          or any((legacy / n).exists() for n in ARTIFACT_NAMES)
-          or has(legacy, LEGACY_LAYER_DIRS))
-    gen = ("v4" if v4 else "v3" if v3 else "v2" if v2 else "v1" if v1 else "empty")
-    return {"generation": gen, "v4": v4, "v3": v3, "v2": v2, "v1": v1}
-
-
 def ensure_layout(root: Path | None = None) -> None:
     """建出会装东西的目录。
 
     v4 起一个阶段对应多个 `层/阶段/` 目录，所以这里按**工件**建，而不是按阶段名：
     遍历 STAGE_OF 里的每个工件，给它算出 `target()` 的父目录。空目录在 git 里
-    根本不成立，却会让人以为"这一层有东西没写"；它还会让 `layout_report()` 把
-    空项目误判成某个代际。所以只建目录、不建空目录。
+    根本不成立，却会让人以为"这一层有东西没写"；它还会让「这个项目属于哪一代布局」
+    判错。所以只建目录、不建空目录。
     """
     root = root or Path.cwd()
     for name in STAGE_OF:
@@ -874,15 +832,6 @@ def file_layer_table() -> str:
     for layer, kind, name, where in rows:
         lines.append(f"| {layer} | {kind} | `{name}` | `{where}` |")
     return "\n".join(lines)
-
-
-def unregistered_docs() -> dict[str, list[str]]:
-    """索引与目录不一致的地方（残留的旧入口，保留给调用方）。
-
-    现在两边都靠 `layer_dir_mismatch()` 一句话核对：它扫的是真实目录。
-    """
-    probs = layer_dir_mismatch()
-    return {"root": probs, "stages": []}
 
 
 # ── 标记块读写：一张表一个块，写入即重新生成 ────────────────────────

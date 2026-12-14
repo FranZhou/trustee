@@ -133,7 +133,6 @@
 | control | 脚本 | `agents_hook.py` | `scripts/control/agents_hook.py` |
 | control | 脚本 | `kickoff.py` | `scripts/control/kickoff.py` |
 | control | 脚本 | `loopctl.py` | `scripts/control/loopctl.py` |
-| control | 脚本 | `migrate_layout.py` | `scripts/control/migrate_layout.py` |
 | meta | 文档 | `e2e-validation-findings.md` | `references/meta/e2e-validation-findings.md` |
 | meta | 文档 | `harness-survey.md` | `references/meta/harness-survey.md` |
 | meta | 文档 | `methodology-map.md` | `references/meta/methodology-map.md` |
