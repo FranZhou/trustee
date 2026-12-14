@@ -151,8 +151,8 @@ AI 收到后固定六步：
 | SPEC | L1 + L0 链接 | `spec.md`（含 **交付边界**：本仓库是哪一端 + **链路步骤**：本端负责哪几步、每处跨端调用的契约写在哪）+ `traceability.md`（原文条款账本，别端条款记 `他端: <端名>`） | `check_l0_anchor`（`raw.md` 指纹未变）+ `check_spec`（交付边界 + 链路步骤：有他端无步骤表、契约指到不存在的文件、本端无一步实现，都拒）+ `check_l0`（条款覆盖、L0 承接、他端须写契约）+ `check_granularity` | 分叉无法消解、意图冲突、不可逆取舍、本端做成了别端的活、本端只剩转发 |
 | **SURVEY** | AS-IS 事实锚 | `reality-audit.md` · 逐 case 基线日志 · `build-baseline.txt` / `lint-baseline.txt`（分母） | `check_reality` + `verify_evidence`（回译核对） | 现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | `workorders.md` · `gwt.md`（含 `REG-xx`）+ traceability 链接 | `check_units`（两份各查一遍）+ `check_granularity` | 需新架构决策、不可逆取舍 |
-| IMPLEMENT | L4 代码 | 代码 + 测试（逐片记进 `evidence.md`）+ 现算 `changed.txt` + `review-input.md`（规模 / 测试缺口 / 返工热点 / 申报偏差 / 已有同名实现 / **结构原语分散** / **本轮约束**） | `replay_gate` + 每片 build/test 全绿 + 改动范围与声明文件对账（改了没声明 → 拒）+ **暂存区 ⊆ 声明**（产物、被 ignore 仍强加、未申报文件都拒；每个 `gate pass` 与 `enter DONE` 都核，不只这一格） | 连败超限 |
-| VERIFY | L4 证据 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · `review-input.md`（脚本现算：业务坐标 + 全局现状）· `build.txt`（含告警条数） | `check_evidence`（build：**新增告警必须 0**；lint 同）+ `check_review` + `rollup_coverage` + `check_convergence` + `check_backcheck`（含 `impact.md` 逐项处置）+ `replay_gate --require-green` | 连败超限、未处置 P0/P1、连续空转、越红线、回看缺口未回写 |
+| IMPLEMENT | L4 代码 | 代码 + 测试（逐片记进 `evidence.md`）+ 现算 `changed.txt` + `review-input.md`（规模 / 测试缺口 / 返工热点 / 申报偏差 / 已有同名实现 / **结构原语分散** / **本轮约束**） | `replay_gate` + 每片 build/test 全绿 + 改动范围与声明文件对账（改了没声明 → 拒；清单生不出来须在证据里声明「不可用 + 为什么」）+ **暂存区 ⊆ 声明**（产物、被 ignore 仍强加、未申报文件都拒；每个 `gate pass` 与 `enter DONE` 都核，不只这一格） | 连败超限 |
+| VERIFY | L4 证据 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · `review-input.md`（脚本现算：业务坐标 + 全局现状）· `build.txt`（含告警条数） | `check_evidence`（build：**新增告警必须 0**；lint 同；依赖未就绪写 `BLOCKED` 并登记进残余风险）+ `check_review` + `rollup_coverage` + `check_convergence` + `check_backcheck`（含 `impact.md` 逐项处置）+ `replay_gate --require-green` | 连败超限、未处置 P0/P1、连续空转、越红线、回看缺口未回写 |
 
 **产出物的内容要求不在本表**，各归其层：`spec.md` 的必备小节（用户旅程 J / 主路径 F / 起始状态 S / 枝干 BR / 交互闭环表 / ≤2000 字只告警）见 `references/L1/spec.md`；`workorders.md` 的片内结构（归属与触达 / 不在这一层做 / 函数与错误 / 依赖方向）与新增、既有符号表见 `references/L2/design.md`；`review.md` 的七个质量维度、八类缺陷逐类表态、P0/P1 分级锚点见 `references/L4/verify.md`。**每一格实际跑哪几个校验器、状态级裁决是什么，以 `references/control/loop-controller.md` 的「与门禁脚本的绑定」表为准**——本表只给一眼看全的骨架。
 
@@ -170,7 +170,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → ①自主 diff → ②�
 
 失败 → ④回写（归因到层、标失效、视图随之重建）→ ⑤重新 loop（只重跑受影响层）→ 收敛判定；连败超限或触发升级条件 → 视图上给选择题。④ 的四要素是原因/影响面/版本号/关系标记，**L0 只读**；⑤ 靠信息增量检查防自洽空转。每一步的输入/输出/门禁/失败路径见 `references/crosscut/execution-flows.md`。
 
-**回写闭环**：AI 自动回写 L2 → 必要时回写 L1（带原因、影响面、版本号，append-only）→ 标记失效的追溯链接与证据 → 从受影响的层重跑整条链路，而不是在 L3 打补丁。**L0 永远只读**，发现 L0 自相矛盾只能升级给人。收敛判定用 `check_convergence.py`，须同时满足代码侧、理解侧、loop 侧三组条件，详见 `references/L4/understanding-fidelity.md`。
+**回写闭环**：AI 自动回写 L2 → 必要时回写 L1（带原因、影响面、版本号，append-only）→ 标记失效的追溯链接与证据 → 从受影响的层重跑整条链路，而不是在 L3 打补丁。**L0 永远只读**，发现 L0 自相矛盾只能升级给人。收敛判定用 `check_convergence.py`，须同时满足代码侧、理解侧、loop 侧三组条件；「有信息增量」要与那五个计数列对账（全 0 写 yes 会被拒），详见 `references/L4/understanding-fidelity.md`。
 
 ## 命名与职责：唯一权威
 
@@ -222,7 +222,7 @@ SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、
 
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：`selftest/cases/golden/` 里填好的完整工件必须全部放行（误报会训练用户绕过门禁），`selftest/cases/neg-*` 的每类缺陷最小反例必须被指定脚本拦截（漏报则绿灯不再可信），`release` / `legacy-format` 验发布物齐备与旧格式可读。
 
-改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（437 条检查 / 119 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
+改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（446 条检查 / 123 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
 
 ## 返工归桶表（核心）
 

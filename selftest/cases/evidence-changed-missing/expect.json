@@ -1,0 +1,18 @@
+{
+  "why": "阶段表写着「改动边界与 changed.txt 双向对账（改了没申报 → 拒）」，实际有两种情形会悄悄降级：不在 git 仓库时 write_changed_list 只 WARN 不写清单，check_diff_coverage 读不到清单又只 WARN return。于是「非 git 项目里夹带这条判据整体不存在」——它是最贵的一条——既没有文档写过，也没有门禁提过。这里把「判据不存在」变成一个必须写下来的句子：清单缺失时要么在「改动边界」里说明它为什么生不出来，要么拒；在 git 仓库里则不接受说明，因为 git 在、清单就该在。第四条正例证明前面的红不是靠把文件整体判死。",
+  "checks": [
+    {
+      "script": "selftest/cases/evidence-changed-missing/verify.sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "ok in-git",
+        "ok no-git-undeclared",
+        "ok no-git-declared",
+        "ok with-list"
+      ],
+      "runner": "sh"
+    }
+  ],
+  "isolate": true
+}

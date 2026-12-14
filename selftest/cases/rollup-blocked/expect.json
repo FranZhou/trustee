@@ -1,0 +1,14 @@
+{
+  "why": "BLOCKED 是给「依赖未就绪、这一轮证明不了」用的结论，它必须能穿过 rollup_coverage 而不被判成「结果无效」——否则 check_evidence 放行了，下一道门禁又把它打回去，出口等于没开。它记 0 分（未达标就是未达标），但报告里要另起一行说明原因是依赖未就绪：不然一个 0 分和「验了没过」长得一模一样，人会去改代码，而该改的是排期。",
+  "checks": [
+    {
+      "script": "rollup_coverage.py",
+      "args": ["traceability.md", "reality-audit.md"],
+      "exit": 0,
+      "contains": [
+        "未验证] 依赖未就绪",
+        "AC-01b"
+      ]
+    }
+  ]
+}

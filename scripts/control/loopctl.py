@@ -154,7 +154,7 @@ STAGE_CHECKLIST = {
     ],
     "IMPLEMENT": [
         "每片 build 与 test 全绿（gate --run-checks）",
-        "改动边界与 changed.txt 双向对账（改了没申报 → 拒）",
+        "改动边界与 changed.txt 双向对账（改了没申报 → 拒；生不出清单要声明「不可用 + 为什么」）",
         "暂存区 ⊆ 申报（产物、被 ignore 仍 add、未申报文件都拒）",
         "review-input.md 已生成，六项外部输入有分母",
         "证据包写进 {path:evidence.md} —— 它是 VERIFY 的落点，实现期就开始逐片记；"
@@ -163,7 +163,7 @@ STAGE_CHECKLIST = {
     "VERIFY": [
         "六项外部输入逐条处置（check_review）",
         "七维逐项表态 + 八类缺陷逐类表态（check_review）",
-        "证据是 auto/review，没有 self 自报（check_evidence）",
+        "证据是 auto/review，没有 self 自报；依赖未就绪写 BLOCKED 并逐条登记进残余风险",
         "回看逐条 RQ + 旅程断点（check_backcheck）",
         "amend 过的话，impact.md 逐项写处置（check_backcheck）",
         "review 与 backcheck 由没参与实现的上下文产出——自己审自己等于没审；"

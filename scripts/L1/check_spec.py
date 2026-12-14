@@ -882,7 +882,7 @@ def _end_norm(s: str) -> str:
     return re.sub(r"[\s`*「」]", "", s).lower()
 
 
-def _same_end(a: str, b: str) -> bool:
+def same_end(a: str, b: str) -> bool:
     """端名允许写法略不同（「Web 端」/「Web」），但必须是同一个端。"""
     x, y = _end_norm(a), _end_norm(b)
     if not x or not y:
@@ -925,7 +925,7 @@ def check_end_names(text: str, mine_ends: set[str], other_ends: set[str],
         chunk = re.sub(r"<!--.*?-->", "", chunk, flags=re.S)
         val = next((ln.strip() for ln in chunk.splitlines() if ln.strip()), "").strip("`* ")
         if val and not END_PLACEHOLDER_RE.match(val) and mine_ends:
-            if not any(_same_end(val, e) for e in mine_ends):
+            if not any(same_end(val, e) for e in mine_ends):
                 problems.append(
                     f"intake 的「交付端」写的是「{val}」，spec 端表里「本仓库」写「是」的却是"
                     f"「{'、'.join(sorted(mine_ends))}」— 这两处必须指同一个端。"
@@ -935,16 +935,50 @@ def check_end_names(text: str, mine_ends: set[str], other_ends: set[str],
     ledger = _artifact_text("traceability.md", root, spec_path)
     if ledger:
         for name in sorted({n.strip("`* ") for n in END_NAME_RE.findall(ledger)}):
-            if any(_same_end(name, e) for e in mine_ends):
+            if any(same_end(name, e) for e in mine_ends):
                 problems.append(
                     f"条款账本里记 `他端: {name}`，但端表里它正是本仓库这一端 — "
                     "归给别端的条款必须写在别的端名下，否则这条谁都不做")
-            elif other_ends and not any(_same_end(name, e) for e in other_ends):
+            elif other_ends and not any(same_end(name, e) for e in other_ends):
                 problems.append(
                     f"条款账本里记 `他端: {name}`，但端表里没有这个端"
                     f"（别端只有：{'、'.join(sorted(other_ends))}）— "
                     "端名对不上，这条就挂在了一个不存在的端上，也不会出现在任何一端的清单里")
     return problems
+
+
+def surface_ends(text: str) -> tuple[set[str], set[str]]:
+    """端表里「本仓库 = 是」的端，与别端。→ (本端, 别端)
+
+    单端豁免与没有表都返回空集：调用方只按「有没有他端」分支，不必自己判断形态。
+    抽成函数是因为第二个调用方出现了——`check_evidence` 判 `BLOCKED: 依赖 <端>` 时
+    要拿同一张端表核对端名。两边各解析一遍就会各错各的。
+    """
+    m = SURFACE_TITLE_RE.search(text)
+    if not m:
+        return set(), set()
+    rest = text[m.end():]
+    nxt = re.search(r"^##\s", rest, re.M)
+    chunk = rest[:nxt.start()] if nxt else rest
+    if SURFACE_EXEMPT_RE.search(chunk):
+        return set(), set()
+    tables = tables_in(chunk)
+    if not tables:
+        return set(), set()
+    header, rows = tables[0]
+    if not all(any(c in h for h in header) for c in ("端", "本仓库")):
+        return set(), set()
+    mine: set[str] = set()
+    other: set[str] = set()
+    for row in rows:
+        name = cell_by(row, "端").strip("`* ")
+        if not name or SURFACE_PLACEHOLDER_RE.match(name):
+            continue
+        if "是" in cell_by(row, "本仓库"):
+            mine.add(name)
+        else:
+            other.add(name)
+    return mine, other
 
 
 def check_surfaces(text: str, root: Path | None = None,
@@ -972,10 +1006,8 @@ def check_surfaces(text: str, root: Path | None = None,
                 " — 应为 | 端 | 本仓库 | 本轮 | 依赖契约 |"]
 
     problems: list[str] = []
-    mine = other = 0
     seen: set[str] = set()
-    mine_ends: set[str] = set()
-    other_ends: set[str] = set()
+    mine_ends, other_ends = surface_ends(text)
     for row in rows:
         name = cell_by(row, "端").strip("`* ")
         here = cell_by(row, "本仓库")
@@ -996,21 +1028,14 @@ def check_surfaces(text: str, root: Path | None = None,
             continue
         is_here = "是" in here
         is_now = "是" in now
-        if is_here:
-            mine += 1
-            mine_ends.add(name)
-        else:
-            other_ends.add(name)
         if is_here and is_now:
             continue
         # 不是本端本轮的事：必须交代依赖谁的什么契约，否则这一端的条款在两端之间悬空。
-        if is_here != is_now:
-            other += 1
         if not dep or dep.strip("`* ") in ("无", "—", "-", "N/A", "na", "不依赖"):
             problems.append(f"「{name}」不是本端本轮做的，但「依赖契约」是空的 — "
                             "写清依赖它的什么（接口名 / 字段 / 事件 / 时序 / 错误码）以及写在哪；"
                             "真的不依赖就写「无，{为什么}」")
-    if not mine:
+    if not mine_ends:
         problems.append("交付边界表里没有任何一端的「本仓库」写「是」— 那本轮在这个仓库里"
                         "没有活可做，先确认是不是开错了仓库或写错了端")
     problems.extend(check_surface_steps(chunk, other_ends, root))

@@ -79,7 +79,8 @@
 | EV-01 | AC-01a | PASS | auto | `{test 槽位} --filter renewal` |
 | EV-02 | AC-01b | PARTIAL | manual | 模拟器走查，边界未覆盖 |
 
-结果: PASS / PARTIAL / FAIL　强度: auto / manual / review / self
+结果: PASS / PARTIAL / FAIL / BLOCKED　强度: auto / manual / review / self
+BLOCKED 只用于「依赖未就绪、这一轮证明不了」（`BLOCKED: 依赖 <端> 的 <契约> 未就绪`，同时要在 evidence.md 的「残余风险」里逐条登记）；0 分，与 FAIL 区分开是因为处置方向不同。
 关联 AC 若已升版，须写成 `AC-01a@2`；仍写旧版会被判 `outdated` 而不计分。
 
 
