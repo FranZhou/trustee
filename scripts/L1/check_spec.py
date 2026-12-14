@@ -866,7 +866,89 @@ def root_of_spec(path: Path) -> Path | None:
         return None
 
 
-def check_surfaces(text: str, root: Path | None = None) -> list[str]:
+# ── 端名只有一个出处：spec 的端表 ──────────────────────────────────────
+# 「本仓库是哪一端」在四个地方各写一次：kickoff 问人得到的「交付端」（落在 intake.md）、
+# spec 端表的「本仓库」列、条款账本里的 `他端: <端名>`、链路步骤的「实现方」。
+# 只有最后一处跟端表对过账。于是最贵的那次问人——kickoff 专门停下来问「你是哪一端」——
+# 可以写进 intake 之后再没人读；账本里也可以凭空出现一个端表里根本没有的端，两边都不报。
+# 「同一件事归谁」在四处各答一次、谁也不对谁，正是跨端需求返工的起点：
+# 端错了，整篇 AC 都按别端的视角写，而每条 AC 单看都成立。
+END_SECTION_RE = re.compile(r"^##\s*交付端\s*$", re.M)
+END_NAME_RE = re.compile(r"他端\s*[:：]\s*([^\s|，,。；;]+)")
+END_PLACEHOLDER_RE = re.compile(r"^\{.*\}$")
+
+
+def _end_norm(s: str) -> str:
+    return re.sub(r"[\s`*「」]", "", s).lower()
+
+
+def _same_end(a: str, b: str) -> bool:
+    """端名允许写法略不同（「Web 端」/「Web」），但必须是同一个端。"""
+    x, y = _end_norm(a), _end_norm(b)
+    if not x or not y:
+        return False
+    return x == y or x in y or y in x
+
+
+def _artifact_text(name: str, root: Path | None, spec_path: Path | None) -> str:
+    """同轮工件：先按 .trustee 布局找，再退回 spec 同目录（夹具常这么摆）。
+
+    找不到就返回空串、跳过对账，不报错：`traceability.md` 在 SPEC 里是可选产物，
+    为它新增一条必填会让单端项目也停下来，那不是这一节要抓的东西。
+    """
+    cands: list[Path] = []
+    if root is not None:
+        try:
+            import paths as _paths                       # noqa: PLC0415
+            cands.append(_paths.resolve(name, root))
+        except Exception:                                # noqa: BLE001
+            pass
+        cands.append(Path(root) / name)
+    if spec_path is not None:
+        cands.append(Path(spec_path).parent / name)
+    for c in cands:
+        if c.exists():
+            return c.read_text(encoding="utf-8", errors="replace")
+    return ""
+
+
+def check_end_names(text: str, mine_ends: set[str], other_ends: set[str],
+                    root: Path | None, spec_path: Path | None) -> list[str]:
+    problems: list[str] = []
+
+    intake = _artifact_text("intake.md", root, spec_path)
+    m = END_SECTION_RE.search(intake) if intake else None
+    if m:
+        rest = intake[m.end():]
+        nxt = re.search(r"^##\s", rest, re.M)
+        chunk = rest[:nxt.start()] if nxt else rest
+        chunk = re.sub(r"<!--.*?-->", "", chunk, flags=re.S)
+        val = next((ln.strip() for ln in chunk.splitlines() if ln.strip()), "").strip("`* ")
+        if val and not END_PLACEHOLDER_RE.match(val) and mine_ends:
+            if not any(_same_end(val, e) for e in mine_ends):
+                problems.append(
+                    f"intake 的「交付端」写的是「{val}」，spec 端表里「本仓库」写「是」的却是"
+                    f"「{'、'.join(sorted(mine_ends))}」— 这两处必须指同一个端。"
+                    "kickoff 问出来的答案不落到端表上，那次问人就等于白问；"
+                    "而整篇 AC 会按端表那一端写，错在实现的是别人的活")
+
+    ledger = _artifact_text("traceability.md", root, spec_path)
+    if ledger:
+        for name in sorted({n.strip("`* ") for n in END_NAME_RE.findall(ledger)}):
+            if any(_same_end(name, e) for e in mine_ends):
+                problems.append(
+                    f"条款账本里记 `他端: {name}`，但端表里它正是本仓库这一端 — "
+                    "归给别端的条款必须写在别的端名下，否则这条谁都不做")
+            elif other_ends and not any(_same_end(name, e) for e in other_ends):
+                problems.append(
+                    f"条款账本里记 `他端: {name}`，但端表里没有这个端"
+                    f"（别端只有：{'、'.join(sorted(other_ends))}）— "
+                    "端名对不上，这条就挂在了一个不存在的端上，也不会出现在任何一端的清单里")
+    return problems
+
+
+def check_surfaces(text: str, root: Path | None = None,
+                   spec_path: Path | None = None) -> list[str]:
     m = SURFACE_TITLE_RE.search(text)
     if not m:
         return ["缺「## 交付边界」小节 — 一条需求横跨几个端时，「本仓库做哪一端」没有落点："
@@ -892,6 +974,7 @@ def check_surfaces(text: str, root: Path | None = None) -> list[str]:
     problems: list[str] = []
     mine = other = 0
     seen: set[str] = set()
+    mine_ends: set[str] = set()
     other_ends: set[str] = set()
     for row in rows:
         name = cell_by(row, "端").strip("`* ")
@@ -915,6 +998,7 @@ def check_surfaces(text: str, root: Path | None = None) -> list[str]:
         is_now = "是" in now
         if is_here:
             mine += 1
+            mine_ends.add(name)
         else:
             other_ends.add(name)
         if is_here and is_now:
@@ -930,6 +1014,7 @@ def check_surfaces(text: str, root: Path | None = None) -> list[str]:
         problems.append("交付边界表里没有任何一端的「本仓库」写「是」— 那本轮在这个仓库里"
                         "没有活可做，先确认是不是开错了仓库或写错了端")
     problems.extend(check_surface_steps(chunk, other_ends, root))
+    problems.extend(check_end_names(text, mine_ends, other_ends, root, spec_path))
     return problems
 
 
@@ -1275,7 +1360,7 @@ def main() -> int:
     problems.extend(check_start_states(text))
     # 0.7 交付边界：一条需求常横跨多个端。不写它，本端会把别端的条款照抄成 AC，
     #     而每条 AC 单看都成立——错在实现的是别人的活，覆盖统计也看不出来。
-    problems.extend(check_surfaces(text, root_of_spec(path)))
+    problems.extend(check_surfaces(text, root_of_spec(path), path))
 
     # 1. 散文规则：Vale 优先（跳过代码块、带行列号），未安装时退回内置词表
     vale_hits, vale_note = run_vale(path)

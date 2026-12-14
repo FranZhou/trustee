@@ -23,6 +23,7 @@
 **需求侧：交付边界与条款归位**
 - `intake.template.md` 新增「交付端」段；`kickoff.py` 读需求原文，**出现两个以上端信号时停下问人**，不问就只能猜。单端项目一句都不多问。信号词表补上 `Web 端`（web / H5 / 前端 / 网页 / 浏览器）与客户端侧的 `设备` / `Native` / `宿主` / `WebView` / `JSBridge`；英文词按词边界比，`app` 不会命中 `happen` 这类无关词。
 - 重跑提示会把 `--surface "<检测到的第一个端>"` 一起列出来，端名带空格也能直接抄。
+- **端名只有一个出处**：`check_spec.py` 新增 `check_end_names`——intake 的「交付端」（kickoff 问人的答案）必须与 spec 端表里「本仓库 = 是」的那一端对上；条款账本里的 `他端: <端名>` 必须出现在端表且不是本端。原先 kickoff 问完人，答案写进 intake 就再没人读：端表里写反了也一路放行，那次问人等于白问；账本里也可以写一个端表里根本不存在的端，这条就挂在了一个不存在的端上，覆盖统计还显示 0 缺口。
 - 条款账本去向由四选一改为五选一，新增 `他端: <端名>`；`check_l0.py` 强制：必须带端名，且依据里要有契约（接口 / 字段 / 事件 / 时序 / 错误码 …）。
 - `spec.template.md` 新增「交付边界」小节（端 / 本仓库 / 本轮 / 依赖契约），单端写一行 `- 单端：{原因}` 豁免；`check_spec.py` 新增 `check_surfaces`：整节缺失拒、别端不写依赖契约拒、没有任何一端是本仓库也拒。
 - 「交付边界」下新增「链路步骤」表（步 / 动作 / 实现方 / 本端角色 / 契约出处），只在端表出现他端时必填：本端实现哪几步、哪几步只是调用别端的能力、每处跨端调用的契约写在哪。三条判据：**有他端却没有这张表**拒；**契约出处指到不存在的文件**拒——不判「文档在 Confluence 第 3 节」这种没有解析落点的写法，但写了路径就要求文件在，因为编一个不存在的契约文档在这张表里和真契约长得一模一样；**整张表只有调用、没有一步是本端「实现」**拒——那说明这一趟在本仓库只剩转发，是该问人的形态。
@@ -41,7 +42,7 @@
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py` → 436 checks / 118 个用例集 / 0 unexpected（新增 `spec-surfaces`、`l0-other-end`、`review-input-views`、`kickoff-surfaces`、`spec-surface-steps`）
+- `python3 scripts/dev/selftest.py` → 437 checks / 118 个用例集 / 0 unexpected（新增 `spec-surfaces`、`l0-other-end`、`review-input-views`、`kickoff-surfaces`、`spec-surface-steps`）
 - `python3 scripts/meta/check_release.py --root .` → exit 0
 
 ## [1.7.0] — 2026-12-11
