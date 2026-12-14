@@ -724,6 +724,84 @@ def cell_by(row: dict[str, str], *needles: str) -> str:
     return ""
 
 
+# ── 交付边界（端）：这条需求横跨哪几个端，本仓库做哪一个 ──────────────────
+# 需求文档的默认叙述视角是「业务」：客户端要什么、服务端要什么、后台要什么写在同一段里。
+# 只按这份叙述写 AC，本端会把别端的条款也写成自己的验收——AC 单看都成立，
+# 错在「实现的是别人的活」；而本端真正该做的那部分没人认领，缺口在覆盖统计里也是 0，
+# 因为漏掉的那条根本没被写进 AC。
+#
+# 判据只拦机械可查的四件事：小节在不在（或单端豁免）、表的四列全不全、
+# 本仓库是否确实是其中一端、以及**别端有没有写依赖契约**。
+# 最后一条是这一节的全部意义：没有契约的两个端，各自实现都会自洽，联调才发现对不上。
+SURFACE_TITLE_RE = re.compile(r"^##\s*交付边界.*$", re.M)
+SURFACE_EXEMPT_RE = re.compile(r"^[-*]\s*单端[^\n：:]*[：:]\s*(.{6,})$", re.M)
+SURFACE_COLS = ("端", "本仓库", "本轮", "依赖契约")
+SURFACE_PLACEHOLDER_RE = re.compile(r"^\{.*\}$")
+
+
+def check_surfaces(text: str) -> list[str]:
+    m = SURFACE_TITLE_RE.search(text)
+    if not m:
+        return ["缺「## 交付边界」小节 — 一条需求横跨几个端时，「本仓库做哪一端」没有落点："
+                "别端的条款会被照抄成 AC，而每条 AC 单看都成立。"
+                "单端项目写一行「- 单端：{为什么只有一个端}」即可豁免"]
+    rest = text[m.end():]
+    nxt = re.search(r"^##\s", rest, re.M)
+    chunk = rest[:nxt.start()] if nxt else rest
+
+    if SURFACE_EXEMPT_RE.search(chunk):
+        return []
+
+    tables = tables_in(chunk)
+    if not tables:
+        return ["「## 交付边界」没有表 — 列出本条需求涉及的每一端，标明哪一端是本仓库、"
+                "哪一端本轮做、别端的契约写在哪；只有一端就写「- 单端：{原因}」"]
+    header, rows = tables[0]
+    missing = [c for c in SURFACE_COLS if not any(c in h for h in header)]
+    if missing:
+        return ["交付边界表缺列：" + "、".join(missing) +
+                " — 应为 | 端 | 本仓库 | 本轮 | 依赖契约 |"]
+
+    problems: list[str] = []
+    mine = other = 0
+    seen: set[str] = set()
+    for row in rows:
+        name = cell_by(row, "端").strip("`* ")
+        here = cell_by(row, "本仓库")
+        now = cell_by(row, "本轮")
+        dep = cell_by(row, "依赖契约")
+        if not name or SURFACE_PLACEHOLDER_RE.match(name):
+            problems.append("交付边界表有一行没写端名 — 空行比没有表更糟：它看起来像已经分过端")
+            continue
+        if name in seen:
+            problems.append(f"端「{name}」在交付边界表里出现两次 — 一端一行，合并掉")
+        seen.add(name)
+        if not re.search(r"[是否]", here):
+            problems.append(f"「{name}」的「本仓库」列要写是或否（现在写的是「{here[:8]}」）— "
+                            "这一列决定本端做不做")
+            continue
+        if not re.search(r"[是否]", now):
+            problems.append(f"「{name}」的「本轮」列要写是或否（现在写的是「{now[:8]}」）")
+            continue
+        is_here = "是" in here
+        is_now = "是" in now
+        if is_here:
+            mine += 1
+        if is_here and is_now:
+            continue
+        # 不是本端本轮的事：必须交代依赖谁的什么契约，否则这一端的条款在两端之间悬空。
+        if is_here != is_now:
+            other += 1
+        if not dep or dep.strip("`* ") in ("无", "—", "-", "N/A", "na", "不依赖"):
+            problems.append(f"「{name}」不是本端本轮做的，但「依赖契约」是空的 — "
+                            "写清依赖它的什么（接口名 / 字段 / 事件 / 时序 / 错误码）以及写在哪；"
+                            "真的不依赖就写「无，{为什么}」")
+    if not mine:
+        problems.append("交付边界表里没有任何一端的「本仓库」写「是」— 那本轮在这个仓库里"
+                        "没有活可做，先确认是不是开错了仓库或写错了端")
+    return problems
+
+
 def start_table(block: str) -> list[dict[str, str]]:
     """J 块里的起始状态表：有「起始」与「差异」，且不含「动作」（那是 flow 表）。"""
     for header, rows in tables_in(block):
@@ -1064,6 +1142,9 @@ def main() -> int:
     #     期望会变。这一段是 QA 写 testcase 时的「前置条件」，两块都不接：
     #     flow 不写分支，BR 只接异常。缺了它，实现按一条做完，验收一测就异。
     problems.extend(check_start_states(text))
+    # 0.7 交付边界：一条需求常横跨多个端。不写它，本端会把别端的条款照抄成 AC，
+    #     而每条 AC 单看都成立——错在实现的是别人的活，覆盖统计也看不出来。
+    problems.extend(check_surfaces(text))
 
     # 1. 散文规则：Vale 优先（跳过代码块、带行列号），未安装时退回内置词表
     vale_hits, vale_note = run_vale(path)

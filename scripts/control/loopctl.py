@@ -1204,6 +1204,120 @@ def _has_test(f: str, test_stems: list[str], test_files: set[str]) -> bool:
     return any(Path(h).as_posix() in test_files for h in hits if h.strip())
 
 
+# ── 业务坐标与全局现状：审查者要的两类视角 ──────────────────────────────
+# 只看「diff vs 契约」的审查会漏两件事，而且都是结构性的，不是态度问题：
+#   ① 业务视角：这段 diff 是需求里的哪一条。没有这个坐标，审查者只能判「这段代码
+#      自己写对没有」，判不了「它是不是这件事该有的样子」。
+#   ② 全局视角：这个改动点在整仓里被谁用、同期别人动过同一批文件没有。两个 PR
+#      各自绿、合起来错，任一 PR 的 diff 里都看不出来。
+# 这两类都由脚本现算成输入，不写进判据——算得出来的是坐标，不是结论。
+AC_HEAD_RE = re.compile(r"^##\s+(AC-\d+[a-z]?)\b", re.M)
+AC_PARENT_RE = re.compile(r"parent[：:]\s*((?:DS|W|U|T)-\d+)")
+AC_REQ_RE = re.compile(r"对应需求[：:]\s*([^\n]+)")
+JOURNEY_HEAD_RE = re.compile(r"^###\s+(J-\d+)\b", re.M)
+JOURNEY_COVER_RE = re.compile(r"覆盖[：:]\s*([^\n]+)")
+
+
+def _norm_path(raw: str) -> str:
+    """工件的「文件」列常带行号或反引号；比对前统一成纯路径。"""
+    return raw.strip().strip("`").split(":")[0].strip()
+
+
+def business_coords(files: list[str]) -> list[tuple[str, str, str, str, str]]:
+    """每个改动文件在需求链条上的坐标：(文件, DS, AC, RS, J)。缺哪级就留空。"""
+    gwt = paths.resolve("gwt.md")
+    wo = paths.resolve("workorders.md")
+    spec = paths.resolve("spec.md")
+    ds_files: dict[str, set[str]] = {}
+    if wo.exists():
+        try:
+            from check_units import declared_symbols
+            for row in declared_symbols(wo.read_text(encoding="utf-8")):
+                f = _norm_path(row.get("file") or "")
+                if f:
+                    ds_files.setdefault(row.get("uid", ""), set()).add(f)
+        except Exception:
+            ds_files = {}
+    ac_map: dict[str, list[tuple[str, str]]] = {}      # DS -> [(AC, RS)]
+    if gwt.exists():
+        text = gwt.read_text(encoding="utf-8", errors="ignore")
+        heads = list(AC_HEAD_RE.finditer(text))
+        for i, m in enumerate(heads):
+            body = text[m.end():heads[i + 1].start() if i + 1 < len(heads) else len(text)]
+            pm, rm = AC_PARENT_RE.search(body), AC_REQ_RE.search(body)
+            if not pm or not rm:
+                continue
+            ds = pm.group(1)
+            rs = "、".join(re.findall(r"(?:RS|RQ)-\d+", rm.group(1))) or rm.group(1).strip()
+            ac_map.setdefault(ds, []).append((m.group(1), rs))
+    rs_journey: dict[str, str] = {}
+    if spec.exists():
+        text = spec.read_text(encoding="utf-8", errors="ignore")
+        heads = list(JOURNEY_HEAD_RE.finditer(text))
+        for i, m in enumerate(heads):
+            body = text[m.end():heads[i + 1].start() if i + 1 < len(heads) else len(text)]
+            cov = JOURNEY_COVER_RE.search(body)
+            if not cov:
+                continue
+            for rs in re.findall(r"RS-\d+", cov.group(1)):
+                rs_journey.setdefault(rs, m.group(1))
+    out = []
+    for f in files:
+        ds_hit = next((ds for ds, paths_ in ds_files.items()
+                       if f in paths_ or any(f.endswith(p) or p.endswith(f) for p in paths_)), "")
+        acs = ac_map.get(ds_hit, [])
+        ac = "、".join(a for a, _ in acs)
+        rs = "、".join(sorted({r for _, r in acs}))
+        js = "、".join(sorted({rs_journey[r] for r in re.findall(r"RS-\d+", rs)
+                               if r in rs_journey}))
+        out.append((f, ds_hit, ac, rs, js))
+    return out
+
+
+def trunk_ref() -> str:
+    for name in ("origin/main", "main", "origin/master", "master"):
+        if _git(["rev-parse", "--verify", "--quiet", name + "^{commit}"]).strip():
+            return name
+    return ""
+
+
+def parallel_changes(files: list[str]) -> list[tuple[str, str, list[str]]]:
+    """主干上有、本轮还没有的提交里，动过同一批文件的那些：[(短 sha, subject, 命中的文件)]。
+
+    范围用 `HEAD..trunk` 而不是 `base..trunk`：base 是「开工那一刻」，而本轮自己的提交
+    也在 base 之后——按 base 算，本轮每一次提交都会被列成「别人同期改的同一批文件」，
+    等于把唯一的判据变成恒真的噪音。
+    """
+    trunk = trunk_ref()
+    if not trunk or not files:
+        return []
+    raw = _git(["log", "--name-only", "--pretty=format:%x01%h\t%s",
+                f"HEAD..{trunk}", "--"] + files)
+    out: list[tuple[str, str, list[str]]] = []
+    for chunk in raw.split("\x01"):
+        lines = [ln for ln in chunk.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        head = lines[0].split("\t", 1)
+        if len(head) < 2:
+            continue
+        out.append((head[0], head[1], lines[1:]))
+    return out
+
+
+def inbound_counts(files: list[str]) -> dict[str, int]:
+    """按文件名主干数「有多少文件提到它」。口径粗糙，只用来发现数量级。"""
+    counts: dict[str, int] = {}
+    for f in files:
+        stem = Path(f).stem
+        if len(stem) < 3:
+            counts[f] = -1
+            continue
+        hits = [ln for ln in _git(["grep", "-l", "-F", stem]).splitlines() if ln.strip()]
+        counts[f] = max(len(set(hits)) - 1, 0)
+    return counts
+
+
 def write_review_input(state: dict) -> None:
     """IMPLEMENT 出口算一份 `review-input.md`：审查者该看、但实现者不会主动给的东西。"""
     base = state.get("implement_base") or ""
@@ -1230,10 +1344,29 @@ def write_review_input(state: dict) -> None:
             declared = declared_symbols(wo_text)
     except Exception:
         declared = []
+    # 业务坐标：先给「这段 diff 在需求里是哪一条」，再给代码侧的事实。
+    # 顺序有讲究——审查者先知道自己在看什么业务，后面的测试缺口与热点才有意义。
+    biz_lines: list[str] = []
+    coords = business_coords(src)
+    if coords:
+        biz_lines = ["## 业务坐标", "",
+                     "> 口径：文件 → 设计单元（workorders 的落点）→ 验收契约（gwt 的 parent）"
+                     "→ 需求 → 旅程（spec 的覆盖）。链条靠文档里的 ID 连起来，"
+                     "连不上就是连不上。",
+                     "> 这一节回答的不是「代码写对没有」，是「它是不是这件事该有的样子」。"
+                     "没有归属的文件只有两种可能：夹带，或设计阶段漏了这片。",
+                     "", "| 文件 | 设计单元 | 验收契约 | 需求 | 旅程 | 判定 |",
+                     "|---|---|---|---|---|---|"]
+        for f, ds, ac, rs, js in coords:
+            flag = ("⚠ 改动没有设计归属：是夹带，还是设计漏了这一片"
+                    if not ds else ("⚠ 设计单元没有验收契约：它的行为没人验" if not ac else "—"))
+            biz_lines.append(f"| `{f}` | {ds or '—'} | {ac or '—'} | {rs or '—'} "
+                             f"| {js or '—'} | {flag} |")
+
     lines = ["# 审查外部输入", "",
              f"> 脚本现算，不经实现者之手。base `{base[:7]}`，改动 {len(src)} 个源码文件。",
              "> 读它不改变结论，但结论里要能看出读过了——`review.md` 的「外部输入」小节逐条处置。",
-             "", "## 改动规模", "",
+             "", *biz_lines, "", "## 改动规模", "",
              "> 依据 SmartBear / Cisco 2,500 次评审实测：单次 200–400 行、60–90 分钟，"
              "缺陷发现率 70–90%；超过 400 行明显下降，读得更快也补不回来。"
              "这是审查能力的上限，不是态度问题。"]
@@ -1322,6 +1455,31 @@ def write_review_input(state: dict) -> None:
             files_n = len({f for _, f, _ in hits})
             lines.append(f"| {concern} | {files_n} | {where} | "
                          f"⚠ 同一件事散在 {files_n} 个文件：说清谁唯一持有，或谁不做 |")
+    # 全局现状：入度 + 同期别人改过同一批文件。
+    # 「两个 PR 各自绿、合起来错」在任一 PR 的 diff 里都看不出来——它不在 diff 里，
+    # 在 diff 与 diff 之间。脚本能给的只有坐标：谁还被引用、谁同期动过同一批文件。
+    inbound = inbound_counts(src)
+    par = parallel_changes(src)
+    lines += ["", "## 全局现状", "",
+              "> 只看 diff 会漏两件事：这段代码在整仓里被谁用，以及同期别人动过同一批文件没有。",
+              "> 入度按文件名主干 `git grep` 计数，口径粗糙，只用来看数量级。",
+              "", "| 文件 | 被引用 | 判定 |", "|---|---|---|"]
+    for f in src:
+        n = inbound.get(f, -1)
+        lines.append(f"| `{f}` | {'—' if n < 0 else n} | "
+                     f"{'⚠ 引用方多：改签名前先看清谁在用' if n >= 5 else '—'} |")
+    lines += ["", "### 同期改动（主干上有、本轮还没有的提交，动过同一批文件的）", "",
+              "> 这些改动与本轮 diff 从未一起验证过：两边各自的测试都绿，合并后才知道。",
+              "> 空表 = 这一批文件在本轮开工后没有别人动过。"]
+    if par:
+        lines += ["", "| 提交 | 说明 | 命中的文件 |", "|---|---|---|"]
+        for sha, subj, touched in par[:8]:
+            lines.append(f"| `{sha}` | {subj} | {'、'.join(f'`{x}`' for x in touched[:3])}"
+                         f"{' 等' if len(touched) > 3 else ''} | ⚠ 与它同期改同一批文件："
+                         "合并后是否仍然成立，要有人确认 |")
+    else:
+        lines += ["", "| （无） | — | — |"]
+
     # 用户当次加的约束：实现者不会主动提，需求文档里也没有它。
     # 这里不判「让开了没有」（脚本判不了语义），只保证它出现在审查者眼前，
     # 并且 review.md 的外部输入一节必须逐条交代——和另外五项同一个机制。
@@ -1341,8 +1499,9 @@ def write_review_input(state: dict) -> None:
           f"（{flagged} 项需要处置）")
     if flagged:
         # 不再逐项列举：每加一类输入就要改这句话一次，而它已经漏过一轮。
-        print("       这些是实现者不会主动说的：没有测试的改动、返工热点、"
-              "申报少掉的调用方、别处已有的同名实现、散在多个文件的结构原语、"
+        print("       这些是实现者不会主动说的：改动在需求里对应哪一条、没有测试的改动、"
+              "返工热点、申报少掉的调用方、别处已有的同名实现、散在多个文件的结构原语、"
+              "同期别人动过同一批文件、"
               "以及用户当次加的约束。")
 
 

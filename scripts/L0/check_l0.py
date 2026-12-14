@@ -56,11 +56,19 @@ CN_DIGIT = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
 # 为什么要它：L0 表的分母是 AI 自己起的 RQ。少一条需求时，「覆盖缺口」仍然是 0——
 # 因为没被写进 RQ 的那句话，根本不在分母里。这不是漏检，是分母由被漏掉的一方定义。
 # 所以这里补一个**脚本侧分母**：脚本自己把 raw.md 切成句子，要求每一句都在账本里
-# 有一个去向（承接成 RQ / 本轮不做 / 另一轮 / 非需求）。切分不看 AI 的自述，只读原文。
+# 有一个去向（承接成 RQ / 本轮不做 / 另一轮 / 他端 / 非需求）。切分不看 AI 的自述，只读原文。
+#
+# `他端` 是空间切片，`另一轮` 是时间切片，两者不能混：一条需求归别的交付端做，
+# 写进「另一轮」就等于说「我下轮做」——没人做，也没人记得它还欠着。
 CLAUSE_TITLE = "原文条款"
 CLAUSE_COLS = ("条款", "原文片段", "去向", "依据")
-CLAUSE_SKIP = ("本轮不做", "另一轮", "非需求")
+CLAUSE_SKIP = ("本轮不做", "另一轮", "他端", "非需求")
 CLAUSE_MIN_CHARS = 8
+
+# 他端条款的依据必须说清「依赖谁的什么契约」。没有契约的两个端，各自实现都会自洽，
+# 联调时才发现对不上——而那时两边都已经写完并各自过了自己的验收。
+CONTRACT_WORDS = ("契约", "接口", "字段", "事件", "时序", "协议", "报文", "错误码",
+                  "API", "schema", "Schema", "SDK", "回调")
 
 
 def _norm(text: str) -> str:
@@ -144,6 +152,17 @@ def clause_problems(sections: dict[str, list[str]], raw_text: str,
         elif dest.startswith("RQ-"):
             if dest not in l0_ids:
                 problems.append(f"{cid} 指向 {dest}，但 L0 表里没有这条 — 悬空去向")
+        elif dest.startswith("他端"):
+            m = re.match(r"他端[:：]\s*(\S.*)$", dest)
+            if not m:
+                problems.append(
+                    f"{cid} 的去向写成「{dest}」— 他端必须带端名：`他端: 服务端`，"
+                    "否则没人知道该去找哪一端")
+            elif len(basis) >= 6 and not any(w in basis for w in CONTRACT_WORDS):
+                problems.append(
+                    f"{cid} 归给「{m.group(1).strip()}」但依据里没有契约 — "
+                    "要写清依赖它的什么（接口名 / 字段 / 事件 / 时序 / 错误码）以及写在哪。"
+                    "两端各按自己的理解实现，联调才会发现对不上，而那时两边都已各自验收过")
         elif not any(dest.startswith(k) for k in CLAUSE_SKIP):
             problems.append(f"{cid} 的去向『{dest}』不认识 — 只能是 RQ-xx 或 "
                             f"{'/'.join(CLAUSE_SKIP)}")
