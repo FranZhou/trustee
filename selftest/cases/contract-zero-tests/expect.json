@@ -1,0 +1,19 @@
+{
+  "why": "test 命令跑得通但一个用例也没解析出来，曾经被 probe 标成 AVAILABLE（「运行成功但当前没有用例」）而放行 CHARTER；可基线为空时 replay_gate 拿不到任何受保护行为，项目会在 IMPLEMENT/VERIFY 被拒死，报错还把人引去查日志格式。零用例与 test-log 解析不出同性质：不能作为裁决依据，必须解成 DEGRADED 在 CHARTER 就拦下，口径与 one-shot「没有可执行基线先修构建」一致。",
+  "isolate": true,
+  "keep_state": true,
+  "checks": [
+    {
+      "script": "toolchain-probe.py",
+      "args": [
+        "--root",
+        "."
+      ],
+      "exit": 1,
+      "contains": [
+        "[BLOCKED]",
+        "0 个用例"
+      ]
+    }
+  ]
+}

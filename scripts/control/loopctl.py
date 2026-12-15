@@ -161,13 +161,13 @@ STAGE_CHECKLIST = {
         "每片 build 与 test 全绿（gate --run-checks）",
         "改动边界与 changed.txt 双向对账（改了没申报 → 拒；生不出清单要声明「不可用 + 为什么」）",
         "暂存区 ⊆ 申报（产物、被 ignore 仍 add、未申报文件都拒）",
-        "review-input.md 已生成，六项外部输入有分母",
+        "review-input.md 已生成，外部输入（含测试改动）有分母",
         "证据包写进 {path:evidence.md} —— 它是 VERIFY 的落点，实现期就开始逐片记；"
         "写在本阶段目录里，VERIFY 会找不到",
     ],
     "VERIFY": [
-        "六项外部输入逐条处置（check_review）",
-        "七维逐项表态 + 八类缺陷逐类表态（check_review）",
+        "外部输入逐条处置（含测试改动与用户约束，check_review）",
+        "八维逐项表态 + 八类缺陷逐类表态（check_review）",
         "证据是 auto/review，没有 self 自报；依赖未就绪写 BLOCKED 并逐条登记进残余风险",
         "回看逐条 RQ + 旅程断点（check_backcheck）",
         "amend 过的话，impact.md 逐项写处置（check_backcheck）",
@@ -1324,6 +1324,75 @@ def inbound_counts(files: list[str]) -> dict[str, int]:
     return counts
 
 
+# 测试文件里「改松了」的信号。匹配不是判定，只是坐标：摆到审查者眼前，由他决定要不要逐行读。
+ASSERT_LINE_RE = re.compile(
+    r"(?i)(?:\bassert\w*\b|XCTAssert\w*|assert_eq|assert_ne|assertEqual|assertThat|"
+    r"\bexpect\s*\(|\brequire\s*\(|pytest\.raises|toThrow|\.to\s*\.(?:be|equal))")
+SKIP_MARK_RE = re.compile(
+    r"(?i)(?:@(?:pytest\.mark\.|unittest\.)?skip(?:If|Unless)?\b|pytest\.skip|@Disabled\b|"
+    r"\.skip\s*\(|\.only\s*\(|skip\s*=\s*True|\bxfail\b|XCTSkip|XCTExpectFailure|"
+    r"\bxit\s*\(|\bxdescribe\s*\(|\bt\.Skip\s*\()")
+TEST_DEF_RE = re.compile(
+    r"(?i)^\s*(?:async\s+)?(?:def\s+test_\w+|func\s+[Tt]est\w+|(?:it|test)\s*\(|"
+    r"@Test\b|public\s+void\s+test\w+\s*\()")
+
+
+def test_changes(base: str, files: list[str]) -> list[dict]:
+    """本轮动过的测试文件：它和源码一样在 diff 里，却不在「改动规模」与符号表的分母里。
+
+    replay_gate 能抓「基线用例消失或变 FAIL」，抓不住「断言被改松 / 写死期望 / 加 skip」——
+    那几种在日志里仍是全绿。这一节只给坐标：改了哪些测试、增删多少行、有没有删掉含断言
+    的行或测试定义、有没有加上 skip/only 标记。判不判由审查者定。
+    """
+    tfs = [f for f in files if TEST_PATH_RE.search(f)]
+    if not tfs:
+        return []
+    tracked = {ln.strip() for ln in _git(["ls-files"]).splitlines() if ln.strip()}
+    rows: list[dict] = []
+    for f in tfs:
+        adds = dels = 0
+        removed_asserts = removed_defs = added_skips = 0
+        if not Path(f).exists():
+            status = "删除"
+            ns = _git(["diff", "--numstat", base, "--", f]).split()
+            if len(ns) >= 2 and ns[1].isdigit():
+                dels = int(ns[1])
+        elif f not in tracked:
+            status = "新增"
+            try:
+                adds = len(Path(f).read_text(encoding="utf-8", errors="ignore").splitlines())
+            except OSError:
+                adds = 0
+        else:
+            status = "修改"
+            ns = _git(["diff", "--numstat", base, "--", f]).split()
+            if len(ns) >= 2:
+                adds = int(ns[0]) if ns[0].isdigit() else 0
+                dels = int(ns[1]) if ns[1].isdigit() else 0
+            for ln in _git(["diff", "-U0", base, "--", f]).splitlines():
+                if ln.startswith(("---", "+++")):
+                    continue
+                if ln.startswith("-"):
+                    body = ln[1:]
+                    if ASSERT_LINE_RE.search(body):
+                        removed_asserts += 1
+                    if TEST_DEF_RE.search(body):
+                        removed_defs += 1
+                elif ln.startswith("+") and SKIP_MARK_RE.search(ln[1:]):
+                    added_skips += 1
+        flags = []
+        if status == "删除":
+            flags.append("⚠ 整个测试文件被删（既有保护面缩小）")
+        if removed_asserts:
+            flags.append(f"⚠ 删了 {removed_asserts} 行含断言的代码")
+        if removed_defs:
+            flags.append(f"⚠ 删了 {removed_defs} 个测试定义")
+        if added_skips:
+            flags.append(f"⚠ 新增 {added_skips} 处 skip/only/xfail 标记")
+        rows.append({"file": f, "status": status, "adds": adds, "dels": dels, "flags": flags})
+    return rows
+
+
 def write_review_input(state: dict) -> None:
     """IMPLEMENT 出口算一份 `review-input.md`：审查者该看、但实现者不会主动给的东西。"""
     base = state.get("implement_base") or ""
@@ -1393,6 +1462,18 @@ def write_review_input(state: dict) -> None:
             lines.append(f"| `{f}` | 未找到 | ⚠ 改动没有测试兜底，回归只能靠人眼 |")
     else:
         lines.append("| （无） | — | 每个改动文件都能找到对应测试 |")
+    tc = test_changes(base, files)
+    lines += ["", "## 测试改动", "",
+              "> 测试文件不进「改动规模」与符号表，但它也在这一轮 diff 里。replay_gate 只看得见",
+              "> 基线用例还在不在，看不见断言有没有被改松：删断言、加 skip、把期望值改小，",
+              "> 日志里仍可以是全绿。这一节只给坐标，判不判由审查者定。",
+              "", "| 测试文件 | 变化 | 增 / 删行 | 判定 |", "|---|---|---|---|"]
+    if tc:
+        for r in tc:
+            verdict = "；".join(r["flags"]) or "—"
+            lines.append(f"| `{r['file']}` | {r['status']} | +{r['adds']} / -{r['dels']} | {verdict} |")
+    else:
+        lines.append("| （无） | — | — | 本轮 diff 不含测试文件 |")
     lines += ["", "## 历史返工", "",
               "| 文件 | 提交次数 | 其中 fix | 判定 |", "|---|---|---|---|"]
     for f, n, fx in hot:
@@ -1506,8 +1587,8 @@ def write_review_input(state: dict) -> None:
     if flagged:
         # 不再逐项列举：每加一类输入就要改这句话一次，而它已经漏过一轮。
         print("       这些是实现者不会主动说的：改动在需求里对应哪一条、没有测试的改动、"
-              "返工热点、申报少掉的调用方、别处已有的同名实现、散在多个文件的结构原语、"
-              "同期别人动过同一批文件、"
+              "测试文件的删改（删断言 / 加 skip）、返工热点、申报少掉的调用方、"
+              "别处已有的同名实现、散在多个文件的结构原语、同期别人动过同一批文件、"
               "以及用户当次加的约束。")
 
 
@@ -1959,7 +2040,7 @@ def print_symbol_summary() -> None:
 def print_review_evidence_summary() -> None:
     """VERIFY 出口把「哪些维度是跑过的、哪些只是读过的」摆成一行。
 
-    门禁判不了审得准不准。但它能让「七个维度全靠读码」这件事当场可见——
+    门禁判不了审得准不准。但它能让「八个维度全靠读码」这件事当场可见——
     读码读得出被吞的异常，读不出竞态、时序、资源泄漏，那只有跑能验。
     """
     try:
@@ -2046,10 +2127,10 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
             print("       用户不回答时，自己读构建文件试出命令并标注『agent 探测，未确认』。")
             print("       SURVEY 硬性要求 --test-log，那时必须已经有能跑的 test。")
         elif proc.returncode != 0:
-            reasons.append("命令契约实测未通过（test 跑不通）：\n" +
+            reasons.append("命令契约实测未通过（test 没有可用的裁决依据）：\n" +
                            "\n".join("        " + ln for ln in body.splitlines()[-14:]) +
-                           "\n        把 test 命令改到能跑，或让用户给出他机器上那条命令，"
-                           "再重跑 CHARTER。没有可自动执行的 test，VERIFY 只能退回问人。")
+                           "\n        把 test 命令改到能跑并能解析出用例，或让用户给出他机器上那条命令，"
+                           "再重跑 CHARTER。没有可自动执行且可解析的 test，VERIFY 只能退回问人。")
 
     if target == "SURVEY":
         # 事实回译必须在 SURVEY 就做：reality-audit.md 里"调用方 1 处 / 基线 128 passed"

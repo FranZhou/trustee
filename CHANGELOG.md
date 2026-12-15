@@ -49,6 +49,12 @@
 - `check_evidence.py` 新增 `BLOCKED` 结果：写 `BLOCKED: 依赖 <端> 的 <契约> 未就绪`，四条同时成立才认——端名必须出在 spec 端表里且不是本端（本端自己没就绪叫没做完，叫 `FAIL`）、契约要写清是哪一份、该条必须逐条登记进「残余风险」、整包不能只有 `BLOCKED`。`rollup_coverage.py` 把它记 0 分，并在报告里另起一行「未验证：依赖未就绪」，与 `FAIL`（验了没过）分开——处置方向不同。
 - `check_evidence.py` 的改动对账不再沉默：清单不存在时，项目在 git 仓库里就拒（git 在，清单就该在，说明 IMPLEMENT 出口没跑过）；不在 git 里则要求在「改动边界」写一句 `- 改动清单：不可用（<为什么>）`，让「这门判据本轮不存在」成为一个必须被人看见的事实。与 build 的「未配置：理由」同一个口径。
 
+**测试有效性与零用例契约**
+
+- `review-input.md` 新增「测试改动」一节：本轮新增 / 修改 / 删除的测试文件、增删行数、删掉含断言的行与测试定义、新增的 skip / only 标记。测试文件本来不进「改动规模」与符号表，删断言、加 skip 在日志里仍是全绿，`replay_gate` 只看得见基线用例还在不在。`review.md` 的通用质量维度因此为八维，补「测试有效性」（断言是否对着 AC、有没有 mock 掩盖 / 写死结果 / 删弱断言 / 新测试是否只走正确路径）——L3 那句「这些是 Verifier 要重点抓的作弊模式」第一次有了对应分母。
+- `toolchain-probe.py` 把「`test` 跑通但解析出 0 个用例」判为 `DEGRADED` 并拒绝放行 CHARTER：基线为空时 `replay_gate` 找不到可保护的行为，原先放到 IMPLEMENT/VERIFY 才以「格式不认」拒死；口径与「没有可执行基线先修构建」一致。
+- L2 `workorders.template.md` 补回方法里要求的「测试分层」「技术选型与取舍」两节；`design.md` 的「跟随既有模式」补边界：跟接口约定与组织方式，不跟现状审计已标为风险或被约束禁止的缺陷模式。
+
 ### 升级要做什么
 
 - 老项目的 `spec.md` 没有「交付边界」，G1 会拒一次。只涉及一个端就补一行：`- 单端：{为什么只有一个端}`；横跨多端则补表，并在条款账本里把别端的条款改成 `他端: <端名>`。
@@ -57,12 +63,13 @@
 - `convergence.md` 的 Loop 轮次表要五项都填数字，且与「有信息增量」一致：以前全 0 写 yes 也能过，现在不行。三视角三列要真的是三句话；签字三行要真勾上。
 - 有依赖他端、这轮等不到证据的条目，别写 `self`（必然被拒），写 `BLOCKED: 依赖 <端> 的 <契约> 未就绪` 并登记进残余风险——它不计入通过，但能让这一轮交得出去。
 - 项目不在 git 工作区时，在 `evidence.md` 的「改动边界」补一句 `- 改动清单：不可用（<为什么>）`，否则 G3 会拒一次。
+- 已有的 `review.md` 若按旧模板写，下一轮 G3 会因缺「测试有效性」维度被拒一次：按本轮情况补一行，例如 `| 测试有效性 | N/A：本轮未改测试文件 | <本次 diff 不含测试的原因> |`。
 - 还停在旧布局的项目没有搬迁工具了，但**不需要先搬**：旧代工件与 `.ai-workflow/state.json` 都继续可读，新写入一律落 v4，所以能不动就跑——同一工件会在新旧两处各留一份，读取取新的那份。想收干净，就按 `.trustee/<层>/<阶段>/` 把还在用的工件重写一遍。
 - 其余不动：`state.json` 格式没变，`--at`、`--surface` 这类参数都是新增的，旧命令原样可用。
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py` → 444 checks / 121 个用例集 / 0 unexpected（新增 `spec-surfaces`、`l0-other-end`、`review-input-views`、`kickoff-surfaces`、`spec-surface-steps`、`end-name-consistency`、`convergence-self-proof`、`evidence-blocked`、`evidence-changed-missing`、`state-legacy-read`；删除 `migrate-v1`、`migrate-v2`、`migrate-skip`）
+- `python3 scripts/dev/selftest.py` → 448 checks / 124 个用例集 / 0 unexpected（新增 `spec-surfaces`、`l0-other-end`、`review-input-views`、`kickoff-surfaces`、`spec-surface-steps`、`end-name-consistency`、`convergence-self-proof`、`evidence-blocked`、`evidence-changed-missing`、`state-legacy-read`、`e2e-real`、`release-guard`、`contract-zero-tests`；删除 `migrate-v1`、`migrate-v2`、`migrate-skip`）
 - `python3 scripts/meta/check_release.py --root .` → exit 0
 
 ## [1.7.0] — 2026-12-11

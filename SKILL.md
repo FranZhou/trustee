@@ -154,7 +154,7 @@ AI 收到后固定六步：
 | IMPLEMENT | L4 代码 | 代码 + 测试（逐片记进 `evidence.md`）+ 现算 `changed.txt` + `review-input.md`（规模 / 测试缺口 / 返工热点 / 申报偏差 / 已有同名实现 / **结构原语分散** / **本轮约束**） | `replay_gate` + 每片 build/test 全绿 + 改动范围与声明文件对账（改了没声明 → 拒；清单生不出来须在证据里声明「不可用 + 为什么」）+ **暂存区 ⊆ 声明**（产物、被 ignore 仍强加、未申报文件都拒；每个 `gate pass` 与 `enter DONE` 都核，不只这一格） | 连败超限 |
 | VERIFY | L4 证据 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · `review-input.md`（脚本现算：业务坐标 + 全局现状）· `build.txt`（含告警条数） | `check_evidence`（build：**新增告警必须 0**；lint 同；依赖未就绪写 `BLOCKED` 并登记进残余风险）+ `check_review` + `rollup_coverage` + `check_convergence` + `check_backcheck`（含 `impact.md` 逐项处置）+ `replay_gate --require-green` | 连败超限、未处置 P0/P1、连续空转、越红线、回看缺口未回写 |
 
-**产出物的内容要求不在本表**，各归其层：`spec.md` 的必备小节（用户旅程 J / 主路径 F / 起始状态 S / 枝干 BR / 交互闭环表 / ≤2000 字只告警）见 `references/L1/spec.md`；`workorders.md` 的片内结构（归属与触达 / 不在这一层做 / 函数与错误 / 依赖方向）与新增、既有符号表见 `references/L2/design.md`；`review.md` 的七个质量维度、八类缺陷逐类表态、P0/P1 分级锚点见 `references/L4/verify.md`。**每一格实际跑哪几个校验器、状态级裁决是什么，以 `references/control/loop-controller.md` 的「与门禁脚本的绑定」表为准**——本表只给一眼看全的骨架。
+**产出物的内容要求不在本表**，各归其层：`spec.md` 的必备小节（用户旅程 J / 主路径 F / 起始状态 S / 枝干 BR / 交互闭环表 / ≤2000 字只告警）见 `references/L1/spec.md`；`workorders.md` 的片内结构（归属与触达 / 不在这一层做 / 函数与错误 / 依赖方向）与新增、既有符号表见 `references/L2/design.md`；`review.md` 的八个质量维度、八类缺陷逐类表态、P0/P1 分级锚点见 `references/L4/verify.md`。**每一格实际跑哪几个校验器、状态级裁决是什么，以 `references/control/loop-controller.md` 的「与门禁脚本的绑定」表为准**——本表只给一眼看全的骨架。
 
 > **门禁代号**：`G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。模板里写 `G1-PASS` 都指 `loopctl.py gate SPEC pass --artifact spec.md`——**gate 自己跑 check_spec**，并绑定产物版本指纹。**人不签字**，只在视图上否决默认值或回答升级问题。
 
@@ -222,7 +222,7 @@ SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、
 
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：`selftest/cases/golden/` 里填好的完整工件必须全部放行（误报会训练用户绕过门禁），`selftest/cases/neg-*` 的每类缺陷最小反例必须被指定脚本拦截（漏报则绿灯不再可信），`release` / `legacy-format` 验发布物齐备与旧格式可读。
 
-改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（446 条检查 / 123 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
+改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（448 条检查 / 124 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
 
 ## 返工归桶表（核心）
 

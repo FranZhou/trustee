@@ -29,8 +29,9 @@ step 0 "建仓库" git init -q -b main .
 git config user.email t@t
 git config user.name t
 
-mkdir -p Sources/BillingCore .trustee/L1/SPEC .trustee/L2/DESIGN .trustee/L3/DESIGN
+mkdir -p Sources/BillingCore tests .trustee/L1/SPEC .trustee/L2/DESIGN .trustee/L3/DESIGN
 printf 'v1\n' > Sources/BillingCore/Subscription.swift
+printf 'def test_a():\n    assert 1 == 1\n' > tests/test_billing.py
 step 0 "首个提交" git add -A
 step 0 "首个提交" git commit -qm "base"
 
@@ -38,6 +39,7 @@ step 0 "首个提交" git commit -qm "base"
 step 0 "切分支" git checkout -q -b feat
 printf 'v2\n' > Sources/BillingCore/Subscription.swift
 printf 'x\n' > Sources/BillingCore/Stray.swift
+printf 'import unittest\n\n@unittest.skip("later")\ndef test_a():\n    pass\n' > tests/test_billing.py
 step 0 "本轮提交" git add -A
 step 0 "本轮提交" git commit -qm "feat: 本轮改动"
 
@@ -85,7 +87,13 @@ if grep -q 'feat: 本轮改动' "$OUT"; then
   echo "[FAIL] 本轮自己的提交被当成了「同期改动」"; fail=1
 fi
 
+# 测试文件不进「改动规模」与符号表，但删断言 / 加 skip 要在审查者眼前
+if ! grep -q '^## 测试改动' "$OUT"; then echo "[FAIL] 审查输入缺「测试改动」一节"; fail=1; fi
+if ! grep -q 'test_billing.py` | 修改' "$OUT"; then echo "[FAIL] 测试改动没列出被改的测试文件"; fail=1; fi
+if ! grep -q '删了 1 行含断言的代码' "$OUT" || ! grep -q 'skip/only/xfail' "$OUT"; then
+  echo "[FAIL] 测试改动没标出删断言 / 加 skip"; fail=1
+fi
 if [ "$fail" = 0 ]; then
-  echo "[OK] 业务坐标串起 文件→DS→AC→RS→旅程 / 夹带被标 / 全局现状含同期改动且排除本轮提交"
+  echo "[OK] 业务坐标串起 文件→DS→AC→RS→旅程 / 夹带被标 / 全局现状含同期改动且排除本轮提交 / 测试改动标出删断言与 skip"
 fi
 exit "$fail"

@@ -160,8 +160,14 @@ def evaluate(root: Path, contract: dict[str, tuple[str, str]], smoke: bool = Tru
                 result[name] = slot(cmd, "UNAVAILABLE", f"{level}｜{_first_line(out, rc)}")
             continue
 
-        if rc == 0 and not n:
-            result[name] = slot(cmd, "AVAILABLE", f"{level}｜已实测：运行成功但当前没有用例")
+        if rc == 0 and not n and name == "test":
+            # 0 个用例不是「能自动验收」：SURVEY 的基线为空，replay_gate 没有受保护行为
+            # 可比，项目会在 IMPLEMENT/VERIFY 被判死——与 test-log 解析不出同性质，
+            # 提前在 CHARTER 判 DEGRADED，不让它拖到最后变成一条「格式不认」的误报。
+            result[name] = slot(cmd, "DEGRADED", f"{level}｜跑通但解析出 0 个用例；"
+                                "基线为空，replay_gate 没有可保护的行为可比")
+        elif rc == 0 and not n:
+            result[name] = slot(cmd, "AVAILABLE", f"{level}｜已实测：运行成功")
         elif n:
             # CHARTER 问的是「能不能自动验收」，不是「现在是否全绿」。
             # 红着的基线同样有意义（改完还是这些红），所以只要能解析出用例就算可用。
@@ -330,13 +336,13 @@ def main() -> int:
 
     if emit:
         emit_contract(root, slots)
-        return 0 if slots["test"]["status"] != "UNAVAILABLE" else 1
+        return 0 if slots["test"]["status"] == "AVAILABLE" else 1
 
     if as_json:
         print(json.dumps({"root": str(root), "contract": contract, "slots": slots,
                           "divergences": divs, "capabilities": caps},
                          ensure_ascii=False, indent=2))
-        return 0 if slots["test"]["status"] != "UNAVAILABLE" else 1
+        return 0 if slots["test"]["status"] == "AVAILABLE" else 1
 
     mark = {"AVAILABLE": "OK ", "DEGRADED": "!! ", "UNAVAILABLE": "XX "}
     print(f"=== 命令契约实测（{root}）===")
@@ -365,6 +371,11 @@ def main() -> int:
     if bad == "UNAVAILABLE":
         print("[BLOCKED] test 槽位跑不通：VERIFY 无法自动执行，整个 loop 会在最后一层退回问人。")
         print("          修法只有两条：把命令改到能跑，或让用户给出他机器上的那条命令。")
+        return 1
+    if bad == "DEGRADED":
+        print("[BLOCKED] test 槽位跑通但解析出 0 个用例：基线为空，replay_gate 没有可保护的")
+        print("          行为，SURVEY 建不出基线、IMPLEMENT/VERIFY 会被拒死。")
+        print("          先让 test 命令真的执行到用例（补一条基线测试，或修 discovery 路径）。")
         return 1
     if unregistered:
         # 能跑不等于能验收：两处命令不一致又没登记，VERIFY 的结论就和项目历史对不上，

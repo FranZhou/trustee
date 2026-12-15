@@ -35,6 +35,7 @@
 | 安全 | OK(code: docs/renewal.py:12) | diff 里没有凭据，回调签名校验沿用既有 `verify_signature`，未改 |
 | 性能 | OK(code: docs/renewal.py:95) | 一次回调只发一次查单请求，没有循环内请求 |
 | 可维护性 | 见 P2-1 | `docs/renewal.py:88` 与 `:104` 两处各自判断时间戳单位 |
+| 测试有效性 | OK(code: docs/test_renewal.py:12) | 新增用例断言对着 AC-01a；未删弱既有断言，未加 skip |
 
 ## 缺陷类型覆盖
 
