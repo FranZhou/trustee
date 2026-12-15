@@ -71,7 +71,7 @@ SURVEY 产出 `reality-audit.md`，它与 `traceability.md` 平行维护——�
 
 没有基线快照，就**无法证明无回归**——"我没看到报错"不等于"没坏"。基线命令必须来自 CHARTER 的命令契约（见 `../L0/command-contract.md` 五槽位），不能每次现编。基线日志必须是**逐 case 有状态行**的文件：只写汇总数字的话，VERIFY 阶段 `replay_gate.py` 无从逐条比对，"这条原本是通过的现在还在不在"就永远答不出来。
 
-**解析出 0 个用例不算基线。** CHARTER 把这种 `test` 判 `DEGRADED` 并拒绝放行（`toolchain-probe.py`）：基线为空时 `replay_gate.py` 没有任何受保护行为可比，它不会把「没有回归」当结论。先补一条能跑通的基线测试，再进 SURVEY。
+**解析出 0 个用例不算基线。** 当 `test` 与 `test-log` 都拿不出逐 case 行时，CHARTER 判 `DEGRADED` 并拒绝放行（`toolchain-probe.py`）：基线为空时 `replay_gate.py` 没有任何受保护行为可比，它不会把「没有回归」当结论。先补一条能跑通的基线测试，再进 SURVEY。`test` 用 `pytest -q` 只打汇总、逐 case 日志由 `test-log` 产出的契约不受影响——基线以 `test-log` 为准。
 
 **N 的口径只有一个：日志里「可执行且已通过」的用例条数。**不是测试框架自己打印的 total。
 

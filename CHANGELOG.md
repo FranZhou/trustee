@@ -53,6 +53,7 @@
 
 - `review-input.md` 新增「测试改动」一节：本轮新增 / 修改 / 删除的测试文件、增删行数、删掉含断言的行与测试定义、新增的 skip / only 标记。测试文件本来不进「改动规模」与符号表，删断言、加 skip 在日志里仍是全绿，`replay_gate` 只看得见基线用例还在不在。`review.md` 的通用质量维度因此为八维，补「测试有效性」（断言是否对着 AC、有没有 mock 掩盖 / 写死结果 / 删弱断言 / 新测试是否只走正确路径）——L3 那句「这些是 Verifier 要重点抓的作弊模式」第一次有了对应分母。
 - `toolchain-probe.py` 把「`test` 跑通但解析出 0 个用例」判为 `DEGRADED` 并拒绝放行 CHARTER：基线为空时 `replay_gate` 找不到可保护的行为，原先放到 IMPLEMENT/VERIFY 才以「格式不认」拒死；口径与「没有可执行基线先修构建」一致。
+- 上述零用例判据补一处误杀：真实项目常见 `test: pytest -q`（只打汇总、解析不出逐 case 行）+ `test-log: pytest -v`；基线来自 `test-log`，这时 `test` 按可用处理，只有两个槽位都拿不出用例才判 `DEGRADED`（calcure 实测撞到）。
 - L2 `workorders.template.md` 补回方法里要求的「测试分层」「技术选型与取舍」两节；`design.md` 的「跟随既有模式」补边界：跟接口约定与组织方式，不跟现状审计已标为风险或被约束禁止的缺陷模式。
 - `kickoff.py` 把 `--accept` 的验收口径写进 `charter.md` 的「验收口径」小节（原先只落在 intake.md 与人轨视图里），逐条编号 `ACC-xx`；`check_spec.py` 要求 SPEC 有一节「验收口径承接」逐条指向承接它的 RS（一条不漏、至少指向一条已定义的 RS），与 `C-xx → CON-xx` 同性质——只验出现与引用，不判口径写得好不好。
 
@@ -65,12 +66,15 @@
 - 有依赖他端、这轮等不到证据的条目，别写 `self`（必然被拒），写 `BLOCKED: 依赖 <端> 的 <契约> 未就绪` 并登记进残余风险——它不计入通过，但能让这一轮交得出去。
 - 项目不在 git 工作区时，在 `evidence.md` 的「改动边界」补一句 `- 改动清单：不可用（<为什么>）`，否则 G3 会拒一次。
 - 已有的 `review.md` 若按旧模板写，下一轮 G3 会因缺「测试有效性」维度被拒一次：按本轮情况补一行，例如 `| 测试有效性 | N/A：本轮未改测试文件 | <本次 diff 不含测试的原因> |`。
+- 1.8 之前生成的 `charter.md` 没有「验收口径」小节（旧 kickoff 没把 `--accept` 写进去），G1 的「验收口径承接」对这类老 charter 不启用；重跑 kickoff 或手补 `## 验收口径` 与 `- ACC-01：<口径>` 后，`spec.md` 要补一节「验收口径承接」逐条指向承接它的 RS。
+- `traceability.md` 的原文锚点按**项目根**写（`docs/requirements/x.md`）。上一版 `root_of` 把 `.trustee` 当成项目根，照它写成 `../docs/...` 的项目，升级后 SPEC 门禁会报「原文锚点文件不存在」——把前缀 `../` 去掉即可。
+- `gwt.md` 里点名的证据文件必须在交付时真的在（例如 `docs/evidence/pty-snapshot.txt`）；老项目若把快照另存在 `.trustee/L4/VERIFY/` 之类的位置，G3 会拒一次：把它交付到契约写的位置并写进 `evidence.md` 的改动边界，或返工 DESIGN 改契约路径。
 - 还停在旧布局的项目没有搬迁工具了，但**不需要先搬**：旧代工件与 `.ai-workflow/state.json` 都继续可读，新写入一律落 v4，所以能不动就跑——同一工件会在新旧两处各留一份，读取取新的那份。想收干净，就按 `.trustee/<层>/<阶段>/` 把还在用的工件重写一遍。
 - 其余不动：`state.json` 格式没变，`--at`、`--surface` 这类参数都是新增的，旧命令原样可用。
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py` → 451 checks / 125 个用例集 / 0 unexpected（新增 `spec-surfaces`、`l0-other-end`、`review-input-views`、`kickoff-surfaces`、`spec-surface-steps`、`end-name-consistency`、`convergence-self-proof`、`evidence-blocked`、`evidence-changed-missing`、`state-legacy-read`、`e2e-real`、`release-guard`、`contract-zero-tests`、`neg-accept-gap`；删除 `migrate-v1`、`migrate-v2`、`migrate-skip`）
+- `python3 scripts/dev/selftest.py` → 452 checks / 126 个用例集 / 0 unexpected（新增 `spec-surfaces`、`l0-other-end`、`review-input-views`、`kickoff-surfaces`、`spec-surface-steps`、`end-name-consistency`、`convergence-self-proof`、`evidence-blocked`、`evidence-changed-missing`、`state-legacy-read`、`e2e-real`、`release-guard`、`contract-zero-tests`、`neg-accept-gap`、`contract-quiet-test-log`；删除 `migrate-v1`、`migrate-v2`、`migrate-skip`）
 - `python3 scripts/meta/check_release.py --root .` → exit 0
 
 ## [1.7.0] — 2026-12-11

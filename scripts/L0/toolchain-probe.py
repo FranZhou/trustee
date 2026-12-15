@@ -177,6 +177,19 @@ def evaluate(root: Path, contract: dict[str, tuple[str, str]], smoke: bool = Tru
                 + ("" if rc == 0 else f"，当前 exit {rc}（有失败用例）"))
         else:
             result[name] = slot(cmd, "UNAVAILABLE", f"{level}｜{_first_line(out, rc)}")
+
+    # test 跑通但解析出 0 行，不等于「基线为空」：逐 case 日志可能本来就由 test-log
+    # 槽位产出（常见契约：test 用 `pytest -q` 只打汇总，test-log 用 `pytest -v`）。
+    # 基线来自 test-log，这种契约能跑完全程——只有在 test / test-log 都拿不出用例时
+    # 才算「没有任何可保护行为」，判 DEGRADED。否则它会把一类合法契约误杀在 CHARTER。
+    t = result.get("test") or {}
+    tl = result.get("test-log") or {}
+    if (t.get("status") == "DEGRADED" and "0 个用例" in t.get("note", "")
+            and tl.get("status") == "AVAILABLE"):
+        level = t.get("note", "").split("｜")[0]
+        detail = tl.get("note", "").split("｜")[-1]
+        result["test"] = slot(t.get("command", ""), "AVAILABLE",
+                              f"{level}｜跑通但输出无可解析用例；逐 case 由 test-log 产出（{detail}）")
     return result
 
 
