@@ -210,11 +210,28 @@ def resolve_source(raw: str, base: Path, root: Path) -> tuple[str, str]:
     return "（内联，见 intake.md）", raw
 
 
+def acceptance_items(value: str) -> list[str]:
+    """把「验收口径」按条拆开：一行一条，去掉列表符号，空行忽略。
+
+    不按分号再拆——「`swift test --filter RenewalTests` 全绿，且到期日 = 原到期日 + 30 天」
+    本来是一条口径，拆成两条反而每条都缺主语。多条口径写多行即可。
+    """
+    out: list[str] = []
+    for ln in (value or "").splitlines():
+        s = re.sub(r"^\s*(?:[-*+]\s+|\d+[.、)]\s*)", "", ln).strip()
+        if s:
+            out.append(s)
+    return out
+
+
 def build_charter(feature: str, fields: dict, source: str, source_text: str,
                   origin: str = "") -> str:
     constraints = bullets(fields.get("约束", ""))
     no_do = bullets(fields.get("不做清单", ""))
     redlines = fields.get("授权红线") or OPTIONAL_DEFAULTS["授权红线"]
+    accept = acceptance_items(fields.get("验收口径", ""))
+    accept_lines = "\n".join(f"- ACC-{i:02d}：{s}" for i, s in enumerate(accept, start=1)) \
+        or "- （未填）"
 
     # 约束原文可能带 `|`，会破坏表格列数——必须转义，否则这一行被解析器整行丢弃
     safe = [c.replace("|", "\\|") for c in (constraints or ["（未声明显式约束）"])]
@@ -254,6 +271,13 @@ L0 一经确认即只读。后续任何一层发现需求本身要改，都必�
 ## 不做清单（防蔓延）
 
 {chr(10).join('- ' + x for x in no_do) if no_do else '- （空）'}
+
+## 验收口径
+
+{accept_lines}
+
+> 每条 ACC-xx 必须在 SPEC 的「验收口径承接」里有去向（`check_spec.py` 核对）：
+> 用户给的「怎么算成功」停在 charter 里，到 VERIFY 就只剩「功能正常」这种自我评价。
 
 ## 授权红线
 

@@ -1,0 +1,35 @@
+{
+  "why": "kickoff 把 --accept 落成 charter 的「验收口径」，并逐条编成 ACC-xx；如果 SPEC 可以不写「验收口径承接」，用户说的「怎么算成功」从 G1 起就消失了——门禁全绿，L3 只剩「功能正常」这种自我评价。三份夹具钉住三端：缺承接节必须拒、承接行指向不存在的 RS 必须拒、两条 ACC 都指向已定义 RS 必须放行。",
+  "checks": [
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "验收口径",
+        "没有去向",
+        "ACC-01"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-bad-rs.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "ACC-02 引用了不存在的需求 RS-99"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-ok.md"
+      ],
+      "exit": 0,
+      "contains": []
+    }
+  ]
+}

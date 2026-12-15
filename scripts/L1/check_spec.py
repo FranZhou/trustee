@@ -1631,7 +1631,65 @@ def main() -> int:
                     "『| CON-xx | 约束内容 | 来源写 C-xx | 可判定方式 | 被哪些 RS 引用 |』"
                     "并挂到 RS；不转写，SPEC 之后就没有任何东西替它把关")
 
-    # 11. 规模纪律（见 SPEC_MAX_CHARS 的注释）
+    # 11. CHARTER 的验收口径必须有去向（charter.md 的 ACC-xx → spec 的「验收口径承接」）
+    #     跟 C-xx → CON 同性质：只验出现与引用，不判口径写得好不好。
+    #     `--accept` 给的「怎么算成功」若只停在 charter 里，到 VERIFY 就退化成
+    #     「功能正常」这种自我评价。旧 charter 没有「验收口径」小节时跳过（向后兼容）。
+    acc_of: dict[str, str] = {}
+    try:
+        import paths as _paths                      # noqa: PLC0415
+        _cp = _paths.resolve("charter.md")
+        if _cp.exists():
+            _ch = _cp.read_text(encoding="utf-8")
+            m = re.search(r"^##\s*验收口径[^\n]*\n(.*?)(?=^##\s|\Z)", _ch, re.M | re.S)
+            if m:
+                _sec = m.group(1)
+                for ln in _sec.splitlines():
+                    mm = re.match(r"^\s*[-*+]\s*(ACC-\d{2,})\s*[：:]\s*(.+?)\s*$", ln)
+                    if mm:
+                        acc_of[mm.group(1)] = mm.group(2)
+                if not acc_of and "（未填）" not in _sec and _sec.strip():
+                    problems.append(
+                        "charter.md 的「验收口径」没有 ACC-xx 编号 — 按 "
+                        "`- ACC-01：<口径>` 逐条编号，SPEC 才有可回链的锚点")
+    except Exception:                              # 路径解析失败不改变本检查的结论
+        acc_of = {}
+    if acc_of:
+        rs_ids = set(re.findall(r"^###\s*((?<![A-Za-z])(?:RS|R)-\d{2,})", text, re.M))
+        mentioned = set(re.findall(r"\bACC-\d{2,}\b", text))
+        sm = re.search(r"^##\s*验收口径承接[^\n]*\n(.*?)(?=^##\s|\Z)", text, re.M | re.S)
+        if not sm:
+            problems.append(
+                f"charter 的验收口径（{'、'.join(sorted(acc_of))}）在 SPEC 没有去向 — "
+                "加一节「## 验收口径承接」，逐行指向承接它的 RS；"
+                "否则到 VERIFY 只剩「功能正常」这种自我评价")
+        else:
+            acc_rows: dict[str, str] = {}
+            for ln in sm.group(1).splitlines():
+                mm = re.match(r"^\|\s*(ACC-\d{2,})\s*\|(.*)$", ln)
+                if mm:
+                    acc_rows[mm.group(1)] = mm.group(2)
+            for aid in sorted(acc_of):
+                if aid not in acc_rows:
+                    problems.append(
+                        f"验收口径 {aid} 没有承接行 — 在「验收口径承接」表里写 "
+                        "`| ACC-01 | RS-xx | 怎么证明 |`，一条都不许漏")
+                    continue
+                refs = set(re.findall(r"\b(?<![A-Za-z])(?:RS|R)-\d{2,}\b",
+                                      acc_rows[aid]))
+                if not refs:
+                    problems.append(
+                        f"{aid} 的承接行没有指向任何 RS — 验收口径必须落到具体需求上；"
+                        "写「已考虑」而不指 RS 不算承接")
+                else:
+                    for rid in sorted(refs - rs_ids):
+                        problems.append(
+                            f"{aid} 引用了不存在的需求 {rid} — 承接指向了未定义条目")
+            for extra in sorted(mentioned - set(acc_of)):
+                problems.append(
+                    f"引用了 charter 里没有的验收口径 {extra} — ACC 编号以 charter.md 的「验收口径」为准")
+
+    # 12. 规模纪律（见 SPEC_MAX_CHARS 的注释）
     #     枝干清单是结构化条目，不是散文：它越长越说明需求被想清楚了，不该被字数惩罚。
     #     膨胀风险由 BR_MAX_ROWS 单独兜住。
     #     意图与旅程同理：四段旅程 + 候选需求账本是"想过"的痕迹，按字数惩罚只会

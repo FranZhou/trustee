@@ -1,5 +1,5 @@
 {
-  "why": "一句话启动是新用户的唯一入口；它要是猜了不该猜的，后面五层全建在错的锚点上",
+  "why": "一句话启动是新用户的唯一入口；它要是猜了不该猜的，后面五层全建在错的锚点上四必答项里的验收口径不能只落在 intake：`--accept` 进 charter.md 时要逐条编成 ACC-xx，SPEC 的「验收口径承接」才有可回链的锚点。",
   "checks": [
     {
       "script": "kickoff.py",
@@ -25,7 +25,8 @@
         "charter.md",
         "人轨入口",
         "state.json"
-      ]
+      ],
+      "file_contains": ".trustee/crosscut/CHARTER/charter.md::ACC-01："
     },
     {
       "script": "loopctl.py",

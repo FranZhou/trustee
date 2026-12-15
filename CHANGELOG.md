@@ -54,6 +54,7 @@
 - `review-input.md` 新增「测试改动」一节：本轮新增 / 修改 / 删除的测试文件、增删行数、删掉含断言的行与测试定义、新增的 skip / only 标记。测试文件本来不进「改动规模」与符号表，删断言、加 skip 在日志里仍是全绿，`replay_gate` 只看得见基线用例还在不在。`review.md` 的通用质量维度因此为八维，补「测试有效性」（断言是否对着 AC、有没有 mock 掩盖 / 写死结果 / 删弱断言 / 新测试是否只走正确路径）——L3 那句「这些是 Verifier 要重点抓的作弊模式」第一次有了对应分母。
 - `toolchain-probe.py` 把「`test` 跑通但解析出 0 个用例」判为 `DEGRADED` 并拒绝放行 CHARTER：基线为空时 `replay_gate` 找不到可保护的行为，原先放到 IMPLEMENT/VERIFY 才以「格式不认」拒死；口径与「没有可执行基线先修构建」一致。
 - L2 `workorders.template.md` 补回方法里要求的「测试分层」「技术选型与取舍」两节；`design.md` 的「跟随既有模式」补边界：跟接口约定与组织方式，不跟现状审计已标为风险或被约束禁止的缺陷模式。
+- `kickoff.py` 把 `--accept` 的验收口径写进 `charter.md` 的「验收口径」小节（原先只落在 intake.md 与人轨视图里），逐条编号 `ACC-xx`；`check_spec.py` 要求 SPEC 有一节「验收口径承接」逐条指向承接它的 RS（一条不漏、至少指向一条已定义的 RS），与 `C-xx → CON-xx` 同性质——只验出现与引用，不判口径写得好不好。
 
 ### 升级要做什么
 
@@ -69,7 +70,7 @@
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py` → 448 checks / 124 个用例集 / 0 unexpected（新增 `spec-surfaces`、`l0-other-end`、`review-input-views`、`kickoff-surfaces`、`spec-surface-steps`、`end-name-consistency`、`convergence-self-proof`、`evidence-blocked`、`evidence-changed-missing`、`state-legacy-read`、`e2e-real`、`release-guard`、`contract-zero-tests`；删除 `migrate-v1`、`migrate-v2`、`migrate-skip`）
+- `python3 scripts/dev/selftest.py` → 451 checks / 125 个用例集 / 0 unexpected（新增 `spec-surfaces`、`l0-other-end`、`review-input-views`、`kickoff-surfaces`、`spec-surface-steps`、`end-name-consistency`、`convergence-self-proof`、`evidence-blocked`、`evidence-changed-missing`、`state-legacy-read`、`e2e-real`、`release-guard`、`contract-zero-tests`、`neg-accept-gap`；删除 `migrate-v1`、`migrate-v2`、`migrate-skip`）
 - `python3 scripts/meta/check_release.py --root .` → exit 0
 
 ## [1.7.0] — 2026-12-11
