@@ -2578,6 +2578,18 @@ def cmd_next(args) -> int:
               else [n for n in STAGE_READS.get(current, []) if not paths.resolve(n).exists()])
     if absent:
         print(f"       缺: {' · '.join(absent)}（不存在；若是漏写，先补再落笔）")
+    # 本阶段的方法文档也点名。GUIDE_OF 曾经只是一张被索引读的表：next 只报项目
+    # 工件，不报告 references/ 里哪几篇是这一阶段的必读/按需——跨会话的 AI 只读
+    # next 的输出，表格在索引里等于没写。带技能根路径，直接打开就行。
+    guide = paths.GUIDE_OF.get(current) or {}
+    if guide.get("must"):
+        docs = " · ".join(str(paths.SKILL_ROOT / "references" / d)
+                           for d in guide["must"])
+        print(f"       方法必读（references/）: {docs}")
+    if guide.get("maybe"):
+        docs = " · ".join(str(paths.SKILL_ROOT / "references" / d)
+                           for d in guide["maybe"])
+        print(f"       方法按需（触发才读）: {docs}")
     # 一条命令给全本阶段产物——gate_hint 从 GATE_REQUIRED_ARTIFACTS 生成。
     # 这里不再补「另一份也要记一次」：1.3.0 起 --artifact 可重复，那一行会让 AI
     # 多跑一次 gate，恰好抵消上一版修掉的东西。

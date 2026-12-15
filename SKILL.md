@@ -139,7 +139,7 @@ AI 收到后固定六步：
 
 **人那一份不是工件，是投影**：`render_view()` 在每次 `save` 时从 `state.json` 现算重写，删掉会自动重建，所以不存在「忘了刷新」。规则见 `references/crosscut/document-architecture.md`。
 
-**skill 自己的文档按层分**：`references/L0..L4/` 是单层方法，`AS-IS/` 是第二只读锚，`crosscut/`（跨层规则）、`control/`（跑流程）、`meta/`（维护方法）收那些服务不了单一层的东西。判据只有一条——**它教人写某一层的产物吗**。工件按阶段落 `.trustee/`（一个阶段产两层），方法按层落 `references/`，对应关系在 `references/DOC-MAP.md` 表 A。
+**skill 自己的文档按层分**：`references/L0..L4/` 是单层方法，`AS-IS/` 是第二只读锚，`crosscut/`（跨层规则）、`control/`（跑流程）、`meta/`（维护方法）收那些服务不了单一层的东西。判据只有一条——**它教人写某一层的产物吗**。工件按 `层/阶段/` 落 `.trustee/`（一个阶段产两层），方法按层落 `references/`，对应关系在 `references/DOC-MAP.md` 表 A。
 
 ## 流水线状态机
 
@@ -222,7 +222,7 @@ SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、
 
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：`selftest/cases/golden/` 里填好的完整工件必须全部放行（误报会训练用户绕过门禁），`selftest/cases/neg-*` 的每类缺陷最小反例必须被指定脚本拦截（漏报则绿灯不再可信），`release` / `legacy-format` 验发布物齐备与旧格式可读。
 
-改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（445 条检查 / 122 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
+改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（446 条检查 / 123 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
 
 ## 返工归桶表（核心）
 

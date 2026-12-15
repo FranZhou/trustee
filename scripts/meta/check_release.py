@@ -325,14 +325,22 @@ def main() -> int:
                     "用例增减后必须同步，否则首页数字是假的")
             readme_text = readme.read_text(encoding="utf-8")
             mm = re.search(r"^(\d+) checks, 0 unexpected", readme_text, re.M)
-            if mm and int(mm.group(1)) != total:
+            if not mm:
+                problems.append(
+                    "README 缺「N checks, 0 unexpected」示例输出 — 声明被删或改写后"
+                    "这条检查会静默跳过；示例输出与徽章是同一条数字的两种写法，都要在")
+            elif int(mm.group(1)) != total:
                 problems.append(
                     f"README 正文写 {mm.group(1)} checks，expect.json 实际 {total} 条 — "
                     "示例输出是复制粘贴来的，最容易忘改")
             # 目录树里的那句「N 个用例集 / N 条检查」：同一份数字的第三种写法，
             # 前三处都有人管、只有它漂了（154 条时它还写着 154，改成 194 时没跟上）。
             tm = re.search(r"（(\d+) 个用例集 / (\d+) 条检查）", readme_text)
-            if tm:
+            if not tm:
+                problems.append(
+                    "README 目录树缺「（N 个用例集 / N 条检查）」声明 — "
+                    "声明没了这条检查就会静默跳过，而不是算作通过")
+            else:
                 n_cases_now = len(list(cases_dir.glob("*/expect.json")))
                 if int(tm.group(1)) != n_cases_now or int(tm.group(2)) != total:
                     problems.append(
@@ -345,7 +353,11 @@ def main() -> int:
             if skill.exists():
                 skill_text = skill.read_text(encoding="utf-8")
                 sm = re.search(r"(\d+) 条(?:检查|用例)\s*/\s*(\d+) 个用例集", skill_text)
-                if sm:
+                if not sm:
+                    problems.append(
+                        "SKILL.md 缺「N 条检查 / N 个用例集」声明 — "
+                        "删掉或改写后这条检查会静默跳过，用例增减时无人核对")
+                else:
                     if int(sm.group(1)) != total:
                         problems.append(
                             f"SKILL.md 写 {sm.group(1)} 条检查，expect.json 实际 {total} 条 — "
@@ -390,7 +402,11 @@ def main() -> int:
             if not path.exists():
                 continue
             m = re.search(pattern, path.read_text(encoding="utf-8"))
-            if m and int(m.group(1)) != actual:
+            if not m:
+                problems.append(
+                    f"{label}找不到扫描锚点（模式 {pattern}）— 声明被删或改写后"
+                    "这条检查会静默跳过，而不是算作通过")
+            elif int(m.group(1)) != actual:
                 problems.append(
                     f"{label}写 {m.group(1)}，实际 {actual} — 增减后要同步，"
                     "读者按错误的数量估算成本")
@@ -407,8 +423,13 @@ def main() -> int:
             artifacts = set(_pmap.STAGE_OF)
             readers = dict(getattr(_pmap, "READER_OF", {}))
             legal = tuple(getattr(_pmap, "READERS", ()))
+            layers = dict(getattr(_pmap, "LAYER_OF", {}))
+            purposes = dict(getattr(_pmap, "PURPOSE_OF", {}))
+            dir_of_layer = dict(getattr(_pmap, "DIR_OF_LAYER", {}))
+            feedback_name = getattr(_pmap, "FEEDBACK_NAME", "feedback.md")
         except Exception:
             artifacts, readers, legal = set(), {}, ()
+            layers, purposes, dir_of_layer, feedback_name = {}, {}, {}, ""
         if artifacts:
             for name in sorted(artifacts - set(readers)):
                 problems.append(
@@ -420,6 +441,31 @@ def main() -> int:
             for name, who in sorted(readers.items()):
                 if legal and who not in legal:
                     problems.append(f"{name} 的读者『{who}』不合法 — 只能是 {'/'.join(legal)}")
+            # 层表与说明表的覆盖：缺 LAYER_OF 时 pair_of 返回 None，target() 会静默
+            # 落回 `.trustee/<文件名>`——两级布局被破坏，而没有任何门禁报错；
+            # 缺 PURPOSE_OF 会让视图第四节无声缺一格的说明。
+            for name in sorted(artifacts - set(layers)):
+                problems.append(
+                    f"工件 {name} 没声明层 — 写进 paths.py 的 LAYER_OF；"
+                    "缺了它会静默落到 .trustee/<文件名>，破坏「层/阶段」两级布局")
+            for name in sorted(set(layers) - artifacts):
+                problems.append(f"LAYER_OF 里的 {name} 不在 STAGE_OF 中 — 层表指向了不存在的工件")
+            for name, layer in sorted(layers.items()):
+                if layer not in dir_of_layer:
+                    problems.append(
+                        f"{name} 的层『{layer}』没有目录名 — DIR_OF_LAYER 里没有这个映射"
+                        f"（只能是 {'/'.join(sorted(dir_of_layer)) or 'L0–L4/AS-IS/横切'}）")
+            for name in sorted(artifacts - set(purposes)):
+                problems.append(
+                    f"工件 {name} 没有一句话说明 — 写进 paths.py 的 PURPOSE_OF；"
+                    "loopctl view 的说明书会缺这一格")
+            for name in sorted(set(purposes) - artifacts - {feedback_name}):
+                problems.append(
+                    f"PURPOSE_OF 里的 {name} 不在 STAGE_OF 中"
+                    f"（根级文件 {feedback_name} 除外）— 说明表指向了不存在的工件")
+            for name, desc in sorted(purposes.items()):
+                if not str(desc).strip():
+                    problems.append(f"{name} 的说明是空的 — 视图会出现一格空白说明")
             # machine 的兑现路径：真有一个**校验脚本**读它。这里只认 check_*.py 与
             # 几个裁决器——登记表、迁移器、状态机、启动器都不算：它们或只搬文件名，
             # 或只把内容写到磁盘，从不解读，拿它们当"读者"就是自欺（kickoff 写出

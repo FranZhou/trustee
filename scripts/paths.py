@@ -208,7 +208,7 @@ PURPOSE_OF = {
     "commands.md": "本次开发的 build / test / lint 取值。与项目级（AGENTS.md）不一致的槽位必须登记偏离，否则 CHARTER 不放行",
     "spec.md": "需求怎么被理解 + 这一趟怎么走完（含从哪几种合法起点出发） + 设计约束。写「必须做成什么」，不写「怎么实现」",
     "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
-    "requirements-checklist.md": "需求的单元测试：21 条问句逐条自查，打勾不等于功能做完",
+    "requirements-checklist.md": "需求的单元测试：22 条问句逐条自查，打勾不等于功能做完",
     "impact.md": "需求追加后的影响清单：哪些已有工件可能已经不成立，逐项写处置——amend 只保证原文与追溯链，不保证仓库里的文档跟着改",
     "reality-audit.md": "代码现状的快照与差距矩阵（C-xx）：动手前先说清哪里已经不一样",
     "baseline_tests.txt": "动手前的基线测试日志（带执行来源戳），用于证明旧行为没被弄坏",
@@ -255,7 +255,11 @@ GATE_OF = {
 # 表 A 的「门禁」列原先只列 GATE_OF，于是 IMPLEMENT 那一行只有 replay_gate：
 # 照索引做的人不会知道还要申报改动、还要管住暂存区。索引低估门禁，
 # 等于把「有检查」写成「没检查」——这比写错一个脚本名更难发现。
+# CHARTER / SPEC 的 check_l0_anchor 同理：它是 run_state_checks 里的内联指纹核对，
+# 不是独立脚本，漏登记就会让索引看起来「原文锚没人验」。
 STATE_GATE_EXTRA = {
+    "CHARTER": ["check_l0_anchor（原文指纹）"],
+    "SPEC": ["check_l0_anchor（原文指纹）"],
     "IMPLEMENT": ["设计申报对账", "暂存区检查", "git 红线", "生成 review-input.md"],
 }
 
@@ -610,13 +614,14 @@ def artifact_rows(existing_only: bool = False, root: Path | None = None) -> list
         if existing_only and not resolve(name, root).exists():
             continue
         pair = pair_of(name) or ("", "")
+        gates = list(GATE_OF.get(stage, [])) + list(STATE_GATE_EXTRA.get(stage, []))
         rows.append({
             "reader": READER_OF.get(name, "ai"),
             "layer": LAYER_OF.get(name, "—"),
             "stage": stage,
             "name": name,
             "where": f"{TRUSTEE_DIR}/{pair[0]}/{pair[1]}/",
-            "gates": " + ".join(f"`{g}`" for g in GATE_OF.get(stage, [])) or "—",
+            "gates": " + ".join(f"`{g}`" for g in gates) or "—",
             "required": name in GATE_REQUIRED_ARTIFACTS.get(stage, []),
         })
     rows.sort(key=lambda r: (READERS.index(r["reader"]),
@@ -637,8 +642,9 @@ def index_table() -> str:
     「读者」列同理：没有这一列，"这份文档到底谁看"只能靠人猜，而猜错的代价是
     AI 每轮白写一份没人读的文件。
     """
-    # 列名是「阶段门禁」不是「门禁」：这一列是 GATE_OF[阶段] 的并集，一份产物通常只由
-    # 其中一个脚本裁决。写成「门禁」会让读者以为 backcheck.md 要过 VERIFY 的全部六道。
+    # 列名是「阶段门禁」不是「门禁」：这一列是 GATE_OF[阶段] 与
+    # STATE_GATE_EXTRA[阶段] 的并集，一份产物通常只由其中一个裁决。写成「门禁」
+    # 会让读者以为 backcheck.md 要过 VERIFY 的全部六道。
     lines = ["| 读者 | 层 | 阶段 | 工件 | 位置 | 阶段门禁 |", "|---|---|---|---|---|---|"]
     for r in artifact_rows():
         lines.append(f"| {r['reader']} | {r['layer']} | {r['stage']} | `{r['name']}` "
@@ -688,6 +694,18 @@ def layer_dir_mismatch() -> list[str]:
     """
     ref = SKILL_ROOT / "references"
     probs: list[str] = []
+    # 目录白名单：层目录是固定的（L0–L4 + AS-IS），桶名必须显式进 DIR_GLOSS——
+    # 随手建一个"其他"桶会让文档从表的计数与排序里消失，而文件还躺在目录里。
+    allowed_dirs = {"L0", "L1", "L2", "L3", "L4", "AS-IS"} | set(DIR_GLOSS)
+    if ref.is_dir():
+        for d in sorted((p for p in ref.iterdir() if p.is_dir()), key=lambda p: p.name):
+            if d.name not in allowed_dirs:
+                probs.append(
+                    f"references/{d.name}/ 不在层目录与登记桶（DIR_GLOSS）里 — "
+                    "新桶要显式加进 DIR_GLOSS 与 DIR_ORDER，否则它不在索引里")
+    for bucket in sorted(set(DIR_GLOSS) - set(DIR_ORDER)):
+        probs.append(
+            f"DIR_GLOSS 里的桶 {bucket} 不在 DIR_ORDER 中 — 表 B 的计数与排序会漏掉它")
     declared = set(CROSS_DOCS)
     for g in GUIDE_OF.values():
         declared |= set(g.get("must", [])) | set(g.get("maybe", []))

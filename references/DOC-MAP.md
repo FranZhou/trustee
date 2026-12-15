@@ -3,8 +3,8 @@
 > 三张表由 `python3 scripts/paths.py --write-doc-map` 生成，**不要手改**——
 > `check_release.py` 会逐行比对，改了下一次自检就红。
 > 判断依据在 `scripts/paths.py`：`GUIDE_OF`（阶段 → 必读 / 按需）、`CROSS_DOCS`（跨阶段 → 层 + 触发条件）、
-> `SCRIPT_LAYER`（脚本 → 层）、`TEMPLATE_OF`（工件 → 模板），以及工件侧的四张表
-> （`STAGE_OF` / `LAYER_OF` / `GATE_OF` / `READER_OF`）。
+> `SCRIPT_LAYER`（脚本 → 层）、`TEMPLATE_OF`（工件 → 模板），以及工件侧的
+> （`STAGE_OF` / `LAYER_OF` / `GATE_OF` + `STATE_GATE_EXTRA` / `READER_OF`）。
 
 ## 目录为什么按层分
 
@@ -18,9 +18,11 @@
   - `meta/` 管方法自身。对标谁、自建还是用现成、踩过什么坑——改 skill 的人才读。
 - `AS-IS/` 是第四种：它不属 L0–L4，是与 L0 并列的第二只读锚（代码现状）。
 
-**层与阶段是两根轴，不共用目录。** `.trustee/` 按阶段建目录，因为一个阶段可能产两层工件
-（`DESIGN` 出 L2 的 `workorders.md` 与 L3 的 `gwt.md`）；`references/` 按层建目录，因为方法文档
-问的是「教哪一层」。两边的连接由表 A 一行一行给出，不靠目录名对齐。
+**目录第一级按层、第二级按阶段。** `references/` 按层建目录，因为方法文档问的是
+「教哪一层」；`.trustee/` 按 `层/阶段/` 两级建目录，因为一个阶段可能产两层工件
+（`DESIGN` 出 L2 的 `workorders.md` 与 L3 的 `gwt.md`），同一个阶段跨层时产物不同
+（`VERIFY` 在 L4 留证据、在 L0 记欠账、在 AS-IS 存测试日志）。两边的连接由表 A
+一行一行给出，不靠目录名对齐。
 
 **空目录不建。** `scripts/` 下没有 `L3/`：L3 的验收契约没有独立门禁，由 `check_units.py` 兼判
 （它同时看 `workorders.md` 与 `gwt.md`）。建一个空目录只会让人以为这一层有东西没写。
@@ -32,8 +34,8 @@
 <!-- table:a:begin 由 paths.py --write-doc-map 生成 -->
 | 层 | 阶段 | 开工必读（`references/`） | 按需（触发才读） | 产出 → 落点 | 模板 | 门禁 |
 |---|---|---|---|---|---|---|
-| L0、横切 | **CHARTER** | `control/one-shot.md`<br>`L0/agents-contract.md` | `L0/command-contract.md` | `.trustee/L0/CHARTER/`<br>`intake.md`<br>`raw.md`<br>`change-log.md`<br>`impact.md`<br>`.trustee/crosscut/CHARTER/`<br>`charter.md`<br>`constraints.md`<br>`commands.md` | `assets/L0/intake.template.md`<br>`assets/L0/commands.template.md` | `toolchain-probe.py` |
-| L1 | **SPEC** | `L1/spec.md`<br>`L1/change-dimensions.md` | `crosscut/layer-model.md`<br>`crosscut/granularity-ladder.md` | `.trustee/L1/SPEC/`<br>`spec.md`<br>`traceability.md`<br>`requirements-checklist.md` | `assets/L1/spec.template.md`<br>`assets/L1/traceability.template.md`<br>`assets/L1/requirements-checklist.template.md` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
+| L0、横切 | **CHARTER** | `control/one-shot.md`<br>`L0/agents-contract.md` | `L0/command-contract.md` | `.trustee/L0/CHARTER/`<br>`intake.md`<br>`raw.md`<br>`change-log.md`<br>`impact.md`<br>`.trustee/crosscut/CHARTER/`<br>`charter.md`<br>`constraints.md`<br>`commands.md` | `assets/L0/intake.template.md`<br>`assets/L0/commands.template.md` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
+| L1 | **SPEC** | `L1/spec.md`<br>`L1/change-dimensions.md` | `crosscut/layer-model.md`<br>`crosscut/granularity-ladder.md` | `.trustee/L1/SPEC/`<br>`spec.md`<br>`traceability.md`<br>`requirements-checklist.md` | `assets/L1/spec.template.md`<br>`assets/L1/traceability.template.md`<br>`assets/L1/requirements-checklist.template.md` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
 | AS-IS | **SURVEY** | `AS-IS/codebase-reality.md` | `crosscut/layered-traceability.md`<br>`AS-IS/harness-discipline.md` | `.trustee/AS-IS/SURVEY/`<br>`reality-audit.md`<br>`baseline_tests.txt`<br>`build-baseline.txt`<br>`lint-baseline.txt` | `assets/AS-IS/reality-audit.template.md` | `check_reality.py` + `verify_evidence.py` |
 | L2、L3 | **DESIGN** | `L2/design.md` | `crosscut/granularity-ladder.md`<br>`crosscut/document-architecture.md` | `.trustee/L2/DESIGN/`<br>`workorders.md`<br>`.trustee/L3/DESIGN/`<br>`gwt.md` | `assets/L2/workorders.template.md`<br>`assets/L3/gwt.template.md` | `check_units.py` + `check_granularity.py` |
 | — | **IMPLEMENT** | `L3/implement.md` | `crosscut/execution-flows.md` | 项目里的代码与测试（不落 `.trustee/`） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查` + `git 红线` + `生成 review-input.md` |
@@ -149,7 +151,7 @@
 |---|---|---|
 | 现在这个阶段该读什么 | 表 A 对应那一行 | 不要通读 `references/`——一次会话通常只读 2 篇，第 3 篇起基本是跑偏 |
 | 这份跨阶段文档什么时候读 | 表 B 的「什么时候读」 | 不要按文件名猜场景 |
-| **这份文档 / 脚本属于哪一层** | 表 C | 不要用目录名反推工件的层——工件按阶段落，不按层 |
+| **这份文档 / 脚本属于哪一层** | 表 C | 不要只凭文件名猜——查表 C（工件则是 `ARTIFACT-MAP.md`） |
 | 我新写了一篇/一个脚本，索引要改吗 | 下面「登记规则」 | 不要手改表——补 dict，再重新生成 |
 
 ## 登记规则
