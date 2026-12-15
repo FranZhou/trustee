@@ -44,3 +44,20 @@ jobs:
       # 安装脚本坏了，新用户第一步就失败，而且它内部带 rm -rf。
       - name: install dry-run
         run: sh install.sh --dry-run --target /tmp/trustee-dryrun
+
+  e2e:
+    name: 真实工程 E2E + 门禁重跑
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # 最小真实工程从 kickoff 真走到 DONE（真改代码、真跑 unittest、真过六道门），
+      # 再 clone 到锁定 commit 上重跑 15 项产物裁决与测试命令，并做一次负向变异自证。
+      # 夹具自检只证明脚本符合作者自己的 expect.json；这条证明整条链在真实工程上走得通，
+      # 且门禁结论离开第一次执行现场仍能复现。
+      - name: 真实工程全流程 + 锁定 commit 门禁重跑
+        run: python3 selftest/cases/e2e-real/e2e.py

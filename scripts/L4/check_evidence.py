@@ -820,10 +820,20 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
     # ---- 6. 点名引用的日志必须真实存在 ----
     # verify.md 承诺本脚本「检查测试日志是否被引用」，旧版从未实现；这里落地为
     # 「说到就要在」。不强制要求写日志，但写了就必须找得到——否则它只是一句自述。
+    # 日志落点也是统一解析的：v4 布局下 current_tests.txt 在
+    # `.trustee/AS-IS/VERIFY/`、build.txt 在 `.trustee/L4/VERIFY/`，
+    # 而证据包在 `.trustee/L4/VERIFY/`。只看证据目录与项目根会把
+    # 裸名 `current_tests.txt` 判成不存在——文档与模板让人写的就是裸名。
     roots = [ev_path.parent, Path.cwd()]
     for ref in sorted(set(LOG_REF_RE.findall(evidence))):
-        if not any((r / ref).exists() for r in roots):
-            problems.append(f"引用的日志不存在: {ref} — 证据里点了名就应当能找到")
+        if any((r / ref).exists() for r in roots):
+            continue
+        try:
+            if paths.resolve(ref).exists():
+                continue
+        except OSError:
+            pass
+        problems.append(f"引用的日志不存在: {ref} — 证据里点了名就应当能找到")
 
     # ---- 7. gwt 里点名的证据路径必须落地 ----
     # 实测现场：契约写着 `docs/evidence/pty-snapshot.txt`，实际存到了 `.trustee/L4/`。

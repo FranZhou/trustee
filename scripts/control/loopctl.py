@@ -2238,7 +2238,15 @@ def cmd_gate(args) -> int:
             else:
                 name = {"build": "build.txt", "lint": "lint.txt"}.get(slot) or (
                     "baseline_tests.txt" if target == "SURVEY" else "current_tests.txt")
-            if not contract_path_command(Path("."), slot):
+            slot_cmd = contract_path_command(Path("."), slot)
+            if slot == "test-log" and not slot_cmd:
+                # test-log 可省：runtests 自己会退回 test 槽位（模板与
+                # 命令契约文档都这么写）。这里按 test-log 判空会在「未配置」
+                # 时跳过整段执行，随后又因没有日志把项目拒死——省掉 test-log
+                # 的合法项目永远跑不完 --run-checks。判有没有可执行命令要按
+                # 回退后的槽位算。
+                slot_cmd = contract_path_command(Path("."), "test")
+            if not slot_cmd:
                 # 没配就不跑：纯脚本项目本来就没有编译步骤、也没有 lint。
                 # 但 evidence.md 里必须写「未配置：理由」，check_evidence 会追这一句。
                 print(f"[SKIP] {slot} 未在命令契约里配置 — 证据包里要写"
