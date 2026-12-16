@@ -1,0 +1,20 @@
+{
+  "why": "收敛判定一度是唯一没人核对内容的地方：模板给了五项可数的格子（新增 GWT / 改设计 / 新发现 P0P1 / 消解分叉 / 新增 auto 证据），check_convergence.py 一个都不读，只读最后那个作者自己填的 yes/no。于是「五项全 0 + 有信息增量=yes」一路放行——空转被记成收敛，而「连续 2 轮 no」这条判据再也触发不了，因为它要等的两个 no 不会有人写；同一个脚本还只读「一致」列，三视角抄成同一句话也放行。这条判据同时是 metrics.md 里「有效轮次比」「分叉率」的数据源，所以它失效时指标跟着一起失真。六个变体各只改一处，红了才能确定是哪条判据抓的。",
+  "checks": [
+    {
+      "script": "selftest/cases/convergence-self-proof/verify.sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "ok ok.md",
+        "ok zero-yes.md",
+        "ok work-no.md",
+        "ok same-view.md",
+        "ok unchecked.md",
+        "ok word-count.md"
+      ],
+      "runner": "sh"
+    }
+  ],
+  "isolate": true
+}

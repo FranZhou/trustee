@@ -6,6 +6,11 @@
 2. 每次回写是否四要素齐全（L0 只读，回写只到 L1/L2）
 3. loop 是否有信息增量，是否连续空转
 
+「有信息增量」不采信它自己的 yes/no：模板给了五项计数（新增 GWT / 改设计 /
+新发现 P0P1 / 消解分叉 / 新增 auto 证据），结论必须与计数一致。同理，三视角
+必须是三句不同的话——同一句话写三遍不是「三人想到一起」，是比对没发生。
+签字的勾也要真勾上。
+
 不再检查「金丝雀召回率」与「A/B/C 三类审查齐全」：
   前者要求注入已知缺陷再统计召回，但注入者、审查者、统计者是同一个上下文，
   它自证；后者与 `review.md` + `backcheck.md` 职责重复——审查有没有发现、发现
@@ -34,7 +39,49 @@ import re
 import sys
 from pathlib import Path
 
-PLACEHOLDERS = {"", "-", "—", "tbd", "n/a", "待定", "无记录"}
+PLACEHOLDERS = {"", "-", "—", "tbd", "n/a", "待定", "无记录", "…", "..."}
+
+# ── 「有信息增量」是结论，五个计数是它的证据 ─────────────────────────────
+# 模板一直写着「一轮有信息增量 = 新增/改 GWT、改设计、发现新 P0/P1、消解分叉、
+# 新增 auto 证据，至少一项」，五个可数的格子就在表里。而旧脚本只读最后那个 yes/no：
+# 「五项全 0 + 有信息增量=yes」一路放行——于是空转被记成了收敛，而
+# 「连续 2 轮 no」这条判据永远触发不了，因为它要等的那两个 no 不会有人写。
+# 这里让结论与计数对账，两个方向都判：写反了、以及干脆没填，都拦得住。
+LOOP_COUNT_COLS = ("新增GWT", "改设计", "新发现P0P1", "消解分叉", "新增auto证据")
+LOOP_FLAG_COL = "有信息增量"
+
+# ── 三视角必须是三句话 ────────────────────────────────────────────────
+# 三份理解由三个互不可见的上下文各自生成。三列写成同一句话，说明比对没有真的
+# 发生——是「一个人写了三遍」，不是「三人都想到了」。而「一致=yes」本身分辨不了
+# 这两种情形：它由写的人自己填。判两件机器能判的事：三列都有内容，且互不相同。
+PERSPECTIVE_COLS = ("A 功能视角", "B 场景视角", "C 约束反例视角")
+
+# 比对前先抹掉空白与标点：三个视角的措辞必然不同，差别只在实词上。
+NORM_DROP_RE = re.compile(r"[\s\u3000-\u303f\uff00-\uffef!-/:-@\[-`{-~]")
+COUNT_RE = re.compile(r"^\d+$")
+
+
+def norm_text(value: str) -> str:
+    return NORM_DROP_RE.sub("", value or "").lower()
+
+
+def col_key(row: dict, needle: str) -> str | None:
+    """表头定位：忽略空格、认前缀。手填的表现在常写成「新增 auto 证据」「A 功能视角（…）」。
+
+    精确匹配的代价不是"更严格"，是"报出来的错跟真实原因无关"——列明明在，
+    判据说它缺，人会去补一列重复的。
+    """
+    want = re.sub(r"\s+", "", needle)
+    for key in row:
+        got = re.sub(r"\s+", "", key)
+        if got == want or got.startswith(want):
+            return key
+    return None
+
+
+def parse_count(value: str) -> int | None:
+    s = (value or "").strip().strip("`* ")
+    return int(s) if COUNT_RE.match(s) else None
 
 
 def parse_sections(text):
@@ -99,9 +146,28 @@ def check(text):
     if not perspective_rows:
         errors.append("理解视角比对：无条目，三视角交叉比对未执行")
     for row in perspective_rows:
-        if (row.get("一致") or "").strip().lower() in {"no", "n", "否"}:
-            if is_blank(row.get("消解依据")):
-                errors.append(f"分叉未消解：{row.get('ID', '?')}（一致=no 但无消解依据）")
+        label = (row.get("ID") or "").strip() or "?"
+        cols = [col_key(row, c) for c in PERSPECTIVE_COLS]
+        if not all(cols):
+            errors.append(f"{label} 的视角列不全 — 应为 | ID | A 功能视角 | B 场景视角 | "
+                          "C 约束反例视角 | 一致 | 消解依据 |")
+            continue
+        values = [(row.get(c) or "").strip() for c in cols]
+        blank = [c for c, v in zip(cols, values) if is_blank(v)]
+        if blank:
+            errors.append(f"{label} 的 {'、'.join(blank)} 是空的 — 三个视角各写一句；"
+                          "空着的那一列等于那个视角没做，而「一致=yes」会替它作保")
+        elif len({norm_text(v) for v in values}) == 1:
+            errors.append(f"{label} 的三个视角逐字相同 — 三份理解由三个互不可见的上下文"
+                          "各自生成，写成同一句话说明比对没有真的发生"
+                          "（是「一个人写了三遍」，不是三人都想到了）")
+        verdict = (row.get("一致") or "").strip()
+        if not (is_yes(verdict) or is_no(verdict)):
+            errors.append(f"{label} 的「一致」要写 yes 或 no"
+                          f"（现在写的是「{verdict[:8] or '空'}」）— 写成「基本一致」"
+                          "这类词，分叉就没有判据了")
+        elif is_no(verdict) and is_blank(row.get("消解依据")):
+            errors.append(f"分叉未消解：{label}（一致=no 但无消解依据）")
 
     # 2. 回写四要素
     writeback_rows = parse_table(find_section(sections, "回写记录"))
@@ -114,16 +180,73 @@ def check(text):
         if is_blank(impact):
             errors.append(f"回写 {change_id}：缺少影响面（哪些 RS / AC / EV 需重验）")
 
-    # 3. 信息增量 / 空转检测
+    # 3. 信息增量 / 空转检测：结论必须与五项计数对账
     loop_rows = parse_table(find_section(sections, "Loop 轮次"))
     if not loop_rows:
         errors.append("Loop 轮次：无记录，无法判断是否空转")
     else:
-        flags = [(row.get("有信息增量") or "").strip().lower() for row in loop_rows]
+        flags = []
+        for row in loop_rows:
+            rnd = (row.get("轮次") or "").strip() or "?"
+            counts = None
+            keys = {c: col_key(row, c) for c in LOOP_COUNT_COLS}
+            missing = [c for c, k in keys.items() if not k]
+            if missing:
+                errors.append(f"第 {rnd} 轮缺计数列 {'、'.join(missing)} — 这五列是"
+                              "「有信息增量」的证据，删掉之后结论就没法对账了")
+            else:
+                got: dict[str, int] = {}
+                for col in LOOP_COUNT_COLS:
+                    cell = (row.get(keys[col]) or "").strip()
+                    n = parse_count(cell)
+                    if n is None:
+                        errors.append(f"第 {rnd} 轮的「{col}」不是数字"
+                                      f"（写的是「{cell[:8]}」）— "
+                                      "这一列记的是这轮发生了几次，不是「有/无」")
+                    else:
+                        got[col] = n
+                if len(got) == len(LOOP_COUNT_COLS):
+                    counts = got
+
+            flag_key = col_key(row, LOOP_FLAG_COL)
+            if not flag_key:
+                errors.append(f"第 {rnd} 轮没有「{LOOP_FLAG_COL}」列 — 空转检测读的就是这一列，"
+                              "缺了它「连续 2 轮 no」无从判断")
+                continue
+            flag = (row.get(flag_key) or "").strip()
+            if not (is_yes(flag) or is_no(flag)):
+                errors.append(f"第 {rnd} 轮的「{LOOP_FLAG_COL}」要写 yes 或 no"
+                              f"（现在写的是「{flag[:8] or '空'}」）")
+                continue
+            flags.append(flag)
+            if counts is None:
+                continue
+            total = sum(counts.values())
+            if is_yes(flag) and total == 0:
+                errors.append(
+                    f"第 {rnd} 轮写了有信息增量=yes，但五项计数全是 0 — 模板里「有信息增量」"
+                    "的定义就是这五项至少一项 > 0；全 0 的一轮是空转，记成 yes 之后"
+                    "「连续 2 轮 no」这条判据再也触发不了")
+            if is_no(flag) and total > 0:
+                errors.append(f"第 {rnd} 轮写了 no，但五项计数合计 {total} — 这一轮明明有产出，"
+                              "写成 no 会把有效轮次算成空转")
         if not any(is_yes(flag) for flag in flags):
             errors.append("全程无信息增量：loop 在自证，未真正收敛")
         if len(flags) >= 2 and all(is_no(flag) for flag in flags[-2:]):
             errors.append("连续 2 轮无信息增量：判定为自洽空转，强制换视角重审或升级")
+
+    # 4. 签字：三侧都表过态，才叫「收敛签字」
+    sign = find_section(sections, "收敛签字")
+    if not sign:
+        errors.append("缺「## 收敛签字」小节 — 代码侧 / 理解侧 / loop 侧各自的结论要有一处落点")
+    else:
+        unchecked = [ln.strip() for ln in sign if re.match(r"^\s*-\s*\[ \]", ln)]
+        if unchecked:
+            errors.append(f"「收敛签字」还有 {len(unchecked)} 项没勾 "
+                          f"（{unchecked[0][:24]} …）— 勾选是「我确认过这一侧」的表态，"
+                          "没勾就在跑收敛裁定，等于把结论写在了没读过的证据上")
+        elif not any(re.search(r"\[[xX]\]", ln) for ln in sign):
+            errors.append("「收敛签字」一项都没勾 — 至少要有「代码侧 / 理解侧 / loop 侧」三行表态")
 
     return errors
 

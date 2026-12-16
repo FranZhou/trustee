@@ -1,0 +1,22 @@
+{
+  "why": "发布自检的每类检查都要能真能红：版本、CHANGELOG 四段、checks/脚本/模板数字、READER_OF 兑现、LAYER_OF/PURPOSE_OF 覆盖、目录白名单；且 README/SKILL 的声明被删或改写时，扫描锚点缺失必须报错而不是静默跳过——门禁「看起来在跑」比没有门禁更贵",
+  "checks": [
+    {
+      "script": "selftest/cases/release-guard/guard.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 干净副本放行",
+        "[OK] 版本不一致被拦",
+        "[OK] CHANGELOG 缺段被拦",
+        "[OK] checks 徽章漂移被拦",
+        "[OK] 缺示例输出声明被拦",
+        "[OK] 缺读者声明被拦",
+        "[OK] 缺 LAYER_OF 被拦",
+        "[OK] 未登记桶被拦"
+      ],
+      "timeout": 180
+    }
+  ]
+}

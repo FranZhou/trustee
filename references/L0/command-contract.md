@@ -91,8 +91,8 @@ PROJECT 独有、RUN 没有的槽位不算偏离（本轮没动它）；RUN 独�
 
 | 状态 | 含义 | 动作 |
 |---|---|---|
-| `AVAILABLE` | 实测跑通（`test` 还要能解析出用例） | 直接用 |
-| `DEGRADED` | 跑通但不能作为裁决依据（如 `test-log` 解析不出逐 case 行） | 修到能解析，或退回 `test` 槽位 |
+| `AVAILABLE` | 实测跑通（`test` 还要能解析出用例，或逐 case 日志由 `test-log` 产出） | 直接用 |
+| `DEGRADED` | 跑通但不能作为裁决依据（`test` 解析出 0 个用例且 `test-log` 也拿不出用例，或 `test-log` 解析不出逐 case 行） | `test-log` 修到能解析或退回 `test`；`test` 修到能解析出用例——0 个用例的基线等于空，`replay_gate` 没有可保护的行为。若 `test` 只是 `pytest -q` 这类只打汇总的命令，把逐 case 日志配到 `test-log` 槽即可 |
 | `UNAVAILABLE` | 跑不通 / 未配置 | `test` 缺失则整个 loop 升级；`lint`/`coverage` 登记为证据缺口，不许伪装通过 |
 
 **`AVAILABLE` 必须是跑出来的，不是"名字存在"。** 查依赖名（"package.json 里有 jest"）
@@ -103,12 +103,19 @@ PROJECT 独有、RUN 没有的槽位不算偏离（本轮没动它）；RUN 独�
 
 | 退出码 | 含义 | CHARTER 门禁的动作 |
 |---|---|---|
-| `0` | 契约存在，`test` 实测可跑且能解析出用例（或运行成功但暂无用例） | 放行 |
-| `1` | 契约存在，但 `test` 跑不通（打印 `[BLOCKED]`） | 拒绝放行，把命令改到能跑 |
+| `0` | 契约存在，`test` 实测可跑且能解析出用例 | 放行 |
+| `1` | 契约存在，但 `test` 不可作为裁决依据：跑不通，或跑通却拿不出可解析用例（`test` 与 `test-log` 都没有逐 case 行；打印 `[BLOCKED]`） | 拒绝放行，把命令改到能跑并能解析出用例（`test` 用 `-q` 只打汇总时，逐 case 日志配到 `test-log` 槽即可） |
 | `2` | `.trustee/` 里没有契约 | 放行并警告，同时把三个必答问题摆出来 |
 
 把 `[BLOCKED]` 配 `exit 0` 等于告诉调用方"一切正常"；把"还没问用户"判成 `exit 1`
 则等于要求先猜一个能跑的命令才能立项。两者都会让最开头的门禁说谎。
+
+**0 个用例为什么也拦**：当 `test` 与 `test-log` 两个槽位都拿不出逐 case 行时，SURVEY 的
+基线日志必然是空的，`replay_gate` 找不到任何受保护行为可比（它一律拒，不会把"没有回归"
+当结论），项目会在 IMPLEMENT/VERIFY 被拒死，报错还会把人引去查日志格式。这与 `test-log`
+解析不出同性质，所以判 `DEGRADED`，在 CHARTER 就拦下——先补一条能跑通的基线测试。
+**合法例外**：`test: pytest -q`（只打汇总）+ `test-log: pytest -v`（逐 case）是常见契约，
+基线来自 `test-log`，这时 `test` 解析不出逐 case 行不算缺陷，探针按可用处理。
 
 ## 为什么不设平台适配包
 

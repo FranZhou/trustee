@@ -52,7 +52,23 @@ REQUIRED_SECTIONS: dict[str, tuple[tuple[str, ...], bool]] = {
 
 # 与 rollup_coverage.py 的结果词表保持一致：那里 PARTIAL 有 0.5 权重，
 # 这里只认 PASS/FAIL 会让同一条证据在两道门禁上得到相反结论。
-VALID_RESULTS = {"PASS", "PARTIAL", "FAIL"}
+# BLOCKED 在两处都是 0 分——它登记的正是「这一条这轮证明不了」。
+VALID_RESULTS = {"PASS", "PARTIAL", "FAIL", "BLOCKED"}
+
+# ── BLOCKED：依赖未就绪时的正规出口 ──────────────────────────────────────
+# 没有它的时候只有一条路：依赖没到位 → 拿不到 auto 证据 → 只能写 self，而 self 被禁
+# → 必然被拒 → 重试 → 再被拒，直到连败升级。一件「如实登记」的事变成了空转，而空转
+# 到最后通常以「随便写个 PASS」收场——门禁反而把人推向了它要防的那个行为。
+#
+# 但放宽过头就变成「不想验就写 BLOCKED」，所以四条同时成立才认：
+#   1. 写成 `BLOCKED: 依赖 <端> 的 <契约> 未就绪`，端名必须出在 spec 端表里、且不是
+#      本端——本端自己没就绪不是依赖，是没做完；
+#   2. 契约要写清是哪一份（接口名 / bridge 方法 / 文档小节），占位不算；
+#   3. 这一条的 RS-ID 必须在「残余风险」里逐条出现——登记过的未验证项才叫登记；
+#   4. 整包不能只有 BLOCKED：一条都没验，那不是「部分未验证」，是没做。
+BLOCKED_RE = re.compile(r"^BLOCKED\s*[:：]\s*依赖\s*(.+?)\s*的\s*(.+?)\s*未就绪", re.I)
+BLOCKED_UNDEFINED_RE = re.compile(
+    r"^(?:未知|待确认|待定|待补|TBD|TODO|\{.*\}|—+|-+|无|无\.|/|N/?A|na)$", re.I)
 
 # 「必要检查」里的槽位行：`- [x] build：PASS（`swift build`）`
 SLOT_LINE_RE = re.compile(r"^\s*-\s*\[[xX]\]\s*([a-z-]+)\s*[：:]\s*(.+)$", re.M)
@@ -304,7 +320,23 @@ def declared_files(sections) -> set[str]:
     return out
 
 
-def check_diff_coverage(sections, changed_path: Path, problems: list[str]) -> None:
+NOT_AVAILABLE_RE = re.compile(
+    r"^\s*[-*]\s*改动清单\s*[：:]\s*不可用\s*[（(]\s*(.{6,}?)\s*[）)]", re.M)
+
+
+def in_git_repo(root: Path) -> bool:
+    """项目根在不在 git 工作区里。只用来分辨「清单该有却没有」与「清单根本生不出来」。"""
+    try:
+        import subprocess                                       # noqa: PLC0415
+        p = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=str(root),
+                           capture_output=True, text=True, timeout=10)
+    except Exception:                                           # noqa: BLE001
+        return False
+    return p.returncode == 0
+
+
+def check_diff_coverage(sections, changed_path: Path, problems: list[str],
+                        root: Path | None = None) -> None:
     """边界表与改动清单对账——覆盖度的分母不能由被审者提供。
 
     「改动边界」是作者写的表，它只能证明"他说改了这些"。分母一旦由被审者提供，
@@ -312,10 +344,31 @@ def check_diff_coverage(sections, changed_path: Path, problems: list[str]) -> No
     两个方向都要报：
       · 改了没申报 —— 这些文件不会进任何一片的自检，夹带就藏在这里；
       · 申报了没改 —— 谎报比漏报更贵：它让"我核对过范围"这句话失去重量。
+
+    清单不存在时分两种情况，过去一律 [WARN] 放过：
+      · 在 git 仓库里 —— 说明 IMPLEMENT 出口没跑过。git 在，清单就该在，这是异常。
+      · 不在 git 仓库里 —— 这门判据整轮不存在（「夹带」没有任何机械出口）。这时
+        要求在「改动边界」里写一句 `- 改动清单：不可用（<为什么>）`：不是走过场，
+        而是把这个「判据不存在」的事实写成必须有人看见的一句话。与 build 的
+        「未配置：<理由>」同一个口径——沉默等于没人想过这件事。
     """
+    root = root or Path.cwd()
     if not changed_path.exists():
-        print("[WARN] 没有改动清单 —「改动边界」无从对账（覆盖度只能靠自述）。"
-              "在 git 仓库里重记一次 IMPLEMENT 门禁即可生成")
+        hit = find_section(sections, REQUIRED_SECTIONS["改动边界"][0])
+        body = "\n".join(hit[1]) if hit else ""
+        if in_git_repo(root):
+            problems.append(
+                "改动清单不存在（项目在 git 仓库里，它本该由 IMPLEMENT 出口生成）— "
+                "「改了没申报」这条判据这轮没有分母。重记一次 IMPLEMENT 门禁即可生成")
+        elif not NOT_AVAILABLE_RE.search(body):
+            problems.append(
+                "改动清单不存在，且「改动边界」里没有交代 — 这一轮「改了没申报」的判据"
+                "整轮不存在，而它是最贵的一条（夹带就藏在没申报的改动里）。"
+                "生不出清单就在「改动边界」写一句 `- 改动清单：不可用（<为什么>）`，"
+                "让这个缺口至少被人看见")
+        else:
+            print("[WARN] 改动清单不可用（已声明）—「夹带」这一条本轮靠人核对，"
+                  "别让交付说明里省掉这一句")
         return
     changed = {_norm_path(l) for l in changed_path.read_text(encoding="utf-8").splitlines()
                if l.strip()}
@@ -608,6 +661,59 @@ def check_lint(sections, ev_dir: Path, root: Path) -> list[str]:
     return problems
 
 
+def check_blocked(blocked: list[tuple[str, str]], sections, spec_path: Path) -> list[str]:
+    """BLOCKED 行的四条判据。分不清「依赖没就绪」和「没做」时，它就只是个免死金牌。"""
+    if not blocked:
+        return []
+    problems: list[str] = []
+
+    mine: set[str] = set()
+    other: set[str] = set()
+    same_end = None
+    if spec_path.exists():
+        try:
+            import check_spec                                  # noqa: PLC0415
+            mine, other = check_spec.surface_ends(
+                spec_path.read_text(encoding="utf-8", errors="replace"))
+            same_end = check_spec.same_end
+        except Exception:              # 端表读不出来就只判格式，不误伤
+            same_end = None
+
+    risk = find_section(sections, REQUIRED_SECTIONS["残余风险"][0])
+    risk_text = "\n".join(risk[1]) if risk else ""
+
+    for rid, raw in blocked:
+        m = BLOCKED_RE.match(raw)
+        if not m:
+            problems.append(
+                f"{rid} 的结果写成「{raw[:16]}」— BLOCKED 要写成"
+                "`BLOCKED: 依赖 <端> 的 <契约> 未就绪`：端名用来核对端表，"
+                "契约用来知道在等什么。两样缺一样，它和「没做完」就没有区别了")
+            continue
+        end = m.group(1).strip("`* ")
+        dep = m.group(2).strip("`* ")
+        if not dep or BLOCKED_UNDEFINED_RE.match(dep) or len(dep) < 6:
+            problems.append(f"{rid} 标了 BLOCKED，但没说清依赖的是哪一份契约"
+                            f"（现在是「{dep[:12]}」）— 写接口名 / bridge 方法 / 文档小节，"
+                            "否则「等它就绪」没有对象，也就无法判断它什么时候能补验")
+        # 登记先判：它不依赖端表读得到读不到。放在端名检查前面，是免得端表解析失败时
+        # 连「有没有登记」也一起跳过——那正好是最容易被略过的一条。
+        if rid not in risk_text:
+            problems.append(f"{rid} 标了 BLOCKED，但「残余风险」里没有它 — 未验证项必须逐条"
+                            "登记（依赖什么、就绪后补验哪一条）。只写「无」的残余风险，"
+                            "等于宣布这一轮每条都验过了")
+        if same_end is None:
+            continue
+        if mine and any(same_end(end, e) for e in mine):
+            problems.append(f"{rid} 写「依赖 {end} 的 …」，但 {end} 就是本仓库这一端 — "
+                            "本端自己还没就绪不叫依赖，叫没做完；做不了就写 FAIL 并说清原因")
+        elif other and not any(same_end(end, e) for e in other):
+            problems.append(f"{rid} 写「依赖 {end} 的 …」，但 spec 端表里没有这个别端"
+                            f"（别端只有：{'、'.join(sorted(other))}）— 端名对不上，"
+                            "就不知道要去等谁的什么")
+    return problems
+
+
 def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> list[str]:
     evidence = ev_path.read_text(encoding="utf-8")
     problems: list[str] = []
@@ -628,7 +734,7 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
     # ---- 1.5 改动边界：逐片、工程与生成文件单列、每片自检 ----
     check_boundary(sections, problems)
     if changed_path is not None:
-        check_diff_coverage(sections, changed_path, problems)
+        check_diff_coverage(sections, changed_path, problems, Path.cwd())
 
     # ---- 2. 逐条验收表：每条需求有证据、结果合法 ----
     ev_sec = find_section(sections, REQUIRED_SECTIONS["逐条验收证据"][0])
@@ -642,6 +748,8 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
     res_col = col_of(header, "结果", "结论")
     ev_col = col_of(header, "证据", "验证", "方法")
     id_row = re.compile(r"(?<![A-Za-z])(?:RS|R)-\d{2,}")
+    blocked: list[tuple[str, str]] = []
+    passed = 0
 
     for row in rows:
         rid_m = id_row.search(" ".join(v for k, v in row.items() if k != "_cols"))
@@ -651,14 +759,30 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
         if res_col is None:
             problems.append(f"{rid} 所在表没有「结果」列 — 无法判断这条验收是否通过")
             break
-        result = (row.get(res_col) or "").strip().upper()
+        raw_result = (row.get(res_col) or "").strip()
+        # 结论后面可以带解释（BLOCKED 必须带），词表只判打头那一个词。
+        # 认 `BLOCKED（…）` 这类写法，是为了让「格式不对」报到 BLOCKED 的格式判据上，
+        # 而不是报成「结果无效」——后者会让人以为自己填错了列。
+        head = re.match(r"[A-Za-z]+", raw_result)
+        result = head.group(0).upper() if head else ""
         if result not in VALID_RESULTS:
-            problems.append(f"{rid} 结果无效: {row.get(res_col) or '（空）'}；"
+            problems.append(f"{rid} 结果无效: {raw_result or '（空）'}；"
                             f"只能是 {'/'.join(sorted(VALID_RESULTS))}")
+        elif result == "PASS":
+            passed += 1
+        elif result == "BLOCKED":
+            blocked.append((rid, raw_result))
         if ev_col:
             value = row.get(ev_col) or ""
             if is_placeholder(value):
                 problems.append(f"{rid} 的「{ev_col}」列是空的 — 这条验收没有证据")
+
+    # ---- 2.5 BLOCKED：依赖未就绪时的正规出口，但不能整包都是它 ----
+    problems.extend(check_blocked(blocked, sections, spec_path))
+    if blocked and not passed:
+        problems.append(f"逐条验收里有 {len(blocked)} 条 BLOCKED、却没有任何一条 PASS — "
+                        "那不是「部分未验证」，是这一轮一条都没验：依赖全都未就绪时先别进门禁，"
+                        "去把依赖推到位，或者把本轮范围改成不依赖它的那部分")
 
     # ---- 3. 覆盖：规格里的每条需求都要在证据包出现 ----
     if spec_path.exists():
@@ -696,10 +820,20 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
     # ---- 6. 点名引用的日志必须真实存在 ----
     # verify.md 承诺本脚本「检查测试日志是否被引用」，旧版从未实现；这里落地为
     # 「说到就要在」。不强制要求写日志，但写了就必须找得到——否则它只是一句自述。
+    # 日志落点也是统一解析的：v4 布局下 current_tests.txt 在
+    # `.trustee/AS-IS/VERIFY/`、build.txt 在 `.trustee/L4/VERIFY/`，
+    # 而证据包在 `.trustee/L4/VERIFY/`。只看证据目录与项目根会把
+    # 裸名 `current_tests.txt` 判成不存在——文档与模板让人写的就是裸名。
     roots = [ev_path.parent, Path.cwd()]
     for ref in sorted(set(LOG_REF_RE.findall(evidence))):
-        if not any((r / ref).exists() for r in roots):
-            problems.append(f"引用的日志不存在: {ref} — 证据里点了名就应当能找到")
+        if any((r / ref).exists() for r in roots):
+            continue
+        try:
+            if paths.resolve(ref).exists():
+                continue
+        except OSError:
+            pass
+        problems.append(f"引用的日志不存在: {ref} — 证据里点了名就应当能找到")
 
     # ---- 7. gwt 里点名的证据路径必须落地 ----
     # 实测现场：契约写着 `docs/evidence/pty-snapshot.txt`，实际存到了 `.trustee/L4/`。

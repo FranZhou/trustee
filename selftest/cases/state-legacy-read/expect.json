@@ -1,0 +1,19 @@
+{
+  "why": "「状态读到哪」与「状态写到哪」必须是两个名字。原来只有一个 STATE_FILE（`.trustee/state.json`）兼作读取位：v1/v2 项目的状态在 `.ai-workflow/state.json`，于是 `loopctl status` 直接报「未找到 .trustee/state.json」——老项目连自己在哪一段都看不到；报错还教人跑 `init`，那会新建一份空状态，已裁决的门禁与升级记录当场没了。反过来只认写入位同样不行：写入跟着读到哪写到哪，旧代项目永远升不到 v4。这五条断言分别钉：v1/v2 旧状态能读、v4 存在时 v4 优先、写入只落 v4 且旧文件一个字节不动、两处都没有时报错同时点名两个位置（否则老项目会以为已经迁移过了）。",
+  "checks": [
+    {
+      "script": "selftest/cases/state-legacy-read/verify.sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "ok v1 读旧状态",
+        "ok v2 读旧状态",
+        "ok v4 优先",
+        "ok 写入落 v4 且不动旧文件",
+        "ok 两处都点名"
+      ],
+      "runner": "sh"
+    }
+  ],
+  "isolate": true
+}

@@ -1,0 +1,11 @@
+{
+  "why": "依赖未就绪时，整条链路曾没有任何正规出口：bridge 没发版 → 本轮拿不到 auto 证据 → 只能写 self，而 check_evidence 明确禁 self → 必然被拒 → 重试 → 再被拒，直到连败升级。一件「如实登记」的事变成空转，而空转到最后通常以「随便写个 PASS」收场——门禁反而把人推向它要防的行为。BLOCKED 是那个出口，但放宽过头就成了「不想验就写 BLOCKED」，所以四条同时成立才认：格式点名依赖端与契约、端名必须出在 spec 端表且不是本端（本端没就绪不叫依赖，叫没做完）、该条必须逐条登记进残余风险、整包不能只有 BLOCKED。它同时是 rollup_coverage 里的 0 分项——不计入通过，并在报告里单独列一行。",
+  "checks": [
+    {"script": "check_evidence.py", "args": ["ev-ok.md", "spec.md"], "exit": 0, "contains": []},
+    {"script": "check_evidence.py", "args": ["ev-raw.md", "spec.md"], "exit": 1, "contains": ["BLOCKED 要写成", "端名用来核对端表"]},
+    {"script": "check_evidence.py", "args": ["ev-self-end.md", "spec.md"], "exit": 1, "contains": ["就是本仓库这一端", "叫没做完"]},
+    {"script": "check_evidence.py", "args": ["ev-ghost-end.md", "spec.md"], "exit": 1, "contains": ["端表里没有这个别端", "小程序"]},
+    {"script": "check_evidence.py", "args": ["ev-no-risk.md", "spec.md"], "exit": 1, "contains": ["「残余风险」里没有它", "逐条登记"]},
+    {"script": "check_evidence.py", "args": ["ev-all-blocked.md", "spec.md"], "exit": 1, "contains": ["没有任何一条 PASS", "一条都没验"]}
+  ]
+}

@@ -2,8 +2,8 @@
 
 > 表格由 `python3 scripts/paths.py --write-artifact-map` 生成，**不要手改**——
 > `check_release.py` 会逐行比对，改了下一次自检就红。
-> 判断依据在 `scripts/paths.py` 的四张表里：`STAGE_OF`（目录命名）、`LAYER_OF`（写入属性）、
-> `READER_OF`（读者）、`GATE_OF`（门禁归属）。
+> 判断依据在 `scripts/paths.py` 的表里：`STAGE_OF`（目录命名）、`LAYER_OF`（写入属性）、
+> `READER_OF`（读者）、`GATE_OF` + `STATE_GATE_EXTRA`（门禁归属）。
 >
 > 排序即主序：**读者**决定要不要打开，**层**决定出问题回到哪一层改，**阶段**只决定它落在哪个目录。
 > 项目里同一份数据投影成 `.trustee/README.md` 的工件表（`loopctl.py view` 渲染），两处同源。
@@ -17,9 +17,10 @@
 - `SURVEY` 产出的是与 L0 并列的第二只读锚（AS-IS 事实），不在五层之内
 - 返工不是阶段：`rework <目标>` 只是重新进入已有阶段，不产新工件、不建新目录
 
-因此目录只按**阶段**命名（与 `loopctl.py` 的状态名逐字一致，检索零映射成本），
-层的归属作为**工件属性**收录在本表。ID 前缀、追溯矩阵、`check_granularity.py`
-的层位错配判定都以层为轴——它们查这张表，不查目录名。
+因此目录按 **`层/阶段/`** 命名（v4 起）：第一级是 `LAYER_OF`（层，同时回答「回哪一层改」），
+第二级是阶段名（与 `loopctl.py` 的状态名逐字一致，检索零映射成本）。层的归属既写在目录上，
+也作为**工件属性**收录在本表。ID 前缀、追溯矩阵、`check_granularity.py`
+的层位错配判定都以层为轴——它们查这张表与 `LAYER_OF`，不凭文件名猜。
 
 ## 总表
 
@@ -27,13 +28,13 @@
 | 读者 | 层 | 阶段 | 工件 | 位置 | 阶段门禁 |
 |---|---|---|---|---|---|
 | human | 横切 | 全阶段 | `README.md` | `.trustee/` | — |
-| machine | L0 | CHARTER | `change-log.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` |
-| machine | L0 | CHARTER | `impact.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` |
-| machine | L0 | CHARTER | `intake.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` |
-| machine | L0 | CHARTER | `raw.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` |
+| machine | L0 | CHARTER | `change-log.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
+| machine | L0 | CHARTER | `impact.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
+| machine | L0 | CHARTER | `intake.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
+| machine | L0 | CHARTER | `raw.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
 | machine | L0 | VERIFY | `backcheck.md` | `.trustee/L0/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
-| machine | L1 | SPEC | `spec.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
-| machine | L1 | SPEC | `traceability.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
+| machine | L1 | SPEC | `spec.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
+| machine | L1 | SPEC | `traceability.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
 | machine | AS-IS | SURVEY | `baseline_tests.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
 | machine | AS-IS | SURVEY | `build-baseline.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
 | machine | AS-IS | SURVEY | `lint-baseline.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
@@ -48,10 +49,10 @@
 | machine | L4 | VERIFY | `lint.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
 | machine | L4 | VERIFY | `review-input.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
 | machine | L4 | VERIFY | `review.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
-| machine | 横切 | CHARTER | `commands.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` |
-| ai | L1 | SPEC | `requirements-checklist.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` |
-| ai | 横切 | CHARTER | `charter.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` |
-| ai | 横切 | CHARTER | `constraints.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` |
+| machine | 横切 | CHARTER | `commands.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
+| ai | L1 | SPEC | `requirements-checklist.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
+| ai | 横切 | CHARTER | `charter.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
+| ai | 横切 | CHARTER | `constraints.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
 | — | — | IMPLEMENT | （无独立工件：代码在项目里） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查` + `git 红线` + `生成 review-input.md` |
 
 <!-- table:end -->
@@ -83,14 +84,16 @@
 | 代 | 布局 | 现状 |
 |---|---|---|
 | v4 | `.trustee/<层>/<阶段>/<工件>`，含 `.trustee/state.json` | 当前代，写入只认这里 |
-| v3 | `.trustee/<阶段>/<工件>` | 已发布过，读取继续回退、可搬迁 |
-| v2 | `.trustee/L0..L4/<工件>`，状态在 `.ai-workflow/` | 已发布过，读取继续回退、可搬迁 |
-| v1 | 工件全部堆在项目根 | 最早期，读取继续回退、可搬迁 |
+| v3 | `.trustee/<阶段>/<工件>` | 已发布过，读取继续回退、不搬迁 |
+| v2 | `.trustee/L0..L4/<工件>`，状态在 `.ai-workflow/` | 已发布过，读取继续回退、不搬迁 |
+| v1 | 工件全部堆在项目根 | 最早期，读取继续回退、不搬迁 |
 
 为什么要两级：层回答「出问题回哪一层改」，阶段回答「谁产出的」。同一个阶段跨层时
-产物不同（`VERIFY` 在 L4 留证据、在 L0 记欠账、在 AS-IS 存测试日志），只按阶段分目录
-会把这个事实藏进索引表的注解里。
+产物不同（`VERIFY` 在 L4 留证据、在 L0 记欠账、在 AS-IS 存测试日志），所以目录必须是
+`层/阶段/` 两级——只按阶段分目录会把这个事实藏进索引表的注解里。
 
 读取顺序固定为 v4 → v3 → v2 → v1（`paths.resolve()`），因此"新布局优先"是确定的：
 不会因为旧位置存在一份副本，就静默改变 loop 的输入。
-搬迁用 `python3 scripts/control/migrate_layout.py --dry-run` 先看，再去掉 `--dry-run` 执行。
+搬迁工具已移除：旧代工件只读不搬，写入一律落 v4。老项目因此会同时留着新旧两份同名工件，
+读取按上面的顺序取新的那份——不矛盾，只是磁盘上多一份。想把旧代收干净，就按
+`.trustee/<层>/<阶段>/` 把还在用的工件重写一遍。

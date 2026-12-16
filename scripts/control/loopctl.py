@@ -59,6 +59,11 @@ def set_root(root) -> None:
 def state_path() -> Path:
     return STATE_FILE
 
+
+def state_read_path() -> Path:
+    """读取位：v4 优先，旧代 `.ai-workflow/state.json` 可读；写入仍只落 STATE_FILE。"""
+    return paths.state_read_file(run_root())
+
 STATES = ["CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "DONE", "BLOCKED"]
 FORWARD = {
     "CHARTER": "SPEC",
@@ -154,16 +159,16 @@ STAGE_CHECKLIST = {
     ],
     "IMPLEMENT": [
         "每片 build 与 test 全绿（gate --run-checks）",
-        "改动边界与 changed.txt 双向对账（改了没申报 → 拒）",
+        "改动边界与 changed.txt 双向对账（改了没申报 → 拒；生不出清单要声明「不可用 + 为什么」）",
         "暂存区 ⊆ 申报（产物、被 ignore 仍 add、未申报文件都拒）",
-        "review-input.md 已生成，六项外部输入有分母",
+        "review-input.md 已生成，外部输入（含测试改动）有分母",
         "证据包写进 {path:evidence.md} —— 它是 VERIFY 的落点，实现期就开始逐片记；"
         "写在本阶段目录里，VERIFY 会找不到",
     ],
     "VERIFY": [
-        "六项外部输入逐条处置（check_review）",
-        "七维逐项表态 + 八类缺陷逐类表态（check_review）",
-        "证据是 auto/review，没有 self 自报（check_evidence）",
+        "外部输入逐条处置（含测试改动与用户约束，check_review）",
+        "八维逐项表态 + 八类缺陷逐类表态（check_review）",
+        "证据是 auto/review，没有 self 自报；依赖未就绪写 BLOCKED 并逐条登记进残余风险",
         "回看逐条 RQ + 旅程断点（check_backcheck）",
         "amend 过的话，impact.md 逐项写处置（check_backcheck）",
         "review 与 backcheck 由没参与实现的上下文产出——自己审自己等于没审；"
@@ -595,10 +600,11 @@ def load_loop() -> dict:
 
 
 def load(verify: bool = True) -> dict:
-    if not STATE_FILE.exists():
-        sys.exit("[ERROR] 未找到 .trustee/state.json — 有需求文档就跑 kickoff.py（推荐），\n"
-                 "        没有文档才用 loopctl.py init <feature>")
-    state = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    src = state_read_path()
+    if not src.exists():
+        sys.exit("[ERROR] 未找到 .trustee/state.json（旧代布局的 .ai-workflow/state.json 也没有）\n"
+                 "        — 有需求文档就跑 kickoff.py（推荐），没有文档才用 loopctl.py init <feature>")
+    state = json.loads(src.read_text(encoding="utf-8"))
     if not verify:
         return state
     CHAIN_NOTES.clear()
@@ -854,9 +860,13 @@ def workorders_scope_files() -> set[str]:
         text = ""
     if not text:
         return out
-    # 改动边界一节：`- 会改的模块：A/B/C.swift`、`- 不动：...`。只取前半句里的路径。
-    m = re.search(r"(?ms)^#{2,4}\s*改动边界.*?(?=^#{2,4}\s|\Z)", text)
-    if m:
+    # 改动边界 / 测试分层：每个 DS 各有一节，要全部扫。只用 re.search 取第一处
+    # 会漏掉 DS-02 之后的改动边界与测试文件（rich 实测：docs/source/markdown.rst
+    # 与 tests/test_markdown.py 都被判成「没申报」）；模板明确把测试文件写在
+    # 「测试分层」里，那一节同样算申报。
+    for m in re.finditer(
+        r"(?ms)^#{2,4}\s*(?:改动边界|测试分层).*?(?=^#{2,4}\s|\Z)", text
+    ):
         for line in m.group(0).splitlines():
             for tok in re.findall(r"[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,6}\b", line):
                 out.add(tok.lstrip("./"))
@@ -1198,10 +1208,241 @@ def _has_test(f: str, test_stems: list[str], test_files: set[str]) -> bool:
     mod = _module_name(f)
     # 单段名（`data.py` 之于无包项目）在测试里是通用词，按它判会把「没测试」
     # 一律判成「有测试」——那比误报更糟，所以只认带包前缀的点分名。
+    # 例外：包入口（`pkg/__main__.py` / `pkg/__init__.py`）折叠后只剩包名，
+    # 它由包名的 import 覆盖——calcure 实测：功能命名的测试覆盖了包，`__main__.py`
+    # 仍被整条标成「无测试」。
     if "." not in mod:
+        if (stem in ("__main__", "__init__") and "/" in f and mod
+                and re.match(r"^[A-Za-z_]\w*$", mod)):
+            hits = _git(["grep", "-l", "-F", "-e", f"from {mod}", "-e", f"import {mod}"]
+                        ).splitlines()
+            return any(Path(h).as_posix() in test_files for h in hits if h.strip())
         return False
     hits = _git(["grep", "-l", "-F", mod]).splitlines()
     return any(Path(h).as_posix() in test_files for h in hits if h.strip())
+
+
+DUNDER_RE = re.compile(r"^__\w+__$")
+
+
+def _symbol_probe(sym: str) -> tuple[list[str], str]:
+    """声明符号在实际源码里按文本 grep 的口径，返回 (命中文件, 口径说明)。
+
+    点号符号（`Class.method`）在源码里通常不连写，字面 grep 恒为 0；普通方法退到
+    末段成员名再数。但 `Class.__init__` 这类 dunder 成员名每个类都有，退到它会数成
+    「全仓的类」——恒报「申报少 N 处」。dunder 退到归属名：构造/调用处写的是类名，
+    口径列写明数的是哪个词。
+    """
+    ident = re.match(r"[A-Za-z_][\w.]*", sym)
+    probe = ident.group(0) if ident else ""
+    if not probe:
+        return [], "—"
+    hits = _git(["grep", "-l", "-F", probe]).splitlines()
+    hits = [h for h in hits if h.strip() and not DOC_PATH_RE.search(h)
+            and not h.startswith(".trustee/")]
+    if hits or "." not in probe:
+        return hits, probe
+    owner, member = probe.rsplit(".", 1)
+    if DUNDER_RE.match(member):
+        if member in ("__init__", "__new__"):
+            # 构造处写的是类名；这才是「调用方」能按文本数出来的 dunder。
+            probe = owner.rsplit(".", 1)[-1]
+            how = f"{probe}（归属名）"
+        else:
+            # 其它 dunder 是协议钩子（`__rich_console__` 由 console 调、`__str__`
+            # 由 str() 调）：grep 数到的是各处定义，不是调用点，按它判「申报少 N 处」
+            # 是伪数字（rich 实测：Markdown.__rich_console__ 申报 1 被数成 7）。
+            return [], "—"
+    else:
+        probe = member
+        how = probe
+    hits = _git(["grep", "-l", "-F", probe]).splitlines() if probe else []
+    hits = [h for h in hits if h.strip() and not DOC_PATH_RE.search(h)
+            and not h.startswith(".trustee/")]
+    return hits, how
+
+
+# ── 业务坐标与全局现状：审查者要的两类视角 ──────────────────────────────
+# 只看「diff vs 契约」的审查会漏两件事，而且都是结构性的，不是态度问题：
+#   ① 业务视角：这段 diff 是需求里的哪一条。没有这个坐标，审查者只能判「这段代码
+#      自己写对没有」，判不了「它是不是这件事该有的样子」。
+#   ② 全局视角：这个改动点在整仓里被谁用、同期别人动过同一批文件没有。两个 PR
+#      各自绿、合起来错，任一 PR 的 diff 里都看不出来。
+# 这两类都由脚本现算成输入，不写进判据——算得出来的是坐标，不是结论。
+AC_HEAD_RE = re.compile(r"^##\s+(AC-\d+[a-z]?)\b", re.M)
+AC_PARENT_RE = re.compile(r"parent[：:]\s*((?:DS|W|U|T)-\d+)")
+AC_REQ_RE = re.compile(r"对应需求[：:]\s*([^\n]+)")
+JOURNEY_HEAD_RE = re.compile(r"^###\s+(J-\d+)\b", re.M)
+JOURNEY_COVER_RE = re.compile(r"覆盖[：:]\s*([^\n]+)")
+
+
+def _norm_path(raw: str) -> str:
+    """工件的「文件」列常带行号或反引号；比对前统一成纯路径。"""
+    return raw.strip().strip("`").split(":")[0].strip()
+
+
+def business_coords(files: list[str]) -> list[tuple[str, str, str, str, str]]:
+    """每个改动文件在需求链条上的坐标：(文件, DS, AC, RS, J)。缺哪级就留空。"""
+    gwt = paths.resolve("gwt.md")
+    wo = paths.resolve("workorders.md")
+    spec = paths.resolve("spec.md")
+    ds_files: dict[str, set[str]] = {}
+    if wo.exists():
+        try:
+            from check_units import declared_symbols
+            for row in declared_symbols(wo.read_text(encoding="utf-8")):
+                f = _norm_path(row.get("file") or "")
+                if f:
+                    ds_files.setdefault(row.get("uid", ""), set()).add(f)
+        except Exception:
+            ds_files = {}
+    ac_map: dict[str, list[tuple[str, str]]] = {}      # DS -> [(AC, RS)]
+    if gwt.exists():
+        text = gwt.read_text(encoding="utf-8", errors="ignore")
+        heads = list(AC_HEAD_RE.finditer(text))
+        for i, m in enumerate(heads):
+            body = text[m.end():heads[i + 1].start() if i + 1 < len(heads) else len(text)]
+            pm, rm = AC_PARENT_RE.search(body), AC_REQ_RE.search(body)
+            if not pm or not rm:
+                continue
+            ds = pm.group(1)
+            rs = "、".join(re.findall(r"(?:RS|RQ)-\d+", rm.group(1))) or rm.group(1).strip()
+            ac_map.setdefault(ds, []).append((m.group(1), rs))
+    rs_journey: dict[str, str] = {}
+    if spec.exists():
+        text = spec.read_text(encoding="utf-8", errors="ignore")
+        heads = list(JOURNEY_HEAD_RE.finditer(text))
+        for i, m in enumerate(heads):
+            body = text[m.end():heads[i + 1].start() if i + 1 < len(heads) else len(text)]
+            cov = JOURNEY_COVER_RE.search(body)
+            if not cov:
+                continue
+            for rs in re.findall(r"RS-\d+", cov.group(1)):
+                rs_journey.setdefault(rs, m.group(1))
+    out = []
+    for f in files:
+        ds_hit = next((ds for ds, paths_ in ds_files.items()
+                       if f in paths_ or any(f.endswith(p) or p.endswith(f) for p in paths_)), "")
+        acs = ac_map.get(ds_hit, [])
+        ac = "、".join(a for a, _ in acs)
+        rs = "、".join(sorted({r for _, r in acs}))
+        js = "、".join(sorted({rs_journey[r] for r in re.findall(r"RS-\d+", rs)
+                               if r in rs_journey}))
+        out.append((f, ds_hit, ac, rs, js))
+    return out
+
+
+def trunk_ref() -> str:
+    for name in ("origin/main", "main", "origin/master", "master"):
+        if _git(["rev-parse", "--verify", "--quiet", name + "^{commit}"]).strip():
+            return name
+    return ""
+
+
+def parallel_changes(files: list[str]) -> list[tuple[str, str, list[str]]]:
+    """主干上有、本轮还没有的提交里，动过同一批文件的那些：[(短 sha, subject, 命中的文件)]。
+
+    范围用 `HEAD..trunk` 而不是 `base..trunk`：base 是「开工那一刻」，而本轮自己的提交
+    也在 base 之后——按 base 算，本轮每一次提交都会被列成「别人同期改的同一批文件」，
+    等于把唯一的判据变成恒真的噪音。
+    """
+    trunk = trunk_ref()
+    if not trunk or not files:
+        return []
+    raw = _git(["log", "--name-only", "--pretty=format:%x01%h\t%s",
+                f"HEAD..{trunk}", "--"] + files)
+    out: list[tuple[str, str, list[str]]] = []
+    for chunk in raw.split("\x01"):
+        lines = [ln for ln in chunk.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        head = lines[0].split("\t", 1)
+        if len(head) < 2:
+            continue
+        out.append((head[0], head[1], lines[1:]))
+    return out
+
+
+def inbound_counts(files: list[str]) -> dict[str, int]:
+    """按文件名主干数「有多少文件提到它」。口径粗糙，只用来发现数量级。"""
+    counts: dict[str, int] = {}
+    for f in files:
+        stem = Path(f).stem
+        if len(stem) < 3:
+            counts[f] = -1
+            continue
+        hits = [ln for ln in _git(["grep", "-l", "-F", stem]).splitlines() if ln.strip()]
+        counts[f] = max(len(set(hits)) - 1, 0)
+    return counts
+
+
+# 测试文件里「改松了」的信号。匹配不是判定，只是坐标：摆到审查者眼前，由他决定要不要逐行读。
+ASSERT_LINE_RE = re.compile(
+    r"(?i)(?:\bassert\w*\b|XCTAssert\w*|assert_eq|assert_ne|assertEqual|assertThat|"
+    r"\bexpect\s*\(|\brequire\s*\(|pytest\.raises|toThrow|\.to\s*\.(?:be|equal))")
+SKIP_MARK_RE = re.compile(
+    r"(?i)(?:@(?:pytest\.mark\.|unittest\.)?skip(?:If|Unless)?\b|pytest\.skip|@Disabled\b|"
+    r"\.skip\s*\(|\.only\s*\(|skip\s*=\s*True|\bxfail\b|XCTSkip|XCTExpectFailure|"
+    r"\bxit\s*\(|\bxdescribe\s*\(|\bt\.Skip\s*\()")
+TEST_DEF_RE = re.compile(
+    r"(?i)^\s*(?:async\s+)?(?:def\s+test_\w+|func\s+[Tt]est\w+|(?:it|test)\s*\(|"
+    r"@Test\b|public\s+void\s+test\w+\s*\()")
+
+
+def test_changes(base: str, files: list[str]) -> list[dict]:
+    """本轮动过的测试文件：它和源码一样在 diff 里，却不在「改动规模」与符号表的分母里。
+
+    replay_gate 能抓「基线用例消失或变 FAIL」，抓不住「断言被改松 / 写死期望 / 加 skip」——
+    那几种在日志里仍是全绿。这一节只给坐标：改了哪些测试、增删多少行、有没有删掉含断言
+    的行或测试定义、有没有加上 skip/only 标记。判不判由审查者定。
+    """
+    tfs = [f for f in files if TEST_PATH_RE.search(f)]
+    if not tfs:
+        return []
+    tracked = {ln.strip() for ln in _git(["ls-files"]).splitlines() if ln.strip()}
+    rows: list[dict] = []
+    for f in tfs:
+        adds = dels = 0
+        removed_asserts = removed_defs = added_skips = 0
+        if not Path(f).exists():
+            status = "删除"
+            ns = _git(["diff", "--numstat", base, "--", f]).split()
+            if len(ns) >= 2 and ns[1].isdigit():
+                dels = int(ns[1])
+        elif f not in tracked:
+            status = "新增"
+            try:
+                adds = len(Path(f).read_text(encoding="utf-8", errors="ignore").splitlines())
+            except OSError:
+                adds = 0
+        else:
+            status = "修改"
+            ns = _git(["diff", "--numstat", base, "--", f]).split()
+            if len(ns) >= 2:
+                adds = int(ns[0]) if ns[0].isdigit() else 0
+                dels = int(ns[1]) if ns[1].isdigit() else 0
+            for ln in _git(["diff", "-U0", base, "--", f]).splitlines():
+                if ln.startswith(("---", "+++")):
+                    continue
+                if ln.startswith("-"):
+                    body = ln[1:]
+                    if ASSERT_LINE_RE.search(body):
+                        removed_asserts += 1
+                    if TEST_DEF_RE.search(body):
+                        removed_defs += 1
+                elif ln.startswith("+") and SKIP_MARK_RE.search(ln[1:]):
+                    added_skips += 1
+        flags = []
+        if status == "删除":
+            flags.append("⚠ 整个测试文件被删（既有保护面缩小）")
+        if removed_asserts:
+            flags.append(f"⚠ 删了 {removed_asserts} 行含断言的代码")
+        if removed_defs:
+            flags.append(f"⚠ 删了 {removed_defs} 个测试定义")
+        if added_skips:
+            flags.append(f"⚠ 新增 {added_skips} 处 skip/only/xfail 标记")
+        rows.append({"file": f, "status": status, "adds": adds, "dels": dels, "flags": flags})
+    return rows
 
 
 def write_review_input(state: dict) -> None:
@@ -1230,10 +1471,29 @@ def write_review_input(state: dict) -> None:
             declared = declared_symbols(wo_text)
     except Exception:
         declared = []
+    # 业务坐标：先给「这段 diff 在需求里是哪一条」，再给代码侧的事实。
+    # 顺序有讲究——审查者先知道自己在看什么业务，后面的测试缺口与热点才有意义。
+    biz_lines: list[str] = []
+    coords = business_coords(src)
+    if coords:
+        biz_lines = ["## 业务坐标", "",
+                     "> 口径：文件 → 设计单元（workorders 的落点）→ 验收契约（gwt 的 parent）"
+                     "→ 需求 → 旅程（spec 的覆盖）。链条靠文档里的 ID 连起来，"
+                     "连不上就是连不上。",
+                     "> 这一节回答的不是「代码写对没有」，是「它是不是这件事该有的样子」。"
+                     "没有归属的文件只有两种可能：夹带，或设计阶段漏了这片。",
+                     "", "| 文件 | 设计单元 | 验收契约 | 需求 | 旅程 | 判定 |",
+                     "|---|---|---|---|---|---|"]
+        for f, ds, ac, rs, js in coords:
+            flag = ("⚠ 改动没有设计归属：是夹带，还是设计漏了这一片"
+                    if not ds else ("⚠ 设计单元没有验收契约：它的行为没人验" if not ac else "—"))
+            biz_lines.append(f"| `{f}` | {ds or '—'} | {ac or '—'} | {rs or '—'} "
+                             f"| {js or '—'} | {flag} |")
+
     lines = ["# 审查外部输入", "",
              f"> 脚本现算，不经实现者之手。base `{base[:7]}`，改动 {len(src)} 个源码文件。",
              "> 读它不改变结论，但结论里要能看出读过了——`review.md` 的「外部输入」小节逐条处置。",
-             "", "## 改动规模", "",
+             "", *biz_lines, "", "## 改动规模", "",
              "> 依据 SmartBear / Cisco 2,500 次评审实测：单次 200–400 行、60–90 分钟，"
              "缺陷发现率 70–90%；超过 400 行明显下降，读得更快也补不回来。"
              "这是审查能力的上限，不是态度问题。"]
@@ -1254,6 +1514,18 @@ def write_review_input(state: dict) -> None:
             lines.append(f"| `{f}` | 未找到 | ⚠ 改动没有测试兜底，回归只能靠人眼 |")
     else:
         lines.append("| （无） | — | 每个改动文件都能找到对应测试 |")
+    tc = test_changes(base, files)
+    lines += ["", "## 测试改动", "",
+              "> 测试文件不进「改动规模」与符号表，但它也在这一轮 diff 里。replay_gate 只看得见",
+              "> 基线用例还在不在，看不见断言有没有被改松：删断言、加 skip、把期望值改小，",
+              "> 日志里仍可以是全绿。这一节只给坐标，判不判由审查者定。",
+              "", "| 测试文件 | 变化 | 增 / 删行 | 判定 |", "|---|---|---|---|"]
+    if tc:
+        for r in tc:
+            verdict = "；".join(r["flags"]) or "—"
+            lines.append(f"| `{r['file']}` | {r['status']} | +{r['adds']} / -{r['dels']} | {verdict} |")
+    else:
+        lines.append("| （无） | — | — | 本轮 diff 不含测试文件 |")
     lines += ["", "## 历史返工", "",
               "| 文件 | 提交次数 | 其中 fix | 判定 |", "|---|---|---|---|"]
     for f, n, fx in hot:
@@ -1261,24 +1533,18 @@ def write_review_input(state: dict) -> None:
         lines.append(f"| `{f}` | {n} | {fx} | {flag} |")
     if declared:
         lines += ["", "## 声明符号的实际出现", "",
-                  "> 口径：按标识符文本 `git grep`，跨语言不保证全覆盖；只用来发现数量级差异。",
+                  "> 口径：按标识符文本 `git grep`（只数源码，文档与 `.trustee/` 不算），"
+                  "跨语言不保证全覆盖；只用来发现数量级差异。",
                   "> 点号符号（`Class.method`）在源码里通常不连写，按字面量 grep 恒为 0；"
-                  "这类退到末段成员名再数一次，`口径` 列写明数的是哪个词。",
+                  "这类退到末段成员名再数一次；`Class.__init__`/`__new__` 退到归属类名"
+                  "（构造处写的是类名）；其余 dunder 是协议钩子，grep 数到的是定义不是"
+                  "调用点，标 `—` 不判。`口径` 列写明数的是哪个词。",
                   "", "| 符号 | 设计申报 | 实际文件数 | 口径 | 判定 |", "|---|---|---|---|---|"]
         for row in declared[:12]:
             sym = row["sym"]
-            ident = re.match(r"[A-Za-z_][\w.]*", sym)
-            probe = ident.group(0) if ident else ""
-            hits = _git(["grep", "-l", "-F", probe]).splitlines() if probe else []
-            how = probe
-            if probe and "." in probe and not hits:
-                # `UserEvent.__init__` 这类：字面量恒 0，退到成员名。这一栏原本对
-                # 构造函数/方法没有判别力，却照样占一格「实际 0」——读的人只会以为设计夸大了。
-                probe = probe.split(".")[-1]
-                hits = _git(["grep", "-l", "-F", probe]).splitlines() if probe else []
-                how = probe
+            hits, how = _symbol_probe(sym)
             real, want = len(hits), row.get("callers", -1)
-            if not probe:
+            if how == "—":
                 how, flag = "—", "—"
             elif want < 0 or not real:
                 flag = "—"
@@ -1286,7 +1552,8 @@ def write_review_input(state: dict) -> None:
                 flag = f"⚠ 申报少 {real - want} 处：设计阶段没查全调用点"
             else:
                 flag = "—"
-            lines.append(f"| `{sym}` | {want if want >= 0 else '未填'} | {real} | "
+            real_text = "—" if how == "—" else str(real)
+            lines.append(f"| `{sym}` | {want if want >= 0 else '未填'} | {real_text} | "
                          f"{how or '—'} | {flag} |")
     dupes = duplicates_against_repo(wo_text, declared) if wo_text else []
     if dupes:
@@ -1322,6 +1589,31 @@ def write_review_input(state: dict) -> None:
             files_n = len({f for _, f, _ in hits})
             lines.append(f"| {concern} | {files_n} | {where} | "
                          f"⚠ 同一件事散在 {files_n} 个文件：说清谁唯一持有，或谁不做 |")
+    # 全局现状：入度 + 同期别人改过同一批文件。
+    # 「两个 PR 各自绿、合起来错」在任一 PR 的 diff 里都看不出来——它不在 diff 里，
+    # 在 diff 与 diff 之间。脚本能给的只有坐标：谁还被引用、谁同期动过同一批文件。
+    inbound = inbound_counts(src)
+    par = parallel_changes(src)
+    lines += ["", "## 全局现状", "",
+              "> 只看 diff 会漏两件事：这段代码在整仓里被谁用，以及同期别人动过同一批文件没有。",
+              "> 入度按文件名主干 `git grep` 计数，口径粗糙，只用来看数量级。",
+              "", "| 文件 | 被引用 | 判定 |", "|---|---|---|"]
+    for f in src:
+        n = inbound.get(f, -1)
+        lines.append(f"| `{f}` | {'—' if n < 0 else n} | "
+                     f"{'⚠ 引用方多：改签名前先看清谁在用' if n >= 5 else '—'} |")
+    lines += ["", "### 同期改动（主干上有、本轮还没有的提交，动过同一批文件的）", "",
+              "> 这些改动与本轮 diff 从未一起验证过：两边各自的测试都绿，合并后才知道。",
+              "> 空表 = 这一批文件在本轮开工后没有别人动过。"]
+    if par:
+        lines += ["", "| 提交 | 说明 | 命中的文件 |", "|---|---|---|"]
+        for sha, subj, touched in par[:8]:
+            lines.append(f"| `{sha}` | {subj} | {'、'.join(f'`{x}`' for x in touched[:3])}"
+                         f"{' 等' if len(touched) > 3 else ''} | ⚠ 与它同期改同一批文件："
+                         "合并后是否仍然成立，要有人确认 |")
+    else:
+        lines += ["", "| （无） | — | — |"]
+
     # 用户当次加的约束：实现者不会主动提，需求文档里也没有它。
     # 这里不判「让开了没有」（脚本判不了语义），只保证它出现在审查者眼前，
     # 并且 review.md 的外部输入一节必须逐条交代——和另外五项同一个机制。
@@ -1341,8 +1633,9 @@ def write_review_input(state: dict) -> None:
           f"（{flagged} 项需要处置）")
     if flagged:
         # 不再逐项列举：每加一类输入就要改这句话一次，而它已经漏过一轮。
-        print("       这些是实现者不会主动说的：没有测试的改动、返工热点、"
-              "申报少掉的调用方、别处已有的同名实现、散在多个文件的结构原语、"
+        print("       这些是实现者不会主动说的：改动在需求里对应哪一条、没有测试的改动、"
+              "测试文件的删改（删断言 / 加 skip）、返工热点、申报少掉的调用方、"
+              "别处已有的同名实现、散在多个文件的结构原语、同期别人动过同一批文件、"
               "以及用户当次加的约束。")
 
 
@@ -1488,8 +1781,8 @@ def gate_stale(state: dict, name: str | None = None) -> str:
 
 
 def cmd_init(args) -> int:
-    if STATE_FILE.exists() and not args.force:
-        print(f"[SKIP] 已存在 {STATE_FILE}；如需重建加 --force")
+    if state_read_path().exists() and not args.force:
+        print(f"[SKIP] 已存在 {state_read_path()}；如需重建加 --force")
         return 1
     state = {
         "version": 1,
@@ -1794,7 +2087,7 @@ def print_symbol_summary() -> None:
 def print_review_evidence_summary() -> None:
     """VERIFY 出口把「哪些维度是跑过的、哪些只是读过的」摆成一行。
 
-    门禁判不了审得准不准。但它能让「七个维度全靠读码」这件事当场可见——
+    门禁判不了审得准不准。但它能让「八个维度全靠读码」这件事当场可见——
     读码读得出被吞的异常，读不出竞态、时序、资源泄漏，那只有跑能验。
     """
     try:
@@ -1881,10 +2174,10 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
             print("       用户不回答时，自己读构建文件试出命令并标注『agent 探测，未确认』。")
             print("       SURVEY 硬性要求 --test-log，那时必须已经有能跑的 test。")
         elif proc.returncode != 0:
-            reasons.append("命令契约实测未通过（test 跑不通）：\n" +
+            reasons.append("命令契约实测未通过（test 没有可用的裁决依据）：\n" +
                            "\n".join("        " + ln for ln in body.splitlines()[-14:]) +
-                           "\n        把 test 命令改到能跑，或让用户给出他机器上那条命令，"
-                           "再重跑 CHARTER。没有可自动执行的 test，VERIFY 只能退回问人。")
+                           "\n        把 test 命令改到能跑并能解析出用例，或让用户给出他机器上那条命令，"
+                           "再重跑 CHARTER。没有可自动执行且可解析的 test，VERIFY 只能退回问人。")
 
     if target == "SURVEY":
         # 事实回译必须在 SURVEY 就做：reality-audit.md 里"调用方 1 处 / 基线 128 passed"
@@ -2073,7 +2366,15 @@ def cmd_gate(args) -> int:
             else:
                 name = {"build": "build.txt", "lint": "lint.txt"}.get(slot) or (
                     "baseline_tests.txt" if target == "SURVEY" else "current_tests.txt")
-            if not contract_path_command(Path("."), slot):
+            slot_cmd = contract_path_command(Path("."), slot)
+            if slot == "test-log" and not slot_cmd:
+                # test-log 可省：runtests 自己会退回 test 槽位（模板与
+                # 命令契约文档都这么写）。这里按 test-log 判空会在「未配置」
+                # 时跳过整段执行，随后又因没有日志把项目拒死——省掉 test-log
+                # 的合法项目永远跑不完 --run-checks。判有没有可执行命令要按
+                # 回退后的槽位算。
+                slot_cmd = contract_path_command(Path("."), "test")
+            if not slot_cmd:
                 # 没配就不跑：纯脚本项目本来就没有编译步骤、也没有 lint。
                 # 但 evidence.md 里必须写「未配置：理由」，check_evidence 会追这一句。
                 print(f"[SKIP] {slot} 未在命令契约里配置 — 证据包里要写"
@@ -2405,6 +2706,18 @@ def cmd_next(args) -> int:
               else [n for n in STAGE_READS.get(current, []) if not paths.resolve(n).exists()])
     if absent:
         print(f"       缺: {' · '.join(absent)}（不存在；若是漏写，先补再落笔）")
+    # 本阶段的方法文档也点名。GUIDE_OF 曾经只是一张被索引读的表：next 只报项目
+    # 工件，不报告 references/ 里哪几篇是这一阶段的必读/按需——跨会话的 AI 只读
+    # next 的输出，表格在索引里等于没写。带技能根路径，直接打开就行。
+    guide = paths.GUIDE_OF.get(current) or {}
+    if guide.get("must"):
+        docs = " · ".join(str(paths.SKILL_ROOT / "references" / d)
+                           for d in guide["must"])
+        print(f"       方法必读（references/）: {docs}")
+    if guide.get("maybe"):
+        docs = " · ".join(str(paths.SKILL_ROOT / "references" / d)
+                           for d in guide["maybe"])
+        print(f"       方法按需（触发才读）: {docs}")
     # 一条命令给全本阶段产物——gate_hint 从 GATE_REQUIRED_ARTIFACTS 生成。
     # 这里不再补「另一份也要记一次」：1.3.0 起 --artifact 可重复，那一行会让 AI
     # 多跑一次 gate，恰好抵消上一版修掉的东西。

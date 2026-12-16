@@ -8,4 +8,4 @@
 ## 命令契约
 
 - build：`exit 3`
-- test：`echo "PASS test_merge"`
+- test：`echo "ok 1 - test_merge"`

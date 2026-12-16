@@ -3,4 +3,4 @@
 ## 命令契约
 
 - build：`echo "BUILD OK: schedule 模块编译通过"`
-- test：`echo "PASS test_merge"`
+- test：`echo "ok 1 - test_merge"`

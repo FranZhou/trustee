@@ -2,7 +2,7 @@
 
 **把整件事交给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-423%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.7.0-blue)
+![selftest](https://img.shields.io/badge/gates-456%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.8.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 
@@ -89,12 +89,12 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 
 | 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
-| **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约） | `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛） |
-| **SPEC** | `spec.md`（含用户旅程 J + 主路径 F + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本） | `check_l0_anchor`（原文指纹）+ `check_spec.py` + `check_granularity.py` + `check_l0.py`（条款覆盖 = 0） |
+| **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约） | `check_l0_anchor`（原文指纹）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛） |
+| **SPEC** | `spec.md`（含交付边界「本仓库是哪一端」与链路步骤「本端负责哪几步」+ 用户旅程 J + 主路径 F + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款记 `他端: <端名>` 并写依赖契约） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（含交付边界与链路步骤）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0） |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `check_reality.py` + `verify_evidence.py`（要基线日志） |
 | **DESIGN** | `workorders.md`（每个 DS 带一张**新增符号表**：调用方数 / 不做的话谁会疼）+ `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒；走完时打一行「新增对外符号 N 个，其中只有 1 个调用方的 M 个」 |
 | **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 出口现算 `changed.txt`（`git` 改动清单） | 失败测试先行 + 每片 build/test 全绿 + 改动范围内 + `replay_gate.py` |
-| **VERIFY** | `evidence.md`（改动边界=逐片表，**工程/锁文件与生成物单列**，与 `changed.txt` 双向对账）+ `review.md`（含需求侧发现；质量维度每条标 `OK(tool:)`/`OK(code:)`）+ `convergence.md` + `backcheck.md` | `check_evidence.py` + `check_review.py` + `check_convergence.py` + `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
+| **VERIFY** | `evidence.md`（改动边界=逐片表，**工程/锁文件与生成物单列**，与 `changed.txt` 双向对账；生不出清单须声明「不可用 + 为什么」）+ `review.md`（含需求侧发现；质量维度每条标 `OK(tool:)`/`OK(code:)`）+ `convergence.md` + `backcheck.md` | `check_evidence.py` + `check_review.py` + `check_convergence.py`（信息增量与五项计数对账）+ `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
 
 `gate pass` **自己执行**右列的脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`，超 200 行只警告），`workorders.md` 末尾的「实施顺序」给出会话分组。
 
@@ -160,7 +160,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-423 checks, 0 unexpected
+456 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -179,7 +179,7 @@ meta/                   维护方法：改本 skill 的人才读
 
 后三桶不是"分层失败的残渣"：一篇 `crosscut/layer-model.md` 同时管 L1–L3，硬标层号才会出现"半张表分不出层"的假象。判据只有一条——**这篇文档教人写某一层的产物吗？**是就进那一层，不是就进三个桶之一。
 
-层与阶段是两件事：**一个阶段产两层工件**（`DESIGN` 出 L2 的 `workorders.md` 与 L3 的 `gwt.md`），所以 `.trustee/` 按阶段建目录、`references/` 按层建目录，两者的对应关系由表 A 一行一行给出来。
+层与阶段是两件事：**一个阶段产两层工件**（`DESIGN` 出 L2 的 `workorders.md` 与 L3 的 `gwt.md`），所以 `.trustee/` 按 `层/阶段/` 两级建目录（同一阶段跨层时产物不同），`references/` 按层建目录，两者的对应关系由表 A 一行一行给出来。
 
 四种问法，四条路径：
 
@@ -204,17 +204,19 @@ references/               # 方法论正文，按层分目录
   AS-IS/                  # 代码现状（第二只读锚）
   crosscut/ control/ meta/  # 跨层规则 / 跑流程 / 维护方法
 assets/                   # 12 个可复制模板（目录同 references/）+ vale/ 词表规则
-scripts/                  # 23 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
+scripts/                  # 22 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
   L0/ L1/ L2/ L4/         # 每层门禁；L3 没有独立脚本，验收契约由 check_units 兼判
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
-  control/                # 启动器、状态机、布局迁移、AGENTS 注入
+  control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（113 个用例集 / 423 条检查）
+selftest/                 # 门禁自身的回归矩阵（127 个用例集 / 456 条检查）
 ```
 
 ## 原则
 
 十条不可动摇的原则在 `SKILL.md`，不在这里重复。摘要四条：规格是唯一事实来源且可验证、写的人与验的人分离、完成度的分母来自原文句子与旅程，不由自己写、loop 不得用自己的输出当验证基准。
+
+约束先于脚本：门禁与模板里的数字、词表是约束的近似检查，不是目标函数；不得为通过检查反向改写产物（详见 `SKILL.md`「约束优先于脚本」）。
 
 ## 贡献
 

@@ -39,7 +39,10 @@ import re
 import sys
 from pathlib import Path
 
-RESULT_COEFF = {"PASS": 1.0, "PARTIAL": 0.5, "FAIL": 0.0}
+# BLOCKED = 依赖未就绪，本轮证明不了：0 分，但不是「无效结果」——它是一条
+# 如实登记的结论，拒掉它只会把人推回「写 self 或干脆编个 PASS」。
+# 它在这里的作用是让完成度掉下来、并在报告里单独列一行，而不是静默消失。
+RESULT_COEFF = {"PASS": 1.0, "PARTIAL": 0.5, "FAIL": 0.0, "BLOCKED": 0.0}
 NO_REG_RE = re.compile(r"回归契约[：:]\s*不适用\s*[—\-:：（(]\s*(.{6,})")
 STRENGTH_WEIGHT = {"auto": 1.0, "manual": 0.8, "review": 0.7, "self": 0.0}
 # 达线下限：review 级证据（0.7）算达标——视觉/交互类验收的主证据本就是 review/manual，
@@ -465,6 +468,13 @@ def main() -> int:
     print("[兑现缺口] 已承接但未达标")
     gap_unit = sorted(uid for uid, v in scores.items() if v < PASS_FLOOR)
     print(f"  {unit_label}: {', '.join(gap_unit) if gap_unit else '无'}")
+
+    blocked_units = sorted({parse_id((e.get(ref_col) or "").strip())[0] for e in evidence
+                            if (e.get("结果") or "").strip().upper() == "BLOCKED"} - {""})
+    if blocked_units:
+        print()
+        print("[未验证] 依赖未就绪，本轮不计入通过（交付说明必须逐条列出）")
+        print(f"  {', '.join(blocked_units)}")
 
     if len(sys.argv) == 3:
         r_problems, r_stats = parse_reality(sys.argv[2])

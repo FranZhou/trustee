@@ -1,0 +1,20 @@
+{
+  "why": "真实项目常见契约：test 槽用 pytest -q 只打汇总（解析不出逐 case 行），逐 case 日志由 test-log 槽（pytest -v）产出。基线来自 test-log，这种契约能跑完全程；若把「test 输出解析出 0 行」一律判 DEGRADED，CHARTER 会误杀这类合法项目（calcure 实测撞到）。只有 test 与 test-log 都拿不出用例时才拦（见 contract-zero-tests）。",
+  "isolate": true,
+  "keep_state": true,
+  "checks": [
+    {
+      "script": "toolchain-probe.py",
+      "args": [
+        "--root",
+        "."
+      ],
+      "exit": 0,
+      "contains": [
+        "OK ] test",
+        "逐 case 由 test-log 产出",
+        "契约已实测"
+      ]
+    }
+  ]
+}

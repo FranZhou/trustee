@@ -73,7 +73,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 `.trustee/` 根下只有五种东西：`state.json`、`README.md`、`feedback.md`、层目录、`archive/`。前三种是运行态（状态源、人的视图、执行建议），`archive/` 是**上一轮的唯一去处**——没有这个位置时，agent 会自己发明 `_previous_run_v2/` 之类的新目录，把整套旧工件混进运行目录，同一个 `spec.md` 出现两份，改错版本就是整轮返工。
 
-工件路径按 `.trustee/<层>/<阶段>/` 组织（层决定回哪一层改，阶段决定谁产出），由 `scripts/paths.py` 统一解析；旧项目根目录与 `.ai-workflow/<层号>/` 的文件继续可读，`migrate_layout.py` 负责把它们搬进来（搬完会收掉 `.ai-workflow/`，还剩文件就非零退出并列出清单，不静默）。用户只需要看 `.trustee/README.md`——它是 `state.json` 的视图，每次状态变更自动重写。
+工件路径按 `.trustee/<层>/<阶段>/` 组织（层决定回哪一层改，阶段决定谁产出），由 `scripts/paths.py` 统一解析；旧项目根目录与 `.ai-workflow/` 里的文件继续可读——只读回退，没有搬迁工具，新写入一律落 v4。状态文件同理，且读与写是两个入口：读 `paths.state_read_file()`（v4 优先，旧代 `.ai-workflow/state.json` 认），写只落 `paths.state_file()`——只认写入位的话，v1/v2 项目连 `status` 都起不来；写跟着读到哪写到哪的话，旧代项目永远升不到 v4。老项目第一次写入就在 `.trustee/state.json` 建出新基线，旧文件留在原地不再被读。用户只需要看 `.trustee/README.md`——它是 `state.json` 的视图，每次状态变更自动重写。
 
 选项写法：`--option "A|改契约：代价一|rework"` ——分隔符前只认**单个字母/数字**作编号，
 最后一段可写 `stay` / `rework` / `handoff` 绑定选后行为（省略即 `stay`）；
@@ -111,7 +111,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 | SPEC | `check_spec` + `check_granularity`（spec.md） | `check_l0_anchor` + `check_l0.py traceability.md --source <raw.md> --spec spec.md`（条款覆盖与 L0 承接） | `--artifact spec.md`，且 `traceability.md` 必须已产出 |
 | SURVEY | `check_reality`（reality-audit.md） | `verify_evidence.py reality-audit.md . --test-log <基线>`（声称的行号/命中数/基线数字回译核对） | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
-| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写 `changed.txt`（`git diff --name-only <enter 时的 HEAD>` + 未跟踪文件，带来源戳）与 workorders 声明的文件对账（改了没声明 → 拒，测试/文档/工程文件不参与），并生成 `review-input.md`（改动规模按 200/400 分档；测试缺口；返工热点；申报偏差；已有同名实现；结构原语分散；本轮约束 `C-xx`） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
+| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写 `changed.txt`（`git diff --name-only <enter 时的 HEAD>` + 未跟踪文件，带来源戳）与 workorders 声明的文件对账（源码改了没声明 → 拒；测试/文档/工程文件不在源码对账里，但提交时仍须在「改动边界」或「测试分层」里申报，否则暂存区核对会拒），并生成 `review-input.md`（改动规模按 200/400 分档；测试缺口；返工热点；申报偏差；已有同名实现；结构原语分散；本轮约束 `C-xx`） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
 | VERIFY | 每份产物各跑对应校验器（`evidence.md` 还会与 `changed.txt` 双向对账；`review.md` 的 `OK(tool: …)` 要能在本轮日志里找到）（`evidence.md` / `review.md` / `convergence.md` / `backcheck.md`） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | 四份产物全要记 pass，缺一份 `enter` 即拒 |
 
 **暂存区在每一次 `gate pass` 与 `enter DONE` 都核**，不再只挂 IMPLEMENT 出口：那时暂存区往往还是空的，

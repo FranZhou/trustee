@@ -20,3 +20,7 @@ DerivedData/
 selftest/cases/*/charter.md
 selftest/cases/*/kickoff-report.md
 selftest/cases/*/intake.md
+
+# 上面是 kickoff 生成物的例外；neg-accept-gap 需要一份手写 charter 作为输入，
+# 它不是运行产物，必须进仓库，否则新克隆上该负向用例会因缺 charter 静默变成放行。
+!selftest/cases/neg-accept-gap/charter.md

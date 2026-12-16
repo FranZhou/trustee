@@ -219,7 +219,10 @@ def parse_test_log(log_path: Path) -> int | None:
         from replay_gate import detect_cases
         cases, _ = detect_cases(text, "auto", None)
         if cases:
-            return len(cases)
+            # 口径与 check_reality / codebase-reality.md 一致：只数「可执行且已通过」
+            # 的用例；把 SKIPPED 算进 N 会让 956 passed + 25 skipped 的项目被
+            # verify_evidence 判成「基线数字失实」（rich 实测撞到）。
+            return sum(1 for status in cases.values() if status == "PASS")
     except Exception:
         pass
     m = re.search(r"Executed\s+(\d+)\s+tests?", text)
