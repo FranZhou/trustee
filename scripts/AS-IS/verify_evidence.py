@@ -52,11 +52,12 @@ from pathlib import Path
 # 扫描范围：代码与文档同级。方法论、配置、文档驱动的仓库里，
 # 勘察对象就是 md/yaml，只扫源码会让"命中数"恒为 0，把诚实文档判成幻觉。
 EXTS = {".swift", ".m", ".h", ".mm", ".py", ".ts", ".tsx", ".js", ".jsx",
-        ".java", ".kt", ".rb", ".go", ".rs", ".md", ".mdx", ".json",
+        ".java", ".kt", ".rb", ".go", ".rs", ".md", ".mdx", ".rst", ".json",
         ".yml", ".yaml", ".toml", ".sh", ".sql"}
 SKIP_DIRS = {".build", "DerivedData", ".git", "Pods", ".swiftpm",
              "node_modules", "__pycache__", ".venv", "dist"}
-LOC_RE = re.compile(r"([\w/.\-]+\.(?:swift|m|h|mm|py|ts|js|java|kt|rb|go)):(\d+)")
+LOC_RE = re.compile(r"([\w/.\-]+\.(?:swift|m|h|mm|py|ts|tsx|js|jsx|java|kt|rb|go|rs|"
+                    r"md|mdx|rst|json|ya?ml|toml|sh|sql)):(\d+)")
 
 
 def snapshot_root(root: Path, rev: str, limit: int = 6000) -> Path | None:

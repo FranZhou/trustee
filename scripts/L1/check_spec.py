@@ -1559,8 +1559,11 @@ def main() -> int:
     if not any(w in text for w in boundary_words):
         problems.append("未发现边界/异常场景描述")
 
-    # 6. 空白门禁检查
-    if "- [ ]" in text:
+    # 6. 空白门禁检查：只查「## 门禁」小节里的 checkbox。
+    # 需求正文本身可能就在讲任务列表语法（例如 GFM task list 的 `- [ ]`），
+    # 全文匹配会把规格内容误判成未勾选的门禁项；门禁项只定义在门禁小节内。
+    gate_sections = re.findall(r"^##\s*门禁[^\n]*\n(.*?)(?=^##\s|\Z)", text, re.M | re.S)
+    if any("- [ ]" in section for section in gate_sections):
         problems.append("存在未勾选的门禁项 — G1 放行前必须全部完成")
 
     # 7. 未消解的澄清标记

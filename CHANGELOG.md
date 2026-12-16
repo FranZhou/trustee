@@ -9,8 +9,8 @@
 ## [2.0.0] — 未发布
 
 以方法论驱动 AI 自主完成整件事：把方法论从「散在各层方法文档里的立场」提成开工前必读的总纲，
-再把 README 与 SKILL 的阅读顺序改成方法论先行。随后用一份真实 issue 文档在 rich 上按新流程
-从 CHARTER 走到 DONE，实跑暴露的符号探针噪音一并修掉。
+再把 README 与 SKILL 的阅读顺序改成方法论先行。随后用两份真实文档（一份 issue 文档、一份 1.8.0 旧流程
+用得上的需求文档）在 rich 上按新流程从 CHARTER 走到 DONE，实跑暴露的符号探针与检查器误报一并修掉。
 
 ### 为什么改
 
@@ -40,6 +40,17 @@
   `transient: bool = True` 并传给 `Live`，同步文档；基线 956 passed / 25 skipped，交付 966 passed /
   25 skipped，受保护行为 981 项无回归；`rollup_coverage` 覆盖率 100%、兑现率 100%，`review` 与
   `backcheck` 均完成。
+- 用 1.8.0 旧流程曾用过的需求文档 `docs/requirements/markdown-task-lists.md`（rich 的 GFM 任务列表支持）
+  在干净 rich 副本上按 2.0 新流程完整走通 CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE，
+  验证新方法承接旧文档不卡：`ListItem` 识别并渲染 `☐` / `☑`、新增 `task_lists` 开关与
+  `markdown.task.checked` / `unchecked` 样式、补 `docs/source/markdown.rst` 与 6 条新用例；
+  基线 956 passed / 25 skipped，交付 962 passed / 25 skipped，受保护行为 981 项无回归。
+- 实跑暴露两处检查器误报并修复（均为门禁近似失效，非产物缺项）：
+  - `check_spec.py` 的未勾选门禁检查原来全文找 `- [ ]`，规格正文讲 GFM 任务列表语法时被误判为
+    未勾选门禁项；改为只扫描「## 门禁」小节，并新增 `spec-task-syntax` 用例钉住正文放行、门禁拦截。
+  - `check_reality.py` / `verify_evidence.py` 的 `文件:行号` 正则不认 `.rst`（以及部分文档/脚本后缀），
+    文档类现状定位被 check_reality 判成缺定位、被 verify_evidence 跳过核对；补上 `.rst` 等后缀，
+    新增 `reality-rst-location` 用例钉住 `.rst` 定位放行与缺失文件拦截。
 
 ### 升级要做什么
 
@@ -51,11 +62,16 @@
 
 ### 验证
 
-- `selftest.py` → **456 checks / 127 个用例集 / 0 unexpected**
+- `selftest.py` → **461 checks / 129 个用例集 / 0 unexpected**
 - `check_release.py --root .` → exit 0
 - rich 验证目录 `/tmp/trustee-validate/rich-2.0`（分支 `trustee/status-transient`，需求原文
   `docs/requirements/status-transient.md`）：新流程七阶段全绿，交付提交 `d07e876a`；
   `replay_gate --require-green` 981 项受保护行为无回归；新增 10 条用例逐条对应 AC；
+  `evidence` / `review` / `convergence` / `backcheck` 与逐项门禁脚本均 exit 0。
+- 旧文档验证目录 `/tmp/trustee-validate/rich-legacy`（分支 `trustee/markdown-task-lists-v2`，基线 `3a109cc`，
+  需求原文 `docs/requirements/markdown-task-lists.md`）：2.0 新流程七阶段全绿，交付提交 `b6bc05e2`；
+  全量 pytest 962 passed / 25 skipped，`replay_gate --require-green` 981 项受保护行为无回归；
+  14 条 AC / REG 均有 auto 证据，`rollup_coverage` 覆盖率与兑现率 100%，
   `evidence` / `review` / `convergence` / `backcheck` 与逐项门禁脚本均 exit 0。
 
 ## [1.8.0] — 2026-12-16

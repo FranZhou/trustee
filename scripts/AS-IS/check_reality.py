@@ -41,7 +41,7 @@ CMD_HINTS = ["rg ", "grep ", "find ", "LSP", "find-references", "xcodebuild",
              "swift test", "sed ", "python3 ", "python ", "ls ", "pytest"]
 # 可定位的"源文件"：代码与文档同等对待——方法论/配置仓库的变更对象就是 md 与 py
 LOC_RE = re.compile(r"[\w/.-]+\.(?:swift|m|mm|h|py|ts|tsx|js|jsx|java|kt|rb|go|rs|"
-                    r"md|mdx|json|ya?ml|toml|sh|sql|cs|cpp|c|hpp):\d+")
+                    r"md|mdx|rst|json|ya?ml|toml|sh|sql|cs|cpp|c|hpp):\d+")
 
 
 def section(text: str, title: str) -> str:

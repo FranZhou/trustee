@@ -1,0 +1,23 @@
+{
+  "why": "文档类定位（.rst）曾不在文件:行号正则里：SURVEY 现状侧写 docs/source/markdown.rst:1 会被判成缺定位，回译核对也会因找不到定位而跳过不存在的文件。这组用例钉住：.rst 定位既能被 check_reality 认可，也能被 verify_evidence 回译核对（文件不存在时必须报错）。",
+  "checks": [
+    {
+      "script": "check_reality.py",
+      "args": ["reality-audit.md"],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "verify_evidence.py",
+      "args": ["reality-audit.md", "."],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "verify_evidence.py",
+      "args": ["reality-audit-missing.md", "."],
+      "exit": 1,
+      "contains": ["文件不存在"]
+    }
+  ]
+}

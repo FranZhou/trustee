@@ -1,0 +1,17 @@
+{
+  "why": "规格正文可能在讲 Markdown 任务列表语法（`- [ ]`），旧检查全文匹配 `- [ ]` 会把规格内容误判成未勾选的门禁项；反过来，门禁小节里真正未勾选的项必须继续被拦。这组用例钉住两件事：正文里的 `- [ ]` 放行，门禁小节里的 `- [ ]` 拦截。",
+  "checks": [
+    {
+      "script": "check_spec.py",
+      "args": ["spec.md"],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_spec.py",
+      "args": ["spec-unchecked.md"],
+      "exit": 1,
+      "contains": ["存在未勾选的门禁项"]
+    }
+  ]
+}
