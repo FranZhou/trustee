@@ -284,27 +284,27 @@ GATE_REQUIRED_ARTIFACTS = {
 # 三个桶，见 CROSS_DOCS。
 GUIDE_OF = {
     "CHARTER": {
-        "must": ["control/one-shot.md", "L0/agents-contract.md"],
+        "must": ["crosscut/methodology.md", "control/one-shot.md", "L0/agents-contract.md"],
         "maybe": ["L0/command-contract.md"],
     },
     "SPEC": {
-        "must": ["L1/spec.md", "L1/change-dimensions.md"],
+        "must": ["crosscut/methodology.md", "L1/spec.md", "L1/change-dimensions.md"],
         "maybe": ["crosscut/layer-model.md", "crosscut/granularity-ladder.md"],
     },
     "SURVEY": {
-        "must": ["AS-IS/codebase-reality.md"],
+        "must": ["crosscut/methodology.md", "AS-IS/codebase-reality.md"],
         "maybe": ["crosscut/layered-traceability.md", "AS-IS/harness-discipline.md"],
     },
     "DESIGN": {
-        "must": ["L2/design.md"],
+        "must": ["crosscut/methodology.md", "L2/design.md"],
         "maybe": ["crosscut/granularity-ladder.md", "crosscut/document-architecture.md"],
     },
     "IMPLEMENT": {
-        "must": ["L3/implement.md"],
+        "must": ["crosscut/methodology.md", "L3/implement.md"],
         "maybe": ["crosscut/execution-flows.md"],
     },
     "VERIFY": {
-        "must": ["L4/verify.md"],
+        "must": ["crosscut/methodology.md", "L4/verify.md"],
         "maybe": ["L4/rework-routing.md",
                   "L4/understanding-fidelity.md", "control/metrics.md"],
     },
@@ -322,6 +322,7 @@ GUIDE_OF = {
 # 这三组不是"分层失败的残渣"，是层轴不适用时的三个正当归属。判据只有一条：
 # 这篇文档教人写**某一层**的产物吗？是 → 进那一层；不是 → 进上面三个桶之一。
 CROSS_DOCS = {
+    "crosscut/methodology.md": ("全层", "开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下"),
     "crosscut/naming-system.md": ("全层", "命名、ID 前缀、owns / does-not-own 有分歧"),
     "crosscut/document-architecture.md": ("全层", "拿不准某内容给谁看、落在哪一层"),
     "crosscut/granularity-ladder.md": ("L0–L4", "觉得写完了，但下游还是没法执行"),
