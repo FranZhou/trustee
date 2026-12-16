@@ -6,6 +6,58 @@
 `references/` 是规格正文。这里只写变化与代价。版本号随合并提交递增：一次合并涨一个 minor。
 没做的事不进本文件：未采纳的方案、放弃的选项只留在 commit message 里。
 
+## [2.0.0] — 未发布
+
+以方法论驱动 AI 自主完成整件事：把方法论从「散在各层方法文档里的立场」提成开工前必读的总纲，
+再把 README 与 SKILL 的阅读顺序改成方法论先行。随后用一份真实 issue 文档在 rich 上按新流程
+从 CHARTER 走到 DONE，实跑暴露的符号探针噪音一并修掉。
+
+### 为什么改
+
+- 1.x 把大量实跑个案反推成了固定判据：为过检凑可观测动词、删步骤凑 3–7 步、按维度词表堆关键词。
+  结果是门禁看起来很重要，方法论却被挤到后面——换一个项目形态，AI 先猜门禁要什么，而不是先答
+  「这件事应该得到什么、为什么、怎么判断做对了」。
+- 1.x 的 `SKILL.md` 先讲入口与一句话启动，方法论立场（原则、约束优先于脚本）排在文档中段。
+  AI 加载后首先读到的是操作步骤，不是判断依据；在新会话里重新对齐方法论的成本因此落在每轮执行上。
+- 2.0 的目标是无人值守交付：AI 自己探查现状、定默认值继续跑、失败说真话；人只在不可逆取舍、
+  意图冲突、连败超限与越授权红线四类情况下被叫醒。文档结构必须先服务这个目标。
+
+### 改了什么
+
+- 新增 `references/crosscut/methodology.md`：面向 AI 的方法论总纲——受托人的两个义务、三条工作立场
+  （方法论而非结论反推、每步可推导可核验、无人干预闭环）、从意图到证据的推导链、自主决策与四类升级
+  边界、完成与失败判据、与门禁的关系、反模式清单。
+- `SKILL.md` 把「不可动摇的原则」整节前置到开头（含「约束优先于脚本」），并在 `## 加载哪些文档`
+  的导航表首行指向方法论总纲；`README.md` 将「方法论驱动，无人值守交付」提到定位章节，删掉重复的
+  原则段；`scripts/paths.py` 把 `crosscut/methodology.md` 加入全部六个阶段的 `GUIDE_OF.must`，
+  `DOC-MAP.md` / `ARTIFACT-MAP.md` 随之重生成。
+- rich 实跑暴露 `review-input` 的符号探针把非源码文件算成调用点：`Status.__init__` 退到归属名 `Status`
+  后命中 `pyproject.toml` 的 `Development Status :: 5` 分类器，把 3 处构造调用报成「申报少 2 处」。
+  现在探针过滤文档、配置与数据文件（`.toml` / `.yaml` / `.json` / `.ini` 等），`review-input-noise`
+  补一份含分类器的 `pyproject.toml` 夹具钉住「配置不算源码」。
+- 用 rich issue #1797（`Status` 支持 `transient=False`）作为需求原文按新流程走通：CHARTER → SPEC →
+  SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE 全部走完并通过门禁（门禁提示后修正产物，未改期望、未跳过），`Status` 与 `Console.status` 均新增
+  `transient: bool = True` 并传给 `Live`，同步文档；基线 956 passed / 25 skipped，交付 966 passed /
+  25 skipped，受保护行为 981 项无回归；`rollup_coverage` 覆盖率 100%、兑现率 100%，`review` 与
+  `backcheck` 均完成。
+
+### 升级要做什么
+
+- 无目录布局与状态文件变更；`.trustee/` 产物沿用现有结构。
+- 团队若自定义过 `SKILL.md` 的加载顺序，把 `references/crosscut/methodology.md` 补进各阶段必读，
+  并确认每次开工先读它再读本阶段方法。
+- 2.0 不再靠数字阈值当判据：既有项目里的字段与结构不必迁移，但门禁拒绝时应先判产物是否真的满足
+  约束，再决定补产物、记 `advice` 还是修检查器，不得为通过检查反向改写产物。
+
+### 验证
+
+- `selftest.py` → **456 checks / 127 个用例集 / 0 unexpected**
+- `check_release.py --root .` → exit 0
+- rich 验证目录 `/tmp/trustee-validate/rich-2.0`（分支 `trustee/status-transient`，需求原文
+  `docs/requirements/status-transient.md`）：新流程七阶段全绿，交付提交 `d07e876a`；
+  `replay_gate --require-green` 981 项受保护行为无回归；新增 10 条用例逐条对应 AC；
+  `evidence` / `review` / `convergence` / `backcheck` 与逐项门禁脚本均 exit 0。
+
 ## [1.8.0] — 2026-12-16
 
 两处结构性缺口：需求横跨多个交付端时，AI 认不出「本仓库做哪一端」，也答不出「这一端在链路上负责哪几步」；CR 只看当次 diff，看不出「这段改动在需求里是哪一条、在整仓里排第几」。另有三处在 VERIFY 最后一公里失效：收敛判定只认自己填的 yes/no，依赖未就绪时没有任何出口，改动对账在非 git 仓库里悄悄降级成一行警告。同时撤掉升级路径：布局迁移脚本与其三个用例一并删除。删完之后实测三代老项目，发现状态的读取位与写入位是同一个常量——v1/v2 项目连 `status` 都起不来。

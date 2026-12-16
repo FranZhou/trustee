@@ -59,6 +59,22 @@ def test_ics_event_description():
     e = UserRepeatedEvent()
     assert e.count == 0
 PY
+cat > calcure/status.py <<'PY'
+class Status:
+    def __init__(self):
+        self.ready = True
+PY
+cat > tests/test_status.py <<'PY'
+from calcure.status import Status
+
+def test_status():
+    assert Status().ready
+PY
+cat > pyproject.toml <<'TOML'
+[project]
+name = "calcure"
+classifiers = ["Development Status :: 5 - Production/Stable"]
+TOML
 step 0 "首个提交" git add -A
 step 0 "首个提交" git commit -qm base
 
@@ -82,6 +98,11 @@ class Stray:
     def __init__(self):
         pass
 PY
+cat > calcure/status.py <<'PY'
+class Status:
+    def __init__(self):
+        self.ready = False
+PY
 cat > .trustee/L2/DESIGN/workorders.md <<'MD'
 # WORK ORDERS — 重复事件统计
 
@@ -93,6 +114,7 @@ cat > .trustee/L2/DESIGN/workorders.md <<'MD'
 |---|---|---|---|---|---|
 | `UserRepeatedEvent.__init__` | 构造 | `calcure/data.py` | internal | 2 | 没有唯一计数入口，重复事件会按次重复计 |
 | `OtherThing.__init__` | 构造 | `calcure/data.py` | internal | 0 | 设计低估了调用方，写完才会发现还有别处在构造 |
+| `Status.__init__` | 构造 | `calcure/status.py` | internal | 1 | 泛用类名的归属名探针不该把配置里的同名词算成调用点 |
 | `UserRepeatedEvent.__rich_console__` | 协议方法 | `calcure/data.py` | internal | 1 | 协议钩子由框架隐式调用，grep 数不到调用点 |
 
 ### 既有符号（本片改动）
@@ -135,6 +157,13 @@ fi
 if ! grep -q '| `UserRepeatedEvent.__rich_console__` | 1 | — | — | — |' "$OUT"; then
   echo "[FAIL] 协议 dunder 没有标成不计数"; fail=1
 fi
+# 2c. 归属名探针不把配置文件的同名词算成调用方（rich 实测：pyproject 的 Status 分类器）
+if grep -q 'Status.__init__.*申报少' "$OUT"; then
+  echo "[FAIL] 归属名探针把 pyproject 配置里同名词算成了调用点"; fail=1
+fi
+if ! grep -q '| `Status.__init__` | 1 | 2 | Status（归属名） | — |' "$OUT"; then
+  echo "[FAIL] 归属名探针没有只在源码里数 Status"; fail=1
+fi
 # 3. 真正的风险仍然会报：没有调用点的声明 + 真没测试的源码文件
 if ! grep -q 'OtherThing.__init__.*申报少' "$OUT"; then
   echo "[FAIL] 真正没有调用点的声明没被标出来"; fail=1
@@ -144,6 +173,6 @@ if ! grep -q 'calcure/stray.py` | 未找到' "$OUT"; then
 fi
 
 if [ "$fail" = 0 ]; then
-  echo "[OK] 包入口按包 import 认测试 / dunder 按归属名数调用方 / 真缺口仍报"
+  echo "[OK] 包入口按包 import 认测试 / dunder 按归属名数调用方 / 配置不算源码 / 真缺口仍报"
 fi
 exit "$fail"

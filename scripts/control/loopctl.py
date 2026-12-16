@@ -774,6 +774,13 @@ TEST_PATH_RE = re.compile(
     r"(?:^|/)test_[^/]+\.py$|_test\.(?:go|py|rs|cc|cpp)$|\.(?:test|spec)\.[jt]sx?$", re.I)
 DOC_PATH_RE = re.compile(r"\.(?:md|rst|txt)$", re.I)
 
+# 符号探针只数源码：文档、配置与数据文件里的同名词不是调用点。rich 实测：
+# `Status.__init__` 退到归属名 `Status`，命中 pyproject.toml 的
+# "Development Status :: 5" 分类器，把 3 处构造调用报成「申报少 2 处」。
+SYMBOL_NONSOURCE_RE = re.compile(
+    r"\.(?:md|markdown|rst|txt|toml|ya?ml|json|json5|ini|cfg|conf|lock|xml|html?|"
+    r"css|scss|sass|less|svg|png|jpe?g|gif|webp|ico|pdf|csv|tsv)$", re.I)
+
 
 def design_declared_files() -> set[str]:
     """workorders 两张符号表里声明的文件。读不出就返回空集（旧格式，降级处理）。"""
@@ -1238,7 +1245,7 @@ def _symbol_probe(sym: str) -> tuple[list[str], str]:
     if not probe:
         return [], "—"
     hits = _git(["grep", "-l", "-F", probe]).splitlines()
-    hits = [h for h in hits if h.strip() and not DOC_PATH_RE.search(h)
+    hits = [h for h in hits if h.strip() and not SYMBOL_NONSOURCE_RE.search(h)
             and not h.startswith(".trustee/")]
     if hits or "." not in probe:
         return hits, probe
@@ -1257,7 +1264,7 @@ def _symbol_probe(sym: str) -> tuple[list[str], str]:
         probe = member
         how = probe
     hits = _git(["grep", "-l", "-F", probe]).splitlines() if probe else []
-    hits = [h for h in hits if h.strip() and not DOC_PATH_RE.search(h)
+    hits = [h for h in hits if h.strip() and not SYMBOL_NONSOURCE_RE.search(h)
             and not h.startswith(".trustee/")]
     return hits, how
 
@@ -1533,7 +1540,7 @@ def write_review_input(state: dict) -> None:
         lines.append(f"| `{f}` | {n} | {fx} | {flag} |")
     if declared:
         lines += ["", "## 声明符号的实际出现", "",
-                  "> 口径：按标识符文本 `git grep`（只数源码，文档与 `.trustee/` 不算），"
+                  "> 口径：按标识符文本 `git grep`（只数源码，文档、配置与 `.trustee/` 不算），"
                   "跨语言不保证全覆盖；只用来发现数量级差异。",
                   "> 点号符号（`Class.method`）在源码里通常不连写，按字面量 grep 恒为 0；"
                   "这类退到末段成员名再数一次；`Class.__init__`/`__new__` 退到归属类名"

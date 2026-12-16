@@ -1,7 +1,18 @@
 {
-  "why": "calcure 实跑暴露两处审查输入噪音：功能命名的测试覆盖了包，但 `__main__.py` 折叠成单段包名后被判「无测试」；workorders 声明 `Class.__init__` 时点号字面 grep 为 0，退到 `__init__` 数成全仓的类，恒报「申报少 N 处」。这条用例钉住两处不再误报，同时真缺口（没调用点的声明、真没测试的源码）仍然报出来。",
+  "why": "calcure 实跑暴露两处审查输入噪音：功能命名的测试覆盖了包，但 `__main__.py` 折叠成单段包名后被判「无测试」；workorders 声明 `Class.__init__` 时点号字面 grep 为 0，退到 `__init__` 数成全仓的类，恒报「申报少 N 处」。这条用例钉住两处不再误报，同时真缺口（没调用点的声明、真没测试的源码）仍然报出来。；rich 实跑又暴露第三处：归属名探针把 pyproject.toml 的 Status 分类器算成调用点，本次一并钉住。",
   "isolate": true,
   "checks": [
-    {"script": "selftest/cases/review-input-noise/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["包入口按包 import 认测试", "dunder 按归属名数调用方", "真缺口仍报"]}
+    {
+      "script": "selftest/cases/review-input-noise/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "包入口按包 import 认测试",
+        "dunder 按归属名数调用方",
+        "配置不算源码",
+        "真缺口仍报"
+      ]
+    }
   ]
 }
