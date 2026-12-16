@@ -860,9 +860,13 @@ def workorders_scope_files() -> set[str]:
         text = ""
     if not text:
         return out
-    # 改动边界一节：`- 会改的模块：A/B/C.swift`、`- 不动：...`。只取前半句里的路径。
-    m = re.search(r"(?ms)^#{2,4}\s*改动边界.*?(?=^#{2,4}\s|\Z)", text)
-    if m:
+    # 改动边界 / 测试分层：每个 DS 各有一节，要全部扫。只用 re.search 取第一处
+    # 会漏掉 DS-02 之后的改动边界与测试文件（rich 实测：docs/source/markdown.rst
+    # 与 tests/test_markdown.py 都被判成「没申报」）；模板明确把测试文件写在
+    # 「测试分层」里，那一节同样算申报。
+    for m in re.finditer(
+        r"(?ms)^#{2,4}\s*(?:改动边界|测试分层).*?(?=^#{2,4}\s|\Z)", text
+    ):
         for line in m.group(0).splitlines():
             for tok in re.findall(r"[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,6}\b", line):
                 out.add(tok.lstrip("./"))
@@ -1240,8 +1244,15 @@ def _symbol_probe(sym: str) -> tuple[list[str], str]:
         return hits, probe
     owner, member = probe.rsplit(".", 1)
     if DUNDER_RE.match(member):
-        probe = owner.rsplit(".", 1)[-1]
-        how = f"{probe}（归属名）"
+        if member in ("__init__", "__new__"):
+            # 构造处写的是类名；这才是「调用方」能按文本数出来的 dunder。
+            probe = owner.rsplit(".", 1)[-1]
+            how = f"{probe}（归属名）"
+        else:
+            # 其它 dunder 是协议钩子（`__rich_console__` 由 console 调、`__str__`
+            # 由 str() 调）：grep 数到的是各处定义，不是调用点，按它判「申报少 N 处」
+            # 是伪数字（rich 实测：Markdown.__rich_console__ 申报 1 被数成 7）。
+            return [], "—"
     else:
         probe = member
         how = probe
@@ -1525,8 +1536,9 @@ def write_review_input(state: dict) -> None:
                   "> 口径：按标识符文本 `git grep`（只数源码，文档与 `.trustee/` 不算），"
                   "跨语言不保证全覆盖；只用来发现数量级差异。",
                   "> 点号符号（`Class.method`）在源码里通常不连写，按字面量 grep 恒为 0；"
-                  "这类退到末段成员名再数一次；`Class.__init__` 这类 dunder 成员名退到"
-                  "归属类名（构造处写的是类名），`口径` 列写明数的是哪个词。",
+                  "这类退到末段成员名再数一次；`Class.__init__`/`__new__` 退到归属类名"
+                  "（构造处写的是类名）；其余 dunder 是协议钩子，grep 数到的是定义不是"
+                  "调用点，标 `—` 不判。`口径` 列写明数的是哪个词。",
                   "", "| 符号 | 设计申报 | 实际文件数 | 口径 | 判定 |", "|---|---|---|---|---|"]
         for row in declared[:12]:
             sym = row["sym"]
@@ -1540,7 +1552,8 @@ def write_review_input(state: dict) -> None:
                 flag = f"⚠ 申报少 {real - want} 处：设计阶段没查全调用点"
             else:
                 flag = "—"
-            lines.append(f"| `{sym}` | {want if want >= 0 else '未填'} | {real} | "
+            real_text = "—" if how == "—" else str(real)
+            lines.append(f"| `{sym}` | {want if want >= 0 else '未填'} | {real_text} | "
                          f"{how or '—'} | {flag} |")
     dupes = duplicates_against_repo(wo_text, declared) if wo_text else []
     if dupes:

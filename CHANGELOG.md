@@ -53,8 +53,11 @@
 
 - `review-input.md` 新增「测试改动」一节：本轮新增 / 修改 / 删除的测试文件、增删行数、删掉含断言的行与测试定义、新增的 skip / only 标记。测试文件本来不进「改动规模」与符号表，删断言、加 skip 在日志里仍是全绿，`replay_gate` 只看得见基线用例还在不在。`review.md` 的通用质量维度因此为八维，补「测试有效性」（断言是否对着 AC、有没有 mock 掩盖 / 写死结果 / 删弱断言 / 新测试是否只走正确路径）——L3 那句「这些是 Verifier 要重点抓的作弊模式」第一次有了对应分母。
 - `toolchain-probe.py` 把「`test` 跑通但解析出 0 个用例」判为 `DEGRADED` 并拒绝放行 CHARTER：基线为空时 `replay_gate` 找不到可保护的行为，原先放到 IMPLEMENT/VERIFY 才以「格式不认」拒死；口径与「没有可执行基线先修构建」一致。
-- `review-input.md` 的两处噪音按真实项目实跑修掉：「测试缺口」里包入口 `__main__.py` / `__init__.py` 折叠成单段包名后认不出包 import 覆盖，改按包名 import 认；「声明符号的实际出现」里 `Class.__init__` 这类点号 + dunder 退到 `__init__` 会数成全仓的类、恒报「申报少 N 处」，改为退到归属类名，并只数源码（不把 workorders 等文档里出现的符号算成调用方）。
+- `review-input.md` 的两处噪音按真实项目实跑修掉：「测试缺口」里包入口 `__main__.py` / `__init__.py` 折叠成单段包名后认不出包 import 覆盖，改按包名 import 认；「声明符号的实际出现」里 `Class.__init__` 这类点号 + dunder 退到 `__init__` 会数成全仓的类、恒报「申报少 N 处」，改为退到归属类名，并只数源码（不把 workorders 等文档里出现的符号算成调用方）；同类噪音再补一处：非构造 dunder（`__rich_console__` 等协议钩子）按归属类名数到的是所有提到类名的文件，rich 实测申报 1 被数成 7，现改为标 `—` 不判。
 - 上述零用例判据补一处误杀：真实项目常见 `test: pytest -q`（只打汇总、解析不出逐 case 行）+ `test-log: pytest -v`；基线来自 `test-log`，这时 `test` 按可用处理，只有两个槽位都拿不出用例才判 `DEGRADED`（calcure 实测撞到）。
+- `replay_gate.py` 的 pytest 逐 case 解析漏掉带空格的 parametrize id：正则 `\S+::[^\s]+` 对 `tests/test_b.py::test_split_text[hello world-1-x] PASSED [ 66%]` 整行不匹配，rich 基线 956 条 PASSED 里有 65 条被静默漏掉——基线越完整漏得越多，replay_gate 还会把被删的用例当成「基线里本来就没有」；改按行尾锚定状态词，并认回带 `(原因)` 的 SKIPPED 行（rich 基线 916 → 981），补 `gate-formats` 的含空格夹具。
+- 提交范围的「暂存区 ⊆ 设计申报」在多设计单元（workorders 有多个 DS）时误拦：`workorders_scope_files` 用 `re.search` 只取第一处「改动边界」一节，DS-02 的改动边界与各 DS「测试分层」里写明的测试文件都被判成「没申报」——照模板写反而被拒；改为扫描全部「改动边界」「测试分层」节，`neg-commit-scope` 补多片申报放行断言。
+- `verify_evidence.py` 的基线核对把 `SKIPPED` 算进测试数，与 `check_reality`「基线日志：N 个 case」只数 PASS 的口径不一致：rich 956 passed + 25 skipped 被判「基线结果声称 956 passed，实际 981 tests — 基线数字失实」，一份诚实的勘察文档被自己的校验器否决；现在只数 PASS，`verify-evidence-scope` 补一放行一拦截两个用例。
 - L2 `workorders.template.md` 补回方法里要求的「测试分层」「技术选型与取舍」两节；`design.md` 的「跟随既有模式」补边界：跟接口约定与组织方式，不跟现状审计已标为风险或被约束禁止的缺陷模式。
 - `kickoff.py` 把 `--accept` 的验收口径写进 `charter.md` 的「验收口径」小节（原先只落在 intake.md 与人轨视图里），逐条编号 `ACC-xx`；`check_spec.py` 要求 SPEC 有一节「验收口径承接」逐条指向承接它的 RS（一条不漏、至少指向一条已定义的 RS），与 `C-xx → CON-xx` 同性质——只验出现与引用，不判口径写得好不好。
 
@@ -75,7 +78,7 @@
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py` → 453 checks / 127 个用例集 / 0 unexpected（新增 `spec-surfaces`、`l0-other-end`、`review-input-views`、`kickoff-surfaces`、`spec-surface-steps`、`end-name-consistency`、`convergence-self-proof`、`evidence-blocked`、`evidence-changed-missing`、`state-legacy-read`、`e2e-real`、`release-guard`、`contract-zero-tests`、`neg-accept-gap`、`contract-quiet-test-log`、`review-input-noise`；删除 `migrate-v1`、`migrate-v2`、`migrate-skip`）
+- `python3 scripts/dev/selftest.py` → 456 checks / 127 个用例集 / 0 unexpected（新增 `spec-surfaces`、`l0-other-end`、`review-input-views`、`kickoff-surfaces`、`spec-surface-steps`、`end-name-consistency`、`convergence-self-proof`、`evidence-blocked`、`evidence-changed-missing`、`state-legacy-read`、`e2e-real`、`release-guard`、`contract-zero-tests`、`neg-accept-gap`、`contract-quiet-test-log`、`review-input-noise`；删除 `migrate-v1`、`migrate-v2`、`migrate-skip`）
 - `python3 scripts/meta/check_release.py --root .` → exit 0
 
 ## [1.7.0] — 2026-12-11

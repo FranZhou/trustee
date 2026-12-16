@@ -93,6 +93,7 @@ cat > .trustee/L2/DESIGN/workorders.md <<'MD'
 |---|---|---|---|---|---|
 | `UserRepeatedEvent.__init__` | 构造 | `calcure/data.py` | internal | 2 | 没有唯一计数入口，重复事件会按次重复计 |
 | `OtherThing.__init__` | 构造 | `calcure/data.py` | internal | 0 | 设计低估了调用方，写完才会发现还有别处在构造 |
+| `UserRepeatedEvent.__rich_console__` | 协议方法 | `calcure/data.py` | internal | 1 | 协议钩子由框架隐式调用，grep 数不到调用点 |
 
 ### 既有符号（本片改动）
 
@@ -126,6 +127,13 @@ if grep -q 'UserRepeatedEvent.__init__.*申报少' "$OUT"; then
 fi
 if ! grep -q '| `UserRepeatedEvent.__init__` | 2 | 3 | UserRepeatedEvent（归属名） | — |' "$OUT"; then
   echo "[FAIL] dunder 点号符号没有按归属名给出可核对的数"; fail=1
+fi
+# 2b. 非构造 dunder（协议钩子）不按文本计调用方，不报「申报少 N 处」
+if grep -q 'UserRepeatedEvent.__rich_console__.*申报少' "$OUT"; then
+  echo "[FAIL] 协议 dunder 仍误报「申报少 N 处」"; fail=1
+fi
+if ! grep -q '| `UserRepeatedEvent.__rich_console__` | 1 | — | — | — |' "$OUT"; then
+  echo "[FAIL] 协议 dunder 没有标成不计数"; fail=1
 fi
 # 3. 真正的风险仍然会报：没有调用点的声明 + 真没测试的源码文件
 if ! grep -q 'OtherThing.__init__.*申报少' "$OUT"; then

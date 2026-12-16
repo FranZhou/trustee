@@ -1,0 +1,2 @@
+tests/test_cells.py::test_split_text[hello world-1-x] PASSED   [ 50%]
+tests/test_cells.py::test_split_text[💩 - ] PASSED   [100%]

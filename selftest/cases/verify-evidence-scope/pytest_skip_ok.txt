@@ -1,0 +1,8 @@
+============================= test session starts ==============================
+collecting ... collected 3 items
+
+tests/test_a.py::test_alpha PASSED                                       [ 33%]
+tests/test_b.py::test_split_text[hello world-1-x] PASSED                 [ 66%]
+tests/test_c.py::test_slow SKIPPED (network unavailable)                 [100%]
+
+==================== 2 passed, 1 skipped in 0.10s ====================

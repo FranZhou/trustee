@@ -41,6 +41,16 @@ cat > .trustee/L2/DESIGN/workorders.md <<'EOF'
 | 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
 |---|---|---|---|---|---|
 | `B` | class | `Sources/B.swift` | internal | 1 | 没人调 |
+
+## DS-02 — 第二片（每个 DS 都有自己的一节改动边界）
+
+### 改动边界
+
+- 会改的模块：docs/notes.md
+
+### 测试分层
+
+- 单元测试：`tests/BTest.swift` 验证 B 的行为
 EOF
 
 export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
@@ -78,6 +88,13 @@ out=$(q)
 [ -z "$out" ] || { echo "[FAIL] 申报过的提交被误拦：$out"; fail=1; }
 git reset -q
 
+# 多 DS：第二片的改动边界与测试分层里申报的文件也要放行（只扫第一处改动边界会误拦）
+mkdir -p docs tests && printf 'notes\n' > docs/notes.md && printf 'test\n' > tests/BTest.swift
+git add docs/notes.md tests/BTest.swift
+out=$(q)
+[ -z "$out" ] || { echo "[FAIL] 第二片改动边界/测试分层申报的文件被误拦：$out"; fail=1; }
+git reset -q
+
 # 已推送历史被改写：先真的推到一个远端，再把那个已推送的提交 amend 掉
 git init -q --bare ../remote.git
 git remote add origin ../remote.git
@@ -93,5 +110,5 @@ state = {'rules': [{'scope': 'git', 'text': '允许改写'}]}
 print(loopctl.git_redline_allowed(state))
 " | grep -q True || { echo "[FAIL] 写下红线后仍不放行"; fail=1; }
 
-[ "$fail" = 0 ] && echo "[OK] 产物拦截 / 强加忽略拦截 / 未申报拦截 / 已申报放行 / 改写历史检出"
+[ "$fail" = 0 ] && echo "[OK] 产物拦截 / 强加忽略拦截 / 未申报拦截 / 已申报与多片申报放行 / 改写历史检出"
 exit "$fail"

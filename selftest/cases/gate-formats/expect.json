@@ -160,6 +160,18 @@
         "否决",
         "test_rejects_inverted_bounds"
       ]
+    },
+    {
+      "script": "replay_gate.py",
+      "args": [
+        "pytest_space_base.txt",
+        "pytest_space_cur.txt"
+      ],
+      "exit": 1,
+      "contains": [
+        "否决",
+        "test_split_text[hello world-1-x]"
+      ]
     }
   ]
 }

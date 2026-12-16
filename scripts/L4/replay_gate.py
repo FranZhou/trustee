@@ -92,10 +92,16 @@ def parse_swift_testing(text: str) -> dict:
 
 
 def parse_pytest(text: str) -> dict:
-    """pytest -v: tests/test_a.py::test_x PASSED   [ 50%]  /  ::TestCls::test_m FAILED"""
+    r"""pytest -v: tests/test_a.py::test_x PASSED   [ 50%]  /  ::TestCls::test_m FAILED
+
+    parametrize 的 id 可以带空格（`test_split_text[💩 - ] PASSED`）：旧正则用
+    `\S+::[^\s]+`，整行解析不到——rich 的 956 条 PASSED 里有 65 条因此被静默漏掉。
+    改为非贪婪吃下整段 nodeid，再用行尾（可选进度百分比）锚定状态词。
+    """
     out = {}
     pat = re.compile(
-        r"(?m)^\s*(\S+::[^\s]+)\s+(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS)\b"
+        r"(?m)^\s*(\S+?::.+?)\s+(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS)"
+        r"(?=\s*(?:\(.*\))?\s*(?:\[\s*\d+%\]\s*)?$)"
     )
     for m in pat.finditer(text):
         status = m.group(2)
