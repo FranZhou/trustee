@@ -1204,10 +1204,51 @@ def _has_test(f: str, test_stems: list[str], test_files: set[str]) -> bool:
     mod = _module_name(f)
     # 单段名（`data.py` 之于无包项目）在测试里是通用词，按它判会把「没测试」
     # 一律判成「有测试」——那比误报更糟，所以只认带包前缀的点分名。
+    # 例外：包入口（`pkg/__main__.py` / `pkg/__init__.py`）折叠后只剩包名，
+    # 它由包名的 import 覆盖——calcure 实测：功能命名的测试覆盖了包，`__main__.py`
+    # 仍被整条标成「无测试」。
     if "." not in mod:
+        if (stem in ("__main__", "__init__") and "/" in f and mod
+                and re.match(r"^[A-Za-z_]\w*$", mod)):
+            hits = _git(["grep", "-l", "-F", "-e", f"from {mod}", "-e", f"import {mod}"]
+                        ).splitlines()
+            return any(Path(h).as_posix() in test_files for h in hits if h.strip())
         return False
     hits = _git(["grep", "-l", "-F", mod]).splitlines()
     return any(Path(h).as_posix() in test_files for h in hits if h.strip())
+
+
+DUNDER_RE = re.compile(r"^__\w+__$")
+
+
+def _symbol_probe(sym: str) -> tuple[list[str], str]:
+    """声明符号在实际源码里按文本 grep 的口径，返回 (命中文件, 口径说明)。
+
+    点号符号（`Class.method`）在源码里通常不连写，字面 grep 恒为 0；普通方法退到
+    末段成员名再数。但 `Class.__init__` 这类 dunder 成员名每个类都有，退到它会数成
+    「全仓的类」——恒报「申报少 N 处」。dunder 退到归属名：构造/调用处写的是类名，
+    口径列写明数的是哪个词。
+    """
+    ident = re.match(r"[A-Za-z_][\w.]*", sym)
+    probe = ident.group(0) if ident else ""
+    if not probe:
+        return [], "—"
+    hits = _git(["grep", "-l", "-F", probe]).splitlines()
+    hits = [h for h in hits if h.strip() and not DOC_PATH_RE.search(h)
+            and not h.startswith(".trustee/")]
+    if hits or "." not in probe:
+        return hits, probe
+    owner, member = probe.rsplit(".", 1)
+    if DUNDER_RE.match(member):
+        probe = owner.rsplit(".", 1)[-1]
+        how = f"{probe}（归属名）"
+    else:
+        probe = member
+        how = probe
+    hits = _git(["grep", "-l", "-F", probe]).splitlines() if probe else []
+    hits = [h for h in hits if h.strip() and not DOC_PATH_RE.search(h)
+            and not h.startswith(".trustee/")]
+    return hits, how
 
 
 # ── 业务坐标与全局现状：审查者要的两类视角 ──────────────────────────────
@@ -1481,24 +1522,17 @@ def write_review_input(state: dict) -> None:
         lines.append(f"| `{f}` | {n} | {fx} | {flag} |")
     if declared:
         lines += ["", "## 声明符号的实际出现", "",
-                  "> 口径：按标识符文本 `git grep`，跨语言不保证全覆盖；只用来发现数量级差异。",
+                  "> 口径：按标识符文本 `git grep`（只数源码，文档与 `.trustee/` 不算），"
+                  "跨语言不保证全覆盖；只用来发现数量级差异。",
                   "> 点号符号（`Class.method`）在源码里通常不连写，按字面量 grep 恒为 0；"
-                  "这类退到末段成员名再数一次，`口径` 列写明数的是哪个词。",
+                  "这类退到末段成员名再数一次；`Class.__init__` 这类 dunder 成员名退到"
+                  "归属类名（构造处写的是类名），`口径` 列写明数的是哪个词。",
                   "", "| 符号 | 设计申报 | 实际文件数 | 口径 | 判定 |", "|---|---|---|---|---|"]
         for row in declared[:12]:
             sym = row["sym"]
-            ident = re.match(r"[A-Za-z_][\w.]*", sym)
-            probe = ident.group(0) if ident else ""
-            hits = _git(["grep", "-l", "-F", probe]).splitlines() if probe else []
-            how = probe
-            if probe and "." in probe and not hits:
-                # `UserEvent.__init__` 这类：字面量恒 0，退到成员名。这一栏原本对
-                # 构造函数/方法没有判别力，却照样占一格「实际 0」——读的人只会以为设计夸大了。
-                probe = probe.split(".")[-1]
-                hits = _git(["grep", "-l", "-F", probe]).splitlines() if probe else []
-                how = probe
+            hits, how = _symbol_probe(sym)
             real, want = len(hits), row.get("callers", -1)
-            if not probe:
+            if how == "—":
                 how, flag = "—", "—"
             elif want < 0 or not real:
                 flag = "—"
