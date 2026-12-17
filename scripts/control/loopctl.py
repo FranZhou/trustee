@@ -1940,7 +1940,9 @@ def cmd_enter(args) -> int:
     if target == "IMPLEMENT":
         # 改动清单以这一刻为分母。用"现在"当起点会把实现之前的改动漏掉，用
         # 仓库第一次提交当起点则会把别人的历史算进来——只在进入实现时钉一次。
-        state["implement_base"] = git_head()
+        # 基线提交以 SURVEY 钉住的快照为准：返工/重跑时 HEAD 可能已包含本轮提交，
+        # 拿 HEAD 当起点会把已做的改动从清单里漏掉。
+        state["implement_base"] = state.get("survey_base") or git_head()
     log(state, "enter", target=target)
     # 交付是窗口的终点：还没到期的默认值在这里一并结算，不能带着「待否决」出门。
     # 短跑（十几分钟就跑完）永远到不了 24 小时，所以这个点必须结算；
@@ -2190,10 +2192,16 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
         # 事实回译必须在 SURVEY 就做：reality-audit.md 里"调用方 1 处 / 基线 128 passed"
         # 这类声称如果等到 VERIFY 才核对，中间 DESIGN/IMPLEMENT 全部建在假现状上。
         # 基线日志此刻刚由 --test-log 给出，正好是核对"声称的 case 数"的输入。
+        #
+        # 重跑 SURVEY（reset / rework 回来）时代码可能已经改完：勘察写的是基线那一刻
+        # 的事实，必须和 VERIFY 一样绑到基线快照，否则「命中 0 处」会被当前树判失实。
         if paths.resolve("reality-audit.md").exists():
             cmd = ["verify_evidence.py", paths.display("reality-audit.md"), "."]
             if test_log:
                 cmd += ["--test-log", test_log]
+            survey_base = state.get("survey_base") or ""
+            if survey_base:
+                cmd += ["--at", survey_base]
             reasons.extend(run_scripts([cmd]))
 
     if target in ("IMPLEMENT", "VERIFY"):
@@ -2584,7 +2592,17 @@ def cmd_gate(args) -> int:
         state["baseline_log"] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}
         # 勘察写的是「改动前」的事实。VERIFY 再核这些数字时必须回到这一刻，
         # 否则改完的代码自然对不上（实测「命中 0 处」变成 24 处，被判失实）。
-        state["survey_base"] = git_head()
+        # 基线提交以基线日志来源戳为准：重跑 SURVEY 时 HEAD 可能已经是实现后的版本，
+        # 拿 HEAD 当快照会把基线事实判成失实。
+        survey_base = ""
+        try:
+            meta = json.loads(
+                Path(str(tp) + META_SUFFIX).read_text(encoding="utf-8")
+            )
+            survey_base = str(meta.get("git_head") or "")
+        except (OSError, ValueError):
+            survey_base = ""
+        state["survey_base"] = survey_base or git_head()
     if result == "pass" and target in ("IMPLEMENT", "VERIFY") and args.test_log:
         tp = Path(args.test_log)
         state["current_log"] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}

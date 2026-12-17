@@ -91,7 +91,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 AI 收到后固定六步：
 
 1. `kickoff.py --from <原文> --goal ... --not-do ... --accept ...`——条件表由脚本生成，**不要手抄模板**（抄错标题会被判成缺必答项，把格式问题误诊成内容问题）
-2. 缺项则 exit 1，只列出真缺的那几项与对应参数；齐备则生成 `charter.md` + `raw.md` + `state.json`，并由 state 渲染出 `.trustee/README.md`
+2. 缺项则 exit 1，只列出真缺的那几项与对应参数；齐备则生成 `charter.md` + `raw.md` + `intake.md`，并由 state 渲染出 `.trustee/README.md`
 3. 把 `.trustee/README.md` 的「我读到了什么」一节念给人，十秒确认
 4. 按 `loopctl.py next` 逐层推进，每层记一次门禁（**门禁自己跑裁决脚本**，不需要先手跑一遍再报告通过）
 5. 门禁 fail → 归桶 → 自修 → 重跑；同层连败到上限才升级
@@ -202,7 +202,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → ①自主 diff → ②�
 
 ## 持久化 loop：让状态活过上下文
 
-SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、隔天继续，AI 就不知道上一轮卡在哪、试了几次、哪个门禁没过，只能靠人复述。解法是把状态外置。`loopctl.py` 的完整子命令是 `init` / `next` / `status` / `view` / `gate` / `enter` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule` / `archive`，其中 `escalate` 必须表态 `--reversible`（给默认值继续跑）或 `--one-way`（停下等人），没有默认路径；日常只用到前四条：`init <feature>` → `next` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`。`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`）——**不要写成 `scripts/control/loopctl.py`**，cwd 是你的项目，那里没有这个文件。语义与反模式见 `references/control/loop-controller.md`。
+SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、隔天继续，AI 就不知道上一轮卡在哪、试了几次、哪个门禁没过，只能靠人复述。解法是把状态外置。`loopctl.py` 的完整子命令是 `init` / `next` / `status` / `view` / `gate` / `enter` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule` / `archive`，其中 `escalate` 必须表态 `--reversible`（给默认值继续跑）或 `--one-way`（停下等人），没有默认路径；日常只用到四个：`init <feature>` → `next` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`。`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`）——**不要写成 `scripts/control/loopctl.py`**，cwd 是你的项目，那里没有这个文件。语义与反模式见 `references/control/loop-controller.md`。
 
 | 机制 | 规则 |
 |---|---|
@@ -236,7 +236,7 @@ SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、
 
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：`selftest/cases/golden/` 里填好的完整工件必须全部放行（误报会训练用户绕过门禁），`selftest/cases/neg-*` 的每类缺陷最小反例必须被指定脚本拦截（漏报则绿灯不再可信），`release` / `legacy-format` 验发布物齐备与旧格式可读。
 
-改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（461 条检查 / 129 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
+改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（463 条检查 / 130 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
 
 ## 返工归桶表（核心）
 
@@ -301,14 +301,14 @@ RS 的维度标签由 `check_spec.py` 强制，GWT 的维度×证据兼容由 `c
 
 **assets/**（模板，复制后填写；填好的完整样例见 `selftest/cases/golden/`）
 
-- `intake.template.md`：**条件表**，一句话启动的唯一输入。九字段，四个必答（原文横跨多个端时会多问一个「本仓库是哪一端」）；**默认由 AI 填**，人只在必答项填不出来时补——人看到的是"三个问题"而不是"一张空表"。
+- `intake.template.md`：**条件表**，一句话启动的唯一输入。九字段，四个必答（原文横跨多个端时会多问一个「本仓库是哪一端」）；**默认由 AI 填**，人只在必答项填不出来时补——人看到的是缺的必答项（最多四个问题），而不是"一张空表"。
 - `spec.template.md` / `workorders.template.md` / `gwt.template.md` / `evidence.template.md` / `review.template.md`：各层主模板，文件名 = 工件名去掉 `.md`。
 - `traceability.template.md`：五层追溯矩阵，RQ/RS/DS/AC/EV 稳定 ID + 关系标记 + REG 作为 GWT 第四类型。
 - `reality-audit.template.md`：基线快照 + C-xx 差距矩阵 + 三分法 + 六层影响半径 + REG 索引。
 - `convergence.template.md`：三视角比对、回写四要素、Loop 轮次与收敛签字。
 - `backcheck.template.md`：拿 `raw.md` 原文回看交付物——逐句核对、旅程回放、`assumed` 枝干收敛。
 - `requirements-checklist.template.md`：**需求的单元测试**，22 条问句，每条都对应一个脚本判据；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
-- `commands.template.md`：命令契约五槽位；`toolchain-probe.py --root . --write` 落成 `.trustee/crosscut/CHARTER/commands.md`，填完再实测一遍。
+- `commands.template.md`：命令契约五槽位；`toolchain-probe.py --root . --write` 只在契约不存在时落成待填的 `.trustee/crosscut/CHARTER/commands.md`（不代替实测），填完再 `toolchain-probe.py --root .` 逐条实测。
 - `vale/`：Vale 配置与中文规则集（`.vale.ini` + `styles/DomainSpec/`），把 INCOSE R7–R10 做成声明式规则。用法：`vale --config assets/vale/.vale.ini spec.md`。
 
 **scripts/**（确定性检查交给脚本；下文的 `scripts/` 都指**技能根**，仓库内跑 `python3 scripts/x.py`，安装后是 `python3 "$TRUSTEE/scripts/x.py"`——cwd 不同，混用会得到 `No such file or directory`）

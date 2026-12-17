@@ -109,10 +109,10 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 |---|---|---|---|
 | CHARTER | — | `check_l0_anchor`（`raw.md` 指纹未变）+ `toolchain-probe.py --root .`（五槽位各实测一遍，`test` 还要求能解析出用例） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
 | SPEC | `check_spec` + `check_granularity`（spec.md） | `check_l0_anchor` + `check_l0.py traceability.md --source <raw.md> --spec spec.md`（条款覆盖与 L0 承接） | `--artifact spec.md`，且 `traceability.md` 必须已产出 |
-| SURVEY | `check_reality`（reality-audit.md） | `verify_evidence.py reality-audit.md . --test-log <基线>`（声称的行号/命中数/基线数字回译核对） | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state |
+| SURVEY | `check_reality`（reality-audit.md） | `verify_evidence.py reality-audit.md . --test-log <基线>`（声称的行号/命中数/基线数字回译核对） | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state；基线日志来源戳的 `git_head` 记为 `survey_base`（SURVEY 门禁复核与 VERIFY 的 `verify_evidence --at` 绑定这个快照） |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
-| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写 `changed.txt`（`git diff --name-only <enter 时的 HEAD>` + 未跟踪文件，带来源戳）与 workorders 声明的文件对账（源码改了没声明 → 拒；测试/文档/工程文件不在源码对账里，但提交时仍须在「改动边界」或「测试分层」里申报，否则暂存区核对会拒），并生成 `review-input.md`（改动规模按 200/400 分档；测试缺口；返工热点；申报偏差；已有同名实现；结构原语分散；本轮约束 `C-xx`） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
-| VERIFY | 每份产物各跑对应校验器（`evidence.md` 还会与 `changed.txt` 双向对账；`review.md` 的 `OK(tool: …)` 要能在本轮日志里找到）（`evidence.md` / `review.md` / `convergence.md` / `backcheck.md`） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | 四份产物全要记 pass，缺一份 `enter` 即拒 |
+| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写 `changed.txt`（`git diff --name-only <implement_base>` + 未跟踪文件，带来源戳；`implement_base` 在 `enter IMPLEMENT` 时钉住为 `survey_base`，回退当前 HEAD，使实现轮内的修复提交仍计入清单）与 workorders 声明的文件对账（源码改了没声明 → 拒；测试/文档/工程文件不在源码对账里，但提交时仍须在「改动边界」或「测试分层」里申报，否则暂存区核对会拒），并生成 `review-input.md`（改动规模按 200/400 分档；测试缺口；返工热点；申报偏差；已有同名实现；结构原语分散；本轮约束 `C-xx`） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
+| VERIFY | 每份产物各跑对应校验器（`evidence.md` 还会与 `changed.txt` 双向对账；`review.md` 的 `OK(tool: …)` 要能在本轮日志里找到）（`evidence.md` / `review.md` / `convergence.md` / `backcheck.md`） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | 四份产物全要记 pass，缺一份 `enter` 即拒；`--run-checks` 跑 `build`、`test-log`（契约配置了 `lint` 时加跑 `lint`）并写 `build.txt` / `current_tests.txt` / `lint.txt` 及来源戳——`evidence.md` 的 build/test-log/lint 结论按来源戳与 SURVEY 基线判新增（build 告警新增 0、lint 新增 0），不能靠手写 PASS |
 
 **暂存区在每一次 `gate pass` 与 `enter DONE` 都核**，不再只挂 IMPLEMENT 出口：那时暂存区往往还是空的，
 AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.trustee/` 产物、被 `.gitignore` 命中仍被 `add`、

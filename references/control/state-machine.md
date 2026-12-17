@@ -24,15 +24,15 @@
 | Designer | 只读产出 L2 实施设计（结构/组织）与 L3 验收契约，引用 C-xx | 写 workorders.md / gwt.md | 独立，只看 spec + reality-audit + 代码 |
 | Unit Auditor | 独立自检 L2/L3：设计单元 parent/规模/依赖、GWT 完整性、失败样例 | 只读，写审计报告 | 全新上下文 |
 | Coder | 按单个设计单元实现 | 写业务代码 + 测试 | 单设计单元上下文，用完即弃 |
-| Diff Auditor | ① 自主 diff：范围/风格/测试覆盖自检 | 只读，结论归入 evidence.md「改动边界」 | 全新上下文，只看 diff + workorders.md + CHARTER |
+| 改动对账（自主 diff） | ① 自主 diff：`gate IMPLEMENT` 现算 `changed.txt` 核对改动范围，`check_evidence.py` 在 VERIFY 把边界表与 `changed.txt` 双向对账；范围/夹带/约定/测试同步自检 | 实现者写 evidence 边界表，对账结论由脚本判 | 确定性 git diff 清单 + 独立脚本，不看作者推理 |
 | Reviewer | ② 独立审查：换上下文看契约与 diff，每条发现落到 `文件:行` | 只读，写 review.md | 与实现者不共享上下文，看不到作者推理与 evidence 自评 |
 | Verifier | 执行验收、组装证据包 | 写 evidence.md | 全新上下文，只看规格与产物 |
-| Gatekeeper（闸门） | **持批准权**：重放基线/当前测试日志，任何受保护行为回归即否决回写转正 | 只读日志，写裁决 | 确定性脚本 `replay_gate.py`，不看 AI 自述、不评路径只看结果 |
+| 闸门（Gatekeeper：`loopctl gate` 调脚本） | **持批准权**：重放基线/当前测试日志，任何受保护行为回归即否决回写转正 | 只读日志，写裁决 | 确定性脚本 `replay_gate.py`，不看 AI 自述、不评路径只看结果 |
 | 人（司令员） | 仅四类异常时做选择题：意图冲突、不可逆取舍、连败、越红线；回答后沉淀规则 | 全部 | 全程，但默认不被打断 |
 
 **状态文件由 `scripts/control/loopctl.py` 管理**：状态、尝试次数、门禁结果外置到 `.trustee/state.json`，新会话跑 `next` 即可续跑；语义以本文件为准，持久化以实现为准（见 `control/loop-controller.md`）。
 
-**提案权与批准权必须分离**：上面除 Gatekeeper 外的所有角色（含主 Agent、Verifier）都只有提案权——可以发现问题、起草修复、写回文档，但不能自己批准把候选规则沉淀进 CHARTER/长期记忆。批准权只属于 Gatekeeper（`replay_gate.py`）与人（异常决策）。这是防"55% 自我修复修好一个弄坏一个"的结构性装置：AI 自述"我修好了"不算批准，重放结果才算。
+**提案权与批准权必须分离**：上面除闸门（Gatekeeper，`replay_gate.py`）外的所有角色（含主 Agent、Verifier）都只有提案权——可以发现问题、起草修复、写回文档，但不能自己批准把候选规则沉淀进 CHARTER/长期记忆。批准权只属于闸门脚本（`replay_gate.py`）与人（异常决策）。这是防"55% 自我修复修好一个弄坏一个"的结构性装置：AI 自述"我修好了"不算批准，重放结果才算。
 
 关键约束：
 1. **每层产出者都不能自检自己的产出**——Spec Writer 不判歧义清空，Designer 不判覆盖完整，Coder 不审自己的代码。独立的意义在于上下文和视角，不只是多开一个 Agent。
@@ -107,7 +107,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 - diff 在 workorders.md 声明的"改动边界"内，无范围外改动
 - 每个 REG-xx 对应的回归测试已执行且 PASS（不只是本设计单元的新测试）
 - 全量测试结果与 reality-audit.md 的基线快照对比，无新增 FAIL
-全部设计单元通过后执行 **① 自主 diff**（Diff Auditor 独立看 diff，检查范围/夹带/约定/测试同步/新规则检测），结论写进 `evidence.md` 的「改动边界」一节，通过后进入 VERIFY 的 ② 独立 review。
+全部设计单元通过后执行 **① 自主 diff**（`gate IMPLEMENT` 现算 `changed.txt` 并与 workorders 声明对账，实现者按 diff 自检范围/夹带/约定/测试同步/新规则检测），结论写进 `evidence.md` 的「改动边界」一节，VERIFY 由 `check_evidence.py` 与 `changed.txt` 双向对账；通过后进入 VERIFY 的 ② 独立 review。
 
 > 五个流程（自主 diff / 独立 review / 验证 / 回写 / 重新 loop）的输入输出与门禁详见 `crosscut/execution-flows.md`；本文件只定义状态转换。
 
@@ -118,7 +118,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 - **需求闭合**：`rollup_coverage.py traceability.md reality-audit.md` 覆盖缺口=0、回归缺口=0
 - **行为闭合**：`review.md` 无未处置的 P0/P1、无 self 证据
 - **现状闭合**：`check_reality.py` + `verify_evidence.py` 通过、每个 REG 有 auto/review 证据、全量测试结果 = 基线快照
-- **批准闸门**：`replay_gate.py <基线日志> <当前日志>` 退出码 0——受保护行为零回归。Gatekeeper 持批准权，AI 自述不算数。两份日志的具体位置由 `gate` 从 `state.json` 取，不写死——旧布局项目读它当年的位置
+- **批准闸门**：`replay_gate.py <基线日志> <当前日志>` 退出码 0——受保护行为零回归。闸门脚本持批准权，AI 自述不算数。两份日志的具体位置由 `gate` 从 `state.json` 取，不写死——旧布局项目读它当年的位置
 - 理解侧：无未消解分叉、`backcheck.md` 确认交付物与 L0 原文无偏差、L0→L1→L2 逐层承接完整
 - loop 侧：至少一轮有信息增量、最近 2 轮无 no-op（由 `check_convergence.py` 判定）；关键判据重复采样（pass^k，k=3）
 升级条件：连败超限、分叉消解不了、回看发现交付物偏离原文、连续空转、触及安全/资金/不可逆操作。

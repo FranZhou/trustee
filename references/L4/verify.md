@@ -193,7 +193,7 @@ python3 scripts/L0/check_backcheck.py backcheck.md traceability.md spec.md
 python3 scripts/AS-IS/verify_evidence.py reality-audit.md . --test-log baseline_tests.txt --at <SURVEY 时的 commit>
 python3 scripts/L4/replay_gate.py baseline_tests.txt current_tests.txt --require-green
 ```
-- `check_evidence.py` 检查：五条必需小节是否真存在且非占位（逐条验收证据 / 改动边界 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL/BLOCKED）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**`必要检查` 一节里 build 单独判**：写 PASS 就必须有同目录的 `build.txt` 且来源戳 exit 0、sha 对得上；写「未配置」就必须给理由，而项目里若有 `Package.swift` / `*.xcodeproj` / `go.mod` 之类的构建描述文件，声明未配置会被直接拒——能探测到的事实不能靠一句声明抹掉。**build 还要判告警**：退出码只说明「编过了」，不说明「编得干净」——Swift 6 的并发告警、
+- `check_evidence.py` 检查：五条必需小节是否真存在且非占位（逐条验收证据 / 改动边界 / 失败样例 / 必要检查 / 残余风险）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL/BLOCKED）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**`必要检查` 一节里 build 单独判**：写 PASS 就必须有同目录的 `build.txt` 且来源戳 exit 0、sha 对得上；写「未配置」就必须给理由（占位词不算，去空白后实质字符 ≥6，避免带空格的中文理由被误判），而项目里若有 `Package.swift` / `*.xcodeproj` / `go.mod` 之类的构建描述文件，声明未配置会被直接拒——能探测到的事实不能靠一句声明抹掉。**build 还要判告警**：退出码只说明「编过了」，不说明「编得干净」——Swift 6 的并发告警、
 Java 的 unchecked、.NET 的 CS/NU 系列，现在 exit 0，升级工具链就变成 error。判据与 lint 同构：
 有 `build-baseline.txt` 就比集合差，**新增必须 0**；没有基线时退一步，只要求**本轮改动文件上的告警为 0**
 （那些一定是这一轮带来的）。基线由 `gate SURVEY pass` 顺手建，`build.txt.meta.json` 里同时记了
@@ -209,7 +209,7 @@ Java 的 unchecked、.NET 的 CS/NU 系列，现在 exit 0，升级工具链就�
 `改动边界` 现在是**逐片表**（切片 / 源码 / 工程与锁文件 / 生成物 / 本片自检），脚本逐格判：工程文件与锁文件（`*.pbxproj`、`Podfile.lock`、`package-lock.json`…）与生成物混进源码列会被拒；这两列列了文件就必须用括号写一句"为什么它必须进这次提交"；「本片自检」必须提到 build。理由来自真实项目：`pod install` 与 IDE 重写工程文件产生的无关行，"只保留相关改动""这条被带进去了"来回纠正了六轮——不是没审 diff，是**这类文件不在 diff 的可读范围内**：评审看源码，无关行全在锁文件与工程文件里。
 
 **这张表还要和 `changed.txt` 对账**：IMPLEMENT 出口由 `loopctl` 用 git 现算一份改动清单
-（带来源戳，base 取 `enter IMPLEMENT` 时的 HEAD），落 `.trustee/L4/VERIFY/changed.txt`；
+（带来源戳，base 取 `state.implement_base`——进入 IMPLEMENT 时钉住 `survey_base`（基线日志来源戳记录的 HEAD），回退当前 HEAD，使实现轮内的修复提交仍计入清单），落 `.trustee/L4/VERIFY/changed.txt`；
 `check_evidence.py` 逐文件比对两个方向——**改了没申报**是夹带，**申报了没改**是谎报，
 两者都拒。为什么值得一道门禁：「改动边界」是作者写的，只能证明「他说改了这些」；
 分母一旦由被审者提供，覆盖度就恒等于 100%。

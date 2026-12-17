@@ -35,26 +35,13 @@
 
 ## 命令契约：问，不猜
 
-**本文件不认识任何平台。** 构建命令、测试框架、隐性耦合、AI 能力边界都是这个项目自己的事，
-skill 里没有一份"每平台默认命令"可用——有过的适配包已经删了，理由是错的命令不会报错，
-只会在 VERIFY 阶段变成"怎么跑都不对"。
+CHARTER 阶段同一轮问完三件事：**怎么构建、测试怎么跑、结果怎么看到逐条用例**。答案写进
+`.trustee/crosscut/CHARTER/commands.md`；用户不答就读构建文件、试命令，试通的写进去并标
+`← agent 探测，未确认`。填完跑 `toolchain-probe.py --root .` 实测（`--write` 只在契约
+尚不存在时建待填模板，不代替实测）；`test` 跑不通，CHARTER 不放行。
 
-CHARTER 阶段就三个问题，一次问完，落盘到 **`.trustee/crosscut/CHARTER/commands.md`**：
-
-1. 这个项目怎么构建？
-2. 测试怎么跑？给完整命令（带参数）。
-3. 测试结果怎么看到逐条用例？（多数框架不用单独配）
-
-用户回答 → 写进契约。用户不答 → 自己读构建文件、试命令，把试通的写进去，
-并在行尾标 `← agent 探测，未确认`。写完后跑 `toolchain-probe.py --root . --write` 实测并回写状态，
-不过就继续改到能跑——`test` 跑不通，CHARTER 不放行。
-
-槽位定义、状态含义、退出码见 `references/L0/command-contract.md`。
-
-**契约有两级，别混。** `AGENTS.md` 的命令契约段是 `PROJECT` 级（跨会话、跨工具，
-本 skill 只读不写）；本次开发的取值写 `.trustee/crosscut/CHARTER/commands.md`（`RUN` 级）。
-读取逐槽位合并，`RUN` 覆盖 `PROJECT` 的槽位要在「与 PROJECT 的偏离」表里登记，
-没登记的偏离 CHARTER 不放行。
+槽位、两级契约（`PROJECT` / `RUN`）的合并与偏离登记、退出码，见
+`references/L0/command-contract.md`——那里是唯一副本，这里不重抄。
 
 ## 项目自己的 AGENTS.md：我们不改它
 

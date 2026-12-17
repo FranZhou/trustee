@@ -169,6 +169,22 @@ def is_marker(line: str) -> bool:
     return bool(cells) and all(re.fullmatch(r":?-{2,}:?", c) for c in cells)
 
 
+def has_reason(row: str, labels: str) -> bool:
+    """「未配置/不适用」后面是否给出了非占位的理由。
+
+    按去掉空白后的实质字符数判定，而不是 `\\S{6,}` 的连续非空白段：
+    中文理由常带空格（如「仓库未接入 lint 工具」），一个连续段可能不足 6 字，
+    会把已经写清楚的说明判成「没给理由」。占位词仍按 PLACEHOLDERS 拦截。
+    """
+    m = re.search(rf"(?:{labels})\s*[：:（(]\s*(.+)$", row)
+    if not m:
+        return False
+    reason = re.sub(r"\s+", "", m.group(1)).strip("）)")
+    if not reason or reason.lower() in PLACEHOLDERS:
+        return False
+    return len(reason) >= 6
+
+
 def is_placeholder(value: str) -> bool:
     v = value.strip().strip("`").strip()
     # `{占位}` 形式与空等价
@@ -464,7 +480,7 @@ def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
         if build_cmd:
             problems.append("契约里配了 build 命令，但『必要检查』写「未配置」— "
                             "配了就要跑，不跑等于把门禁当了摆设")
-        elif not re.search(r"未配置\s*[：:]\s*\S{6,}", build_row):
+        elif not has_reason(build_row, "未配置"):
             problems.append(f"build 写了「{build_row}」，但没给理由 — "
                             "要写成「未配置：<为什么这个项目没有可跑的 build>」")
         markers = [m for m in BUILD_MARKERS if (root / m).exists()]
@@ -608,7 +624,7 @@ def check_lint(sections, ev_dir: Path, root: Path) -> list[str]:
             problems.append("契约里配了 lint 命令，但『必要检查』写「未配置/不适用」— "
                             "配了就要跑，不跑等于把门禁当了摆设")
             return problems
-        if not (re.search(r"(?:未配置|不适用)\s*(?:[：:（(])\s*\S{6,}", row)):
+        if not has_reason(row, "未配置|不适用"):
             problems.append(f"lint 写了「{row}」，但没给理由 — "
                             "要写成「未配置：<为什么这个项目没有 lint>」")
         markers = [m for m in LINT_MARKERS if (root / m).exists()]

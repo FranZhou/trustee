@@ -40,7 +40,7 @@ IMPLEMENT 产代码
 **目的**：让 AI 在交出代码前自己把 diff 过一遍，替代人肉看 diff 的低效环节。这是"减少人工 review"最直接的杠杆。
 
 - **触发**：IMPLEMENT 完成单个设计单元或全部设计单元后。
-- **执行角色**：Diff Auditor（全新上下文，不看 Coder 的推理链，只看 diff + workorders.md + CHARTER）。
+- **执行角色**：实现者自检 + 确定性对账（`gate IMPLEMENT` 现算 `changed.txt` 与 workorders 声明对账；VERIFY 由 `check_evidence.py` 做边界表双向对账），不引入额外 AI 角色。
 - **输入**：git diff、workorders.md（声明的改动边界）、gwt.md（验收契约）、AGENTS.md（约定与 Gotchas）。
 
 **自检清单**（逐项判定，不满足即归桶）：

@@ -10,7 +10,9 @@
 
 以方法论驱动 AI 自主完成整件事：把方法论从「散在各层方法文档里的立场」提成开工前必读的总纲，
 再把 README 与 SKILL 的阅读顺序改成方法论先行。随后用两份真实文档（一份 issue 文档、一份 1.8.0 旧流程
-用得上的需求文档）在 rich 上按新流程从 CHARTER 走到 DONE，实跑暴露的符号探针与检查器误报一并修掉。
+用得上的需求文档）在 rich 上按新流程从 CHARTER 走到 DONE，实跑暴露的符号探针与检查器误报一并修掉；
+这一轮复核还暴露了「自审冒充独立审查」与「措辞迎合检查器」两处流程问题，已如实整改并补上检查器用例与
+独立审查/独立原文回看（三轮审查发现的问题全部修复后复验通过）。
 
 ### 为什么改
 
@@ -51,6 +53,40 @@
   - `check_reality.py` / `verify_evidence.py` 的 `文件:行号` 正则不认 `.rst`（以及部分文档/脚本后缀），
     文档类现状定位被 check_reality 判成缺定位、被 verify_evidence 跳过核对；补上 `.rst` 等后缀，
     新增 `reality-rst-location` 用例钉住 `.rst` 定位放行与缺失文件拦截。
+- 复核发现并纠正两类流程失真（rich-legacy 实跑记录如实重做）：
+  - **自审冒充独立审查**：原 `review.md` / `backcheck.md` 在实现同一上下文写成却自称独立审查者与独立回看者，
+    `evidence.md` 头部也写了「独立 Verifier（新上下文，未参与实现）」。现已改为如实标注：evidence 为
+    「与实现同一上下文整理的自证证据包（非独立）」，审查与原文回看被迁出旧文件后，分别由两个全新上下文的
+    独立角色重做并写完最终版本（旧版仅归档留作审计，不再作为放行依据）。
+  - **措辞迎合检查器**：`check_evidence.py` 用 `\S{6,}` 判 build/lint「未配置」理由，把带空格的中文理由
+    （如「仓库未接入 lint 工具」）误判成没给理由；当时产物为过检去掉了理由里的空格，属于反向改写产物。
+    修复检查器：新增 `has_reason()` 按去掉空白后的实质字符数 ≥6 且排除占位词判定；恢复产物中的自然措辞；
+    新增 `evidence-reason-spaces` 自检用例（带空格理由放行、占位「不适用：无」拦截）。
+- 独立审查与原文回看共三轮，发现全部修复并补充测试与契约：
+  - 第一轮：硬换行被标记切片吞掉（P1）→ 保留硬换行；转义/行内代码与样式包裹的 `[x]` 被误识别（P2）→ 改为
+    解析前按行内源文本识别；断言偏弱、以及访问 `Renderables._renderables` 私有属性（P2）→ 加强断言并去掉私有访问。
+  - 第二轮：文档定义 `[x]: url` 引用时列表项被解析成链接（P1）→ 识别前移到行内解析前并新增引用定义用例；
+    `render_bullet`/`render_number` 样式选择重复（P2）→ 提取共用 `_task()`。独立回看推翻两条 assumed 枝干：
+    BR-15（`Theme({}, inherit=False)` 实则输出无样式而非内置默认）、BR-17（文档测试只匹配关键词、未校验
+    `Markdown` 签名）→ 修正 RS-05/RS-06、BR-15 口径并补签名核对与未注册样式断言；新增 BR-19 记录链接引用边界。
+  - 第三轮：空标记项与有序项续行前导空白泄露（P1）→ 切片后剥离续行前导空白并补用例；终审独立审查
+    APPROVED（P0=0 / P1=0 / P2=2）：P2-1 混合空格/制表符分隔残留多余空白，作为非阻塞建议登记残余风险留待后续；
+    P2-2 日志停在旧 HEAD，按最终提交 `df8f6df` 重新生成 build/current_tests/changed/review-input 并重跑门禁。
+  - 同步文档与契约：`spec.md`（BR-15/BR-18/BR-19、RS-01~RS-06 边界与失败样例）、`gwt.md`（17 条 AC + REG-01，
+    共 18 条验收契约）、`traceability.md`（EV-01~EV-18）、`workorders.md`（DS-01 识别前移到 `_extract_task_markers`
+    与 `extract_task_marker`）、`docs/source/markdown.rst` 与 `tests/test_markdown.py`（16 项测试，+8 个测试函数）。
+- `loopctl.py` 修复两处快照/基线时点缺陷（rich-legacy 实跑复现）：
+  - `gate SURVEY pass` 后 `survey_base` 原取当前 HEAD，且 SURVEY 复核未带 `--at`，代码提交后复核会把勘察事实
+    误判成失实；现 `survey_base` 取基线测试日志来源戳的 `git_head`，SURVEY 的 `verify_evidence.py` 加 `--at survey_base`。
+  - `enter IMPLEMENT` 的 `implement_base` 原取当前 HEAD，返工/重跑后会把实现期间已提交的改动漏出 `changed.txt`；
+    现取 `survey_base` 回退 `git_head()`，确保本轮所有实现与修复提交都进入改动清单。
+- 一致性/冗余清理：`README.md` 与 `SKILL.md` 明确 `toolchain-probe.py --write` 只在契约不存在时建待填模板、
+  不代替实测；`intake.template.md` 与 `SKILL.md` 的旧表述「三个问题 + 三个默认值 / 三个问题」改为
+  「缺的必答项（最多四个问题）」；`state-machine.md` 与 `execution-flows.md` 的旧角色名 Diff Auditor /
+  Gatekeeper 改为确定性对账与闸门脚本（`changed.txt` + `check_evidence.py`、`loopctl gate` / `replay_gate.py`）；
+  `loop-controller.md` 补 SURVEY `survey_base`、IMPLEMENT `implement_base` 与 VERIFY `--run-checks`
+  （build / test-log / lint 及来源戳）说明；`verify.md` 同步理由判定口径与 `implement_base` 口径；
+  `agents-contract.md` 精简命令契约重复段，`commands.template.md` 补充 `--write` 边界。
 
 ### 升级要做什么
 
@@ -62,17 +98,18 @@
 
 ### 验证
 
-- `selftest.py` → **461 checks / 129 个用例集 / 0 unexpected**
+- `selftest.py` → **463 checks / 130 个用例集 / 0 unexpected**
 - `check_release.py --root .` → exit 0
 - rich 验证目录 `/tmp/trustee-validate/rich-2.0`（分支 `trustee/status-transient`，需求原文
   `docs/requirements/status-transient.md`）：新流程七阶段全绿，交付提交 `d07e876a`；
   `replay_gate --require-green` 981 项受保护行为无回归；新增 10 条用例逐条对应 AC；
   `evidence` / `review` / `convergence` / `backcheck` 与逐项门禁脚本均 exit 0。
 - 旧文档验证目录 `/tmp/trustee-validate/rich-legacy`（分支 `trustee/markdown-task-lists-v2`，基线 `3a109cc`，
-  需求原文 `docs/requirements/markdown-task-lists.md`）：2.0 新流程七阶段全绿，交付提交 `b6bc05e2`；
-  全量 pytest 962 passed / 25 skipped，`replay_gate --require-green` 981 项受保护行为无回归；
-  14 条 AC / REG 均有 auto 证据，`rollup_coverage` 覆盖率与兑现率 100%，
-  `evidence` / `review` / `convergence` / `backcheck` 与逐项门禁脚本均 exit 0。
+  需求原文 `docs/requirements/markdown-task-lists.md`）：2.0 新流程七阶段全绿，最终交付提交 `df8f6df`
+  （实现提交 `b6bc05e2`，经三轮独立审查/回看修复后收口）；全量 pytest 964 passed / 25 skipped，
+  `replay_gate --require-green` 981 项受保护行为无回归；17 条 AC + REG-01 共 18 条契约均有 auto 证据，
+  `rollup_coverage` 覆盖率与兑现率 100%；最终独立审查 APPROVED（P0=0/P1=0/P2=2，P2-2 已重生成日志、P2-1 记入残余风险），
+  独立回看全部 RQ 成立且无未承接项；`evidence` / `review` / `convergence` / `backcheck` 与逐项门禁脚本均 exit 0。
 
 ## [1.8.0] — 2026-12-16
 

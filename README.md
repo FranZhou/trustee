@@ -2,7 +2,7 @@
 
 **把整件事交给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-461%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-2.0.0-blue)
+![selftest](https://img.shields.io/badge/gates-463%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-2.0.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 
@@ -33,7 +33,7 @@
 - 不为了过检查扭曲产物；做不到时给出明确的停点与原因，能干净地说「做不了」；
 - 人不再需要逐步纠偏，只在授权边界与方向性歧义上出现。
 
-方法论全文（AI 每个阶段开工前必读）见 `references/crosscut/methodology.md`。更底层的十条不可动摇的原则收在 `SKILL.md`，这里不重复。摘要四条：规格是唯一事实来源且可验证、写的人与验的人分离、完成度的分母来自原文句子与旅程，不由自己写、loop 不得用自己的输出当验证基准。门禁与模板里的数字、词表是这些约束的近似检查，不是目标函数。
+方法论全文（AI 每个阶段开工前必读）见 `references/crosscut/methodology.md`。更底层的十条不可动摇的原则收在 `SKILL.md`，这里只摘要四条：规格是唯一事实来源且可验证、写的人与验的人分离、完成度的分母来自原文句子与旅程，不由自己写、loop 不得用自己的输出当验证基准。门禁与模板里的数字、词表是这些约束的近似检查，不是目标函数。
 
 ## 安装
 
@@ -63,7 +63,7 @@ python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.m
   --goal "付费用户在宽限期内续费后能拿回完整 30 天" \
   --not-do "不动发票流程" \
   --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
-# → .trustee/crosscut/CHARTER/charter.md + .trustee/L0/CHARTER/raw.md + .trustee/state.json + .trustee/README.md
+# → .trustee/L0/CHARTER/{intake,raw}.md + .trustee/crosscut/CHARTER/charter.md + .trustee/state.json + .trustee/README.md
 ```
 
 必答只有四项，恰好是代码库里读不出来的：**原文、目标、不做清单、验收口径**。范围边界、约束、已知现状、授权红线由 SURVEY 勘察补——能搜出来的不问人。缺项时 `kickoff.py` exit 1，不往下走：`--from` 会先落一份空条件表，补齐参数重跑即覆盖；`kickoff.py intake.md` 则一个文件都不写。
@@ -165,7 +165,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter SURVEY              # 门禁
 1. 问用户三件事：怎么构建 / 测试怎么跑 / 结果怎么看到逐条用例
 2. 不答就读 package.json·pyproject.toml·go.mod·Cargo.toml·pom.xml·*.xcodeproj 试出来
 3. 写进 .trustee/crosscut/CHARTER/commands.md 的五槽位（build / test / test-log / lint / coverage）
-4. toolchain-probe.py --root . --write   # 建模板；填完再 --root . 逐条真跑一遍
+4. toolchain-probe.py --root . --write   # 契约不存在时建待填模板；填完再 --root . 实测一遍（--write 不代替实测）
 ```
 
 `test-log` 可留空，退回 `test` 槽位。`replay_gate.py` 认九种日志格式，认不出时明确报错，不静默放行。
@@ -184,7 +184,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-461 checks, 0 unexpected
+463 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -227,13 +227,13 @@ references/               # 方法论正文，按层分目录
   L0/ L1/ L2/ L3/ L4/     # 单层方法，目录名 = 工件层号
   AS-IS/                  # 代码现状（第二只读锚）
   crosscut/ control/ meta/  # 跨层规则 / 跑流程 / 维护方法
-assets/                   # 12 个可复制模板（目录同 references/）+ vale/ 词表规则
+assets/                   # 12 个可复制模板（按 L0–L4 / AS-IS 分目录）+ vale/ 词表规则
 scripts/                  # 22 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
   L0/ L1/ L2/ L4/         # 每层门禁；L3 没有独立脚本，验收契约由 check_units 兼判
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（129 个用例集 / 461 条检查）
+selftest/                 # 门禁自身的回归矩阵（130 个用例集 / 463 条检查）
 ```
 
 ## 贡献
