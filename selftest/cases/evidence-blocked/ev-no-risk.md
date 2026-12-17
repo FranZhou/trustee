@@ -12,7 +12,7 @@
 | RS-01 | 宽限期内续费顺延 30 天且幂等 | test_extend_within_grace / test_duplicate_callback 均通过 | PASS | `swift test --filter RenewalTests` |
 | RS-01 | 超期续费从当前时间起算 | test_extend_after_grace 通过 | PASS | `swift test --filter RenewalTests` |
 | RS-02 | 存量秒级时间戳读出原值 | test_legacy_expiry_read 通过 | PASS | `swift test --filter MigrationTests` |
-| RS-02 | 迁移重复执行结果一致 | 客户端 JSBridge 写入方法未发版，本轮无法构造端到端现场 | BLOCKED: 依赖 客户端 的 JSBridge 本地写入方法 未就绪 | — |
+| RS-02 | 迁移重复执行结果一致 | 客户端 JSBridge 写入方法未发版，本轮无法构造端到端现场 | BLOCKED: 依赖 SL-02 未就绪（客户端 JSBridge 写入方法未发版） | — |
 
 ## 失败样例验证
 
@@ -25,6 +25,18 @@
 - [x] build：PASS（`swift build --disable-sandbox`）
 - [x] test：14 passed, 0 failed
 - [x] lint/format：不适用（样例仓库未接 lint）
+
+## 契约边验证
+
+| 契约边 | 生产侧验证 | 消费侧验证 | 结果 | 证据 |
+|---|---|---|---|---|
+| CT-01 | 服务端单测 test_extend_within_grace 断言响应字段 expires_at | 消费片 SL-02 未发版，本轮无法执行 | BLOCKED | 单测输出与字段断言；消费侧待下一轮补验 |
+
+## 端到端验收
+
+| 端到端 | 用户可观察结果 | 结果 | 证据 |
+|---|---|---|---|
+| E2E-01 | 用户续费后在 App 看到新到期日且重试不重复延长 | FAIL | 依赖 SL-02 未就绪，无法构造端到端现场 |
 
 ## 改动边界
 
@@ -39,6 +51,7 @@
 ## 残余风险
 
 - 时区边界（到期日恰在 UTC 零点）未做端到端验证，仅有单元级覆盖
+- E2E-01：等 SL-02 发版后补验「续费后 App 显示新到期日且重试不重复延长」，本轮链路未闭合
 
 ## 门禁
 

@@ -25,6 +25,24 @@ printf '# 需求\n能导出报表。\n' > req.md
 S="$ROOT/scripts"
 python3 "$S/control/kickoff.py" --feature scope --from req.md --goal "导出报表" \
     --not-do "不做图表" --accept "能导出CSV" >/dev/null
+
+
+mkdir -p .trustee/crosscut/CHARTER
+cat > .trustee/crosscut/CHARTER/sources.md <<'EOF'
+# SOURCES — 外部能力接入（样例）
+
+## 可用外部能力
+
+- 无可用外部能力（已核对当前会话的 skill / MCP / 工具列表）
+
+## 取用记录
+
+- 未取用：当前会话没有可用的外部 skill / MCP，需求信息全部来自原文与仓库现状
+
+## 冲突与裁决
+
+- 无冲突：没有外部来源，本轮以需求原文与本仓库约束为准
+EOF
 # 顺序要紧：amend / constrain 会把状态拉回 SPEC，之后再记 CHARTER 的门禁会被拒。
 python3 "$S/control/loopctl.py" gate CHARTER pass >/dev/null
 # --write 已停用：老文档里还写着，跑起来必须不报错、不写文件。

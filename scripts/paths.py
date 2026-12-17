@@ -53,6 +53,10 @@ HUMAN_DOC = "README.md"
 # 各写一遍字面量就会各自漂。
 FEEDBACK_NAME = "feedback.md"
 
+# 外部能力接入（其他 skill / MCP 的清单与取用记录）：CHARTER 的产出，
+# 开工时清点当前会话可用的外部能力，之后全流程只读引用。住 `.trustee/crosscut/CHARTER/`。
+SOURCES_NAME = "sources.md"
+
 # 命令契约（五槽位 build / test / test-log / lint / coverage）：CHARTER 的产出，
 # VERIFY 从这里取命令，所以它住 `.trustee/crosscut/CHARTER/commands.md`。
 # 1.11 及以前写进项目根 `AGENTS.md`——代价是「运行期只写 .trustee/」这句话
@@ -73,6 +77,7 @@ STAGE_OF = {
     "change-log.md": "CHARTER",
     "constraints.md": "CHARTER",
     "commands.md": "CHARTER",
+    "sources.md": "CHARTER",
     # SPEC：L1 需求规格 + 追溯矩阵 + 自检清单
     "impact.md": "CHARTER",
     "spec.md": "SPEC",
@@ -124,6 +129,7 @@ LAYER_OF = {
     "change-log.md": "L0",
     "constraints.md": "横切",
     "commands.md": "横切",
+    "sources.md": "横切",
     "impact.md": "L0",
     "spec.md": "L1",
     "traceability.md": "L1",
@@ -168,6 +174,7 @@ READER_OF = {
     "change-log.md": "machine",        # check_l0 核对新增需求是否走过 amend
     "constraints.md": "ai",            # SPEC 落笔前要读：授权红线与硬约束
     "commands.md": "machine",          # runtests 取槽位命令；toolchain-probe 逐条实测
+    "sources.md": "machine",           # check_sources 核对来源与落点
     "spec.md": "machine",              # check_spec / check_granularity
     "traceability.md": "machine",      # check_units / check_l0 / check_backcheck
     "requirements-checklist.md": "ai",  # SPEC 自检清单，写完备查一遍
@@ -206,6 +213,7 @@ PURPOSE_OF = {
     "charter.md": "这次运行的边界：目标、验收口径、不做清单、已知现状、授权红线",
     "constraints.md": "不可协商的约束（权限、合规、数据规则），每条带 C-xx；SPEC 必须转成 CON 挂到 RS，审查逐条表态",
     "commands.md": "本次开发的 build / test / lint 取值。与项目级（AGENTS.md）不一致的槽位必须登记偏离，否则 CHARTER 不放行",
+    "sources.md": "外部能力接入：当前会话可用的其他 skill / MCP 清单 + 取用记录（落点、采用/拒绝与理由）+ 冲突裁决",
     "spec.md": "需求怎么被理解 + 这一趟怎么走完（含从哪几种合法起点出发） + 设计约束。写「必须做成什么」，不写「怎么实现」",
     "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
     "requirements-checklist.md": "需求的单元测试：22 条问句逐条自查，打勾不等于功能做完",
@@ -242,7 +250,7 @@ LAYER_RANK = {"L0": 0, "L1": 1, "AS-IS": 2,
 
 # ── 阶段 → 门禁（单一来源，供 next/status/README 索引复用） ─────────
 GATE_OF = {
-    "CHARTER": ["toolchain-probe.py"],
+    "CHARTER": ["toolchain-probe.py", "check_sources.py"],
     "SPEC": ["check_spec.py", "check_granularity.py", "check_l0.py"],
     "SURVEY": ["check_reality.py", "verify_evidence.py"],
     "DESIGN": ["check_units.py", "check_granularity.py"],
@@ -358,6 +366,7 @@ INDEX_DOCS = ("ARTIFACT-MAP.md", "DOC-MAP.md")
 TEMPLATE_OF = {
     "intake.md": "assets/L0/intake.template.md",
     "commands.md": "assets/L0/commands.template.md",
+    "sources.md": "assets/L0/sources.template.md",
     "spec.md": "assets/L1/spec.template.md",
     "traceability.md": "assets/L1/traceability.template.md",
     "requirements-checklist.md": "assets/L1/requirements-checklist.template.md",
@@ -378,6 +387,7 @@ TEMPLATE_OF = {
 SCRIPT_LAYER = {
     # L0：契约与原文保真
     "check_l0.py": "L0",
+    "check_sources.py": "L0",
     "toolchain-probe.py": "L0",
     "check_backcheck.py": "L0",
     # L1–L4：每层一道门

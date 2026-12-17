@@ -43,6 +43,19 @@ CHARTER 阶段同一轮问完三件事：**怎么构建、测试怎么跑、结�
 槽位、两级契约（`PROJECT` / `RUN`）的合并与偏离登记、退出码，见
 `references/L0/command-contract.md`——那里是唯一副本，这里不重抄。
 
+## 外部能力清点：sources.md
+
+开工时把当前会话可用的其他 skill / MCP / 工具清点出来，写进
+`.trustee/crosscut/CHARTER/sources.md`（模板 `assets/L0/sources.template.md`）：
+
+- **可用外部能力**：`SRC-xx | skill/mcp/tool/cli | 名称 | 能提供什么 | 可用/不可用 | 取用边界`；
+  一个都没有就写 `- 无可用外部能力（已核对当前会话的 skill / MCP 列表）`——沉默无法区分「没清点」和「没有」。
+- **取用记录**：取到了什么、落在哪个产物、采用还是拒绝及理由；采用了就必须在落点文件里出现 `SRC-xx`。
+- **冲突与裁决**：外部来源与本 skill 产物冲突时以谁为准。
+
+外部能力是**输入，不是证据**：它能让产物更准、更能追溯，但不能顶替本轮在仓库上跑出来的证据
+（`evidence.md` 只认可复现的执行结果）。`check_sources.py` 在 CHARTER 门禁里核这些引用。
+
 ## 项目自己的 AGENTS.md：我们不改它
 
 `AGENTS.md` / `CLAUDE.md` 是**你**维护的文件，不是本 skill 的产物。下面这份骨架可以直接抄，

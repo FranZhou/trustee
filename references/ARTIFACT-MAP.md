@@ -28,10 +28,10 @@
 | 读者 | 层 | 阶段 | 工件 | 位置 | 阶段门禁 |
 |---|---|---|---|---|---|
 | human | 横切 | 全阶段 | `README.md` | `.trustee/` | — |
-| machine | L0 | CHARTER | `change-log.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
-| machine | L0 | CHARTER | `impact.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
-| machine | L0 | CHARTER | `intake.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
-| machine | L0 | CHARTER | `raw.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
+| machine | L0 | CHARTER | `change-log.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
+| machine | L0 | CHARTER | `impact.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
+| machine | L0 | CHARTER | `intake.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
+| machine | L0 | CHARTER | `raw.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
 | machine | L0 | VERIFY | `backcheck.md` | `.trustee/L0/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
 | machine | L1 | SPEC | `spec.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
 | machine | L1 | SPEC | `traceability.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
@@ -49,10 +49,11 @@
 | machine | L4 | VERIFY | `lint.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
 | machine | L4 | VERIFY | `review-input.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
 | machine | L4 | VERIFY | `review.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
-| machine | 横切 | CHARTER | `commands.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
+| machine | 横切 | CHARTER | `commands.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
+| machine | 横切 | CHARTER | `sources.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
 | ai | L1 | SPEC | `requirements-checklist.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
-| ai | 横切 | CHARTER | `charter.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
-| ai | 横切 | CHARTER | `constraints.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
+| ai | 横切 | CHARTER | `charter.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
+| ai | 横切 | CHARTER | `constraints.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
 | — | — | IMPLEMENT | （无独立工件：代码在项目里） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查` + `git 红线` + `生成 review-input.md` |
 
 <!-- table:end -->

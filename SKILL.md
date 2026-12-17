@@ -161,8 +161,8 @@ AI 收到后固定六步：
 
 | 状态 | 工件层级 | 产出物 | 门禁（产出者之外执行） | 升级条件 |
 |---|---|---|---|---|
-| CHARTER | 横切 | `charter.md` · `raw.md` · `commands.md` | `check_l0_anchor`（`raw.md` 指纹未变）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 跑不通即拒，没契约 exit 2 则警告放行、把三个必答问题摆到人面前） | 无 |
-| SPEC | L1 + L0 链接 | `spec.md`（含 **交付边界**：本仓库是哪一端 + **链路步骤**：本端负责哪几步、每处跨端调用的契约写在哪）+ `traceability.md`（原文条款账本，别端条款记 `他端: <端名>`） | `check_l0_anchor`（`raw.md` 指纹未变）+ `check_spec`（交付边界 + 链路步骤：有他端无步骤表、契约指到不存在的文件、本端无一步实现，都拒）+ `check_l0`（条款覆盖、L0 承接、他端须写契约）+ `check_granularity` | 分叉无法消解、意图冲突、不可逆取舍、本端做成了别端的活、本端只剩转发 |
+| CHARTER | 横切 | `charter.md` · `raw.md` · `commands.md` · `sources.md`（外部能力清点与取用记录） | `check_l0_anchor`（`raw.md` 指纹未变）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 跑不通即拒，没契约 exit 2 则警告放行、把三个必答问题摆到人面前）+ `check_sources`（可用 skill / MCP / 工具 → 取用落点 → 冲突裁决；没有可用能力也要显式写一行） | 无 |
+| SPEC | L1 + L0 链接 | `spec.md`（**链路分片 SL**：整条链拆成可独立验收的片、标端/仓库/交付物/本轮状态；**契约边 CT**：生产片/消费片/交互形态/契约源/兼容版本/验证方式；**端到端验收 E2E**：跨片用户可观察结果并挂回 J；另有用户旅程 J + 主路径 F + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（原文条款账本；别端条款也承接成 RQ，链路归属只在 SL 表里标） | `check_l0_anchor`（`raw.md` 指纹未变）+ `check_spec`（链路三表：缺链片/契约边/端到端、RS 挂非本轮改动片、契约边生产=消费、契约源文件不存在、E2E 未覆盖 J，都拒）+ `check_l0`（条款覆盖、L0 承接）+ `check_granularity` | 分叉无法消解、意图冲突、不可逆取舍、跨片依赖没有可写的契约、只剩转发 |
 | **SURVEY** | AS-IS 事实锚 | `reality-audit.md` · 逐 case 基线日志 · `build-baseline.txt` / `lint-baseline.txt`（分母） | `check_reality` + `verify_evidence`（回译核对） | 现状与需求严重不符、需人做架构取舍 |
 | DESIGN | L2 + L3 | `workorders.md` · `gwt.md`（含 `REG-xx`）+ traceability 链接 | `check_units`（两份各查一遍）+ `check_granularity` | 需新架构决策、不可逆取舍 |
 | IMPLEMENT | L4 代码 | 代码 + 测试（逐片记进 `evidence.md`）+ 现算 `changed.txt` + `review-input.md`（规模 / 测试缺口 / 返工热点 / 申报偏差 / 已有同名实现 / **结构原语分散** / **本轮约束**） | `replay_gate` + 每片 build/test 全绿 + 改动范围与声明文件对账（改了没声明 → 拒；清单生不出来须在证据里声明「不可用 + 为什么」）+ **暂存区 ⊆ 声明**（产物、被 ignore 仍强加、未申报文件都拒；每个 `gate pass` 与 `enter DONE` 都核，不只这一格） | 连败超限 |
@@ -236,7 +236,7 @@ SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、
 
 **Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 回译核对、重放闸门、来源戳都是外部装置——所以装置本身必须可信：一个永远返回 0 的门禁比没有门禁更危险，它让人更放心，实际什么都没查。门禁因此也是被评测对象：`selftest/cases/golden/` 里填好的完整工件必须全部放行（误报会训练用户绕过门禁），`selftest/cases/neg-*` 的每类缺陷最小反例必须被指定脚本拦截（漏报则绿灯不再可信），`release` / `legacy-format` 验发布物齐备与旧格式可读。
 
-改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（463 条检查 / 130 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
+改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（474 条检查 / 130 个用例集，正向必须放行、负向必须拦截）；误报与漏报都算失败，不许"调低期望让它变绿"。
 
 ## 返工归桶表（核心）
 
@@ -301,19 +301,20 @@ RS 的维度标签由 `check_spec.py` 强制，GWT 的维度×证据兼容由 `c
 
 **assets/**（模板，复制后填写；填好的完整样例见 `selftest/cases/golden/`）
 
-- `intake.template.md`：**条件表**，一句话启动的唯一输入。九字段，四个必答（原文横跨多个端时会多问一个「本仓库是哪一端」）；**默认由 AI 填**，人只在必答项填不出来时补——人看到的是缺的必答项（最多四个问题），而不是"一张空表"。
+- `intake.template.md`：**条件表**，一句话启动的唯一输入。九字段，四个必答；「链路范围」可留空（本轮改哪些链片由 SPEC 的链路分片按本轮状态标出，kickoff 不再问「本仓库是哪一端」）；**默认由 AI 填**，人只在必答项填不出来时补——人看到的是缺的必答项（最多四个问题），而不是"一张空表"。
 - `spec.template.md` / `workorders.template.md` / `gwt.template.md` / `evidence.template.md` / `review.template.md`：各层主模板，文件名 = 工件名去掉 `.md`。
 - `traceability.template.md`：五层追溯矩阵，RQ/RS/DS/AC/EV 稳定 ID + 关系标记 + REG 作为 GWT 第四类型。
 - `reality-audit.template.md`：基线快照 + C-xx 差距矩阵 + 三分法 + 六层影响半径 + REG 索引。
 - `convergence.template.md`：三视角比对、回写四要素、Loop 轮次与收敛签字。
 - `backcheck.template.md`：拿 `raw.md` 原文回看交付物——逐句核对、旅程回放、`assumed` 枝干收敛。
-- `requirements-checklist.template.md`：**需求的单元测试**，22 条问句，每条都对应一个脚本判据；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
+- `requirements-checklist.template.md`：**需求的单元测试**，26 条问句，每条都对应一个脚本判据；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
+- `sources.template.md`：外部能力清点（当前会话可用的 skill / MCP / 工具）与取用记录、冲突裁决；没有可用能力也要显式写一行——沉默无法区分「没清点」和「没有」。外部信息是输入不是证据。
 - `commands.template.md`：命令契约五槽位；`toolchain-probe.py --root . --write` 只在契约不存在时落成待填的 `.trustee/crosscut/CHARTER/commands.md`（不代替实测），填完再 `toolchain-probe.py --root .` 逐条实测。
 - `vale/`：Vale 配置与中文规则集（`.vale.ini` + `styles/DomainSpec/`），把 INCOSE R7–R10 做成声明式规则。用法：`vale --config assets/vale/.vale.ini spec.md`。
 
 **scripts/**（确定性检查交给脚本；下文的 `scripts/` 都指**技能根**，仓库内跑 `python3 scripts/x.py`，安装后是 `python3 "$TRUSTEE/scripts/x.py"`——cwd 不同，混用会得到 `No such file or directory`）
 
-**22 个脚本里你只手敲四个**（21 个 Python 脚本 + `install.sh`）：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 14 个是被 `gate` 自动调用的裁决器——写产物时不需要记得它们，门禁失败时它自己报出是哪个脚本、哪一条没过。剩下 4 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `agents_hook.py`），不直接调用。
+**23 个脚本里你只手敲四个**（22 个 Python 脚本 + `install.sh`）：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 15 个是被 `gate` 自动调用的裁决器——写产物时不需要记得它们，门禁失败时它自己报出是哪个脚本、哪一条没过。剩下 4 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `agents_hook.py`），不直接调用。
 
 两个容易误判的地方：
 

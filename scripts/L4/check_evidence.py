@@ -41,6 +41,9 @@ import paths          # 日志落点统一由它给：lint 基线与结果不在
 # 若也强制实质，等于逼 AI 编造风险，门禁就成了反向激励。
 REQUIRED_SECTIONS: dict[str, tuple[tuple[str, ...], bool]] = {
     "逐条验收证据": (("逐条验收", "验收证据"), False),
+    # 链式交付的另外两本账：被触及的契约边要双侧验证，端到端验收要挂回用户旅程。
+    "契约边验证": (("契约边验证", "契约边"), False),
+    "端到端验收": (("端到端验收", "端到端"), False),
     # 改动边界原来是一份独立的 diff-audit.md，没有任何脚本读过它一行——写完即归档。
     # 并进证据包后强制有内容：说不出"改了哪些文件"的交付，等于没做范围自检。
     # 「边界与红线」是上一版的写法，继续认：已发布项目里的证据包不必为一个标题返工。
@@ -56,17 +59,17 @@ REQUIRED_SECTIONS: dict[str, tuple[tuple[str, ...], bool]] = {
 VALID_RESULTS = {"PASS", "PARTIAL", "FAIL", "BLOCKED"}
 
 # ── BLOCKED：依赖未就绪时的正规出口 ──────────────────────────────────────
-# 没有它的时候只有一条路：依赖没到位 → 拿不到 auto 证据 → 只能写 self，而 self 被禁
-# → 必然被拒 → 重试 → 再被拒，直到连败升级。一件「如实登记」的事变成了空转，而空转
-# 到最后通常以「随便写个 PASS」收场——门禁反而把人推向了它要防的那个行为。
-#
+# 没有它时「依赖还没到位」只能写成 FAIL 或 self → 被拒 → 重试 → 连败升级。
 # 但放宽过头就变成「不想验就写 BLOCKED」，所以四条同时成立才认：
-#   1. 写成 `BLOCKED: 依赖 <端> 的 <契约> 未就绪`，端名必须出在 spec 端表里、且不是
-#      本端——本端自己没就绪不是依赖，是没做完；
-#   2. 契约要写清是哪一份（接口名 / bridge 方法 / 文档小节），占位不算；
-#   3. 这一条的 RS-ID 必须在「残余风险」里逐条出现——登记过的未验证项才叫登记；
+#   1. 写成 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（<说明>）`，目标必须在 spec 的链路
+#      分片 / 契约边表里；且它不能是本轮「改动」的片或双侧都在本轮交付面内的边——
+#      本轮自己该做的不叫依赖；
+#   2. 括号里的说明写清缺什么（可选，但写了要成句）；
+#   3. 这一条的 RS-ID 必须在「残余风险」里逐条出现；
 #   4. 整包不能只有 BLOCKED：一条都没验，那不是「部分未验证」，是没做。
-BLOCKED_RE = re.compile(r"^BLOCKED\s*[:：]\s*依赖\s*(.+?)\s*的\s*(.+?)\s*未就绪", re.I)
+BLOCKED_RE = re.compile(
+    r"^BLOCKED\s*[:：]\s*依赖\s*(SL-\d{2,}|CT-\d{2,})\s*未就绪(?:\s*[（(](.+?)[）)])?\s*$",
+    re.I)
 BLOCKED_UNDEFINED_RE = re.compile(
     r"^(?:未知|待确认|待定|待补|TBD|TODO|\{.*\}|—+|-+|无|无\.|/|N/?A|na)$", re.I)
 
@@ -223,6 +226,14 @@ def parse_table(lines: list[str]) -> tuple[list[str], list[dict[str, str]]]:
 
 
 def col_of(header: list[str], *names: str) -> str | None:
+    """列名匹配：先精确、再包含。
+
+    只按包含会让「结果」命中「用户可观察结果」这类更长的列名，把描述读成结果词表——
+    表格列序一变就整表误判，而文档本身没错。
+    """
+    for h in header:
+        if h.strip() in names:
+            return h
     for h in header:
         if any(n in h for n in names):
             return h
@@ -678,22 +689,18 @@ def check_lint(sections, ev_dir: Path, root: Path) -> list[str]:
 
 
 def check_blocked(blocked: list[tuple[str, str]], sections, spec_path: Path) -> list[str]:
-    """BLOCKED 行的四条判据。分不清「依赖没就绪」和「没做」时，它就只是个免死金牌。"""
+    """BLOCKED 行的判据：目标必须真实、且确实不在本轮交付面之内。"""
     if not blocked:
         return []
     problems: list[str] = []
-
-    mine: set[str] = set()
-    other: set[str] = set()
-    same_end = None
+    chain = {"slices": {}, "edges": {}}
     if spec_path.exists():
         try:
             import check_spec                                  # noqa: PLC0415
-            mine, other = check_spec.surface_ends(
+            chain = check_spec.chain_model(
                 spec_path.read_text(encoding="utf-8", errors="replace"))
-            same_end = check_spec.same_end
-        except Exception:              # 端表读不出来就只判格式，不误伤
-            same_end = None
+        except Exception:
+            chain = {"slices": {}, "edges": {}}
 
     risk = find_section(sections, REQUIRED_SECTIONS["残余风险"][0])
     risk_text = "\n".join(risk[1]) if risk else ""
@@ -702,32 +709,162 @@ def check_blocked(blocked: list[tuple[str, str]], sections, spec_path: Path) -> 
         m = BLOCKED_RE.match(raw)
         if not m:
             problems.append(
-                f"{rid} 的结果写成「{raw[:16]}」— BLOCKED 要写成"
-                "`BLOCKED: 依赖 <端> 的 <契约> 未就绪`：端名用来核对端表，"
-                "契约用来知道在等什么。两样缺一样，它和「没做完」就没有区别了")
+                f"{rid} 的结果写成「{raw[:20]}」— BLOCKED 要写成"
+                "`BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（<说明>）`，让读者知道在等哪一片/"
+                "哪条契约，以及它为什么不在本轮交付面内")
             continue
-        end = m.group(1).strip("`* ")
-        dep = m.group(2).strip("`* ")
-        if not dep or BLOCKED_UNDEFINED_RE.match(dep) or len(dep) < 6:
-            problems.append(f"{rid} 标了 BLOCKED，但没说清依赖的是哪一份契约"
-                            f"（现在是「{dep[:12]}」）— 写接口名 / bridge 方法 / 文档小节，"
-                            "否则「等它就绪」没有对象，也就无法判断它什么时候能补验")
-        # 登记先判：它不依赖端表读得到读不到。放在端名检查前面，是免得端表解析失败时
-        # 连「有没有登记」也一起跳过——那正好是最容易被略过的一条。
+        target = m.group(1).strip()
+        note = (m.group(2) or "").strip()
+        if note and len(re.sub(r"\s+", "", note)) < 4:
+            problems.append(f"{rid} 的 BLOCKED 说明太短（「{note}」）— 写清缺什么或何时能补验")
         if rid not in risk_text:
             problems.append(f"{rid} 标了 BLOCKED，但「残余风险」里没有它 — 未验证项必须逐条"
                             "登记（依赖什么、就绪后补验哪一条）。只写「无」的残余风险，"
                             "等于宣布这一轮每条都验过了")
-        if same_end is None:
-            continue
-        if mine and any(same_end(end, e) for e in mine):
-            problems.append(f"{rid} 写「依赖 {end} 的 …」，但 {end} 就是本仓库这一端 — "
-                            "本端自己还没就绪不叫依赖，叫没做完；做不了就写 FAIL 并说清原因")
-        elif other and not any(same_end(end, e) for e in other):
-            problems.append(f"{rid} 写「依赖 {end} 的 …」，但 spec 端表里没有这个别端"
-                            f"（别端只有：{'、'.join(sorted(other))}）— 端名对不上，"
-                            "就不知道要去等谁的什么")
+        slices = chain.get("slices") or {}
+        edges = chain.get("edges") or {}
+        if not slices:
+            continue                    # 旧夹具缺 spec 链路表：只判格式，不重复报缺表
+        if target.startswith("SL-"):
+            info = slices.get(target)
+            if not info:
+                problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但 spec 的链路分片表里"
+                                f"没有它 — 目标对不上，就不知道在等谁")
+            elif info.get("status") == "本轮改动":
+                problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但 {target} 正是本轮"
+                                "「本轮改动」的链片 — 本轮自己该做的不叫依赖，"
+                                "做不了就如实写 FAIL 并说明原因")
+            elif info.get("status") == "本轮沿用":
+                problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但 {target} 是本轮"
+                                "「本轮沿用」的链片 — 沿用片已经存在，不是未就绪的依赖")
+        else:
+            info = edges.get(target)
+            if not info:
+                problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但 spec 的契约边表里"
+                                f"没有它 — 目标对不上，就不知道在等哪份契约")
+            else:
+                sides = [info.get("producer"), info.get("consumer")]
+                if all((slices.get(s) or {}).get("status") in ("本轮改动", "本轮沿用")
+                       for s in sides):
+                    problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但它两侧的链片都在"
+                                    "本轮交付面内（改动/沿用）— 该契约边本轮就能验证，"
+                                    "不是外部未就绪的依赖")
     return problems
+
+
+def check_chain_evidence(sections, spec_path: Path, problems: list[str]) -> None:
+    """契约边验证与端到端验收：按 spec 的 SL/CT/E2E 表对账。"""
+    if not spec_path.exists():
+        return
+    try:
+        import check_spec                                      # noqa: PLC0415
+        chain = check_spec.chain_model(spec_path.read_text(encoding="utf-8", errors="ignore"))
+    except Exception:
+        return
+    slices = chain.get("slices") or {}
+    edges = chain.get("edges") or {}
+    e2es = chain.get("e2es") or {}
+    if not slices and not edges and not e2es:
+        return
+    changed = {sid for sid, v in slices.items() if v.get("status") == "本轮改动"}
+    out_slices = {sid for sid, v in slices.items() if v.get("status") in ("另一轮", "不做")}
+
+    def rows_of(section_keys):
+        hit = find_section(sections, section_keys)
+        if not hit:
+            return None, [], []
+        header, rows = parse_table(hit[1])
+        return hit, header, rows
+
+    # ---- 契约边验证 ----
+    hit, header, rows = rows_of(("契约边验证", "契约边"))
+    ct_col = col_of(header, "契约边", "CT", "ID") if header else None
+    res_col = col_of(header, "结果", "结论") if header else None
+    ev_col = col_of(header, "证据", "验证", "方法") if header else None
+    seen_ct: dict[str, tuple[str, str]] = {}
+    if hit is not None and header:
+        for row in rows:
+            ctid = (row.get(ct_col) or "").strip().strip("`") if ct_col else ""
+            if not re.fullmatch(r"CT-\d{2,}", ctid):
+                continue
+            result = (row.get(res_col) or "").strip() if res_col else ""
+            evidence = (row.get(ev_col) or "").strip() if ev_col else ""
+            seen_ct[ctid] = (result, evidence)
+    required_ct = []
+    for cid, info in edges.items():
+        sides = {info.get("producer"), info.get("consumer")}
+        # 被触及的契约边：任一侧属于本轮改动，或该边被某个涉及本轮改动片的 E2E 用到
+        if sides & changed:
+            required_ct.append(cid)
+    for cid in sorted(required_ct):
+        if cid not in seen_ct:
+            problems.append(f"契约边 {cid} 被本轮改动触及，但证据包『契约边验证』里没有它 — "
+                            "生产/消费双侧都要有验证结果；只测一侧或只在文档里写契约不算数")
+            continue
+        result, evidence = seen_ct[cid]
+        head = re.match(r"[A-Za-z]+", result or "")
+        rw = head.group(0).upper() if head else ""
+        if rw not in VALID_RESULTS:
+            problems.append(f"契约边 {cid} 的结果无效: {result or '（空）'}；"
+                            f"只能是 {'/'.join(sorted(VALID_RESULTS))}")
+        if not evidence or is_placeholder(evidence):
+            problems.append(f"契约边 {cid} 的「证据」列是空的 — 双侧验证要给出可复现的命令或产物")
+    for cid in sorted(set(seen_ct) - set(edges)):
+        problems.append(f"『契约边验证』里的 {cid} 在 spec 的契约边表里不存在 — 悬空验证项")
+
+    # ---- 端到端验收 ----
+    hit, header, rows = rows_of(("端到端验收", "端到端"))
+    e_col = col_of(header, "端到端", "E2E", "ID") if header else None
+    res_col = col_of(header, "结果", "结论") if header else None
+    ev_col = col_of(header, "证据", "验证", "方法") if header else None
+    seen_e: dict[str, tuple[str, str]] = {}
+    if hit is not None and header:
+        for row in rows:
+            eid = (row.get(e_col) or "").strip().strip("`") if e_col else ""
+            if not re.fullmatch(r"E2E-\d{2,}", eid):
+                continue
+            result = (row.get(res_col) or "").strip() if res_col else ""
+            evidence = (row.get(ev_col) or "").strip() if ev_col else ""
+            seen_e[eid] = (result, evidence)
+
+    def involved_slices(einfo: dict) -> set[str]:
+        out: set[str] = set()
+        for ref in re.findall(r"(?:SL|CT)-\d{2,}", einfo.get("refs") or ""):
+            if ref in slices:
+                out.add(ref)
+            elif ref in edges:
+                out.add(edges[ref].get("producer") or "")
+                out.add(edges[ref].get("consumer") or "")
+        out.discard("")
+        return out
+
+    risk = find_section(sections, REQUIRED_SECTIONS["残余风险"][0])
+    risk_text = "\n".join(risk[1]) if risk else ""
+    for eid, info in e2es.items():
+        if eid not in seen_e:
+            if involved_slices(info) & out_slices:
+                # 依赖另一轮/不做链片的 E2E 本轮不可能闭合；允许不写，但写了不许 PASS。
+                continue
+            problems.append(f"端到端验收 {eid} 没有在证据包『端到端验收』里给出结果 — "
+                            "本轮交付面内的用户可观察结果必须有证据或如实 FAIL")
+            continue
+        result, evidence = seen_e[eid]
+        head = re.match(r"[A-Za-z]+", result or "")
+        rw = head.group(0).upper() if head else ""
+        if rw not in VALID_RESULTS:
+            problems.append(f"端到端验收 {eid} 的结果无效: {result or '（空）'}；"
+                            f"只能是 {'/'.join(sorted(VALID_RESULTS))}")
+        if not evidence or is_placeholder(evidence):
+            problems.append(f"端到端验收 {eid} 的「证据」列是空的 — 端到端结论也要有可复现证据")
+        if involved_slices(info) & out_slices:
+            if rw in ("PASS", "PARTIAL"):
+                problems.append(f"端到端验收 {eid} 依赖了标为「另一轮/不做」的链片，"
+                                "却写成了 PASS/PARTIAL — 链路没有闭合，不得声称完成")
+            if eid not in risk_text:
+                problems.append(f"端到端验收 {eid} 因另一轮/不做链片未闭合，"
+                                "但「残余风险」里没有登记")
+    for eid in sorted(set(seen_e) - set(e2es)):
+        problems.append(f"『端到端验收』里的 {eid} 在 spec 的端到端验收表里不存在 — 悬空验收项")
 
 
 def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> list[str]:
@@ -795,6 +932,8 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
 
     # ---- 2.5 BLOCKED：依赖未就绪时的正规出口，但不能整包都是它 ----
     problems.extend(check_blocked(blocked, sections, spec_path))
+    # ---- 2.6 契约边验证与端到端验收：链闭合的两本账 ----
+    check_chain_evidence(sections, spec_path, problems)
     if blocked and not passed:
         problems.append(f"逐条验收里有 {len(blocked)} 条 BLOCKED、却没有任何一条 PASS — "
                         "那不是「部分未验证」，是这一轮一条都没验：依赖全都未就绪时先别进门禁，"

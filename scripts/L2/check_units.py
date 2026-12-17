@@ -604,6 +604,147 @@ def check_start_consistency(blocks, gwt_path: Path, problems: list[str]) -> None
                 f"在验它的 AC 里写「- 起始状态：{sid}」")
 
 
+def spec_chain(gwt_path: Path) -> dict | None:
+    """读本轮 spec 的链路模型；找不到 spec 返回 None（单测夹具常见）。"""
+    cands: list[Path] = [gwt_path.parent / "spec.md"]
+    try:
+        import paths as _paths
+        cands.append(_paths.resolve("spec.md", _paths.root_of(gwt_path)))
+    except Exception:
+        pass
+    for p in cands:
+        if p.exists():
+            try:
+                import check_spec
+                return check_spec.chain_model(p.read_text(encoding="utf-8"))
+            except Exception:
+                return None
+    return None
+
+
+def check_chain_acceptance(blocks, gwt_path: Path, problems: list[str]) -> None:
+    """验收契约覆盖链路：每条被触及契约边双侧有 AC，每条端到端验收有 AC。"""
+    chain = spec_chain(gwt_path)
+    if chain is None:
+        return
+    slices, edges, e2es = chain.get("slices") or {}, chain.get("edges") or {}, chain.get("e2es") or {}
+    if not slices:
+        return
+    changed = {sid for sid, v in slices.items() if v.get("status") == "本轮改动"}
+    out_slices = {sid for sid, v in slices.items() if v.get("status") in ("另一轮", "不做")}
+
+    def rs_slices(body: str) -> set[str]:
+        out: set[str] = set()
+        m = re.search(r"对应需求[：:]\s*([^\n]+)", body)
+        if not m:
+            return out
+        for rid in re.findall(r"(?:RS|R)-\d+[a-z]?", m.group(1)):
+            sid = (chain.get("rs_to_slice") or {}).get(rid)
+            if sid:
+                out.add(sid)
+        return out
+
+    ct_sides: dict[str, set[str]] = {}
+    e2e_hits: set[str] = set()
+    for uid, body in blocks:
+        for cid in re.findall(r"^\s*[-*]\s*契约边[：:]\s*(CT-\d{2,})", body, re.M):
+            if cid not in edges:
+                problems.append(f"{uid} 引用了不存在的契约边 {cid} — spec 的契约边表里没有它")
+                continue
+            side = re.search(r"^\s*[-*]\s*验证侧[：:]\s*(生产侧|消费侧|双侧)\s*$", body, re.M)
+            if not side:
+                problems.append(f"{uid} 关联了 {cid} 但没写「- 验证侧：生产侧 / 消费侧 / 双侧」— "
+                                "双侧契约验收要能看出每条 AC 验的是哪一侧")
+                continue
+            sv = side.group(1)
+            want = {edges[cid].get("producer")} if sv == "生产侧" else (
+                {edges[cid].get("consumer")} if sv == "消费侧" else
+                {edges[cid].get("producer"), edges[cid].get("consumer")})
+            rss = rs_slices(body)
+            if rss and not (rss & want):
+                where = "、".join(sorted(rss)) or "空"
+                problems.append(f"{uid} 验证侧写「{sv}」但对应需求落在 {where}，"
+                                f"与契约边 {cid} 的生产/消费片对不上 — "
+                                "别把一侧的验收写成另一侧的")
+            ct_sides.setdefault(cid, set())
+            ct_sides[cid] |= {"生产侧", "消费侧"} if sv == "双侧" else {sv}
+        for eid in re.findall(r"^\s*[-*]\s*端到端[：:]\s*(E2E-\d{2,})", body, re.M):
+            if eid not in e2es:
+                problems.append(f"{uid} 引用了不存在的端到端验收 {eid} — spec 的端到端表里没有它")
+                continue
+            e2e_hits.add(eid)
+
+    def involved_slices(einfo: dict) -> set[str]:
+        out: set[str] = set()
+        for ref in re.findall(r"(?:SL|CT)-\d{2,}", einfo.get("refs") or ""):
+            if ref in slices:
+                out.add(ref)
+            elif ref in edges:
+                out.add(edges[ref].get("producer") or "")
+                out.add(edges[ref].get("consumer") or "")
+        out.discard("")
+        return out
+
+    for cid, info in edges.items():
+        sides = {info.get("producer"), info.get("consumer")}
+        touched = bool(sides & changed)
+        if not touched:
+            continue
+        got = ct_sides.get(cid, set())
+        if "生产侧" not in got:
+            problems.append(f"契约边 {cid} 被本轮改动触及，但验收契约里没有生产侧验证 — "
+                            "在 AC 里写「- 契约边：%s」「- 验证侧：生产侧」" % cid)
+        if "消费侧" not in got:
+            problems.append(f"契约边 {cid} 被本轮改动触及，但验收契约里没有消费侧验证 — "
+                            "在 AC 里写「- 契约边：%s」「- 验证侧：消费侧」" % cid)
+    for cid in sorted(ct_sides):
+        if cid in edges and not ({edges[cid].get("producer"), edges[cid].get("consumer")} & changed):
+            problems.append(f"验收契约引用了 {cid}，但该契约边两侧都不在本轮改动面内 — "
+                            "未触及的契约边不需要本轮 AC，留在验证方式里由既有回归证明即可")
+    for eid, info in e2es.items():
+        inv = involved_slices(info)
+        if inv & out_slices:
+            continue                    # 依赖另一轮/不做片的 E2E 本轮不承诺完成
+        if eid not in e2e_hits:
+            problems.append(f"端到端验收 {eid} 没有对应的 AC — 在验收契约里写「- 端到端：{eid}」"
+                            "并给出可观测行为")
+    for uid, body in blocks:
+        for eid in re.findall(r"^\s*[-*]\s*端到端[：:]\s*(E2E-\d{2,})", body, re.M):
+            if eid in e2es:
+                rss = rs_slices(body)
+                inv = involved_slices(e2es[eid])
+                if rss and inv and not (rss & inv):
+                    problems.append(f"{uid} 关联了 {eid}，但对应需求不在该端到端路径经过的链片里 — "
+                                    "端到端 AC 要挂在路径上的需求下")
+
+
+def check_design_chain(blocks, wo_path: Path, problems: list[str]) -> None:
+    """设计单元只能落在本轮改动的链片上：没改的片不该有设计/实现。"""
+    chain = spec_chain(wo_path)
+    if chain is None or not chain.get("slices"):
+        return
+    rs_to_slice = chain.get("rs_to_slice") or {}
+    slices = chain.get("slices") or {}
+    for uid, body in blocks:
+        m = re.search(r"parent[：:]\s*((?:RS|N|R)-\d+)", body)
+        if not m:
+            continue
+        rid = m.group(1)
+        if rid not in rs_to_slice:
+            digits = re.search(r"\d+", rid).group(0).lstrip("0") or "0"
+            rid = next((r for r in rs_to_slice
+                        if (re.search(r"\d+", r).group(0).lstrip("0") or "0") == digits), "")
+        if not rid:
+            continue
+        sid = rs_to_slice.get(rid)
+        if not sid:
+            continue
+        st = (slices.get(sid) or {}).get("status")
+        if st != "本轮改动":
+            problems.append(f"{uid} 的 parent {rid} 挂在 {sid}（{st}）上 — 只有本轮改动的链片"
+                            "才做设计与实现；未改的片不写 DS，兼容性由契约边验收证明")
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print("用法: python3 check_units.py <workorders.md|gwt.md> [traceability.md]")
@@ -740,6 +881,9 @@ def main() -> int:
     # 起始状态 ↔ 验收契约：SPEC 想了的状态，L3 得有人去验
     if is_gwt:
         check_start_consistency(blocks, path, problems)
+        check_chain_acceptance(blocks, path, problems)
+    else:
+        check_design_chain(blocks, path, problems)
 
     # 对照追溯矩阵
     if len(sys.argv) >= 3:

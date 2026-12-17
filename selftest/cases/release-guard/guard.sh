@@ -86,8 +86,8 @@ import re, sys
 from pathlib import Path
 p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
 t = re.sub(r"gates-\d+%20checks", "gates-99999%20checks", t, count=1)
-t = t.replace("22 个脚本", "999 个脚本", 1)
-t = t.replace("模板在 `assets/`（12 个）", "模板在 `assets/`（999 个）", 1)
+t = re.sub(r"\d+ 个脚本", "999 个脚本", t, count=1)
+t = re.sub(r"模板在 `assets/`（\d+ 个）", "模板在 `assets/`（999 个）", t, count=1)
 p.write_text(t, encoding="utf-8")
 PY
 out=$(run "$d" || true)
@@ -105,7 +105,7 @@ from pathlib import Path
 r = Path(sys.argv[1]); t = r.read_text(encoding="utf-8")
 t = re.sub(r"\d+ checks, 0 unexpected", "445 checks passed", t, count=1)
 t = re.sub(r"（\d+ 个用例集 / \d+ 条检查）", "（用例若干）", t, count=1)
-t = t.replace("22 个脚本", "若干脚本", 1)
+t = re.sub(r"\d+ 个脚本", "若干脚本", t, count=1)
 r.write_text(t, encoding="utf-8")
 s = Path(sys.argv[2]); u = s.read_text(encoding="utf-8")
 u = re.sub(r"\d+ 条(?:检查|用例)\s*/\s*\d+ 个用例集", "数量略", u, count=1)

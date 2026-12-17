@@ -17,7 +17,7 @@ expect() {                                  # $1 目录 $2 期望 exit $3 期望
   got=$?
   set -e
   if [ "$got" != "$2" ]; then
-    echo "FAIL $(basename "$1")/$4: exit=$got，期望 $2"
+    echo "FAIL $(basename "$1")/$4: exit=${got}，期望 $2"
     echo "$out"
     exit 1
   fi

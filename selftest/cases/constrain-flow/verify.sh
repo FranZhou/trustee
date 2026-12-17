@@ -16,6 +16,24 @@ lc() { python3 "$ROOT/scripts/control/loopctl.py" "$@"; }
 
 fail=0
 lc init feat >/dev/null
+
+
+mkdir -p .trustee/crosscut/CHARTER
+cat > .trustee/crosscut/CHARTER/sources.md <<'EOF'
+# SOURCES — 外部能力接入（样例）
+
+## 可用外部能力
+
+- 无可用外部能力（已核对当前会话的 skill / MCP / 工具列表）
+
+## 取用记录
+
+- 未取用：当前会话没有可用的外部 skill / MCP，需求信息全部来自原文与仓库现状
+
+## 冲突与裁决
+
+- 无冲突：没有外部来源，本轮以需求原文与本仓库约束为准
+EOF
 lc gate CHARTER pass >/dev/null 2>&1 || true
 lc enter SPEC >/dev/null
 

@@ -1,0 +1,67 @@
+{
+  "why": "需求是一条链，不是「本仓库是哪一端」。原文横跨后端 / web / jsbridge / 设备时，kickoff 不再停下来问「交付端」（猜错的代价是整篇 AC 按别端的视角写），照常收必答项，并把「本轮改哪几片」记进条件表的「链路范围」——再由 SPEC 的链路分片按本轮状态标出。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "kickoff.py",
+      "args": [
+        "--from",
+        "req.md",
+        "--dry-run"
+      ],
+      "exit": 1,
+      "contains": [
+        "还缺 3 个必答项"
+      ],
+      "not_contains": [
+        "交付端",
+        "--surface"
+      ]
+    },
+    {
+      "script": "kickoff.py",
+      "args": [
+        "--from",
+        "req.md",
+        "--goal",
+        "客户在一台设备上看到自己的全部日程",
+        "--not-do",
+        "不做日程的增删改",
+        "--accept",
+        "pytest -q 全绿，且 200 条日程全量落库",
+        "--chain-scope",
+        "只改 web 端链片，后端与设备端本轮沿用",
+        "--force",
+        "--dry-run"
+      ],
+      "exit": 0,
+      "contains": [
+        "必答项齐备",
+        "将生成 3 个文件",
+        "charter.md"
+      ]
+    },
+    {
+      "script": "kickoff.py",
+      "args": [
+        "--from",
+        "req.md",
+        "--goal",
+        "客户在一台设备上看到自己的全部日程",
+        "--not-do",
+        "不做日程的增删改",
+        "--accept",
+        "pytest -q 全绿，且 200 条日程全量落库",
+        "--chain-scope",
+        "只改 web 端链片，后端与设备端本轮沿用",
+        "--force"
+      ],
+      "exit": 0,
+      "contains": [
+        "CHARTER",
+        "charter.md"
+      ],
+      "file_contains": ".trustee/L0/CHARTER/intake.md::只改 web 端链片"
+    }
+  ]
+}

@@ -134,6 +134,7 @@ def _fill_artifact_paths(item: str) -> str:
 STAGE_CHECKLIST = {
     "CHARTER": [
         "条件表四必答齐（kickoff 生成，不手抄模板）",
+        "可用外部能力已清点并登记（sources.md：skill / MCP / 工具，取用有落点；没有也要显式写）",
         "命令契约 test 槽位实测能跑（toolchain-probe）",
         "RUN 覆盖了 PROJECT 槽位时，偏离表已登记（commands.md）",
     ],
@@ -2017,6 +2018,10 @@ ARTIFACT_CHECKS = {
         ["backcheck.md", "traceability.md", "spec.md", "raw.md"],
         [["check_backcheck.py", "backcheck.md", "traceability.md", "spec.md"]],
     ),
+    "sources.md": (
+        ["sources.md"],
+        [["check_sources.py", "sources.md"]],
+    ),
 }
 
 
@@ -2167,6 +2172,14 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
             reasons.extend(run_scripts([cmd]))
 
     if target == "CHARTER":
+        # 开工先清点当前会话可用的外部能力（其他 skill / MCP / 工具）：
+        # 没有清单与取用记录，取到的信息就消失在对话里；没有能力也要显式写一行。
+        if not paths.resolve("sources.md").exists():
+            reasons.append("缺少 sources.md — 开工时清点当前会话可用的 skill / MCP / 工具，"
+                           "登记取到了什么、落在哪、采用还是拒绝；没有就写一行「无可用外部能力…」"
+                           "（模板 assets/L0/sources.template.md）")
+        else:
+            reasons.extend(run_scripts([["check_sources.py", paths.display("sources.md")]]))
         # 启动门禁的问题只有一个：现在能不能自动验收。探针自己会实测 test 槽位。
         probe = paths.script("toolchain-probe.py")
         if not probe.exists():

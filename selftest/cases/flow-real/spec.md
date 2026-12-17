@@ -8,9 +8,21 @@
 
 按入口上限多选；两态集合与入口正确；显式确认才提交、结果只含标识；网格自适应；limited 入口生效；可取消；授权变化后刷新；确认后关闭；加载不请求授权。
 
-## 交付边界（端）
+## 链路分片（SL）
 
-- 单端：本样例的改动都落在同一端内，不涉及跨端契约
+| ID | 链片 | 端/仓库 | 交付物 | 本轮状态 | 依据/代价 |
+|---|---|---|---|---|---|
+| SL-01 | 核心交付 | 本仓库 | 需求全部可观察结果 | 本轮改动 | 本样例的改动都落在同一端内，不涉及跨端契约 |
+
+## 契约边（CT）
+
+- 无契约边：单端单链片，本需求没有跨片契约需要约定
+
+## 端到端验收（E2E）
+
+| ID | 用户可观察结果 | 涉及片/边 | 验证方式 | 覆盖 J |
+|---|---|---|---|---|
+| E2E-01 | 用户完成 J-01、J-02 的全部可观察结果 | SL-01 | 端到端走查 + 自动化测试 | J-01、J-02 |
 
 ## 非目标（本次明确不做）
 
@@ -24,6 +36,7 @@
 ## 核心需求（用户故事 + 验收标准）
 
 ### RS-01 — authorized 下多选与入口上限
+- 链片：SL-01
 
 - 维度：D-DOMAIN；故事：按入口上限复用
 - AC：When 权限 authorized 且上限 3，the system shall 展示全部图片并最多选 3 张
@@ -31,6 +44,7 @@
 - 证据：`test_authorized_all_assets` / `test_limit_from_entry`
 
 ### RS-02 — limited 下集合与两个入口
+- 链片：SL-01
 
 - 维度：D-INTERACTION；故事：只看可访问图片并管理范围
 - AC：When 权限 limited，the system shall 展示可访问图片、顶部 banner、末尾修改 cell；四态有图/空/失败/转 authorized 为列表/空留入口/空记错/全列表无入口
@@ -47,6 +61,7 @@
 - 证据：`test_limited_visible_assets` / `test_limited_banner_and_cell` + 走查
 
 ### RS-03 — 选择结果只含标识
+- 链片：SL-01
 
 - 维度：D-DOMAIN；故事：拿到可消费标识
 - AC：When 完成选择，the system shall 仅返回图片标识，不含数据或上传动作
@@ -54,6 +69,7 @@
 - 证据：`test_result_contains_identifiers_only`
 
 ### RS-04 — 显式确认后才提交
+- 链片：SL-01
 
 - 维度：D-INTERACTION + X-INTERFACE；故事：先点选再确认，误点不交结果
 - AC：When 点图只切选中态不回调；When 点确认一次性回调标识集合；四态未选/已选/成功/失败为禁用/允许/回调一次/记错
@@ -69,12 +85,14 @@
 - 证据：`testSelectionDoesNotSubmit` / `testConfirmRoutesIdentifiers`
 
 ### RS-05 — 自适应网格展示
+- 链片：SL-01
 
 - 维度：D-VISUAL；故事：一屏多张快速挑选
 - AC：When 宽度<500pt / ≥500pt，the system shall 每行 4/5 张，间距 8pt，缩略图 72pt 正方形；四态有图/空/加载中/失败为网格/空网格留入口/占位方块/占位方块记错
 - 证据：`testGridColumnsForWidth` + 走查对照标注
 
 ### RS-06 — limited 入口动作真实生效
+- 链片：SL-01
 
 - 维度：D-INTERACTION；故事：点入口真打开系统界面
 - AC：When 加载后点 banner 调设置端口、点修改 cell 调有限库端口；四态成功/失败/无顶层视图/回落 authorized 为打开/记错保持/记错不崩/移除入口
@@ -89,6 +107,7 @@
 - 证据：`testEntriesSurviveReload` / `testPickerActionHandlerRoutesActions` + 走查
 
 ### RS-07 — 弹窗提供取消动作
+- 链片：SL-01
 
 - 维度：D-INTERACTION + X-INTERFACE；故事：误入直接退出不交标识
 - AC：When 点取消，the system shall 关闭弹窗且不触发 `onConfirm`；四态未选/已选/确认后/取消后为可取消零回调/可取消零回调/不重复提交/终态不可再确认
@@ -104,6 +123,7 @@
 - 证据：`testCancelClosesWithoutCallback` / `testCancelAfterSelectionNoExport`
 
 ### RS-08 — 授权范围变化后刷新
+- 链片：SL-01
 
 - 维度：D-INTERACTION；故事：改可访问图片后即见新集合
 - AC：When 图片访问范围变化，the system shall 重新加载并反映新集合；四态增多/减少/清空/无变化为显示新图/移除旧格/空网格留入口/不重复刷新
@@ -119,6 +139,7 @@
 - 证据：`testLibraryChangeReloadsAssets` / `testReloadDropsStaleSelection` + 走查
 
 ### RS-09 — 确认提交后关闭弹窗
+- 链片：SL-01
 
 - 维度：D-INTERACTION + X-INTERFACE；故事：确认后回调用方不滞留
 - AC：When 确认提交成功，the system shall 回调标识集合并令 `dismissRequested` 为真，视图据此关闭；四态未选/已选/确认后/关闭后为禁用不关/可确认/回调一次置信号/终态不再提交
@@ -134,6 +155,7 @@
 - 证据：`testConfirmRequestsDismiss` / `testConfirmDismissSignalOnce` + 走查
 
 ### RS-10 — 加载不主动请求授权
+- 链片：SL-01
 
 - 维度：D-DOMAIN + X-INTERFACE；故事：进入不触发多余授权提示
 - AC：When 加载，the system shall 只读取当前权限状态并分流，不调用 `requestAuthorization`；边界未定时保持空列表不弹框、读取失败记错给空集合

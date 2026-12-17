@@ -23,8 +23,29 @@
   AI 加载后首先读到的是操作步骤，不是判断依据；在新会话里重新对齐方法论的成本因此落在每轮执行上。
 - 2.0 的目标是无人值守交付：AI 自己探查现状、定默认值继续跑、失败说真话；人只在不可逆取舍、
   意图冲突、连败超限与越授权红线四类情况下被叫醒。文档结构必须先服务这个目标。
+- 1.x 的需求模型是「一个仓库的一端」：交付边界（端）/ 链路步骤 / 他端去向，全都建立在
+  「一人负责一端」的假设上。一人负责整条需求链路时这个形状不再成立——跨片契约与端到端结果
+  整块消失，而各片 AC 分开看全绿，正是「AI 说做完了」的链路版本。
+- skill 原先只认仓库内的证据，不认用户已经装好的其他 skill / MCP：能取到的可靠外部信息仍被从零重学，
+  取到了什么、落在哪、采信没有也都不留痕。
 
 ### 改了什么
+
+**需求是一条链：链路分片 SL / 契约边 CT / 端到端验收 E2E**
+
+- `spec.template.md` 用三张表替换旧「交付边界（端）/ 链路步骤」：**链路分片（SL）**（ID / 链片 / 端·仓库 / 交付物 / 本轮状态 / 依据·代价，状态四选一：本轮改动 / 本轮沿用 / 另一轮 / 不做）、**契约边（CT）**（生产片 / 消费片 / 交互形态 / 契约源 / 兼容·版本 / 验证方式；没有就写 `- 无契约边：{理由}`）、**端到端验收（E2E）**（用户可观察结果 / 涉及片·边 / 验证方式 / 覆盖 J）。每条 RS 加 `- 链片：SL-xx`，只能挂到「本轮改动」片。单端是只有一个 SL 的退化情形，不再另设模式。
+- `check_spec.py`：`chain_model` + `check_chain` 校验链路三表——链片表缺节 / 缺列 / 占位 / 状态非法 / 没有本轮改动片 / 改动片没有 RS / RS 挂非改动片 / 悬空归属都拒；契约边表缺列、生产片=消费片、两侧片不在链片表、任一列空、契约源文件不存在都拒；E2E 缺表 / 空表 / 引用不存在的片边 / 未覆盖 J 都拒，且每个用户旅程 J 必须被至少一条 E2E 覆盖。
+- `check_l0.py`：条款去向删掉 `他端`（写「他端:」直接拒并提示应承接成 RQ、由 spec 的链路分片标状态）。
+- `check_units.py`：每条被本轮改动触及的 CT 两侧都要有 AC（`- 契约边：CT-xx` + `- 验证侧：生产侧 / 消费侧 / 双侧`，`验证侧` 与 RS 所在链片匹配）；本轮交付面内的 E2E 至少一条 AC（`- 端到端：E2E-xx`）；设计单元的 parent RS 必须挂在本轮改动链片上。
+- `check_evidence.py`：必需小节新增「契约边验证」「端到端验收」，按 spec 的 CT / E2E 表逐条对账——被触及的 CT 必须有结果与证据（双侧），本轮 E2E 必须有结果；依赖「另一轮 / 不做」链片的 E2E 不得写 PASS / PARTIAL 且必须在「残余风险」里登记。`BLOCKED` 语义改为 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`：目标须在 SL / CT 表内、不得是本轮「改动/沿用」片或两侧都在本轮交付面内的契约边、须逐条登记进残余风险、整包不能只有 `BLOCKED`。
+- `kickoff.py` / `intake.template.md`：移除「本仓库是哪一端」问询与 `--surface`；条件表改为「链路范围」（可留空，由 SPEC 的链路分片按本轮状态标出），多端原文不再停下来问端名。
+- 模板与夹具：`spec.template.md` / `gwt.template.md` / `evidence.template.md` / `traceability.template.md` / `requirements-checklist.template.md`（22 → 26 条，新增 4 条链路侧）；新增 `spec-chain`、`spec-chain-contracts`、`kickoff-chain`、`l0-no-other-end` 用例，重写 `evidence-blocked` 与 `e2e-real`、`golden` 等夹具，删除 `end-name-consistency`（端名一致性已由 RS / CT 归属检查代替）。
+
+**外部能力接入：sources.md 把其他 skill / MCP 变成可追溯的输入**
+
+- 新增产物 `sources.md`（`.trustee/crosscut/CHARTER/sources.md`，模板 `assets/L0/sources.template.md`）：可用外部能力（`SRC-xx`：类型 skill / mcp / tool / cli、名称、能提供什么、可用性、取用边界；没有就写「- 无可用外部能力（已核对当前会话的 skill / MCP 列表）」）、取用记录（`U-xx`：来源 / 取到的信息 / 落点 / 采用或拒绝 / 理由）、冲突与裁决（没有冲突也要写一行）。
+- 新增 `scripts/L0/check_sources.py`：登记项合法且编号唯一、类型与可用性在词表内、取用来源必须已登记、「采用」必须有真实存在的落点文件且文件里引用对应 `SRC-xx`、各产物引用的 `SRC-xx` 必须已登记；`gate CHARTER pass` 缺 `sources.md` 直接拒，存在则跑 `check_sources.py`。外部能力是**输入不是证据**：`evidence.md` 仍只认可复现的执行结果。
+- `paths.py` 登记 `sources.md`（L0 / 横切 / machine / 模板 / CHARTER 门禁 `check_sources.py`），`loopctl.py` 把它接进 `ARTIFACT_CHECKS` 与 CHARTER 状态级检查；`references/L0/agents-contract.md`、`references/control/loop-controller.md`、`SKILL.md`、`README.md` 同步；新增 `sources-check` 用例（正例、无能力、缺节、类型非法、来源未登记、落点不存在、落点无引用、产物引用了未登记来源）。
 
 - 新增 `references/crosscut/methodology.md`：面向 AI 的方法论总纲——受托人的两个义务、三条工作立场
   （方法论而非结论反推、每步可推导可核验、无人干预闭环）、从意图到证据的推导链、自主决策与四类升级
@@ -90,6 +111,11 @@
 
 ### 升级要做什么
 
+- `spec.md` 新增三张表并取代旧的「交付边界 / 链路步骤」：**链路分片（SL）**、**契约边（CT）**、**端到端验收（E2E）**；每条 RS 加 `- 链片：SL-xx`（只能挂「本轮改动」片）。单端项目写一行 `SL-01` + 一行 `- 无契约边：{理由}` + 一条覆盖 `J-01` 的 `E2E-01`；多端项目把整条链的片列全，未改的片标 `本轮沿用 / 另一轮 / 不做` 并写依据。
+- 条款账本 `traceability.md` 的 `他端: <端名>` 去向被删除：别端条款同样承接成 `RQ-xx`（或 `本轮不做 / 另一轮`），哪片本轮改由 SL 表的状态列标出；写成「他端」G1 会拒。
+- `gwt.md`：被本轮改动触及的每条契约边两侧都要有 AC（`- 契约边：CT-xx` + `- 验证侧：生产侧 / 消费侧 / 双侧`），本轮交付面内的每条 E2E 至少一条 AC（`- 端到端：E2E-xx`）；`evidence.md` 必须补「契约边验证」「端到端验收」两节；`BLOCKED` 写法改为 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`。
+- CHARTER 新增必填产物 `.trustee/crosscut/CHARTER/sources.md`（模板 `assets/L0/sources.template.md`）：清点当前会话可用的 skill / MCP / 工具与取用记录；没有可用能力也要写一行「- 无可用外部能力…」，否则 `gate CHARTER pass` 不通过。
+- `kickoff.py` 的 `--surface` 参数移除：不再问「本仓库是哪一端」；本轮范围用 `--chain-scope` 记进条件表。
 - 无目录布局与状态文件变更；`.trustee/` 产物沿用现有结构。
 - 团队若自定义过 `SKILL.md` 的加载顺序，把 `references/crosscut/methodology.md` 补进各阶段必读，
   并确认每次开工先读它再读本阶段方法。
@@ -98,7 +124,7 @@
 
 ### 验证
 
-- `selftest.py` → **463 checks / 130 个用例集 / 0 unexpected**
+- `selftest.py` → **474 checks / 130 个用例集 / 0 unexpected**（新增 `spec-chain`、`spec-chain-contracts`、`kickoff-chain`、`l0-no-other-end`、`sources-check`，删除 `end-name-consistency`）
 - `check_release.py --root .` → exit 0
 - rich 验证目录 `/tmp/trustee-validate/rich-2.0`（分支 `trustee/status-transient`，需求原文
   `docs/requirements/status-transient.md`）：新流程七阶段全绿，交付提交 `d07e876a`；
