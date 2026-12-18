@@ -134,7 +134,7 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   围栏块与行内反引号里的每条示例命令，核对脚本存在、子命令存在、`--flag` 属于当前子命令
   （区分「属于别的子命令」与「完全未知」）。Python 脚本用真实 `argparse` 探针 dump 子命令与
   选项（子进程 patch `parse_args` 捕获 parser，不要求脚本支持 `--help` 语义），shell 脚本按
-  `case` 分支正则提取选项；实测覆盖 117 条真实文档命令、19 个脚本。`paths.SCRIPT_LAYER`
+  `case` 分支正则提取选项；实测覆盖 121 条真实文档命令、19 个脚本。`paths.SCRIPT_LAYER`
   登记并重生成 `DOC-MAP.md`；脚本总数 23 → 24（含 `install.sh`）。新用例 `doc-command-guard`
   四向回归：干净副本放行、README 未知参数被拦、references 未知子命令被拦、SKILL 跨子命令
   参数错位被拦。
@@ -177,8 +177,22 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   codegraph / LSP 缩小范围，快照只做基线对账；`agents-contract.md`、`sources.template.md`、
   `loop-controller.md`、`paths.py` 的 sources 说明同步。新用例 `sources-hint` 钉住可用 / 不可用 /
   未登记三种状态下 `next` 的行为。
+- **随机补充的捕获与归位（`loopctl.py source`）**：用户的补充是逐句、随机来的（一开始也不知道有什么工具）：
+  任何一句先识别归类再当场落盘，不靠对话记忆。
+  - 新子命令 `source "原话" --name X [--type skill|mcp|tool|cli] [--provides ...] [--boundary ...] [--availability 可用|不可用] [--id SRC-xx]`：
+    增量登记 `sources.md` 的 `SRC-xx`（自动编号、标「用户补充」+ 原话留痕；新增缺省 `tool`、`--provides` 取原话、
+    边界默认只读；写盘前过 `check_sources`，不合法不写）；`--id` 在原项补细节 / 改可用性，不新增编号、不回退状态；
+    原「无可用外部能力」占位行会被清单替换，两者不会并存；`state.json` history 记 `source` 事件。
+  - 「运行中追加的话」改为「运行中补充的话（先识别归类，再当场归位）」：按「改变了什么」判定
+    需求→`amend` / 约束→`constrain` / 项目规范→`rule` / 外部能力或信息源→`source` / 执行建议→`advice` /
+    术语·取舍·边界依据→`charter.md` 对应节；一句跨多类拆开分别落位、拿不准用选择题问、不静默丢弃。
+  - `next` 每次打印归位入口（需求→amend｜约束→constrain｜规范→rule｜外部能力/信息源→source｜建议→advice｜
+    术语·取舍·边界→charter.md）；`kickoff.py`、`SKILL.md`、`one-shot.md`、`agents_hook.py` 注入文本、
+    `agents-contract.md`、`sources.template.md`、`loop-controller.md`、`methodology.md` 反模式同步。
+  - 新用例 `source-capture`：未建 `sources.md` 直接登记、缺省字段、`--id` 增量更新、标不可用后 `next` 不点名、
+    占位行替换、未知编号拒绝且不动文件、`next` 含归位提醒。
 - **文档整体梳理**：`SKILL.md` 重排为十节（定位与速查 → 核心原则 → 何时使用与入口 →
-  一句话启动 → 状态机与门禁 → 运行中追加的话 → 自动收敛与异常升级 → 持久化 loop →
+  一句话启动 → 状态机与门禁 → 运行中补充的话 → 自动收敛与异常升级 → 持久化 loop →
   产物与边界 → 文档与脚本导航；165 → 150 行），合并碎片小节与重复说明，修正「29 篇」等
   过期数字和旧节名引用（`one-shot.md`、`methodology.md`）。`README.md` 去重（重型 skill
   提示、适不适合表与 FAQ 各留一处权威表述），IMPLEMENT 口径改为「build 通过、test 相对
@@ -186,7 +200,7 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `loop-controller.md`、`state-machine.md`、`L3/implement.md`、`AS-IS/codebase-reality.md`、
   `control/autonomous-loop.md`、`crosscut/execution-flows.md`、`crosscut/granularity-ladder.md`、
   `L4/verify-card.md` 的已知失败与零回归口径；`scripts/paths.py` 的需求清单说明按实际
-  `30 条` 问句更正（原写 22 条）。用例总数 152 个用例集 / 522 条检查；版本号
+  `30 条` 问句更正（原写 22 条）。用例总数 153 个用例集 / 523 条检查；版本号
   2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
 
 ### 升级要做什么
@@ -209,9 +223,10 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
 
 ### 验证
 
-- `selftest.py --strict-tools` → **522 checks / 152 个用例集 / 0 unexpected**（新增
+- `selftest.py --strict-tools` → **523 checks / 153 个用例集 / 0 unexpected**（新增
   `vcs-agnostic`、`gate-dry-run`、`judgment-mutations`、`e2e-node`、`large-repo-e2e`、
-  `doc-command-guard`、`replay-known-fail`、`e2e-known-fail`、`help-guard`、`sources-hint`）
+  `doc-command-guard`、`replay-known-fail`、`e2e-known-fail`、`help-guard`、`sources-hint`、
+  `source-capture`）
 - `check_release.py --root .` → exit 0
 - 反向验证：`vcs-agnostic` 去掉快照或把 `--at` 换成当前源码时 `verify_evidence` 的核对立刻
   转为「勘察失实」拒；非 git 项目全程无「暂存区 / git add」输出；`judgment-mutations` 的

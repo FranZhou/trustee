@@ -214,7 +214,7 @@ PURPOSE_OF = {
     "charter.md": "这次运行的边界：目标、验收口径、不做清单、已知现状、授权红线",
     "constraints.md": "不可协商的约束（权限、合规、数据规则），每条带 C-xx；SPEC 必须转成 CON 挂到 RS，审查逐条表态",
     "commands.md": "本次开发的 build / test / lint 取值。与项目级（AGENTS.md）不一致的槽位必须登记偏离，否则 CHARTER 不放行",
-    "sources.md": "外部能力接入：当前会话可用的其他 skill / MCP / 工具清单（含用户补充）+ 取用记录（落点、采用/拒绝与理由）+ 冲突裁决",
+    "sources.md": "外部能力接入：可用的 skill / MCP / 工具清单（含 loopctl source 增量登记的用户补充与原话）+ 取用记录（落点、采用/拒绝与理由）+ 冲突裁决",
     "spec.md": "需求怎么被理解 + 这一趟怎么走完（含从哪几种合法起点出发） + 设计约束。写「必须做成什么」，不写「怎么实现」",
     "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
     "requirements-checklist.md": "需求的单元测试：30 条问句逐条自查，打勾不等于功能做完",

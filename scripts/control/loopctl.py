@@ -3676,6 +3676,12 @@ def cmd_next(args) -> int:
             print(f"         · {c['id']} [{c['type']}] {c['name']} — {c['provides']}（边界：{c['boundary']}）")
         print("         取用后写进 sources.md「取用记录」（U-xx：来源、取到什么、落点、采用/拒绝与理由）；"
               "用不上写「未取用：理由」。外部能力是输入，不是证据。")
+    # 用户的补充是随机、零散的：一句「对了…」「顺便…」里可能是需求、约束、规范、
+    # 能力来源、建议或术语/取舍依据。跨会话的 AI 只读 next 的输出，所以把
+    # 「先分类再当场落盘」写在这里——不能靠语气判断，也不能攒到最后或只留在对话里。
+    print("       用户中途补充（零散一句也当场分类落盘，不靠对话记忆）:")
+    print("         需求→amend ｜ 约束→constrain ｜ 规范→rule ｜ 外部能力/信息源→source ｜ 建议→advice ｜ 术语·取舍·边界→charter.md")
+    print("         一句跨多类就拆开逐类落位；拿不准用选择题问人；不静默丢弃、不擅自归类")
     return 0
 
 
@@ -4108,6 +4114,227 @@ def cmd_advice(args) -> int:
     return 0
 
 
+SRC_SECTION = "可用外部能力"
+SRC_HEADER = ["ID", "类型", "名称 / 工具", "能提供什么", "可用性", "取用边界"]
+
+
+def _src_clean(s: str) -> str:
+    """表格单元格不用转义竖线：check_sources 按竖线切列，转义写法会被切成多列。"""
+    return (s or "").replace("|", "／").replace("\n", " ").strip()
+
+
+def _src_split_row(line: str) -> list[str]:
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|"):
+        s = s[:-1]
+    return [c.strip() for c in s.split("|")]
+
+
+def _src_cols(header: list[str]) -> dict[str, int]:
+    def find(*needles: str) -> int:
+        for i, h in enumerate(header):
+            hn = h.replace(" ", "")
+            if any(n in hn for n in needles):
+                return i
+        return -1
+    return {"id": find("ID"), "type": find("类型"), "name": find("名称"),
+            "provides": find("提供"), "avail": find("可用性"), "boundary": find("边界")}
+
+
+def cmd_source(args) -> int:
+    """用户补充外部能力（loop 途中零散一句也算）：增量登记进 sources.md，不回退状态。
+
+    为什么不靠 AI 手改 sources.md：用户的原话是逐句、随机来的——有的一开始想不起来，
+    中途才想起「可以用 codegraph 查调用链」「内部 MCP 能读需求单」。手改容易漏掉
+    编号/「用户补充」标记/原话留痕，也容易和「无可用外部能力」占位行并存。这里
+    自动分配 SRC-xx、标「用户补充」+ 原话、缺省补齐类型与边界、用 --id 在原项上
+    补细节（不新增重复编号），并在写盘前过 check_sources（不合法不写）。
+    """
+    state = load()
+    paths.ensure_layout()
+    quote = _src_clean(args.quote)
+    if not quote:
+        print("[ERROR] 需要用户原话（留痕与核对用）")
+        return 1
+    name = _src_clean(args.name or "")
+    sid = (args.sid or "").strip().upper()
+    create = not sid
+    if create and not name:
+        print("[ERROR] 新增外部能力必须带 --name <名称>（只更新已登记项用 --id SRC-xx，可省 --name）")
+        return 1
+    if sid and not re.fullmatch(r"SRC-\d{2,}", sid):
+        print(f"[ERROR] --id 必须形如 SRC-01，收到 {sid!r}")
+        return 1
+    if not create and not any(x is not None for x in (
+            args.name, args.type, args.provides, args.boundary, args.availability)):
+        print("[ERROR] 更新已有项至少给一个要改的字段：--name / --type / --provides / --boundary / --availability")
+        return 1
+
+    path = paths.target("sources.md")
+    if path.exists():
+        lines = path.read_text(encoding="utf-8").splitlines()
+    else:
+        lines = ["# SOURCES — 外部能力接入", "", "## 可用外部能力", "",
+                 "## 取用记录", "", "- 未取用：尚无外部信息取用", "",
+                 "## 冲突与裁决", "", "- 无冲突：尚无外部信息取用"]
+
+    sec_start = None
+    for i, ln in enumerate(lines):
+        if ln.startswith("## ") and SRC_SECTION in ln:
+            sec_start = i
+            break
+    if sec_start is None:
+        print(f"[ERROR] sources.md 缺少「## {SRC_SECTION}」小节 — 先按 assets/L0/sources.template.md "
+              "补出三节再登记；本次未改动文件")
+        return 1
+    sec_end = len(lines)
+    for j in range(sec_start + 1, len(lines)):
+        if lines[j].startswith("## "):
+            sec_end = j
+            break
+
+    header_idx = None
+    for i in range(sec_start + 1, sec_end):
+        if lines[i].lstrip().startswith("|"):
+            header_idx = i
+            break
+    cols: dict[str, int] = {}
+    width = len(SRC_HEADER)
+    rows: list[tuple[int, list[str]]] = []
+    table_end = None
+    if header_idx is not None:
+        header = _src_split_row(lines[header_idx])
+        width = max(len(header), len(SRC_HEADER))
+        cols = _src_cols(header)
+        if min(cols.values()) < 0:
+            print("[ERROR] 「可用外部能力」表头缺列 — 应为 | ID | 类型 | 名称 / 工具 | 能提供什么 | 可用性 | 取用边界 |"
+                  "；本次未改动文件")
+            return 1
+        sep = header_idx + 1
+        if sep >= sec_end or not lines[sep].lstrip().startswith("|") or not all(
+                re.fullmatch(r":?-{2,}:?", c) for c in _src_split_row(lines[sep])):
+            print("[ERROR] 「可用外部能力」表头下缺分隔行（|---|---|...）；本次未改动文件")
+            return 1
+        i = sep + 1
+        while i < sec_end and lines[i].lstrip().startswith("|"):
+            rows.append((i, _src_split_row(lines[i])))
+            i += 1
+        table_end = i
+
+    existing: dict[str, tuple[int, list[str]]] = {}
+    for idx, cells in rows:
+        cells = list(cells) + [""] * (width - len(cells))
+        key = cells[cols["id"]].strip().strip("`")
+        existing[key] = (idx, cells)
+
+    if not create:
+        if header_idx is None:
+            print(f"[ERROR] 还没有「{SRC_SECTION}」清单表，无法更新 {sid}；新增请去掉 --id")
+            return 1
+        if sid not in existing:
+            known = "、".join(sorted(existing)) or "（无）"
+            print(f"[ERROR] {sid} 未登记（已有: {known}）；新增请去掉 --id")
+            return 1
+        idx, cells = existing[sid]
+        cells = list(cells) + [""] * (width - len(cells))
+        if args.type is not None:
+            cells[cols["type"]] = args.type
+        if args.provides is not None:
+            cells[cols["provides"]] = _src_clean(args.provides)
+        if args.boundary is not None:
+            cells[cols["boundary"]] = _src_clean(args.boundary)
+        if args.availability is not None:
+            cells[cols["avail"]] = args.availability
+        if args.name is not None:
+            nm = _src_clean(args.name)
+            cells[cols["name"]] = nm if "用户补充" in nm else f"`{nm}`（用户补充）"
+        lines[idx] = "| " + " | ".join(cells[:width]) + " |"
+        availability = cells[cols["avail"]].strip()
+        note = f"> 用户补充（更新 {sid}，{now()}）「{quote}」"
+        lines.insert(table_end, "")
+        lines.insert(table_end + 1, note)
+    else:
+        typ = args.type or "tool"
+        provides = _src_clean(args.provides if args.provides is not None else quote)
+        if len(re.sub(r"\s+", "", provides)) < 4:
+            provides = _src_clean(f"用户补充：{quote}")
+        boundary = _src_clean(args.boundary if args.boundary is not None
+                              else "只读；只作输入，不写外部系统")
+        availability = args.availability or "可用"
+        nums = [int(m.group(1)) for k in existing
+                if (m := re.fullmatch(r"SRC-(\d{2,})", k))]
+        sid = f"SRC-{max(nums, default=0) + 1:02d}"
+        cells = [""] * width
+        cells[cols.get("id", 0)] = sid
+        cells[cols.get("type", 1)] = typ
+        cells[cols.get("name", 2)] = name if "用户补充" in name else f"`{name}`（用户补充）"
+        cells[cols.get("provides", 3)] = provides
+        cells[cols.get("avail", 4)] = availability
+        cells[cols.get("boundary", 5)] = boundary
+        row_line = "| " + " | ".join(cells[:width]) + " |"
+        note = f"> 用户补充：{sid}（{now()}）「{quote}」"
+        if header_idx is not None:
+            lines.insert(table_end, row_line)
+            table_end += 1
+            lines.insert(table_end, "")
+            lines.insert(table_end + 1, note)
+        else:
+            placeholder_idx = None
+            for i in range(sec_start + 1, sec_end):
+                if re.match(r"^\s*[-*]\s*无可用外部能力", lines[i]):
+                    placeholder_idx = i
+                    break
+            table_lines = ["| " + " | ".join(SRC_HEADER) + " |",
+                           "|" + "|".join(["---"] * len(SRC_HEADER)) + "|",
+                           row_line]
+            if placeholder_idx is not None:
+                lines[placeholder_idx:placeholder_idx + 1] = table_lines
+                table_end = placeholder_idx + len(table_lines)
+            else:
+                ins = sec_end
+                while ins - 1 > sec_start and not lines[ins - 1].strip():
+                    ins -= 1
+                prefix = [""] if lines[ins - 1].strip() else []
+                block = prefix + table_lines
+                lines[ins:ins] = block
+                table_end = ins + len(block)
+            lines.insert(table_end, "")
+            lines.insert(table_end + 1, note)
+
+    new_text = "\n".join(lines).rstrip("\n") + "\n"
+    try:
+        import check_sources  # noqa: PLC0415
+        probs = check_sources.check(new_text, Path.cwd())
+    except Exception as exc:  # 校验器异常不能吞：宁可不写，也不留一份没核对过的来源表
+        print(f"[DENY] 调用 check_sources 失败：{exc} — 本次未改动文件")
+        return 1
+    if probs:
+        print(f"[DENY] 登记后的 sources.md 未过 check_sources（未写入，{len(probs)} 项需修复）:")
+        for i, prob in enumerate(probs, 1):
+            print(f"  {i}. {prob}")
+        return 1
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(new_text, encoding="utf-8")
+    log(state, "source", id=sid, name=name, quote=quote,
+        type=args.type or "", provides=args.provides or "",
+        boundary=args.boundary or "", availability=availability)
+    save(state)
+    rel = paths.display("sources.md")
+    if create:
+        print(f"[OK] 外部能力 {sid} 已登记（用户补充 + 原话留痕）→ {rel}")
+    else:
+        print(f"[OK] 外部能力 {sid} 已更新（用户补充 + 原话留痕）→ {rel}")
+    if availability == "不可用":
+        print("     当前标「不可用」：next 不再点名；之后能用了用 --id 更新 --availability 可用")
+    else:
+        print("     之后每次 next 都会点名这项可用能力；取用后写 U-xx（外部能力是输入，不是证据）")
+    print("     不回退状态；若成了长期约定，另跑 loopctl.py rule \"…\" --scope tools")
+    return 0
+
+
 def cmd_rework(args) -> int:
     state = load()
     if state["state"] not in REWORK_SOURCES:
@@ -4374,6 +4601,18 @@ def main() -> int:
     p.add_argument("text")
     p.add_argument("--scope", default="general", help="如 loop / verify / docs")
     p.set_defaults(func=cmd_advice)
+
+    p = sub.add_parser("source", help="外部能力补充：用户途中说的工具 / skill / MCP / 信息源登记进 sources.md（标用户补充+原话；不回退）")
+    p.add_argument("quote", help="用户原话（留痕用）")
+    p.add_argument("--name", default=None, help="工具/能力名称（新增必填；更新已登记项可省）")
+    p.add_argument("--type", choices=["skill", "mcp", "tool", "cli"], default=None,
+                   help="默认 tool（新增时）")
+    p.add_argument("--provides", default=None, help="能提供什么；新增时缺省取用户原话")
+    p.add_argument("--boundary", default=None, help="取用边界；新增时缺省「只读；只作输入，不写外部系统」")
+    p.add_argument("--availability", choices=["可用", "不可用"], default=None,
+                   help="默认 可用；标不可用的项 next 不点名")
+    p.add_argument("--id", dest="sid", default="", help="更新已有 SRC-xx（补细节 / 改边界 / 改可用性），不新增编号")
+    p.set_defaults(func=cmd_source)
 
     p = sub.add_parser("rework"); p.add_argument("target"); p.add_argument("--reason", required=True)
     p.set_defaults(func=cmd_rework)
