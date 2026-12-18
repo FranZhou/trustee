@@ -35,7 +35,7 @@ jobs:
       # 路径写的是真身位置：资料与脚本按层分片后 selftest 在 dev/、发布自检在 meta/。
       # 这两个路径被 check_release.py 第 8 条盯着（它现在也扫 .yml），搬了不改会当场报。
       - name: selftest (golden 放行 / neg-* 拦截)
-        run: python3 scripts/dev/selftest.py
+        run: python3 scripts/dev/selftest.py --verbose
 
       # 发布物齐备、name 与目录一致、description 长度、历史旧名零残留。
       - name: release check
