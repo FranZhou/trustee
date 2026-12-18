@@ -4,20 +4,23 @@
 
 ![selftest](https://img.shields.io/badge/gates-510%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-2.1.0-blue)
 
-`trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
+`trustee` 是给 AI 编码代理用的**开发方法论 skill**：给它一份需求原文和验收口径，它按五层工件把事做完，每一层由脚本门禁裁决，最后交给你一页可核验的证据。
 
-两个判断决定了全部设计：
+它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**：你说清「要什么、怎么算成、别碰什么」；它证明「做了什么、凭什么说做对了、哪里没做到」。
 
-1. **AI 说「做完了」是陈述，不是证据。** 只有能被机器回译、重放、反证的东西才算数。
-2. **AI 现场要自己发明的东西越多，幻觉越多。** 五层工件不是为了分得细，而是每层交出去之前，下游需要自己拍板的事必须为零。
+**从这里开始**
 
-## 方法论驱动，无人值守交付
+| 你现在的状态 | 去哪 |
+|---|---|
+| 想马上试一下 | [快速开始](#快速开始) |
+| 想知道它比直接让 AI 写靠谱在哪 | [它解决什么问题](#它解决什么问题) |
+| 想先看流程长什么样 | [一条需求怎么走完](#一条需求怎么走完) |
+| 想分清楚哪些文档给谁看 | [三类读者，三套文档](#三类读者三套文档) |
+| 想改它 / 验证它 | [验证](#验证) |
 
-**一句话**：以方法论作为 AI 执行的依据，而不是让脚本规则充当目标，使 AI 在不依赖人工干预的情况下，把一整件事做准、做完，并给出可核验的证据。
+## 快速开始
 
-三条工作立场是底线：**方法论指导而不是结论反推**（门禁、词表与阈值是近似检查，不得为过检凑关键词、改数字）、**每一步可推导可核验**（关键决策说清依据与代价）、**无人干预下的完整闭环**（只在授权红线、不可逆操作与影响方向的需求歧义上升级）。完整推导链、风险优先、完成判据与反模式见 `references/crosscut/methodology.md`（AI 每个阶段开工前必读）；更底层的十条不可动摇的原则收在 `SKILL.md`。
-
-## 安装
+### 1. 安装（30 秒）
 
 零第三方依赖，只要 Python ≥ 3.8。
 
@@ -29,39 +32,76 @@ export TRUSTEE="$(./install.sh --where)"
 
 安装器只在本机**唯一命中**某个客户端时自动采用，零个或多个都停下来要你点名——装到没人扫描的目录等于没装。加 `--with-agents --agents-dir <你的项目>` 会往 `AGENTS.md` 写一段入口，命中率最高。
 
-### 一句话启动
+### 2. 说一句话
 
-一句话包含四个成分：**原文路径 + 范围 + 验收口径 + 禁区**。
+一句话包含四个成分：**原文路径 + 范围 + 验收口径 + 禁区**（缺哪个问哪个，不自己编）。
 
 ```
 把 docs/requirements/renewal.md 按 trustee 跑完，只动 Billing 模块，
 验收看 pytest -q，别碰发票流程。
 ```
 
-展开成命令时只给原文与验收，条件表由脚本生成：
+展开成命令时只给原文、目标、不做清单与验收，条件表由脚本生成：
 
 ```bash
 python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.md \
   --goal "付费用户在宽限期内续费后能拿回完整 30 天" \
   --not-do "不动发票流程" \
   --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
-# → .trustee/L0/CHARTER/{intake,raw}.md + .trustee/crosscut/CHARTER/charter.md + .trustee/state.json + .trustee/README.md
+# → .trustee/L0/CHARTER/{intake,raw}.md + .trustee/crosscut/CHARTER/charter.md
+#   + .trustee/state.json + .trustee/README.md
 ```
 
 必答只有四项，恰好是代码库里读不出来的：**原文、目标、不做清单、验收口径**。范围边界、约束、已知现状、授权红线由 SURVEY 勘察补——能搜出来的不问人。缺项时 `kickoff.py` exit 1，不往下走：`--from` 会先落一份空条件表，补齐参数重跑即覆盖；`kickoff.py intake.md` 则一个文件都不写。
 
 > 加载不是命令，是检索：没命中不会报错，只会悄悄退化成一次普通编码任务——没有门禁，也没有证据。显式说「按 trustee 跑」命中率最高；进入协议后 AI 第一句会自报当前阶段，没自报就是没命中。
 
-## 它解决什么
+### 3. 看一页
 
-三件事最容易失效，对应三个机制：需求在传递中衰减（五层工件，每层消灭一类不确定性）、写与验是同一角色（门禁是脚本而非自述）、返工混成一锅（归桶回流，连败到上限停下问人）。
+AI 先把 `.trustee/README.md` 的「我读到了什么」念给你确认（十秒），之后你只需要看这一页：现在在哪、哪些决定在等你、交付了什么、目录里每份文件谁读。它随状态自动重写，随时可以重新打开：
+
+```bash
+python3 "$TRUSTEE/scripts/control/loopctl.py" view
+```
+
+不想走一句话入口，也可以直接驱动状态机：
+
+```bash
+python3 "$TRUSTEE/scripts/control/loopctl.py" init membership-renewal   # 在项目根执行
+python3 "$TRUSTEE/scripts/control/loopctl.py" next                      # 新会话第一句：我该做什么
+python3 "$TRUSTEE/scripts/control/loopctl.py" gate SPEC pass --artifact spec.md
+python3 "$TRUSTEE/scripts/control/loopctl.py" enter SURVEY              # 门禁过了才准推进
+```
+
+`next` 永远告诉你下一步该跑什么、落笔前该先读哪几份，或卡在哪。状态外置在 `state.json`，换会话不必复述历史。
+
+## 它解决什么问题
+
+三件事最容易失效，对应三个机制：
+
+| 最容易失效的地方 | 常见做法 | trustee 的做法 |
+|---|---|---|
+| **需求在传递中衰减** | 在对话里反复复述、反复纠正 | 五层工件逐层下沉，每层消灭一类不确定性；原文每句话都有去向 |
+| **写代码和验代码是同一人** | AI 自评「已完成」 | 门禁是脚本不是自述；独立审查、重放测试、双向对账 |
+| **返工混成一锅** | 在对话里打补丁，同类错误反复出现 | 返工归桶回到对应层；同层连败到上限停下问人 |
+
+两个判断决定了全部设计：
+
+1. **AI 说「做完了」是陈述，不是证据。** 只有能被机器回译、重放、反证的东西才算数。
+2. **AI 现场要自己发明的东西越多，幻觉越多。** 五层工件不是为了分得细，而是每层交出去之前，下游需要自己拍板的事必须为零。
+
+**一句话**：以方法论作为 AI 执行的依据，而不是让脚本规则充当目标，使 AI 在不依赖人工干预的情况下，把一整件事做准、做完，并给出可核验的证据。
+
+三条工作立场是底线：**方法论指导而不是结论反推**（门禁、词表与阈值是近似检查，不得为过检凑关键词、改数字）、**每一步可推导可核验**（关键决策说清依据与代价）、**无人干预下的完整闭环**（只在授权红线、不可逆操作与影响方向的需求歧义上升级）。完整推导链、风险优先、完成判据与反模式见 `references/crosscut/methodology.md`（AI 每个阶段开工前必读）；更底层的十条不可动摇的原则收在 `SKILL.md`。
+
+## 五层工件：每层消灭一类不确定性
 
 ```mermaid
 flowchart TB
-    subgraph SRC["L0 原文与干系人需求"]
-        CL["CL 原文条款<br/>原文切成句，每句一个去向（分母）"] --> RQ["RQ 干系人需求<br/>谁要什么、为什么（只读锚·意图）"]
+    subgraph SRC["L0 原文与干系人需求（意图锚）"]
+        CL["CL 原文条款<br/>原文切成句，每句一个去向（分母）"] --> RQ["RQ 干系人需求<br/>谁要什么、为什么"]
     end
-    subgraph ASIS["AS-IS 代码现状（第二只读锚）"]
+    subgraph ASIS["AS-IS 代码现状（事实锚）"]
         C["C-xx 现状与影响半径"] --- REG["REG 回归不变式"]
     end
     subgraph DOWN["逐层下沉：每层消灭一类不确定性"]
@@ -75,33 +115,18 @@ flowchart TB
     REG --> DS
 ```
 
-第二只读锚是代码现状（AS-IS）：SURVEY 勘察基线、影响半径、回归不变式 REG。
+| 层 | 回答什么 | 落到哪 |
+|---|---|---|
+| **L0 原文与干系人需求** | 谁要什么、为什么、原文每句去哪 | 条款账本 + `RQ-xx` |
+| **AS-IS 代码现状** | 现在代码长什么样、改哪里、什么不能坏 | `reality-audit.md` + `C-xx` / `REG-xx` |
+| **L1 需求规格** | 要做什么、边界在哪（不写方案） | `spec.md`（链路分片 / 契约边 / 端到端验收） |
+| **L2 实施设计** | 怎么拆、接口、改动边界（不留待定） | `workorders.md`（`DS-xx`） |
+| **L3 验收契约** | 怎么证明做对了、失败长什么样 | `gwt.md`（`AC-xx` / `REG-xx`） |
+| **L4 实现证据** | 代码 + 测试 + 可复核记录 | `evidence.md` + `review.md` + `convergence.md` |
 
 每根枝干落笔就要带**来源 + 可逆性**：有原文或现状锚点的直接做；两处都指不到但可回滚的，AI 定默认值继续跑；只有无锚且不可逆的（迁移、对外契约、删数据、计费）才停下问人。幻觉与真实发现在文本上完全同形，所以判别只能前置到落笔那一刻。
 
-## 找不到人怎么办
-
-判据不是「AI 有多不确定」，而是**改错了收不收得回来**。
-
-| | 可回滚 | 不可回滚 |
-|---|---|---|
-| 处置 | AI 定默认值直接做，登记一次否决窗口 | `BLOCKED`，停下等人 |
-| 典型 | 排序口径、空值归类、字段命名、错误码 | 数据迁移、对外契约、删数据、计费、法务口径 |
-| 结果 | 超时自动采纳，交付时逐条列给你 | 不给答复就不动 |
-
-```bash
-python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归类" --reversible \
-  --option "A|视为公共数据" --option "B|视为无权访问"
-# → [PENDING] 不阻塞，按 A 继续；窗口内可用 veto Q-01 --choose B 推翻
-```
-
-`--reversible` / `--one-way` 必填，没有默认路径：可逆的当不可逆问，人会被打断到不再看；不可逆的当可逆自己定，就没人批准过。推翻默认值会回到提出它的那一层，并清掉该层及之后的门禁——默认值已被下游用过，旧绿灯不能为新版本背书。
-
-会被打断的只有四类：**不可逆取舍、意图冲突、连败超限、越授权红线**。没有第五类。
-
-## 阶段与门禁
-
-模板在 `assets/`（13 个），填好的完整样例在 `selftest/cases/golden/`。
+## 一条需求怎么走完
 
 ```mermaid
 flowchart LR
@@ -118,6 +143,23 @@ flowchart LR
     BLOCKED -. "人的回答（沉淀成规则）" .-> VERIFY
 ```
 
+| 阶段 | 它做什么 | 你会看到 |
+|---|---|---|
+| **CHARTER** | 把你的话固化成边界、原文副本与命令契约 | 一页「我读到了什么」，十秒确认 |
+| **SPEC** | 把原文拆成可验证的需求规格 | 链路分片、契约边、端到端验收，条款覆盖缺口为零 |
+| **SURVEY** | 先看代码现状与基线测试，再谈设计 | 现状审计与回归不变式（禁止凭记忆描述代码） |
+| **DESIGN** | 定怎么拆、怎么证明 | 设计单元 + 验收契约 |
+| **IMPLEMENT** | 按设计单元实现与测试 | 每片 build / test 全绿，改动清单对账 |
+| **VERIFY** | 独立审查、重放测试、组装证据 | 证据包 + 收敛结论 + 回看原文 |
+| **DONE** | 交付 | 一页总结：交付了什么、哪里没做到 |
+
+`gate pass` **自己执行**裁决脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`，超 200 行只警告），`workorders.md` 末尾的「实施顺序」给出会话分组。
+
+<details>
+<summary><b>每个阶段具体跑哪些门禁（点开看完整表）</b></summary>
+
+模板在 `assets/`（13 个），填好的完整样例在 `selftest/cases/golden/`。
+
 | 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
 | **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约）+ `sources.md`（外部能力清点与取用记录；没有可用能力也要显式写一行） | `check_l0_anchor`（原文指纹）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛）+ `check_sources.py`（能力登记、取用落点、冲突裁决） |
@@ -127,11 +169,33 @@ flowchart LR
 | **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 出口现算 `changed.txt`（改动清单） | 失败测试先行 + 每片 build/test 全绿 + 改动范围内 + `replay_gate.py` |
 | **VERIFY** | `evidence.md`（改动边界=逐片表，**工程/锁文件与生成物单列**，与 `changed.txt` 双向对账；生不出清单须声明「不可用 + 为什么」）+ `review.md`（含需求侧发现；质量维度每条标 `OK(tool:)`/`OK(code:)`）+ `convergence.md` + `backcheck.md` | `check_evidence.py` + `check_review.py` + `check_convergence.py`（信息增量与五项计数对账）+ `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
 
-`gate pass` **自己执行**右列的脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`，超 200 行只警告），`workorders.md` 末尾的「实施顺序」给出会话分组。
+</details>
 
 **不绑定 git**：基线标识与改动清单在 git 仓里用 commit sha / `git diff`；项目用其他版本管理工具（hg / jj / svn …）或完全不使用版本管理时，自动改用 `.trustee/.snapshots/` 的文件快照（`snap-…`，含改动清单与 `verify_evidence --at` 回看源码用的文本副本）。暂存区检查、已推送历史改写检测、历史热点只在 git 仓生效；流程本身不以任何版本管理工具为前提。
 
-产物全在你的项目内，只有这一个目录（各阶段文件即上表「产出」列；IMPLEMENT 只写代码，不落工件）。本 skill 不改你的 `.gitignore`——`.trustee/` 进不进版本库由你决定：
+## 什么时候会来找你
+
+判据不是「AI 有多不确定」，而是**改错了收不收得回来**。
+
+|  | 可回滚 | 不可回滚 |
+|---|---|---|
+| **处置** | AI 定默认值直接做，登记一次否决窗口 | `BLOCKED`，停下等人 |
+| **典型** | 排序口径、空值归类、字段命名、错误码 | 数据迁移、对外契约、删数据、计费、法务口径 |
+| **结果** | 超时自动采纳，交付时逐条列给你 | 不给答复就不动 |
+
+```bash
+python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归类" --reversible \
+  --option "A|视为公共数据" --option "B|视为无权访问"
+# → [PENDING] 不阻塞，按 A 继续；窗口内可用 veto Q-01 --choose B 推翻
+```
+
+`--reversible` / `--one-way` 必填，没有默认路径：可逆的当不可逆问，人会被打断到不再看；不可逆的当可逆自己定，就没人批准过。推翻默认值会回到提出它的那一层，并清掉该层及之后的门禁——默认值已被下游用过，旧绿灯不能为新版本背书。
+
+会被打断的只有四类：**不可逆取舍、意图冲突、连败超限、越授权红线**。没有第五类。没有「请确认一下」这种空转确认。
+
+## 产物与目录
+
+产物全在你的项目里，只有一个目录（IMPLEMENT 只写代码，不落工件）。本 skill 不改你的 `.gitignore`——`.trustee/` 进不进版本库由你决定：
 
 ```
 .trustee/
@@ -150,22 +214,11 @@ flowchart LR
 
 **目录是「层 / 阶段」两级**：层回答「出了问题回哪一层改」，阶段回答「谁产出的」。同一个阶段会出现在多个层，且产物不同——`VERIFY` 在 L4 产证据、在 L0 记欠账、在 AS-IS 留测试日志。
 
-`README.md` 第四节就是**这个目录的说明书**：一张表，每行写清一份文件**谁读**（人 / 机器 / AI）、**哪一层**、**哪个阶段产出**、**现在有没有**、**一句话它到底在讲什么**——还没产出的工件也占一行（「现在」空着），免得后面每多一份文件都是一次意外。`status` 另行报出「不属于本轮的文件」，旧归档、临时备份混进来时你能看出哪些不算数。
+`.trustee/README.md` 第四节就是**这个目录的说明书**：一张表，每行写清一份文件**谁读**（人 / 机器 / AI）、**哪一层**、**哪个阶段产出**、**现在有没有**、**一句话它到底在讲什么**——还没产出的工件也占一行（「现在」空着），免得后面每多一份文件都是一次意外。`status` 另行报出「不属于本轮的文件」，旧归档、临时备份混进来时你能看出哪些不算数。
 
 **本轮产物只写 `.trustee/`，零例外。** `AGENTS.md` 是你自己的文件：本 skill 只在 `install.sh --with-agents` 被显式要求时写一段入口标记（`--uninstall` 可撤销），那是安装钩子，不是产物。
 
 **但「只写一个家」不等于「只读一个家」**——命令契约有两种生命周期：`PROJECT` 级在 `AGENTS.md` 的命令契约段（跨会话、跨工具，项目自己维护，本 skill 只读不写），`RUN` 级在 `.trustee/crosscut/CHARTER/commands.md`（本次开发的取值）。读取逐槽位合并，`RUN` 优先。`RUN` 覆盖了 `PROJECT` 的槽位必须在「与 PROJECT 的偏离」表里登记，否则 CHARTER 不放行。
-
-不想走一句话入口，也可以直接驱动状态机：
-
-```bash
-python3 "$TRUSTEE/scripts/control/loopctl.py" init membership-renewal   # 在项目根执行
-python3 "$TRUSTEE/scripts/control/loopctl.py" next                      # 新会话第一句：我该做什么
-python3 "$TRUSTEE/scripts/control/loopctl.py" gate SPEC pass --artifact spec.md
-python3 "$TRUSTEE/scripts/control/loopctl.py" enter SURVEY              # 门禁过了才准推进
-```
-
-`next` 永远告诉你下一步该跑什么、落笔前该先读哪几份，或卡在哪。状态外置在 `state.json`，换会话不必复述历史。
 
 ### 命令从哪来
 
@@ -179,6 +232,18 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter SURVEY              # 门禁
 ```
 
 `test-log` 可留空，退回 `test` 槽位。`replay_gate.py` 认九种日志格式，认不出时明确报错，不静默放行。
+
+## 三类读者，三套文档
+
+同一件事写给三种读者，内容和展现方式都不同——**一份文档想同时服务三种人，必然对谁都不好**。所以按读者分开写、分开维护：
+
+| 读者 | 文档 | 怎么写 | 怎么消费 |
+|---|---|---|---|
+| **人** | `README.md` · `CHANGELOG.md` · `.trustee/README.md` | 结论先行，图 + 表 + 可复制命令；细节折叠在「点开看」里，不要求先懂术语 | 几分钟扫读；`.trustee/README.md` 随状态自动重写，随时打开 |
+| **AI** | `SKILL.md` · `references/` | 命令式规则、显式触发条件与判据、每条指向唯一权威，不抄第二份 | 开工前读方法论，之后 `next` 点名哪篇读哪篇，不通读 |
+| **机器** | `references/DOC-MAP.md` · `references/ARTIFACT-MAP.md` · `assets/` 模板 · `scripts/paths.py` | 固定表格、固定锚点、ID 引用，由脚本生成或解析 | `check_release.py` / `check_*.py` 逐行比对，手改一次自检就红 |
+
+**机器看的那套不手改**：`DOC-MAP.md` 与 `ARTIFACT-MAP.md` 分别由 `paths.py --write-doc-map` / `--write-artifact-map` 生成；`assets/` 的模板由具体 `check_*.py` 按固定小节解析。设计依据见 `references/crosscut/document-architecture.md`。
 
 ## 验证
 
@@ -199,7 +264,7 @@ gate-formats      replay_gate.py ...           1     PASS(拦截)
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
 
-## 资料怎么找
+## 资料怎么找（给想深入的人）
 
 `references/` 的目录名就是**层号**：
 
@@ -229,11 +294,11 @@ meta/                   维护方法：改本 skill 的人才读
 ## 仓库结构
 
 ```
-SKILL.md                  # 技能入口（何时用、原则、状态机、去哪找文档）
+SKILL.md                  # AI 入口（何时用、原则、状态机、去哪找文档）
 install.sh                # 安装程序（探测客户端与解释器 / 自检后原子替换）
-references/               # 方法论正文，按层分目录
-  DOC-MAP.md              # 三张表：阶段读什么 / 跨阶段读什么 / 每个文件属于哪层
-  ARTIFACT-MAP.md         # 工件索引：读者 → 层 → 阶段 → 门禁
+references/               # 方法论正文（AI 读），按层分目录
+  DOC-MAP.md              # 机器索引：阶段读什么 / 跨阶段读什么 / 每个文件属于哪层
+  ARTIFACT-MAP.md         # 机器索引：工件读者 → 层 → 阶段 → 门禁
   L0/ L1/ L2/ L3/ L4/     # 单层方法，目录名 = 工件层号
   AS-IS/                  # 代码现状（第二只读锚）
   crosscut/ control/ meta/  # 跨层规则 / 跑流程 / 维护方法
@@ -250,9 +315,7 @@ selftest/                 # 门禁自身的回归矩阵（143 个用例集 / 510
 
 改动走仓库自己的门禁：先改规格，再改脚本，最后跑 `selftest.py` 与 `check_release.py`。
 
-四份文档分工不重叠：`README.md` 讲它是什么、怎么用；`SKILL.md` 讲执行协议与原则；
-`references/` 是规格正文；`CHANGELOG.md` 只写给**从旧版本升上来的人**——为什么改、
-要动什么、怎么确认改对了。设计推导属于 `references/`，写两处必然有一处不同步。
+四份文档分工不重叠：`README.md` 讲它是什么、怎么用；`SKILL.md` 讲执行协议与原则；`references/` 是规格正文；`CHANGELOG.md` 只写给**从旧版本升上来的人**——为什么改、要动什么、怎么确认改对了。设计推导属于 `references/`，写两处必然有一处不同步。
 
 ## License
 

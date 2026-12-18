@@ -1,6 +1,8 @@
 # 资料索引：层 → 阶段 → 文件
 
-> 三张表由 `python3 scripts/paths.py --write-doc-map` 生成，**不要手改**——
+<!-- 读者：机器 / 维护者；生成器：python3 scripts/paths.py --write-doc-map；不要手改 -->
+
+> **读者：机器 + 维护者**（不是给人从头读到尾的散文）。三张表由 `python3 scripts/paths.py --write-doc-map` 生成，**不要手改**——
 > `check_release.py` 会逐行比对，改了下一次自检就红。
 > 判断依据在 `scripts/paths.py`：`GUIDE_OF`（阶段 → 必读 / 按需）、`CROSS_DOCS`（跨阶段 → 层 + 触发条件）、
 > `SCRIPT_LAYER`（脚本 → 层）、`TEMPLATE_OF`（工件 → 模板），以及工件侧的

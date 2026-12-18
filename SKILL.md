@@ -18,6 +18,17 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 
 五层：L0 干系人需求 `RQ-` → L1 需求规格 `RS-` → L2 实施设计 `DS-` → L3 验收契约 `AC-`/`REG-` → L4 实现证据 `EV-`。下层条目挂 parent ID 并标 `[解释]`/`[补充]`/`[新增]`，`[新增]` 先回写上层。分层理由见 `references/crosscut/layer-model.md` 与 `references/crosscut/granularity-ladder.md`（只在争边界或写不下去时读）。
 
+**速查（`next` 之外的静态入口）**
+
+| 你现在要做什么 | 看哪节 | 唯一权威 |
+|---|---|---|
+| 判断该不该接、有没有被命中 | 何时使用 · 入口 | 本文件 |
+| 刚接到一句话启动 | 一句话启动（固定六步） | 本文件；人读版 `references/control/one-shot.md` |
+| 用户中途追加需求 / 约束 / 规范 / 建议 | 运行中追加的话 | 本文件 + `references/control/loop-controller.md` |
+| 推进阶段、查产物 | 流水线状态机 | `references/DOC-MAP.md` 表 A + `next` |
+| 门禁失败、连败、升级 | 自动收敛与异常升级 | `references/control/loop-controller.md` |
+| 某层方法、判据、反模式 | 加载哪些文档 | `references/DOC-MAP.md` |
+
 ## 不可动摇的原则
 
 完整方法论（推导链、风险优先、自主决策与升级边界、完成与失败判据、反模式）见 `references/crosscut/methodology.md`——**开工前先对齐这一篇**。下面十条是底线，门禁、词表与阈值只是它们的近似检查，不是目标函数；不得为过检凑关键词、删步骤、改数字或写占位符。
@@ -147,7 +158,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 ## 加载哪些文档
 
-**29 篇文档里没有"通读"这件事**：开工前对齐 `references/crosscut/methodology.md`，此后一次会话通常只读本阶段那一篇方法；**本阶段要做完哪几件事不在这 29 篇里**——`next` 每次把清单和已沉淀的规矩打出来，那是唯一权威。索引见 `references/DOC-MAP.md`（阶段读什么 / 跨阶段读什么 / 哪个文件属于哪层）与 `references/ARTIFACT-MAP.md`（工件读者 / 层 / 阶段 / 门禁）。
+**29 篇文档里没有"通读"这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`，此后一次会话通常只读本阶段那一篇方法；**本阶段要做完哪几件事不在这 29 篇里**——`next` 每次把清单和已沉淀的规矩打出来，那是唯一权威。索引见 `references/DOC-MAP.md`（阶段读什么 / 跨阶段读什么 / 哪个文件属于哪层）与 `references/ARTIFACT-MAP.md`（工件读者 / 层 / 阶段 / 门禁）。
 
 **23 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 15 个是被 `gate` 自动调用的裁决器；剩下 4 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `agents_hook.py`）。
 

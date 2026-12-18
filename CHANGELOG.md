@@ -20,6 +20,9 @@ Mermaid，给读文档的人看。
   判据静默蒸发——git 应当是加速器，不是前提。
 - README 是给人读的入口，原先的五层工件用 ASCII 流程图表达，扫读成本高且不好维护；Mermaid
   在 GitHub 上直接渲染，改一行图和文字一起走。
+- 文档原先按「文件放哪」组织，没有按读者分开：README 里混着只有维护者才需要的门禁细节，
+  AI 执行协议里夹着给人看的说明，机器索引与手写散文混排。同一份内容想同时服务人、AI、机器，
+  结果三种读者都要在别人的段落里找自己的那一句。
 
 ### 改了什么
 
@@ -47,6 +50,10 @@ Mermaid，给读文档的人看。
   `AS-IS/codebase-reality.md`、`assets/L4/evidence.template.md` 去掉「必须有 `.git`」的措辞；
   `scripts/paths.py` 的 `changed.txt` 描述与 IMPLEMENT 状态级文案同步，重生成
   `DOC-MAP.md` / `ARTIFACT-MAP.md`。
+- **文档按读者分三套：人 / AI / 机器**：
+  - 人：README 重排为「快速开始三步 → 它解决什么问题 → 五层工件 → 一条需求怎么走完 → 什么时候会来找你 → 产物与目录 → 三类读者三套文档 → 验证 → 资料地图 → 仓库结构」，新增导航表、两张 Mermaid 图与折叠的完整门禁表；`.trustee/README.md` 仍是唯一随状态重写的人页。
+  - AI：`SKILL.md` 顶部加「速查」表（要做什么 → 看哪节 → 唯一权威）；`references/control/one-shot.md` 加流程示意图；`references/crosscut/document-architecture.md` 新增「这套 skill 自己的文档也按三套分」并补记 `.snapshots/`。
+  - 机器：`references/DOC-MAP.md` / `ARTIFACT-MAP.md` 头部标注读者与生成方式（表块仍由 `paths.py` 生成、自检逐行比对），明确「不是给人从头读的散文」。
 - **新用例 `vcs-agnostic`**：在没有 `git init` 的普通目录上从 kickoff 走到 DONE，钉住
   `survey_base` / `implement_base` 为同一个 `snap-…`、`changed.txt` 由快照比对得出、`--at <snap>`
   能回到基线源码、无 git 专属警告、review-input 仍生成且明确标注「无版本历史」。用例总数
