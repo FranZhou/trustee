@@ -1,0 +1,16 @@
+{
+  "why": "此前只有小 Python 单仓夹具（vcs-agnostic 只测非 git 正确性），没有在大体量仓库上走完整条流程：非 git 项目没有索引，快照清单、改动比对、搜索回译与审查输入每轮都要遍历/哈希全仓，缓存与早停一旦退化，大仓一次门禁会从秒级退化到十几秒甚至不可用。这条用例生成一个 1500 个文件的非 git 项目（其余夹具复用 e2e-real），从 kickoff 真走到 DONE，钉住：全流程在时间预算内；changed.txt 只含真实改动、不含填充文件；快照仍可取回基线源码；review-input 正常生成；status 无散落文件；大文件量下门禁结论不变。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/large-repo-e2e/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 1500+ 文件大仓全流程走通"
+      ],
+      "timeout": 180
+    }
+  ]
+}

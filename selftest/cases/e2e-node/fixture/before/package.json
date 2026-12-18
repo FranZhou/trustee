@@ -1,0 +1,9 @@
+{
+  "name": "scheduling-intervals",
+  "private": true,
+  "version": "0.0.1",
+  "scripts": {
+    "build": "for f in src/*.js test/*.js; do node --check \"$f\" || exit 1; done",
+    "test": "node --test test/*.test.js"
+  }
+}

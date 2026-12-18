@@ -4,7 +4,9 @@
 #      `calcure/__main__.py` 折叠成单段包名后被判「无测试」；
 #   2. workorders 声明 `Class.__init__` 时，点号字面 grep 为 0，退到 `__init__`
 #      数成全仓的类，恒报「申报少 N 处」。
-# 这条用例钉住：两处都不再误报，并且真正的测试缺口与调用方缺口仍然会报。
+#   3. 非 Python 源码（`src/intervals.js`）的模块名是单段词，测试按相对路径
+#      require 它；旧判定只认 Python 点分包名，会把它也标成「无测试」。
+# 这条用例钉住：这些都不再误报，并且真正的测试缺口与调用方缺口仍然会报。
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 d=$(mktemp -d)
@@ -30,6 +32,9 @@ git config user.email t@t
 git config user.name t
 mkdir -p calcure tests .trustee/L2/DESIGN
 printf 'VERSION = "1"\n' > calcure/__init__.py
+mkdir -p src test
+printf 'function core() { return 1; }\nmodule.exports = { core };\n' > src/intervals.js
+printf "const { core } = require('../src/intervals.js');\nconst t = require('node:test');\nt('core', () => { if (core() !== 1) throw new Error('x'); });\n" > test/merge.test.js
 printf 'from calcure.main import main\nmain()\n' > calcure/__main__.py
 cat > calcure/main.py <<'PY'
 from calcure.data import OtherThing, UserRepeatedEvent
@@ -80,6 +85,8 @@ step 0 "首个提交" git commit -qm base
 
 step 0 "切分支" git checkout -q -b feat
 printf 'VERSION = "2"\n' > calcure/__init__.py
+printf 'function core() { return 2; }\nmodule.exports = { core };\n' > src/intervals.js
+printf 'function stray() { return 0; }\nmodule.exports = { stray };\n' > src/stray.js
 cat > calcure/__main__.py <<'PY'
 from calcure.main import main
 raise SystemExit(main())
@@ -171,8 +178,14 @@ fi
 if ! grep -q 'calcure/stray.py` | 未找到' "$OUT"; then
   echo "[FAIL] 真正没测试的源码文件没被标出来"; fail=1
 fi
+if grep -q 'src/intervals.js` | 未找到' "$OUT"; then
+  echo "[FAIL] 被测试 require 的非 Python 源码仍被判无测试"; fail=1
+fi
+if ! grep -q 'src/stray.js` | 未找到' "$OUT"; then
+  echo "[FAIL] 真正没测试的非 Python 源码没被标出来"; fail=1
+fi
 
 if [ "$fail" = 0 ]; then
-  echo "[OK] 包入口按包 import 认测试 / dunder 按归属名数调用方 / 配置不算源码 / 真缺口仍报"
+  echo "[OK] 包入口按包 import 认测试 / 非 Python 按文件引用认测试 / dunder 按归属名数调用方 / 配置不算源码 / 真缺口仍报"
 fi
 exit "$fail"

@@ -31,11 +31,17 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
+      # 非 Python E2E（node:test）依赖 Node >= 18；--strict-tools 把缺工具导致的
+      # SKIP 当失败，避免「CI 上悄悄跳过」被当成通过。
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
       # 正向用例必须放行、负向用例必须拦截。误报与漏报都算失败。
       # 路径写的是真身位置：资料与脚本按层分片后 selftest 在 dev/、发布自检在 meta/。
       # 这两个路径被 check_release.py 第 8 条盯着（它现在也扫 .yml），搬了不改会当场报。
       - name: selftest (golden 放行 / neg-* 拦截)
-        run: python3 scripts/dev/selftest.py --verbose
+        run: python3 scripts/dev/selftest.py --verbose --strict-tools
 
       # 发布物齐备、name 与目录一致、description 长度、历史旧名零残留。
       - name: release check
@@ -62,9 +68,18 @@ jobs:
         with:
           python-version: "3.13"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
       # 最小真实工程从 kickoff 真走到 DONE（真改代码、真跑 unittest、真过六道门），
       # 再 clone 到锁定 commit 上重跑 15 项产物裁决与测试命令，并做一次负向变异自证。
       # 夹具自检只证明脚本符合作者自己的 expect.json；这条证明整条链在真实工程上走得通，
       # 且门禁结论离开第一次执行现场仍能复现。
-      - name: 真实工程全流程 + 锁定 commit 门禁重跑
+      - name: 真实工程全流程 + 锁定 commit 门禁重跑（Python / unittest）
         run: python3 selftest/cases/e2e-real/e2e.py
+
+      # 同一条链换一种语言与测试框构（Node.js / node:test）：证明契约、重放与裁决
+      # 不依赖 Python 口径；日志解析含 TAP 与 spec 小数时长。
+      - name: 真实工程全流程 + 锁定 commit 门禁重跑（Node.js / node:test）
+        run: python3 selftest/cases/e2e-node/e2e.py

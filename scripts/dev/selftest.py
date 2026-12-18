@@ -3,6 +3,7 @@
 
 用法:
   python3 scripts/dev/selftest.py [--verbose] [--case NAME] [--list] [--jobs N]
+                                  [--strict-tools]
 
 为什么需要它（这是本 skill 的第一性要求）:
   一个永远返回 0 的门禁，和没有门禁没有区别，但它让人更放心——这比没有更危险。
@@ -26,6 +27,10 @@ case 目录约定:
     「用户唯一会看」的文件里——只看 stdout 的用例发现不了它已经停在第一天。
   - cwd: 相对用例目录的执行位置，默认用例根。真实工程里命令是从
     `.trustee/L1/SPEC/` 这类阶段目录敲出来的，「换个目录就找不到根」必须能测。
+  - requires: 该条检查依赖的外部命令名列表（如 ["node"]）。本机没有时标为
+    SKIP 而不是 FAIL——install.sh 会在用户机器上跑整份自检，依赖非 Python
+    工具链的用例（多语言工程 e2e）缺工具不该让安装失败。CI 与开发机用
+    `--strict-tools` 把 SKIP 当失败，保证覆盖不会静默消失。
 
 退出码: 0 = 全部符合期望；1 = 有偏差；2 = 用法/环境错误
 """
@@ -110,10 +115,14 @@ def build_env(case_dir: Path, check: dict) -> dict[str, str]:
     return env
 
 
-def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
+def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str], list[str]]:
+    """返回 (ok, reason, cmd, missing_tools)。缺 requires 工具时 ok=True + missing 非空。"""
     cmd, script = build_cmd(check)
     if not script.exists():
-        return False, f"脚本不存在: {check['script']}", cmd
+        return False, f"脚本不存在: {check['script']}", cmd, []
+    missing_tools = [t for t in (check.get("requires") or []) if not shutil.which(str(t))]
+    if missing_tools:
+        return True, "", cmd, missing_tools
     # env: 覆盖单条检查的环境变量。值里的 {case} 展开成用例目录——
     # 没有它就没法测"按 HOME 探测客户端目录"这类行为，只能测不需要环境的路径。
     env = build_env(case_dir, check)
@@ -124,13 +133,13 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
     if check.get("cwd"):
         cwd = (case_dir / str(check["cwd"])).resolve()
         if not cwd.is_dir():
-            return False, f"cwd 不存在: {check['cwd']}", cmd
+            return False, f"cwd 不存在: {check['cwd']}", cmd, []
     try:
         proc = subprocess.run(
             cmd, cwd=cwd, capture_output=True, text=True, timeout=limit, env=env
         )
     except subprocess.TimeoutExpired:
-        return False, f"超时 {limit}s", cmd
+        return False, f"超时 {limit}s", cmd, []
     output = (proc.stdout or "") + (proc.stderr or "")
     want_exit = check.get("exit", 0)
     missing = [k for k in check.get("contains", []) if k not in output]
@@ -139,11 +148,11 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
     # 断言 gwt.md 出现过，于是输出里多一条会指挥第二次 gate 的命令，检查依然全绿。
     banned = [k for k in check.get("not_contains", []) if k in output]
     if proc.returncode != want_exit:
-        return False, f"期望 exit {want_exit} 实得 {proc.returncode}", cmd
+        return False, f"期望 exit {want_exit} 实得 {proc.returncode}", cmd, []
     if missing:
-        return False, "缺少关键词: " + ", ".join(missing), cmd
+        return False, "缺少关键词: " + ", ".join(missing), cmd, []
     if banned:
-        return False, "出现了不该有的内容: " + ", ".join(banned), cmd
+        return False, "出现了不该有的内容: " + ", ".join(banned), cmd, []
     # file_contains / file_not_contains：有些承诺不在 stdout 里，而在写出来的文件里。
     # `.trustee/README.md` 就属于这类——1.3.0 之前它只在 kickoff 那一刻生成，之后
     # 永远停在第一天，任何只看 stdout 的用例都不会发现「用户唯一会看的那页已经不
@@ -155,11 +164,11 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
         rel, _, needle = spec.partition("::")
         f = case_dir / rel
         if not f.exists():
-            return False, f"文件不存在: {rel}", cmd
+            return False, f"文件不存在: {rel}", cmd, []
         hit = needle in f.read_text(encoding="utf-8")
         if hit != want:
-            return False, (f"{rel} 应{'包含' if want else '不包含'}『{needle}』"), cmd
-    return True, "", cmd
+            return False, (f"{rel} 应{'包含' if want else '不包含'}『{needle}』"), cmd, []
+    return True, "", cmd, []
 
 
 def main() -> int:
@@ -169,6 +178,8 @@ def main() -> int:
     ap.add_argument("--list", action="store_true", help="列出全部 case")
     ap.add_argument("--jobs", type=int, default=0,
                     help="并发用例数（默认 0=自动：min(8, CPU)；1=串行，便于逐条调试）")
+    ap.add_argument("--strict-tools", action="store_true",
+                    help="把缺 requires 工具的 SKIP 当成失败（CI 用，防覆盖静默消失）")
     args = ap.parse_args()
 
     cases = discover(args.case)
@@ -202,9 +213,9 @@ def main() -> int:
         rows: list[tuple] = []
         for check in meta.get("checks", []):
             label = " ".join([check["script"], *map(str, check.get("args", []))])
-            ok, reason, cmd = run_check(workdir, check)
+            ok, reason, cmd, missing_tools = run_check(workdir, check)
             rows.append((case.name, label, f"{check.get('exit', 0)}", ok, reason, cmd,
-                         workdir, check))
+                         workdir, check, missing_tools))
         return rows, tmp
 
     # 用例之间互不共享工作目录（会写的都 isolate 到自己的临时目录），按用例并发：
@@ -227,8 +238,18 @@ def main() -> int:
     print(f"{'CASE':<24}{'CHECK':<{width + 2}}{'WANT':<6}{'RESULT'}")
     print("-" * (24 + width + 2 + 12))
     unexpected = 0
-    for case, label, want, ok, reason, cmd, workdir, check in rows:
-        if ok:
+    skipped = 0
+    for case, label, want, ok, reason, cmd, workdir, check, missing_tools in rows:
+        if missing_tools:
+            names = "/".join(missing_tools)
+            if args.strict_tools:
+                unexpected += 1
+                ok = False
+                result = f"FAIL 缺依赖工具 {names}（--strict-tools）"
+            else:
+                skipped += 1
+                result = f"SKIP(本机无 {names})"
+        elif ok:
             result = "PASS(放行)" if want == "0" else "PASS(拦截)"
         else:
             unexpected += 1
@@ -251,7 +272,10 @@ def main() -> int:
 
     total = len(rows)
     print("-" * (24 + width + 2 + 12))
-    print(f"{total} checks, {unexpected} unexpected")
+    tail = f", {skipped} skipped" if skipped else ""
+    print(f"{total} checks, {unexpected} unexpected{tail}")
+    if skipped:
+        print(f"缺依赖工具的 {skipped} 条检查未运行（本机没有对应命令）；CI 用 --strict-tools 禁止跳过")
     if unexpected:
         print("门禁行为与期望不符：要么该拦没拦（危险），要么合规被误报（会训练用户绕过门禁）")
         return 1

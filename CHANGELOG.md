@@ -78,6 +78,22 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
 - **新用例 `vcs-agnostic`**：在没有 `git init` 的普通目录上从 kickoff 走到 DONE，钉住
   `survey_base` / `implement_base` 为同一个 `snap-…`、`changed.txt` 由快照比对得出、`--at <snap>`
   能回到基线源码、无 git 专属警告、review-input 仍生成且明确标注「无版本历史」。
+- **兑现「语言无关」：非 Python 工程端到端（`e2e-node`）**：用零依赖 Node.js 工程
+  （`node --test`）从 kickoff 真走到 DONE，再 clone 到锁定 commit 重跑 15 项产物裁决、
+  测试命令语义重放与负向变异。顺带修出两处只会在非 Python 工程暴露的问题，并给 selftest 加依赖工具 SKIP 语义：
+  - `replay_gate.parse_jest` 原先不认 spec 报告里带小数的毫秒时长（`(4.999125ms)` 并把
+    `✖ name` 与 `✖ failing tests:` 汇总标题误收进 case 名），现在按符号与边界解析，同时
+    支持 TAP 默认输出。
+  - `loopctl._has_test` 对非 Python 源码只按 Python 点分模块名判测试覆盖，`src/intervals.js`
+    这种单段模块名被标成「测试缺口」并卡住 `check_review`；现在非 `.py` 文件按文件名/主干名
+    在测试文件中的带边界字面引用判定（`review-input-noise` 增加 JS 正反例钉住）。
+  - selftest 用例支持 `requires` 声明依赖工具：缺工具时标 SKIP 而非 FAIL（安装目标可能没装
+    Node），CI 用 `--strict-tools` 把 SKIP 当失败禁止静默跳过；`gates.yml` 的 selftest
+    与 e2e job 安装 Node 20 并运行 `e2e-node`。
+- **大仓端到端（`large-repo-e2e`）**：生成 1500 个填充文件的非 git 仓库（无索引的最坏路径：
+  每轮出口都要走全量遍历、快照哈希与搜索回译），从 kickoff 真走到 DONE，钉住时间预算、
+  `changed.txt` 只含 3 个真实改动、快照能回放基线源码、review-input 不列填充文件、status
+  无散落文件；`repos-gate` 的超时从默认 30s 放宽到 120s，避免并行矩阵下偶发超时。
 - **门禁预检 `gate <STATE> pass --dry-run`**：跑与正式 `gate` 相同的一套裁决（产物校验、
   状态级裁决、来源戳、`--run-checks` 照跑），但不写 `state.json`、不计 `attempts` / `deny`、
   不落 `changed.txt` / `review-input.md`；通过 exit 0，会被拦 exit 1 并逐条列原因。`next`

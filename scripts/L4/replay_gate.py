@@ -131,13 +131,22 @@ def parse_cargo(text: str) -> dict:
 
 
 def parse_jest(text: str) -> dict:
-    """Jest / Vitest: ✓ name (5 ms) / ✗ name / × name"""
+    """Jest / Vitest / node --test spec 报告: ✓ name (5 ms) / ✗ name / × name
+
+    node --test 的 spec 报告输出 `✔ merge touching intervals (4.999125ms)`：
+    时长是小数且紧贴 ms（Node 20/22 默认报告器），旧正则只认 `(5 ms)`，于是
+    括号时长被当成 case 名的一部分——两次运行的时长不同，同一用例在基线与
+    当前日志里变成两个名字，回归裁决必然误报「旧用例消失」。这里认小数时长，
+    并跳过失败汇总标题 `✖ failing tests:`（它不是一条用例）。
+    """
     out = {}
-    pat = re.compile(r"(?m)^\s*([✓✔✗✘×])\s+(.+?)(?:\s+\(\d+\s*m?s\))?\s*$")
+    pat = re.compile(
+        r"(?m)^\s*([✓✔✗✘✖×])\s+(.+?)\s*(?:\([\d.]+\s*m?s\))?\s*$"
+    )
     for m in pat.finditer(text):
         name = m.group(2).strip()
-        # 汇总行形如 "5 tests passed"、"1 test failed"，不是用例
-        if re.match(r"^\d+\s+tests?\b", name):
+        # 汇总行形如 "5 tests passed"、"1 test failed"、失败清单标题 "✖ failing tests:"
+        if re.match(r"^\d+\s+tests?\b", name) or name.endswith(":"):
             continue
         out[name] = "PASS" if m.group(1) in "✓✔" else "FAIL"
     return out

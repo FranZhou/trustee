@@ -1,0 +1,17 @@
+{
+  "why": "语言无关此前只有 Python 工程走完整条链：e2e-real 与 repos-e2e 都是 Python + unittest，任何一处裁决/RUT/日志解析偷偷绑定 .py 或 unittest 口径，只有非 Python 工程走到 VERIFY 才会暴露。这条用例用零依赖的 Node.js 工程（node:test）从 kickoff 真走到 DONE，再 clone 到锁定 commit 重跑 15 项产物裁决、测试命令语义重放与负向变异；钉住：五槽位契约跑 build/test、runtests 来源戳、replay_gate 对 node TAP/spec 输出的逐 case 解析（含小数时长）、check_reality 搜索回译、verify_evidence 的 js 行号/命中核对、review 的 OK(tool:) 日志佐证。缺 Node >= 18 的机器（如无 Node 的安装目标）标 SKIP，CI 用 --strict-tools 禁止跳过。",
+  "checks": [
+    {
+      "script": "selftest/cases/e2e-node/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "requires": ["node"],
+      "contains": [
+        "[E2E] 全流程通过",
+        "[RERUN] 门禁重跑通过"
+      ],
+      "timeout": 180
+    }
+  ]
+}

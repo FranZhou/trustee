@@ -1742,6 +1742,27 @@ def _has_test(f: str, test_stems: list[str], test_files: set[str]) -> bool:
     stem = Path(f).stem
     if any(stem in s or s.startswith(stem) for s in test_stems):
         return True
+    # 非 Python 源码没有点分模块名可判：`src/intervals.js` 的模块名就是单段
+    # `intervals`，测试按相对路径 require/import（`require('../src/intervals.js')`）。
+    # 按文件名在测试里找字面引用，并要求文件名边界，避免 `utils` 这类短名在注释里
+    # 偶然出现就当成有测试。
+    if Path(f).suffix != ".py":
+        name = Path(f).name
+        pats = ["-e", name] + (["-e", stem] if stem != name else [])
+        hits = _grep_l_args(["-F", *pats])
+        rx = re.compile(
+            rf"(?<![\w.-])(?:{re.escape(name)}|{re.escape(stem)})(?![\w.-])"
+        )
+        for h in hits:
+            if not h.strip() or Path(h).as_posix() not in test_files:
+                continue
+            try:
+                text = Path(h).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            if rx.search(text):
+                return True
+        return False
     mod = _module_name(f)
     # 单段名（`data.py` 之于无包项目）在测试里是通用词，按它判会把「没测试」
     # 一律判成「有测试」——那比误报更糟，所以只认带包前缀的点分名。
