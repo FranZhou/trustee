@@ -3518,6 +3518,53 @@ def cmd_view(args) -> int:
     return 0
 
 
+def _available_external_capabilities() -> list[dict[str, str]]:
+    """sources.md「可用外部能力」里标「可用」的项，供 next 在对应时机点名。
+
+    只列可用项：标「不可用」的列出来只会诱导 AI 去调用一个已经知道用不了的工具。
+    """
+    try:
+        p = paths.resolve("sources.md")
+    except Exception:
+        return []
+    if not p.exists():
+        return []
+    text = p.read_text(encoding="utf-8", errors="ignore")
+    m = re.search(r"^##\s*可用外部能力\s*$(.*?)(?=^##\s|\Z)", text, re.M | re.S)
+    if not m:
+        return []
+    header: list[str] | None = None
+    out: list[dict[str, str]] = []
+
+    def cell(cells: list[str], *names: str) -> str:
+        for i, h in enumerate(header or []):
+            if any(n in h for n in names) and i < len(cells):
+                return cells[i]
+        return ""
+
+    for raw in m.group(1).splitlines():
+        s = raw.strip()
+        if not s.startswith("|"):
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if all(re.fullmatch(r":?-{2,}:?", c) for c in cells):
+            continue
+        if header is None:
+            header = [c.replace(" ", "") for c in cells]
+            continue
+        sid = cell(cells, "ID")
+        if not re.fullmatch(r"SRC-\d{2,}", sid) or cell(cells, "可用性") != "可用":
+            continue
+        out.append({
+            "id": sid,
+            "type": cell(cells, "类型"),
+            "name": cell(cells, "名称"),
+            "provides": cell(cells, "提供"),
+            "boundary": cell(cells, "边界"),
+        })
+    return out
+
+
 def cmd_next(args) -> int:
     state = load_loop()
     current = state["state"]
@@ -3622,6 +3669,13 @@ def cmd_next(args) -> int:
         print(f"       已定 {len(rules)} 条规矩（落笔前让开，不必再问）:")
         for r in rules:
             print(f"         · [{r.get('scope', 'general')}] {r.get('text', '')}")
+    ext = _available_external_capabilities()
+    if ext:
+        print(f"       外部能力（sources.md 登记 {len(ext)} 项可用；本阶段需要外部上下文/信息时先按边界取用）:")
+        for c in ext:
+            print(f"         · {c['id']} [{c['type']}] {c['name']} — {c['provides']}（边界：{c['boundary']}）")
+        print("         取用后写进 sources.md「取用记录」（U-xx：来源、取到什么、落点、采用/拒绝与理由）；"
+              "用不上写「未取用：理由」。外部能力是输入，不是证据。")
     return 0
 
 

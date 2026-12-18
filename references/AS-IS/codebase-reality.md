@@ -134,7 +134,7 @@ SURVEY 产出 `reality-audit.md`，它与 `traceability.md` 平行维护——�
 > 具体形态（语言/框架/平台）由项目的 `AGENTS.md` 或调查时读到的构建/部署文件决定；
 > 本 skill 只保留平台无关的问题。搜不到不代表没有——在依据里写清搜了什么、为什么判定无。
 
-工具纪律：符号级用 LSP 的 find-references（比 grep 准，能处理重载与协议分派）；字符串资源、偏好与配置 key（UserDefaults / SharedPreferences / localStorage）、通知或事件名这类用全文搜索。**两种都要留命中清单**，不写"我搜过了"。
+工具纪律：符号级用 LSP 的 find-references（比 grep 准，能处理重载与协议分派）；字符串资源、偏好与配置 key（UserDefaults / SharedPreferences / localStorage）、通知或事件名这类用全文搜索。**两种都要留命中清单**，不写"我搜过了"。超大仓先看 `sources.md` 有没有登记的 codegraph / 符号索引 / MCP：能用就用它缩小范围，但搜索记录与命中清单照留（`verify_evidence` 会回译）；文件快照只用于基线对账，不作理解源码的依据。
 
 #### Step 3 — 差距矩阵与变更三分法
 

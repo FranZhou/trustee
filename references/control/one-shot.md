@@ -13,6 +13,8 @@
 
 触发说法：`按 trustee 跑` / `交给 trustee` / `照 trustee 来` / `走整套流程`。三条进入路径（显式点名 / `AGENTS.md` 常驻入口 / 场景命中）与「命中失败会静默降级」的说明见 `SKILL.md`「何时使用与入口」——那里是唯一副本。进入协议后第一句必须自报当前阶段。
 
+> 可选补充：本会话或项目若有其他 skill / MCP / codegraph 等上下文工具，顺口说一句（如「查调用链用 codegraph」）；CHARTER 会记进 `sources.md`，`next` 在对应阶段点名调用。没有就由 CHARTER 清点并写「无可用外部能力」。
+
 ```mermaid
 flowchart LR
     A["你说一句话<br/>原文 + 范围 + 验收 + 禁区"] --> B["kickoff 生成条件表<br/>与原文副本"]

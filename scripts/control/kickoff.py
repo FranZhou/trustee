@@ -564,6 +564,8 @@ def main() -> int:
     scripts_dir = Path(__file__).resolve().parent
     print(f"\n下一步：python3 {scripts_dir / 'loopctl.py'} next")
     print(f"启动门禁：{loopctl.gate_hint('CHARTER')}（gate 会自己跑工具链探针）")
+    print("可选补充：本会话或项目若有其他 skill / MCP / codegraph 等上下文工具，说一句（名称 + 能提供什么）；"
+          "CHARTER 会登记进 sources.md，next 在对应阶段点名调用。")
     return 0
 
 

@@ -167,6 +167,16 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   给它补 `guard_help(__doc__, usage=…)`；新用例 `help-guard` 正向跑全部 14 个相关脚本的
   `--help` / `-h`（exit 0、输出含用法、空目录不落文件），反向用静态扫描 + 变异副本证明漏调
   会被抓住（`check_evidence.py` 变非零、`paths.py` 只剩索引表）。
+- **外部能力补充闭环（用户补充 → 识别记录 → 对应时机调用）**：不做大仓文件快照拷贝成本优化
+  （超大仓靠 codegraph / 符号索引等上下文能力）。入口提示用户可补充其他 skill / MCP / codegraph：
+  `kickoff.py` 成功输出、`SKILL.md`、`references/control/one-shot.md` 各加一句可选提示（不变成
+  必答项）。「运行中追加的话」新增第 5 类「外部能力补充」：登记进 `sources.md` 的 `SRC-xx`
+  （标「用户补充」），改完跑 `check_sources.py`；长期约定另走 `rule --scope tools`，不当需求变更
+  或约束。`next` 读取 `sources.md` 的「可用外部能力」表，在每阶段点名可用项（不可用项不列）
+  并提醒取用后写 `U-xx`、用不上写理由、输入不是证据；SURVEY 操作卡与工具纪律写明大仓优先用
+  codegraph / LSP 缩小范围，快照只做基线对账；`agents-contract.md`、`sources.template.md`、
+  `loop-controller.md`、`paths.py` 的 sources 说明同步。新用例 `sources-hint` 钉住可用 / 不可用 /
+  未登记三种状态下 `next` 的行为。
 - **文档整体梳理**：`SKILL.md` 重排为十节（定位与速查 → 核心原则 → 何时使用与入口 →
   一句话启动 → 状态机与门禁 → 运行中追加的话 → 自动收敛与异常升级 → 持久化 loop →
   产物与边界 → 文档与脚本导航；165 → 150 行），合并碎片小节与重复说明，修正「29 篇」等
@@ -176,7 +186,7 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `loop-controller.md`、`state-machine.md`、`L3/implement.md`、`AS-IS/codebase-reality.md`、
   `control/autonomous-loop.md`、`crosscut/execution-flows.md`、`crosscut/granularity-ladder.md`、
   `L4/verify-card.md` 的已知失败与零回归口径；`scripts/paths.py` 的需求清单说明按实际
-  `30 条` 问句更正（原写 22 条）。用例总数 151 个用例集 / 521 条检查；版本号
+  `30 条` 问句更正（原写 22 条）。用例总数 152 个用例集 / 522 条检查；版本号
   2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
 
 ### 升级要做什么
@@ -199,9 +209,9 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
 
 ### 验证
 
-- `selftest.py --strict-tools` → **521 checks / 151 个用例集 / 0 unexpected**（新增
+- `selftest.py --strict-tools` → **522 checks / 152 个用例集 / 0 unexpected**（新增
   `vcs-agnostic`、`gate-dry-run`、`judgment-mutations`、`e2e-node`、`large-repo-e2e`、
-  `doc-command-guard`、`replay-known-fail`、`e2e-known-fail`、`help-guard`）
+  `doc-command-guard`、`replay-known-fail`、`e2e-known-fail`、`help-guard`、`sources-hint`）
 - `check_release.py --root .` → exit 0
 - 反向验证：`vcs-agnostic` 去掉快照或把 `--at` 换成当前源码时 `verify_evidence` 的核对立刻
   转为「勘察失实」拒；非 git 项目全程无「暂存区 / git add」输出；`judgment-mutations` 的
@@ -211,7 +221,8 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `changed.txt` 只含 3 个真实改动；`doc-command-guard` 对 `--artifcat` / `gte` / 跨子命令
   `--artifact` 的合成错误全部命中；`e2e-known-fail` 的 4 个反证（谎报 `3 passed, 0 failed`、
   弄坏基线通过用例、新增失败、删掉既有失败用例）全部被拦；`help-guard` 对漏调 `guard_help`
-  的变异副本同时报出静态缺失与 `--help` 行为退化。
+  的变异副本同时报出静态缺失与 `--help` 行为退化；`sources-hint` 对可用 / 不可用 / 未登记
+  三种状态下 `next` 是否点名外部能力分别断言。
 
 ## [2.0.0] — 2026-12-18
 
