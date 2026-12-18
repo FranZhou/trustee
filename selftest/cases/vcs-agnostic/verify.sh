@@ -11,6 +11,8 @@
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 ROOT="$ROOT" python3 - <<'PY'
+from __future__ import annotations
+
 import json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 

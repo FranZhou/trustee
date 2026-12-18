@@ -54,6 +54,11 @@ Mermaid，给读文档的人看。
   - 人：README 作为对外门面重排为「快速开始三步 → 它解决什么问题 → 五层工件 → 一条需求怎么走完 → 什么时候会来找你 → 产物与目录 → 三类读者三套文档 → 验证 → 常见问题 → 资料地图 → 仓库结构」：居中头部 + 可点击徽章 + 锚点导航；三张 Mermaid 图（主循环、五层工件、阶段与门禁）；GitHub alert 提示块；折叠的完整门禁表与 `.trustee/README.md` 示意节选；新增「什么时候该用 / 别用」对照表与五条 FAQ；`.trustee/README.md` 仍是唯一随状态重写的人页。
   - AI：`SKILL.md` 顶部加「速查」表（要做什么 → 看哪节 → 唯一权威）；`references/control/one-shot.md` 加流程示意图；`references/crosscut/document-architecture.md` 新增「这套 skill 自己的文档也按三套分」并补记 `.snapshots/`。
   - 机器：`references/DOC-MAP.md` / `ARTIFACT-MAP.md` 头部标注读者与生成方式（表块仍由 `paths.py` 生成、自检逐行比对），明确「不是给人从头读的散文」。
+- **安装路径修复**：`evidence-changed-missing` 自检改为在临时目录自己 `git init`，
+  不再要求测试目录本身被 git 托管——安装器 staging 故意排除 `.git`，真实安装时该用例
+  曾因此失败；`vcs-agnostic` 自检的 heredoc 补 `from __future__ import annotations`，
+  Python 3.9 下 `str | None` 注解不再在函数定义时求值报 `TypeError`。CI 的安装步骤由
+  `--dry-run` 改为真实安装到临时目录，并断言目标不含 `.git`。
 - **新用例 `vcs-agnostic`**：在没有 `git init` 的普通目录上从 kickoff 走到 DONE，钉住
   `survey_base` / `implement_base` 为同一个 `snap-…`、`changed.txt` 由快照比对得出、`--at <snap>`
   能回到基线源码、无 git 专属警告、review-input 仍生成且明确标注「无版本历史」。用例总数

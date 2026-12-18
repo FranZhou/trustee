@@ -42,8 +42,15 @@ jobs:
         run: python3 scripts/meta/check_release.py
 
       # 安装脚本坏了，新用户第一步就失败，而且它内部带 rm -rf。
-      - name: install dry-run
-        run: sh install.sh --dry-run --target /tmp/trustee-dryrun
+      # 这里以前只跑 --dry-run——它不复制、不跑 staging 自检，于是「staging 排除了 .git，
+      # 而某条自检要求自己在 git 仓里」这种只有真实安装才犯的错一路绿灯。
+      # 真装到临时目录：既验证 staging 自检，也验证装完不带 .git。
+      - name: install (真实安装 + staging 自检 + 不携带 .git)
+        run: |
+          rm -rf /tmp/trustee-ci-install
+          sh install.sh --target /tmp/trustee-ci-install
+          test -f /tmp/trustee-ci-install/SKILL.md
+          test ! -e /tmp/trustee-ci-install/.git
 
   e2e:
     name: 真实工程 E2E + 门禁重跑
