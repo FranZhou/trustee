@@ -2,7 +2,7 @@
 
 **把整件事交给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-456%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-1.8.0-blue)
+![selftest](https://img.shields.io/badge/gates-509%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-2.0.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 
@@ -10,6 +10,12 @@
 
 1. **AI 说「做完了」是陈述，不是证据。** 只有能被机器回译、重放、反证的东西才算数。
 2. **AI 现场要自己发明的东西越多，幻觉越多。** 五层工件不是为了分得细，而是每层交出去之前，下游需要自己拍板的事必须为零。
+
+## 方法论驱动，无人值守交付
+
+**一句话**：以方法论作为 AI 执行的依据，而不是让脚本规则充当目标，使 AI 在不依赖人工干预的情况下，把一整件事做准、做完，并给出可核验的证据。
+
+三条工作立场是底线：**方法论指导而不是结论反推**（门禁、词表与阈值是近似检查，不得为过检凑关键词、改数字）、**每一步可推导可核验**（关键决策说清依据与代价）、**无人干预下的完整闭环**（只在授权红线、不可逆操作与影响方向的需求歧义上升级）。完整推导链、风险优先、完成判据与反模式见 `references/crosscut/methodology.md`（AI 每个阶段开工前必读）；更底层的十条不可动摇的原则收在 `SKILL.md`。
 
 ## 安装
 
@@ -39,7 +45,7 @@ python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.m
   --goal "付费用户在宽限期内续费后能拿回完整 30 天" \
   --not-do "不动发票流程" \
   --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
-# → .trustee/crosscut/CHARTER/charter.md + .trustee/L0/CHARTER/raw.md + .trustee/state.json + .trustee/README.md
+# → .trustee/L0/CHARTER/{intake,raw}.md + .trustee/crosscut/CHARTER/charter.md + .trustee/state.json + .trustee/README.md
 ```
 
 必答只有四项，恰好是代码库里读不出来的：**原文、目标、不做清单、验收口径**。范围边界、约束、已知现状、授权红线由 SURVEY 勘察补——能搜出来的不问人。缺项时 `kickoff.py` exit 1，不往下走：`--from` 会先落一份空条件表，补齐参数重跑即覆盖；`kickoff.py intake.md` 则一个文件都不写。
@@ -85,12 +91,12 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 
 ## 阶段与门禁
 
-模板在 `assets/`（12 个），填好的完整样例在 `selftest/cases/golden/`。
+模板在 `assets/`（13 个），填好的完整样例在 `selftest/cases/golden/`。
 
 | 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
-| **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约） | `check_l0_anchor`（原文指纹）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛） |
-| **SPEC** | `spec.md`（含交付边界「本仓库是哪一端」与链路步骤「本端负责哪几步」+ 用户旅程 J + 主路径 F + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款记 `他端: <端名>` 并写依赖契约） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（含交付边界与链路步骤）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0） |
+| **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约）+ `sources.md`（外部能力清点与取用记录；没有可用能力也要显式写一行） | `check_l0_anchor`（原文指纹）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛）+ `check_sources.py`（能力登记、取用落点、冲突裁决） |
+| **SPEC** | `spec.md`（链路分片 SL（端/仓库列标端仓：单仓 `.`，多仓 `端 @ 仓路径`） + 契约边 CT + 端到端验收 E2E + 用户旅程 J + 主路径 F + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款同样承接成 RQ） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（链路三表 + RS 归属 + 端到端覆盖）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0） |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `check_reality.py` + `verify_evidence.py`（要基线日志） |
 | **DESIGN** | `workorders.md`（每个 DS 带一张**新增符号表**：调用方数 / 不做的话谁会疼）+ `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒；走完时打一行「新增对外符号 N 个，其中只有 1 个调用方的 M 个」 |
 | **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 出口现算 `changed.txt`（`git` 改动清单） | 失败测试先行 + 每片 build/test 全绿 + 改动范围内 + `replay_gate.py` |
@@ -141,7 +147,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter SURVEY              # 门禁
 1. 问用户三件事：怎么构建 / 测试怎么跑 / 结果怎么看到逐条用例
 2. 不答就读 package.json·pyproject.toml·go.mod·Cargo.toml·pom.xml·*.xcodeproj 试出来
 3. 写进 .trustee/crosscut/CHARTER/commands.md 的五槽位（build / test / test-log / lint / coverage）
-4. toolchain-probe.py --root . --write   # 建模板；填完再 --root . 逐条真跑一遍
+4. toolchain-probe.py --root . --write   # 契约不存在时建待填模板；填完再 --root . 实测一遍（--write 不代替实测）
 ```
 
 `test-log` 可留空，退回 `test` 槽位。`replay_gate.py` 认九种日志格式，认不出时明确报错，不静默放行。
@@ -160,7 +166,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-456 checks, 0 unexpected
+509 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -203,20 +209,14 @@ references/               # 方法论正文，按层分目录
   L0/ L1/ L2/ L3/ L4/     # 单层方法，目录名 = 工件层号
   AS-IS/                  # 代码现状（第二只读锚）
   crosscut/ control/ meta/  # 跨层规则 / 跑流程 / 维护方法
-assets/                   # 12 个可复制模板（目录同 references/）+ vale/ 词表规则
-scripts/                  # 22 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
+assets/                   # 13 个可复制模板（按 L0–L4 / AS-IS 分目录）+ vale/ 词表规则
+scripts/                  # 23 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
   L0/ L1/ L2/ L4/         # 每层门禁；L3 没有独立脚本，验收契约由 check_units 兼判
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（127 个用例集 / 456 条检查）
+selftest/                 # 门禁自身的回归矩阵（142 个用例集 / 509 条检查）
 ```
-
-## 原则
-
-十条不可动摇的原则在 `SKILL.md`，不在这里重复。摘要四条：规格是唯一事实来源且可验证、写的人与验的人分离、完成度的分母来自原文句子与旅程，不由自己写、loop 不得用自己的输出当验证基准。
-
-约束先于脚本：门禁与模板里的数字、词表是约束的近似检查，不是目标函数；不得为通过检查反向改写产物（详见 `SKILL.md`「约束优先于脚本」）。
 
 ## 贡献
 

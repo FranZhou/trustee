@@ -1,0 +1,12 @@
+Test Case '-[BillingCoreTests testRenewBasic]' passed (0.001 seconds).
+Test Case '-[BillingCoreTests testRenewExpired]' passed (0.002 seconds).
+Test Case '-[BillingCoreTests testRenewRetry]' passed (0.003 seconds).
+Test Case '-[BillingCoreTests testPaymentVerify]' passed (0.004 seconds).
+Test Case '-[BillingCoreTests testSignatureInvalid]' passed (0.005 seconds).
+Test Case '-[BillingCoreTests testIdempotent]' passed (0.006 seconds).
+Test Case '-[BillingCoreTests testPlanUpgrade]' passed (0.007 seconds).
+Test Case '-[BillingCoreTests testPlanDowngrade]' passed (0.008 seconds).
+Test Case '-[BillingCoreTests testExpiryCalc]' passed (0.009 seconds).
+Test Case '-[BillingCoreTests testGracePeriod]' passed (0.0010 seconds).
+Test Case '-[BillingCoreTests testRefundGuard]' passed (0.0011 seconds).
+Test Case '-[BillingCoreTests testConcurrentRenew]' passed (0.0012 seconds).

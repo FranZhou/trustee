@@ -1,0 +1,13 @@
+{
+  "why": "多仓（需求根 + server/ + app/）：命令契约按仓分节，--run-checks 逐仓跑并落按仓日志；只交一个仓的日志不能记 pass；state 的基线/快照/来源按仓记；IMPLEMENT 出口 changed.txt 带仓前缀、review-input 跨仓、replay 按仓分别裁决并点名端仓。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/repos-gate/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": ["[OK] 多仓逐仓跑/全仓日志门槛/按仓状态与来源/逐仓回归"]
+    }
+  ]
+}

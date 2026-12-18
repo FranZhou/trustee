@@ -1,0 +1,19 @@
+{
+  "why": "多仓项目的日志按端仓命名（build.<仓>.txt / current_tests.<仓>.txt），而 review.md 里的 `OK(tool: <测试名>)` 要拿本轮日志佐证。只认两个裸文件名时多仓一份日志都读不到，而读不到时的约定是「不判」——审查的跑过声明就整个失效了。这条按真实多仓布局钉两件事：测试名只出现在 server 仓日志里（app 排在前面）→ 放行，证明每份按仓日志都读了；任何仓日志里都没有这个测试名 → 拦。",
+  "checks": [
+    {
+      "script": "check_review.py",
+      "args": [".trustee/L4/VERIFY/review.md"],
+      "cwd": "hit",
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_review.py",
+      "args": [".trustee/L4/VERIFY/review.md"],
+      "cwd": "miss",
+      "exit": 1,
+      "contains": ["日志里找不到它", "test_ghost_case"]
+    }
+  ]
+}

@@ -114,6 +114,8 @@ def walk_to_done(proj: Path) -> str:
         return run([sys.executable, str(LOOPCTL), *args], proj,
                    expect=expect, want=want)
 
+    shutil.copyfile(FIXTURE / "artifacts" / "sources.md",
+                    paths.target("sources.md", proj))
     loop("gate", "CHARTER", "pass", want="CHARTER 门禁通过")
     loop("enter", "SPEC")
     # 工件落点交给 paths.py，不手拼目录：布局变了这里跟着走

@@ -1,0 +1,55 @@
+{
+  "why": "契约边是交付物，不是备注：契约源指到不存在的文件必须拒（编一个不存在的契约文档，在表里和真契约长得一模一样）；契约边缺列（没有兼容/版本策略）必须拒；E2E 覆盖一个不存在的旅程必须拒；E2E 表是空的必须拒——至少一条跨片用户可观察结果，没有 E2E 等于没证明整条链在用户侧成立。",
+  "checks": [
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-ok.md"
+      ],
+      "exit": 0
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-ghost-source.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "docs/api-missing.md",
+        "指的文件不存在"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-ct-no-compat.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "契约边表缺列",
+        "兼容/版本"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-e2e-ghost-j.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "J-99",
+        "悬空覆盖"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-e2e-empty.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "端到端验收表是空的"
+      ]
+    }
+  ]
+}

@@ -41,6 +41,9 @@ import paths          # 日志落点统一由它给：lint 基线与结果不在
 # 若也强制实质，等于逼 AI 编造风险，门禁就成了反向激励。
 REQUIRED_SECTIONS: dict[str, tuple[tuple[str, ...], bool]] = {
     "逐条验收证据": (("逐条验收", "验收证据"), False),
+    # 链式交付的另外两本账：被触及的契约边要双侧验证，端到端验收要挂回用户旅程。
+    "契约边验证": (("契约边验证", "契约边"), False),
+    "端到端验收": (("端到端验收", "端到端"), False),
     # 改动边界原来是一份独立的 diff-audit.md，没有任何脚本读过它一行——写完即归档。
     # 并进证据包后强制有内容：说不出"改了哪些文件"的交付，等于没做范围自检。
     # 「边界与红线」是上一版的写法，继续认：已发布项目里的证据包不必为一个标题返工。
@@ -56,22 +59,60 @@ REQUIRED_SECTIONS: dict[str, tuple[tuple[str, ...], bool]] = {
 VALID_RESULTS = {"PASS", "PARTIAL", "FAIL", "BLOCKED"}
 
 # ── BLOCKED：依赖未就绪时的正规出口 ──────────────────────────────────────
-# 没有它的时候只有一条路：依赖没到位 → 拿不到 auto 证据 → 只能写 self，而 self 被禁
-# → 必然被拒 → 重试 → 再被拒，直到连败升级。一件「如实登记」的事变成了空转，而空转
-# 到最后通常以「随便写个 PASS」收场——门禁反而把人推向了它要防的那个行为。
-#
+# 没有它时「依赖还没到位」只能写成 FAIL 或 self → 被拒 → 重试 → 连败升级。
 # 但放宽过头就变成「不想验就写 BLOCKED」，所以四条同时成立才认：
-#   1. 写成 `BLOCKED: 依赖 <端> 的 <契约> 未就绪`，端名必须出在 spec 端表里、且不是
-#      本端——本端自己没就绪不是依赖，是没做完；
-#   2. 契约要写清是哪一份（接口名 / bridge 方法 / 文档小节），占位不算；
-#   3. 这一条的 RS-ID 必须在「残余风险」里逐条出现——登记过的未验证项才叫登记；
+#   1. 写成 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（<说明>）`，目标必须在 spec 的链路
+#      分片 / 契约边表里；且它不能是本轮「改动」的片或双侧都在本轮交付面内的边——
+#      本轮自己该做的不叫依赖；
+#   2. 括号里的说明写清缺什么（可选，但写了要成句）；
+#   3. 这一条的 RS-ID 必须在「残余风险」里逐条出现；
 #   4. 整包不能只有 BLOCKED：一条都没验，那不是「部分未验证」，是没做。
-BLOCKED_RE = re.compile(r"^BLOCKED\s*[:：]\s*依赖\s*(.+?)\s*的\s*(.+?)\s*未就绪", re.I)
+BLOCKED_RE = re.compile(
+    r"^BLOCKED\s*[:：]\s*依赖\s*(SL-\d{2,}|CT-\d{2,})\s*未就绪(?:\s*[（(](.+?)[）)])?\s*$",
+    re.I)
 BLOCKED_UNDEFINED_RE = re.compile(
     r"^(?:未知|待确认|待定|待补|TBD|TODO|\{.*\}|—+|-+|无|无\.|/|N/?A|na)$", re.I)
 
-# 「必要检查」里的槽位行：`- [x] build：PASS（`swift build`）`
-SLOT_LINE_RE = re.compile(r"^\s*-\s*\[[xX]\]\s*([a-z-]+)\s*[：:]\s*(.+)$", re.M)
+# 「必要检查」里的槽位行：`- [x] build：PASS（...）`；多仓按端仓各写一行：
+# `- [x] build@server：PASS（...）`。槽位名本身不含 @，所以 @ 后缀是端仓限定。
+SLOT_LINE_RE = re.compile(r"^\s*-\s*\[[xX]\]\s*([a-z][a-z/-]*)(?:@([\w./-]+))?\s*[：:]\s*(.+)$", re.M)
+
+
+def delivery_repos(root: Path) -> list[str]:
+    try:
+        return paths.delivery_repos(root)
+    except Exception:
+        return ["."]
+
+
+def slot_rows(sections, root: Path) -> dict[tuple[str, str], str]:
+    """必要检查里的槽位结论 → {(槽位, 端仓): 结论}。
+
+    单仓（delivery_repos 为 `.`）：未限定端仓的行按 `.` 读（老写法不变）。
+    多仓：必须用 `槽位@端仓` 限定；未限定的行不落到任何一个仓上。
+    """
+    hit = find_section(sections, REQUIRED_SECTIONS["必要检查"][0])
+    if not hit:
+        return {}
+    repos = delivery_repos(root)
+    multi = repos != ["."]
+    out: dict[tuple[str, str], str] = {}
+    for m in SLOT_LINE_RE.finditer("\n".join(hit[1])):
+        slot, repo, value = m.group(1).strip(), m.group(2), m.group(3).strip()
+        if slot.startswith("lint"):
+            slot = "lint"
+        if repo:
+            r = paths.norm_repo(repo)
+        elif multi:
+            continue
+        else:
+            r = "."
+        out[(slot, r)] = value
+    return out
+
+
+def _rlabel(repo: str, multi: bool) -> str:
+    return f"（端仓 {repo}）" if multi else ""
 
 # 能证明「这个项目本来就能 build」的构建描述文件。有它们却说「无 build 槽位」，
 # 就是把可探测的事实换成了一句声明——build 没跑，但证据包看起来齐了。
@@ -169,6 +210,22 @@ def is_marker(line: str) -> bool:
     return bool(cells) and all(re.fullmatch(r":?-{2,}:?", c) for c in cells)
 
 
+def has_reason(row: str, labels: str) -> bool:
+    """「未配置/不适用」后面是否给出了非占位的理由。
+
+    按去掉空白后的实质字符数判定，而不是 `\\S{6,}` 的连续非空白段：
+    中文理由常带空格（如「仓库未接入 lint 工具」），一个连续段可能不足 6 字，
+    会把已经写清楚的说明判成「没给理由」。占位词仍按 PLACEHOLDERS 拦截。
+    """
+    m = re.search(rf"(?:{labels})\s*[：:（(]\s*(.+)$", row)
+    if not m:
+        return False
+    reason = re.sub(r"\s+", "", m.group(1)).strip("）)")
+    if not reason or reason.lower() in PLACEHOLDERS:
+        return False
+    return len(reason) >= 6
+
+
 def is_placeholder(value: str) -> bool:
     v = value.strip().strip("`").strip()
     # `{占位}` 形式与空等价
@@ -207,6 +264,14 @@ def parse_table(lines: list[str]) -> tuple[list[str], list[dict[str, str]]]:
 
 
 def col_of(header: list[str], *names: str) -> str | None:
+    """列名匹配：先精确、再包含。
+
+    只按包含会让「结果」命中「用户可观察结果」这类更长的列名，把描述读成结果词表——
+    表格列序一变就整表误判，而文档本身没错。
+    """
+    for h in header:
+        if h.strip() in names:
+            return h
     for h in header:
         if any(n in h for n in names):
             return h
@@ -406,8 +471,8 @@ def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
       编译不过（增量缓存命中了旧目标、测试目标不含出错模块）。**测试跑的是产物，
       build 跑的是能不能产出产物**，前者绿不蕴含后者。
 
-    判三件事：
-      1. 契约配了 build → 必须有 build 行、结论 PASS、且同目录有 build.txt.meta.json
+    判三件事（每个交付仓各判一次）：
+      1. 契约配了 build → 必须有 build 行、结论 PASS、且同目录有 build[.<仓>].txt.meta.json
          并 exit 0。没有 sidecar 的 PASS，与「AI 说它跑过了」同价。
       2. 契约没配 build → 必须写「未配置：<理由>」，且理由不是占位。
       3. 项目里有构建描述文件却声明未配置 → 拒。留空不能成为绕开门禁的办法。
@@ -415,69 +480,91 @@ def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
     hit = find_section(sections, REQUIRED_SECTIONS["必要检查"][0])
     if not hit:
         return []          # 缺小节由第 1 项统一报，不重复
-    lines_text = "\n".join(hit[1])
-    rows = {m.group(1).strip(): m.group(2).strip() for m in SLOT_LINE_RE.finditer(lines_text)}
+    rows = slot_rows(sections, root)
+    repos = delivery_repos(root)
+    multi = repos != ["."]
     problems: list[str] = []
 
-    build_cmd = ""
-    try:
-        import runtests                                    # noqa: PLC0415
-        build_cmd = runtests.contract_path_command(root, "build") or ""
-    except Exception:                 # 契约读取失败不该让证据裁决整体崩掉
+    for repo in repos:
+        tag = _rlabel(repo, multi)
         build_cmd = ""
+        try:
+            import runtests                                    # noqa: PLC0415
+            build_cmd = runtests.contract_path_command(root, "build", repo) or ""
+        except Exception:                 # 契约读取失败不该让证据裁决整体崩掉
+            build_cmd = ""
 
-    build_row = rows.get("build")
-    if build_row is None:
-        problems.append("『必要检查』里没有 build 这一行 — build 与 test 是两件事："
-                        "测试绿不代表工程能编译。没有可跑的 build 也要写"
-                        "「未配置：<理由>」，沉默等于没人想过这件事")
-    elif "PASS" in build_row.upper():
-        meta = ev_dir / (BUILD_LOG + ".meta.json")
-        log = ev_dir / BUILD_LOG
-        if not meta.exists():
-            problems.append(f"build 写了 PASS，但 {BUILD_LOG}.meta.json 不存在 — "
-                            "没有来源戳的 PASS 与「AI 说它跑过了」同价。"
-                            "用 `loopctl.py gate VERIFY pass --run-checks` 跑一次，"
-                            "它会连同来源戳一起写下日志"
-                            + misplaced_hint(ev_dir, BUILD_LOG))
+        build_row = rows.get(("build", repo))
+        if build_row is None:
+            problems.append(f"{tag}『必要检查』里没有 build 这一行 — build 与 test 是两件事："
+                            "测试绿不代表工程能编译。没有可跑的 build 也要写"
+                            f"「未配置：<理由>」{('（多仓按端仓各写一行，如 build@%s：PASS）' % repo) if multi else ''}"
+                            "，沉默等于没人想过这件事")
+        elif "PASS" in build_row.upper():
+            log_name = paths.repo_artifact_name(BUILD_LOG, repo)
+            log = _repo_log(BUILD_LOG, repo, ev_dir, root)
+            meta = log.with_name(log_name + ".meta.json")
+            if not meta.exists():
+                problems.append(f"{tag}build 写了 PASS，但 {log_name}.meta.json 不存在 — "
+                                "没有来源戳的 PASS 与「AI 说它跑过了」同价。"
+                                "用 `loopctl.py gate VERIFY pass --run-checks` 跑一次，"
+                                "它会连同来源戳一起写下日志"
+                                + misplaced_hint(ev_dir, log_name))
+            else:
+                try:
+                    import json                                     # noqa: PLC0415
+                    import hashlib                                  # noqa: PLC0415
+                    info = json.loads(meta.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    info = {}
+                    problems.append(f"{tag}{log_name}.meta.json 读不出来 — 来源戳已损坏")
+                if info:
+                    if info.get("exit") != 0:
+                        problems.append(f"{tag}build 来源戳里 exit={info.get('exit')} — "
+                                        "那一次执行本身就没成功")
+                    # runtests.py 写的字段是 `log_sha`；兼容一下早先的 `sha256`。
+                    sealed = info.get("log_sha") or info.get("sha256")
+                    if not log.exists():
+                        problems.append(f"{tag}{log_name} 不存在，但来源戳在 — "
+                                        "来源戳不能独立于它描述的那份日志")
+                    elif sealed and hashlib.sha256(log.read_bytes()).hexdigest() != sealed:
+                        problems.append(f"{tag}{log_name} 与来源戳的 sha 不符 — "
+                                        "日志在盖章之后被改过")
+        elif "未配置" in build_row:
+            if build_cmd:
+                problems.append(f"{tag}契约里配了 build 命令，但『必要检查』写「未配置」— "
+                                "配了就要跑，不跑等于把门禁当了摆设")
+            elif not has_reason(build_row, "未配置"):
+                problems.append(f"{tag}build 写了「{build_row}」，但没给理由 — "
+                                "要写成「未配置：<为什么这个项目没有可跑的 build>」")
+            repo_root = paths.repo_dir(root, repo)
+            markers = [m for m in BUILD_MARKERS if (repo_root / m).exists()]
+            markers += [p.name for p in repo_root.glob("*.xcodeproj")] + \
+                       [p.name for p in repo_root.glob("*.xcworkspace")]
+            if markers:
+                problems.append(f"{tag}声明 build 未配置，但项目里有构建描述文件"
+                                f"（{', '.join(sorted(set(markers))[:3])}）— "
+                                "能探测到的事实不能靠声明抹掉，把 build 命令写进契约再跑")
         else:
-            try:
-                import json                                     # noqa: PLC0415
-                import hashlib                                  # noqa: PLC0415
-                info = json.loads(meta.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                info = {}
-                problems.append(f"{BUILD_LOG}.meta.json 读不出来 — 来源戳已损坏")
-            if info:
-                if info.get("exit") != 0:
-                    problems.append(f"build 来源戳里 exit={info.get('exit')} — "
-                                    "那一次执行本身就没成功")
-                # runtests.py 写的字段是 `log_sha`；兼容一下早先的 `sha256`。
-                sealed = info.get("log_sha") or info.get("sha256")
-                if not log.exists():
-                    problems.append(f"{BUILD_LOG} 不存在，但来源戳在 — "
-                                    "来源戳不能独立于它描述的那份日志")
-                elif sealed and hashlib.sha256(log.read_bytes()).hexdigest() != sealed:
-                    problems.append(f"{BUILD_LOG} 与来源戳的 sha 不符 — "
-                                    "日志在盖章之后被改过")
-    elif "未配置" in build_row:
-        if build_cmd:
-            problems.append("契约里配了 build 命令，但『必要检查』写「未配置」— "
-                            "配了就要跑，不跑等于把门禁当了摆设")
-        elif not re.search(r"未配置\s*[：:]\s*\S{6,}", build_row):
-            problems.append(f"build 写了「{build_row}」，但没给理由 — "
-                            "要写成「未配置：<为什么这个项目没有可跑的 build>」")
-        markers = [m for m in BUILD_MARKERS if (root / m).exists()]
-        markers += [p.name for p in root.glob("*.xcodeproj")] + \
-                   [p.name for p in root.glob("*.xcworkspace")]
-        if markers:
-            problems.append(f"声明 build 未配置，但项目里有构建描述文件"
-                            f"（{', '.join(sorted(set(markers))[:3])}）— "
-                            "能探测到的事实不能靠声明抹掉，把 build 命令写进契约再跑")
-    else:
-        problems.append(f"build 的结论「{build_row}」不成形 — "
-                        "只认 PASS（配来源戳）或「未配置：理由」")
+            problems.append(f"{tag}build 的结论「{build_row}」不成形 — "
+                            "只认 PASS（配来源戳）或「未配置：理由」")
     return problems
+
+
+def _repo_log(base_name: str, repo: str, ev_dir: Path, root: Path) -> Path:
+    """按仓定位已登记日志（base_name 为登记名，如 build.txt / lint-baseline.txt）。
+
+    单仓沿用 resolve（含旧布局回退）；多仓用 repo_target 的落点，找不到时再试
+    证据包同目录（放错阶段的提示由 check_required_checks 负责）。
+    """
+    r = paths.norm_repo(repo)
+    if r == ".":
+        return paths.resolve(base_name, root)
+    p = paths.repo_target(base_name, r, root)
+    if p.exists():
+        return p
+    alt = ev_dir / p.name
+    return alt if alt.exists() else p
 
 
 def build_warnings(text: str) -> set[str]:
@@ -513,50 +600,58 @@ def check_build_warnings(sections, ev_dir: Path, root: Path,
       2. 没有基线 → 退一步只看**本轮改动文件上的告警**：那些一定是这一轮带来的。
          同时提示补基线，否则下一次又只能退到这条不够准的判据。
     """
-    hit = find_section(sections, REQUIRED_SECTIONS["必要检查"][0])
-    if not hit:
-        return []
-    rows = {m.group(1).strip(): m.group(2).strip()
-            for m in SLOT_LINE_RE.finditer("\n".join(hit[1]))}
-    row = rows.get("build")
-    if row is None or "PASS" not in row.upper():
-        return []                 # 缺行 / 未配置 / 结论不成形都由 check_required_checks 报
+    rows = slot_rows(sections, root)
+    repos = delivery_repos(root)
+    multi = repos != ["."]
+    problems: list[str] = []
+    for repo in repos:
+        tag = _rlabel(repo, multi)
+        row = rows.get(("build", repo))
+        if row is None or "PASS" not in row.upper():
+            continue                 # 缺行 / 未配置 / 结论不成形都由 check_required_checks 报
 
-    log = ev_dir / BUILD_LOG
-    if not log.exists():
-        return []                 # 同上：PASS 没有日志由 check_required_checks 报
-    cur = build_warnings(log.read_text(encoding="utf-8", errors="ignore"))
-    if not cur:
-        return []
+        log = _repo_log(BUILD_LOG, repo, ev_dir, root)
+        if not log.exists():
+            continue                 # 同上：PASS 没有日志由 check_required_checks 报
+        cur = build_warnings(log.read_text(encoding="utf-8", errors="ignore"))
+        if not cur:
+            continue
 
-    def show(items: list[str]) -> str:
-        head = "；".join(sorted(items)[:3])
-        return head + (f" 等 {len(items)} 条" if len(items) > 3 else "")
+        def show(items: list[str]) -> str:
+            head = "；".join(sorted(items)[:3])
+            return head + (f" 等 {len(items)} 条" if len(items) > 3 else "")
 
-    base_path = paths.resolve(BUILD_BASELINE, root)
-    if base_path.exists():
-        base = build_warnings(base_path.read_text(encoding="utf-8", errors="ignore"))
-        added = sorted(cur - base)
-        if not added:
-            return []
-        return [f"build 相对基线新增 {len(added)} 条告警（{show(added)}）— "
-                f"退出码为 0 不代表没问题：这些告警是本轮带进来的。"
-                f"要么修掉，要么说清为什么它不算（基线 {len(base)} 条，"
-                f"现在 {len(cur)} 条）"]
+        base_path = _repo_log(BUILD_BASELINE, repo, ev_dir, root)
+        if base_path.exists():
+            base = build_warnings(base_path.read_text(encoding="utf-8", errors="ignore"))
+            added = sorted(cur - base)
+            if not added:
+                continue
+            problems.append(f"{tag}build 相对基线新增 {len(added)} 条告警（{show(added)}）— "
+                            f"退出码为 0 不代表没问题：这些告警是本轮带进来的。"
+                            f"要么修掉，要么说清为什么它不算（基线 {len(base)} 条，"
+                            f"现在 {len(cur)} 条）")
+            continue
 
-    # 没有基线：只能拿「本轮改过的文件」当分母。改过的文件上冒出的告警一定是新的——
-    # 没改过的文件上的告警，至少在时间上不是这一轮的事。
-    problems = [f"没有 build 基线 {paths.display(BUILD_BASELINE, root)} — "
-                "「新增 0 条」没有分母；先 `gate SURVEY pass` 跑一次基线"]
-    if changed_path is not None and changed_path.exists():
-        files = [l.strip() for l in changed_path.read_text(encoding="utf-8").splitlines() if l.strip()]
-        names = {Path(f).name for f in files}
-        hits = sorted(w for w in cur if any(n and n in w for n in names))
-        if hits:
-            problems.append(f"本轮改动文件上出现 {len(hits)} 条编译告警（{show(hits)}）— "
-                            "改过的文件上冒出来的告警没有别的来源")
-        else:
-            problems = []      # 只在未改动的文件上有存量告警：不给基线前无从判定
+        # 没有基线：只能拿「本轮改过的文件」当分母。改过的文件上冒出的告警一定是新的——
+        # 没改过的文件上的告警，至少在时间上不是这一轮的事。
+        base_shown = paths.repo_artifact_name(BUILD_BASELINE, repo) if paths.norm_repo(repo) != "." else paths.display(BUILD_BASELINE, root)
+        problems.append(f"{tag}没有 build 基线 {base_shown} — "
+                        "「新增 0 条」没有分母；先 `gate SURVEY pass` 跑一次基线")
+        if changed_path is not None and changed_path.exists():
+            files = [l.strip() for l in changed_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+            if paths.norm_repo(repo) != ".":
+                prefix = repo.rstrip("/") + "/"
+                files = [f[len(prefix):] for f in files
+                         if f.startswith(prefix) or f == repo.rstrip("/")]
+            names = {Path(f).name for f in files}
+            hits = sorted(w for w in cur if any(n and n in w for n in names))
+            if hits:
+                problems.append(f"{tag}本轮改动文件上出现 {len(hits)} 条编译告警（{show(hits)}）— "
+                                "改过的文件上冒出来的告警没有别的来源")
+            else:
+                # 只在未改动的文件上有存量告警：不给基线前无从判定
+                problems = [p for p in problems if not p.startswith(f"{tag}没有 build 基线")]
     return problems
 
 
@@ -588,96 +683,112 @@ def check_lint(sections, ev_dir: Path, root: Path) -> list[str]:
     hit = find_section(sections, REQUIRED_SECTIONS["必要检查"][0])
     if not hit:
         return []          # 缺小节由第 1 项统一报，不重复
-    m_row = LINT_LINE_RE.search("\n".join(hit[1]))
-    row = m_row.group(1).strip() if m_row else None
-    if row is None:
-        return ["『必要检查』里没有 lint 这一行 — 静态能判的那部分质量没人表态："
-                "没有 lint 的项目写「未配置：<理由>」，沉默等于没人想过这件事"]
-
+    rows = slot_rows(sections, root)
+    rows_fallback = {"lint": m.group(1).strip()
+                     for m in LINT_LINE_RE.finditer("\n".join(hit[1]))}
+    repos = delivery_repos(root)
+    multi = repos != ["."]
     problems: list[str] = []
-    lint_cmd = ""
-    try:
-        import runtests                                    # noqa: PLC0415
-        lint_cmd = runtests.contract_path_command(root, "lint") or ""
-    except Exception:                 # 契约读取失败不该让证据裁决整体崩掉
+    for repo in repos:
+        tag = _rlabel(repo, multi)
+        row = rows.get(("lint", repo))
+        if row is None and not multi:
+            row = rows_fallback.get("lint")
+        if row is None:
+            problems.append(f"{tag}『必要检查』里没有 lint 这一行 — 静态能判的那部分质量没人表态："
+                            "没有 lint 的项目写「未配置：<理由>」，沉默等于没人想过这件事")
+            continue
+
         lint_cmd = ""
+        try:
+            import runtests                                    # noqa: PLC0415
+            lint_cmd = runtests.contract_path_command(root, "lint", repo) or ""
+        except Exception:                 # 契约读取失败不该让证据裁决整体崩掉
+            lint_cmd = ""
 
-    # 「不适用」是同一件事的另一种说法：没有 lint。两者都要求给理由。
-    if "未配置" in row or "不适用" in row:
-        if lint_cmd:
-            problems.append("契约里配了 lint 命令，但『必要检查』写「未配置/不适用」— "
-                            "配了就要跑，不跑等于把门禁当了摆设")
-            return problems
-        if not (re.search(r"(?:未配置|不适用)\s*(?:[：:（(])\s*\S{6,}", row)):
-            problems.append(f"lint 写了「{row}」，但没给理由 — "
-                            "要写成「未配置：<为什么这个项目没有 lint>」")
-        markers = [m for m in LINT_MARKERS if (root / m).exists()]
-        if markers:
-            problems.append(f"声明 lint 未配置，但项目里有 lint 配置（{', '.join(sorted(markers)[:3])}）— "
-                            "能探测到的事实不能靠声明抹掉，把命令写进契约再跑")
-        return problems
+        # 「不适用」是同一件事的另一种说法：没有 lint。两者都要求给理由。
+        if "未配置" in row or "不适用" in row:
+            if lint_cmd:
+                problems.append(f"{tag}契约里配了 lint 命令，但『必要检查』写「未配置/不适用」— "
+                                "配了就要跑，不跑等于把门禁当了摆设")
+                continue
+            if not has_reason(row, "未配置|不适用"):
+                problems.append(f"{tag}lint 写了「{row}」，但没给理由 — "
+                                "要写成「未配置：<为什么这个项目没有 lint>」")
+            repo_root = paths.repo_dir(root, repo)
+            markers = [m for m in LINT_MARKERS if (repo_root / m).exists()]
+            if markers:
+                problems.append(f"{tag}声明 lint 未配置，但项目里有 lint 配置"
+                                f"（{', '.join(sorted(markers)[:3])}）— "
+                                "能探测到的事实不能靠声明抹掉，把命令写进契约再跑")
+            continue
 
-    log = ev_dir / LINT_LOG
-    meta = ev_dir / (LINT_LOG + ".meta.json")
-    if not meta.exists():
-        return [f"lint 有结论但没有 {LINT_LOG}.meta.json — 没有来源戳的结论与"
-                "「AI 说它跑过了」同价。用 `loopctl.py gate VERIFY pass --run-checks` 跑一次"]
-    try:
-        import json                                         # noqa: PLC0415
-        import hashlib                                      # noqa: PLC0415
-        info = json.loads(meta.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return [f"{LINT_LOG}.meta.json 读不出来 — 来源戳已损坏"]
-    if not log.exists():
-        return [f"{LINT_LOG} 不存在，但来源戳在 — 来源戳不能独立于它描述的那份日志"]
-    sealed = info.get("log_sha") or info.get("sha256")
-    if sealed and hashlib.sha256(log.read_bytes()).hexdigest() != sealed:
-        return [f"{LINT_LOG} 与来源戳的 sha 不符 — 日志在盖章之后被改过"]
-    if info.get("exit") in (126, 127):
-        return [f"lint 那一次执行 exit={info.get('exit')} — 命令根本没跑起来"
-                "（工具不在 PATH / 脚本不存在），这个结论不成立"]
+        log_name = paths.repo_artifact_name(LINT_LOG, repo)
+        log = _repo_log(LINT_LOG, repo, ev_dir, root)
+        meta = log.with_name(log_name + ".meta.json")
+        if not meta.exists():
+            problems.append(f"{tag}lint 有结论但没有 {log_name}.meta.json — 没有来源戳的结论与"
+                            "「AI 说它跑过了」同价。用 `loopctl.py gate VERIFY pass --run-checks` 跑一次")
+            continue
+        try:
+            import json                                         # noqa: PLC0415
+            import hashlib                                      # noqa: PLC0415
+            info = json.loads(meta.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            problems.append(f"{tag}{log_name}.meta.json 读不出来 — 来源戳已损坏")
+            continue
+        if not log.exists():
+            problems.append(f"{tag}{log_name} 不存在，但来源戳在 — 来源戳不能独立于它描述的那份日志")
+            continue
+        sealed = info.get("log_sha") or info.get("sha256")
+        if sealed and hashlib.sha256(log.read_bytes()).hexdigest() != sealed:
+            problems.append(f"{tag}{log_name} 与来源戳的 sha 不符 — 日志在盖章之后被改过")
+            continue
+        if info.get("exit") in (126, 127):
+            problems.append(f"{tag}lint 那一次执行 exit={info.get('exit')} — 命令根本没跑起来"
+                            "（工具不在 PATH / 脚本不存在），这个结论不成立")
+            continue
 
-    if "PASS" in row.upper():
-        if info.get("exit") != 0:
-            problems.append(f"lint 写了 PASS，但来源戳里 exit={info.get('exit')} — "
-                            "那一次执行本身就没通过")
-        return problems
+        if "PASS" in row.upper():
+            if info.get("exit") != 0:
+                problems.append(f"{tag}lint 写了 PASS，但来源戳里 exit={info.get('exit')} — "
+                                "那一次执行本身就没通过")
+            continue
 
-    if "不新增" not in row:
-        return [f"lint 的结论「{row}」不成形 — 只认 PASS（配来源戳）、"
-                "「不新增：N 条（基线 M 条）」或「未配置：理由」"]
+        if "不新增" not in row:
+            problems.append(f"{tag}lint 的结论「{row}」不成形 — 只认 PASS（配来源戳）、"
+                            "「不新增：N 条（基线 M 条）」或「未配置：理由」")
+            continue
 
-    base_path = paths.resolve(LINT_BASELINE, root)
-    if not base_path.exists():
-        return [f"写了「不新增」，但找不到基线 {paths.display(LINT_BASELINE, root)} — "
-                "没有分母就没有「新增」。先 `gate SURVEY pass` 跑一次基线"]
-    added = sorted(lint_findings(log.read_text(encoding="utf-8", errors="ignore"))
-                   - lint_findings(base_path.read_text(encoding="utf-8", errors="ignore")))
-    if added:
-        shown = "；".join(added[:3])
-        more = f" 等 {len(added)} 条" if len(added) > 3 else ""
-        problems.append(f"lint 相对基线新增 {len(added)} 条（{shown}{more}）— "
-                        "这些是本轮带进来的，要么修掉，要么别写「不新增」")
+        base_path = _repo_log(LINT_BASELINE, repo, ev_dir, root)
+        if not base_path.exists():
+            base_shown = paths.repo_artifact_name(LINT_BASELINE, repo) if paths.norm_repo(repo) != "." else paths.display(LINT_BASELINE, root)
+            problems.append(f"{tag}写了「不新增」，但找不到基线 {base_shown} — "
+                            "没有分母就没有「新增」。先 `gate SURVEY pass` 跑一次基线")
+            continue
+        added = sorted(lint_findings(log.read_text(encoding="utf-8", errors="ignore"))
+                       - lint_findings(base_path.read_text(encoding="utf-8", errors="ignore")))
+        if added:
+            shown = "；".join(added[:3])
+            more = f" 等 {len(added)} 条" if len(added) > 3 else ""
+            problems.append(f"{tag}lint 相对基线新增 {len(added)} 条（{shown}{more}）— "
+                            "这些是本轮带进来的，要么修掉，要么别写「不新增」")
     return problems
 
 
 def check_blocked(blocked: list[tuple[str, str]], sections, spec_path: Path) -> list[str]:
-    """BLOCKED 行的四条判据。分不清「依赖没就绪」和「没做」时，它就只是个免死金牌。"""
+    """BLOCKED 行的判据：目标必须真实、且确实不在本轮交付面之内。"""
     if not blocked:
         return []
     problems: list[str] = []
-
-    mine: set[str] = set()
-    other: set[str] = set()
-    same_end = None
+    chain = {"slices": {}, "edges": {}}
     if spec_path.exists():
         try:
             import check_spec                                  # noqa: PLC0415
-            mine, other = check_spec.surface_ends(
+            chain = check_spec.chain_model(
                 spec_path.read_text(encoding="utf-8", errors="replace"))
-            same_end = check_spec.same_end
-        except Exception:              # 端表读不出来就只判格式，不误伤
-            same_end = None
+        except Exception:
+            chain = {"slices": {}, "edges": {}}
 
     risk = find_section(sections, REQUIRED_SECTIONS["残余风险"][0])
     risk_text = "\n".join(risk[1]) if risk else ""
@@ -686,32 +797,229 @@ def check_blocked(blocked: list[tuple[str, str]], sections, spec_path: Path) -> 
         m = BLOCKED_RE.match(raw)
         if not m:
             problems.append(
-                f"{rid} 的结果写成「{raw[:16]}」— BLOCKED 要写成"
-                "`BLOCKED: 依赖 <端> 的 <契约> 未就绪`：端名用来核对端表，"
-                "契约用来知道在等什么。两样缺一样，它和「没做完」就没有区别了")
+                f"{rid} 的结果写成「{raw[:20]}」— BLOCKED 要写成"
+                "`BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（<说明>）`，让读者知道在等哪一片/"
+                "哪条契约，以及它为什么不在本轮交付面内")
             continue
-        end = m.group(1).strip("`* ")
-        dep = m.group(2).strip("`* ")
-        if not dep or BLOCKED_UNDEFINED_RE.match(dep) or len(dep) < 6:
-            problems.append(f"{rid} 标了 BLOCKED，但没说清依赖的是哪一份契约"
-                            f"（现在是「{dep[:12]}」）— 写接口名 / bridge 方法 / 文档小节，"
-                            "否则「等它就绪」没有对象，也就无法判断它什么时候能补验")
-        # 登记先判：它不依赖端表读得到读不到。放在端名检查前面，是免得端表解析失败时
-        # 连「有没有登记」也一起跳过——那正好是最容易被略过的一条。
+        target = m.group(1).strip()
+        note = (m.group(2) or "").strip()
+        if note and len(re.sub(r"\s+", "", note)) < 4:
+            problems.append(f"{rid} 的 BLOCKED 说明太短（「{note}」）— 写清缺什么或何时能补验")
         if rid not in risk_text:
             problems.append(f"{rid} 标了 BLOCKED，但「残余风险」里没有它 — 未验证项必须逐条"
                             "登记（依赖什么、就绪后补验哪一条）。只写「无」的残余风险，"
                             "等于宣布这一轮每条都验过了")
-        if same_end is None:
-            continue
-        if mine and any(same_end(end, e) for e in mine):
-            problems.append(f"{rid} 写「依赖 {end} 的 …」，但 {end} 就是本仓库这一端 — "
-                            "本端自己还没就绪不叫依赖，叫没做完；做不了就写 FAIL 并说清原因")
-        elif other and not any(same_end(end, e) for e in other):
-            problems.append(f"{rid} 写「依赖 {end} 的 …」，但 spec 端表里没有这个别端"
-                            f"（别端只有：{'、'.join(sorted(other))}）— 端名对不上，"
-                            "就不知道要去等谁的什么")
+        slices = chain.get("slices") or {}
+        edges = chain.get("edges") or {}
+        if not slices:
+            continue                    # 旧夹具缺 spec 链路表：只判格式，不重复报缺表
+        if target.startswith("SL-"):
+            info = slices.get(target)
+            if not info:
+                problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但 spec 的链路分片表里"
+                                f"没有它 — 目标对不上，就不知道在等谁")
+            elif info.get("status") == "本轮改动":
+                problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但 {target} 正是本轮"
+                                "「本轮改动」的链片 — 本轮自己该做的不叫依赖，"
+                                "做不了就如实写 FAIL 并说明原因")
+            elif info.get("status") == "本轮沿用":
+                problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但 {target} 是本轮"
+                                "「本轮沿用」的链片 — 沿用片已经存在，不是未就绪的依赖")
+        else:
+            info = edges.get(target)
+            if not info:
+                problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但 spec 的契约边表里"
+                                f"没有它 — 目标对不上，就不知道在等哪份契约")
+            else:
+                sides = [info.get("producer"), info.get("consumer")]
+                if all((slices.get(s) or {}).get("status") in ("本轮改动", "本轮沿用")
+                       for s in sides):
+                    problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但它两侧的链片都在"
+                                    "本轮交付面内（改动/沿用）— 该契约边本轮就能验证，"
+                                    "不是外部未就绪的依赖")
     return problems
+
+
+def check_chain_evidence(sections, spec_path: Path, problems: list[str]) -> None:
+    """契约边验证与端到端验收：按 spec 的 SL/CT/E2E 表对账。"""
+    if not spec_path.exists():
+        return
+    try:
+        import check_spec                                      # noqa: PLC0415
+        chain = check_spec.chain_model(spec_path.read_text(encoding="utf-8", errors="ignore"))
+    except Exception:
+        return
+    slices = chain.get("slices") or {}
+    edges = chain.get("edges") or {}
+    e2es = chain.get("e2es") or {}
+    if not slices and not edges and not e2es:
+        return
+    changed = {sid for sid, v in slices.items() if v.get("status") == "本轮改动"}
+    out_slices = {sid for sid, v in slices.items() if v.get("status") in ("另一轮", "不做")}
+
+    def rows_of(section_keys):
+        hit = find_section(sections, section_keys)
+        if not hit:
+            return None, [], []
+        header, rows = parse_table(hit[1])
+        return hit, header, rows
+
+    # ---- 契约边验证 ----
+    hit, header, rows = rows_of(("契约边验证", "契约边"))
+    ct_col = col_of(header, "契约边", "CT", "ID") if header else None
+    prod_col = col_of(header, "生产侧结果", "生产侧") if header else None
+    cons_col = col_of(header, "消费侧结果", "消费侧") if header else None
+    concl_col = col_of(header, "结论") if header else None
+    ev_col = col_of(header, "证据", "验证", "方法") if header else None
+    risk = find_section(sections, REQUIRED_SECTIONS["残余风险"][0])
+    risk_text = "\n".join(risk[1]) if risk else ""
+    seen_ct: dict[str, dict[str, str]] = {}
+    if hit is not None and rows:
+        need = (("契约边", ct_col), ("生产侧结果", prod_col), ("消费侧结果", cons_col),
+                ("证据", ev_col), ("结论", concl_col))
+        missing_cols = [label for label, c in need if c is None]
+        if missing_cols:
+            problems.append(
+                "『契约边验证』表头缺少列: " + "、".join(missing_cols) +
+                " — 按侧给结果：| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |")
+        else:
+            for row in rows:
+                ctid = (row.get(ct_col) or "").strip().strip("`")
+                if not re.fullmatch(r"CT-\d{2,}", ctid):
+                    continue
+                seen_ct[ctid] = {
+                    "prod": (row.get(prod_col) or "").strip(),
+                    "cons": (row.get(cons_col) or "").strip(),
+                    "evidence": (row.get(ev_col) or "").strip(),
+                    "conclusion": (row.get(concl_col) or "").strip(),
+                }
+    elif hit is not None and header and not rows and edges:
+        # 有契约边表却一行不填：被触及的边下面会逐条报「没有验证结果」
+        pass
+
+    def _res_word(cell: str) -> str:
+        head = re.match(r"[A-Za-z]+", cell or "")
+        return head.group(0).upper() if head else ""
+
+    valid_side: dict[str, dict[str, str]] = {}
+    for cid in sorted(seen_ct):
+        info = seen_ct[cid]
+        words: dict[str, str] = {}
+        for key, label in (("prod", "生产侧"), ("cons", "消费侧")):
+            rw = _res_word(info[key])
+            words[key] = rw
+            if rw not in VALID_RESULTS:
+                problems.append(f"契约边 {cid} 的{label}结果无效: {info[key] or '（空）'}；"
+                                f"只能是 {'/'.join(sorted(VALID_RESULTS))}")
+        cw = _res_word(info["conclusion"])
+        if cw not in VALID_RESULTS:
+            problems.append(f"契约边 {cid} 的「结论」无效: {info['conclusion'] or '（空）'}；"
+                            f"只能是 {'/'.join(sorted(VALID_RESULTS))}")
+        if not info["evidence"] or is_placeholder(info["evidence"]):
+            problems.append(f"契约边 {cid} 的「证据」列是空的 — 两侧验证都要给出可复现的命令或产物")
+        if cw in ("PASS", "PARTIAL"):
+            bad = [lbl for key, lbl in (("prod", "生产侧"), ("cons", "消费侧"))
+                   if words.get(key) in ("FAIL", "BLOCKED")]
+            if bad:
+                problems.append(f"契约边 {cid} 的结论写 {cw}，但{'/'.join(bad)}是 FAIL/BLOCKED — "
+                                "结论不能盖过没通过的一侧")
+        if "BLOCKED" in words.values() and cid not in risk_text:
+            problems.append(f"契约边 {cid} 有一侧是 BLOCKED，但「残余风险」里没有它 — "
+                            "未验证的一侧必须逐条登记（依赖什么、就绪后补验哪一侧）")
+        valid_side[cid] = words
+
+    required_ct = list(chain.get("touched_cts") or [])
+    if not required_ct:
+        required_ct = [cid for cid, info in edges.items()
+                       if {info.get("producer"), info.get("consumer")} & changed]
+    for cid in sorted(required_ct):
+        if cid not in seen_ct:
+            problems.append(f"契约边 {cid} 被本轮改动触及，但证据包『契约边验证』里没有它 — "
+                            "按侧给结果：生产侧、消费侧各一格结果，并给出可复现证据；"
+                            "只测一侧或只在文档里写契约不算数")
+    for cid in sorted(set(seen_ct) - set(edges)):
+        problems.append(f"『契约边验证』里的 {cid} 在 spec 的契约边表里不存在 — 悬空验证项")
+
+    # ---- 端到端验收 ----
+    hit, header, rows = rows_of(("端到端验收", "端到端"))
+    e_col = col_of(header, "端到端", "E2E", "ID") if header else None
+    res_col = col_of(header, "结果", "结论") if header else None
+    ev_col = col_of(header, "证据", "验证", "方法") if header else None
+    seen_e: dict[str, tuple[str, str]] = {}
+    if hit is not None and header:
+        for row in rows:
+            eid = (row.get(e_col) or "").strip().strip("`") if e_col else ""
+            if not re.fullmatch(r"E2E-\d{2,}", eid):
+                continue
+            result = (row.get(res_col) or "").strip() if res_col else ""
+            evidence = (row.get(ev_col) or "").strip() if ev_col else ""
+            seen_e[eid] = (result, evidence)
+
+    def involved_slices(einfo: dict) -> set[str]:
+        out: set[str] = set()
+        for ref in re.findall(r"(?:SL|CT)-\d{2,}", einfo.get("refs") or ""):
+            if ref in slices:
+                out.add(ref)
+            elif ref in edges:
+                out.add(edges[ref].get("producer") or "")
+                out.add(edges[ref].get("consumer") or "")
+        out.discard("")
+        return out
+
+    risk = find_section(sections, REQUIRED_SECTIONS["残余风险"][0])
+    risk_text = "\n".join(risk[1]) if risk else ""
+    in_scope_e2es = set(chain.get("in_scope_e2es") or
+                        [eid for eid, info in e2es.items()
+                         if not (involved_slices(info) & out_slices)])
+    for eid, info in e2es.items():
+        if eid not in seen_e:
+            if eid not in in_scope_e2es:
+                # 依赖另一轮/不做链片的 E2E 本轮不可能闭合；允许不写，但写了不许 PASS。
+                continue
+            problems.append(f"端到端验收 {eid} 没有在证据包『端到端验收』里给出结果 — "
+                            "本轮交付面内的用户可观察结果必须有证据或如实 FAIL")
+            continue
+        result, evidence = seen_e[eid]
+        head = re.match(r"[A-Za-z]+", result or "")
+        rw = head.group(0).upper() if head else ""
+        if rw not in VALID_RESULTS:
+            problems.append(f"端到端验收 {eid} 的结果无效: {result or '（空）'}；"
+                            f"只能是 {'/'.join(sorted(VALID_RESULTS))}")
+        if not evidence or is_placeholder(evidence):
+            problems.append(f"端到端验收 {eid} 的「证据」列是空的 — 端到端结论也要有可复现证据")
+        if involved_slices(info) & out_slices:
+            if rw in ("PASS", "PARTIAL"):
+                problems.append(f"端到端验收 {eid} 依赖了标为「另一轮/不做」的链片，"
+                                "却写成了 PASS/PARTIAL — 链路没有闭合，不得声称完成")
+            if eid not in risk_text:
+                problems.append(f"端到端验收 {eid} 因另一轮/不做链片未闭合，"
+                                "但「残余风险」里没有登记")
+    for eid in sorted(set(seen_e) - set(e2es)):
+        problems.append(f"『端到端验收』里的 {eid} 在 spec 的端到端验收表里不存在 — 悬空验收项")
+
+
+def _log_reference_exists(ref: str, roots: list[Path]) -> bool:
+    """证据里点名的日志存在吗：先看证据目录/根，再按统一解析与按仓落点找。"""
+    if any((r / ref).exists() for r in roots):
+        return True
+    try:
+        if paths.resolve(ref).exists():
+            return True
+    except OSError:
+        pass
+    root = Path.cwd()
+    for base in paths.ARTIFACT_NAMES:
+        if not base.endswith((".txt", ".log")):
+            continue
+        for repo in delivery_repos(root):
+            if paths.repo_artifact_name(base, repo) != ref:
+                continue
+            try:
+                if paths.repo_target(base, repo, root).exists():
+                    return True
+            except Exception:
+                pass
+    return False
 
 
 def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> list[str]:
@@ -779,6 +1087,8 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
 
     # ---- 2.5 BLOCKED：依赖未就绪时的正规出口，但不能整包都是它 ----
     problems.extend(check_blocked(blocked, sections, spec_path))
+    # ---- 2.6 契约边验证与端到端验收：链闭合的两本账 ----
+    check_chain_evidence(sections, spec_path, problems)
     if blocked and not passed:
         problems.append(f"逐条验收里有 {len(blocked)} 条 BLOCKED、却没有任何一条 PASS — "
                         "那不是「部分未验证」，是这一轮一条都没验：依赖全都未就绪时先别进门禁，"
@@ -826,13 +1136,8 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
     # 裸名 `current_tests.txt` 判成不存在——文档与模板让人写的就是裸名。
     roots = [ev_path.parent, Path.cwd()]
     for ref in sorted(set(LOG_REF_RE.findall(evidence))):
-        if any((r / ref).exists() for r in roots):
+        if _log_reference_exists(ref, roots):
             continue
-        try:
-            if paths.resolve(ref).exists():
-                continue
-        except OSError:
-            pass
         problems.append(f"引用的日志不存在: {ref} — 证据里点了名就应当能找到")
 
     # ---- 7. gwt 里点名的证据路径必须落地 ----

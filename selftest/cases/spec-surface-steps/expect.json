@@ -1,9 +1,0 @@
-{
-  "why": "「本仓库是哪一端」回答的只是一个词，答不出本端在链路上负责哪几步。一条「A 给接口 → 本端调 A → 本端经 bridge 写设备 → 结果回传 A 标记」的需求，只写「本仓库 = Web 端」，动手时就只能猜 bridge 的方法名、入参、回调时序与失败语义——整条链路建在一个假设上，而每条 AC 单看都成立，到联调才发现两边对不上。本用例钉三件机械可查的事：有他端却没有步骤表就拒（连分工都没铺开）；契约出处指到不存在的文件就拒（编一个不存在的契约文档，在表里和真契约长得一模一样，这是最常见的假契约形态）；整张表只有调用没有实现就拒（那说明这一趟在本仓库只剩转发，是该问人的形态，不是能直接开工的形态）。",
-  "checks": [
-    {"script": "check_spec.py", "args": ["spec-ok.md"], "exit": 0},
-    {"script": "check_spec.py", "args": ["spec-no-steps.md"], "exit": 1, "contains": ["链路步骤"]},
-    {"script": "check_spec.py", "args": ["spec-ghost-contract.md"], "exit": 1, "contains": ["bridge-schedule.md", "在本仓库里不存在"]},
-    {"script": "check_spec.py", "args": ["spec-no-impl.md"], "exit": 1, "contains": ["没有一步是「本仓库 + 实现」"]}
-  ]
-}

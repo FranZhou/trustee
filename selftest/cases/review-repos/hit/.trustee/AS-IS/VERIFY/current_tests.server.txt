@@ -1,0 +1,6 @@
+test_handle_server (test_calc.CalcTest) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+OK

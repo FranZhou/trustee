@@ -1,0 +1,63 @@
+{
+  "why": "需求是一条链，不是「本仓库是哪一端」。原文横跨后端 / web / jsbridge / 设备时，kickoff 不再问「交付端」，也不在 intake 里预填「链路范围」——整条链始终全量分析，本轮改哪些链片/哪些端仓由 SPEC 的链路分片（SL）按「本轮状态」和端仓路径标出。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "kickoff.py",
+      "args": [
+        "--from",
+        "req.md",
+        "--dry-run"
+      ],
+      "exit": 1,
+      "contains": [
+        "还缺 3 个必答项"
+      ],
+      "not_contains": [
+        "交付端",
+        "--surface"
+      ]
+    },
+    {
+      "script": "kickoff.py",
+      "args": [
+        "--from",
+        "req.md",
+        "--goal",
+        "客户在一台设备上看到自己的全部日程",
+        "--not-do",
+        "不做日程的增删改",
+        "--accept",
+        "pytest -q 全绿，且 200 条日程全量落库",
+        "--force",
+        "--dry-run"
+      ],
+      "exit": 0,
+      "contains": [
+        "必答项齐备",
+        "将生成 3 个文件",
+        "charter.md"
+      ]
+    },
+    {
+      "script": "kickoff.py",
+      "args": [
+        "--from",
+        "req.md",
+        "--goal",
+        "客户在一台设备上看到自己的全部日程",
+        "--not-do",
+        "不做日程的增删改",
+        "--accept",
+        "pytest -q 全绿，且 200 条日程全量落库",
+        "--force"
+      ],
+      "exit": 0,
+      "contains": [
+        "CHARTER",
+        "charter.md"
+      ],
+      "file_not_contains": ".trustee/L0/CHARTER/intake.md::链路范围"
+    }
+  ]
+}

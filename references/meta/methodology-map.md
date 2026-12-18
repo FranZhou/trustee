@@ -4,29 +4,33 @@
 
 ## 分层 × 方法论对照
 
-| 层 | 产出 | 对标的业内方法论 | 借鉴了什么 | 演进方向 |
+| 层 | 产出 | 对标方法论 | 借鉴了什么 | 演进方向 |
 |---|---|---|---|---|
-| **CHARTER** | `charter.md` + `constraints.md` + 命令契约 `commands.md` | Kiro steering / GitHub AGENTS.md 约定；"只写无法从代码推断的事"研究（LLM 自动生成上下文文件反而降 0.5–3% 成功率） | 上下文工程三原则：可推断不写、实测命令、渐进披露 | MCP 化：契约从"文件"演进为"可查询服务" |
-| **SPEC** | AC 为核心的澄清规格 | **SDD（GitHub Spec Kit / Kiro）**：EARS 记法、`/speckit.clarify` 澄清回合、`[NEEDS CLARIFICATION]` 标记、规格 ≤2000 字、非目标与负空间 | 用户故事 + AC 组织；AI 反向审规格列歧义；人答后回写 | 规格即测试：AC 直接生成 RED 测试骨架（Spec Kit test-first 文章路线） |
-| **SURVEY** | 现状勘察 + 差距矩阵 | 变更影响分析实践（变更分类 × 影响维度矩阵，ONES 等）；任务分类治理（database/interface change 按"最强风险"归类）；blast radius 分级 | 基线快照、变更三分法、六层影响半径、REG 不变式 | 依赖图工具化：用 LSP/callgraph 自动生成 R1/R2，人工只查字符串耦合 |
-| **DESIGN · L2 实施设计** | 实施设计 | C4 model（上下文/容器/组件分层表达结构）；ADR（架构决策记录）；任务切片与依赖（Spec Kit tasks） | 设计单元承载结构信息，验收契约不承载 | C4-DSL（Structurizr）让结构可 diff；ADR 自动从 DESIGN 提取 |
-| **DESIGN · L3 验收契约** | 验收契约 | **BDD/ATDD**（Cucumber Given-When-Then）；EARS（事件/状态/不变量句式）；契约测试（Pact 思想：验收即契约） | 主路径/边界/异常/回归四类型；失败样例表 | AC→测试骨架生成；自然语言→可执行规格的差距收敛 |
-| **IMPLEMENT** | 代码+测试 | TDD 红绿重构；Spec Kit 的契约→测试→源码强制顺序；pass^k（多次采样择优） | 失败测试先行、diff 范围纪律 | 采样并行实现 + 判别器择优；小步提交可回放 |
-| **VERIFY** | 三重闭合 | 测试金字塔；SWE-CoWork 等基准的"自报完成≠完成"；UIC+Capital One 55% 自我修复为负；代码审查的最佳实践"审查者与作者分离" | 独立审查（发现落到 `file:line`）、原文回看、replay 闸门 | 审查发现自动定位到 diff；证据强度自动化提升 |
-| **返工归桶**（`rework`） | 归桶回流 | 5 Whys / 根因分析；返工分桶统计（QE 实践）；规则沉淀（steering 演进） | 归桶表、三振出局、沉淀飞轮 | 从返工数据自动建议 CHARTER 新条目 |
+| **CHARTER** | `charter.md`（含长期沉淀：术语/ADR/通用边界）+ `constraints.md` + `commands.md` + `sources.md` | Kiro steering / `AGENTS.md` 约定；"只写无法从代码推断的事"研究；DDD 的 ubiquitous language；Nygard ADR；Amazon Working Backwards（目标/验收反向定义） | 上下文工程三原则（可推断不写、实测命令、渐进披露）；术语表 + 架构决策 + 边界清单作为 append-only 项目记忆 | 长期沉淀区的结构化检索；契约与决策的版本化 |
+| **SPEC** | 链路分片 SL / 契约边 CT / 端到端 E2E + 可验证规格 | **SDD（Spec Kit / Kiro）**；ISO/IEC/IEEE 29148 / INCOSE 需求质量（可验证、无歧义、可追溯）；INVEST；ATAM 质量属性场景；EARS；RFC 2119 情态分级 | 用户故事 + EARS AC；非目标与负空间；澄清回合；质量属性六要素与响应度量；情态动词分层；SFDIPOT 风险扫描 | 规格→测试骨架生成；质量属性场景可执行化（阈值/标准符合项） |
+| **SURVEY** | 现状勘察 + 差距矩阵 | 变更影响分析（变更分类 × 影响维度矩阵）；blast radius；**Feathers 特征测试/seam**；STRIDE 威胁建模；FMEA；风险优先测试 | 基线快照（含环境指纹/非功能基线/flaky 清单）、变更三分法、影响半径 R1–R6、跨进程/运行时耦合五类、REG 不变式、特征测试钉现状 | LSP/callgraph 自动生成 R1/R2；依赖/配置/告警资产的自动盘点 |
+| **DESIGN · L2** | 实施设计 + ADR | C4 model（上下文/容器/组件）；arc42；**ADR（Nygard）**；**Building Evolutionary Architectures**（适应度函数）；Google SRE 可观测性/发布就绪；Walking Skeleton / Tracer Bullet；FMEA-lite | 结构信息只归 L2；片内结构四行；风险触发的威胁建模/可观测性/兼容迁移/失效分析；把结构约束落成可执行适应度函数；ADR 五段式 | 结构可 diff（C4-DSL）；适应度函数进 CI；ADR 自动从设计提取 |
+| **L3** | 验收契约 | **BDD/ATDD**（Given-When-Then）；ISTQB 测试设计技术（等价类/边界值/判定表/状态迁移）；Pact 的 consumer-driven contract；属性测试；滥用用例（abuse case）；变异测试 | 主路径/边界/异常/回归四类；失败样例表；按维度选证据与测试设计方法；契约边按侧验证；E2E 验收 | AC→可执行测试骨架；契约测试自动化；变异门禁化 |
+| **IMPLEMENT** | 代码+测试 | TDD 红绿重构；Feathers《修改代码的艺术》（特征测试/seam/legacy discipline）；hermetic tests / flaky 治理；pass^k | 先红后绿、diff 范围纪律、确定性测试、flaky 不靠重试、先钉现状再重构 | 采样并行实现 + 判别器择优；可回放的小步提交 |
+| **VERIFY** | 三重闭合 + 证据包 | 测试金字塔；SWE-CoWork 等基准的"自报完成≠完成"；NDAA/UIC Capital One 55% 自修复回归；代码审查"作者/审查者分离"；ODC 缺陷分类；Google SRE 发布就绪；OWASP ASVS；WCAG 2.2 AA | 独立审查、原文回看、replay 闸门、ODC 八类缺陷、八维质量、风险触发加查、变异检测、发布就绪 | 审查发现自动定位到 diff；证据强度与发布信号自动回填 |
+| **返工归桶**（`rework`） | 归桶回流 | 5 Whys / 根因分析 / blameless postmortem；返工分桶统计；规则/记忆沉淀飞轮 | 归桶表、三振出局、从问题补到机制/契约/长期记忆 | 从返工数据自动建议 CHARTER/门禁改进；按桶驱动的方法演进 |
 
 ## 横切机制的对标
 
 | 机制 | 对标来源 |
 |---|---|
-| 三视角交叉比对 | 红队/蓝队对抗；多 agent 辩论研究（multi-agent debate） |
-| 完成度反推 | 需求追溯矩阵（requirements traceability matrix，航空/医疗行业标准做法） |
-| 命名与层级 | ISO/IEC/IEEE 29148（StR→SRS）、IEEE 1016（SDD）、ISTQB（AC）、Clean Architecture（表现/领域/数据分层） |
+| 三视角交叉比对 | 红队/蓝队对抗；多 agent 辩论研究（multi-agent debate）；pre-mortem |
+| 风险优先与最薄切片 | FMEA（失效模式与影响分析）；风险优先测试；Walking Skeleton / Tracer Bullet；Cynefin（先探明再扩面） |
+| 完成度反推 | 需求追溯矩阵（航空/医疗行业标准）；ISO 29148 双向追溯 |
+| 命名与层级 | ISO/IEC/IEEE 29148（StR→SRS）、IEEE 1016（SDD）、ISTQB（AC）、DDD（ubiquitous language）、Clean Architecture |
+| 质量属性与验收 | ATAM 质量属性场景；ISO/IEC 25010；OWASP ASVS；WCAG 2.2 AA；RFC 2119 |
+| 架构可演进 | Building Evolutionary Architectures 适应度函数；ADR；C4 / arc42 |
 | 持久化 loop | durable execution / 工作流引擎（Temporal 思想）；状态机即代码；CI runner 的 gate + retry + 人工介入语义 |
 | 横向追溯 | RTM horizontal traceability；构建图环检测（build graph cycle detection） |
-| Harness 纪律 | 2026 共识 Agent = Model + Harness（同模型改 harness 51.8%→80.7%）；eval-driven development |
+| Harness 纪律 | 2026 共识 Agent = Model + Harness（同模型改 harness 51.8%→80.7%）；eval-driven development；hermetic tests |
 | 提案权/批准权分离 | UIC+Capital One 自我修复研究；PR review 制度的 AI 化 |
 | 人/机器/AI 三类读者 | Spec Kit 的 spec↔视图分离；Kiro 的 human-in-the-loop 审核点 |
+| 检查清单与复盘 | Gawande《清单革命》（每个判据落到一个责任点）；Toyota 5 Whys / A3；blameless postmortem |
 
 ## 采纳原则（防止盲目追新）
 

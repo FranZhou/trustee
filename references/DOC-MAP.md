@@ -34,12 +34,12 @@
 <!-- table:a:begin 由 paths.py --write-doc-map 生成 -->
 | 层 | 阶段 | 开工必读（`references/`） | 按需（触发才读） | 产出 → 落点 | 模板 | 门禁 |
 |---|---|---|---|---|---|---|
-| L0、横切 | **CHARTER** | `control/one-shot.md`<br>`L0/agents-contract.md` | `L0/command-contract.md` | `.trustee/L0/CHARTER/`<br>`intake.md`<br>`raw.md`<br>`change-log.md`<br>`impact.md`<br>`.trustee/crosscut/CHARTER/`<br>`charter.md`<br>`constraints.md`<br>`commands.md` | `assets/L0/intake.template.md`<br>`assets/L0/commands.template.md` | `toolchain-probe.py` + `check_l0_anchor（原文指纹）` |
-| L1 | **SPEC** | `L1/spec.md`<br>`L1/change-dimensions.md` | `crosscut/layer-model.md`<br>`crosscut/granularity-ladder.md` | `.trustee/L1/SPEC/`<br>`spec.md`<br>`traceability.md`<br>`requirements-checklist.md` | `assets/L1/spec.template.md`<br>`assets/L1/traceability.template.md`<br>`assets/L1/requirements-checklist.template.md` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
-| AS-IS | **SURVEY** | `AS-IS/codebase-reality.md` | `crosscut/layered-traceability.md`<br>`AS-IS/harness-discipline.md` | `.trustee/AS-IS/SURVEY/`<br>`reality-audit.md`<br>`baseline_tests.txt`<br>`build-baseline.txt`<br>`lint-baseline.txt` | `assets/AS-IS/reality-audit.template.md` | `check_reality.py` + `verify_evidence.py` |
-| L2、L3 | **DESIGN** | `L2/design.md` | `crosscut/granularity-ladder.md`<br>`crosscut/document-architecture.md` | `.trustee/L2/DESIGN/`<br>`workorders.md`<br>`.trustee/L3/DESIGN/`<br>`gwt.md` | `assets/L2/workorders.template.md`<br>`assets/L3/gwt.template.md` | `check_units.py` + `check_granularity.py` |
-| — | **IMPLEMENT** | `L3/implement.md` | `crosscut/execution-flows.md` | 项目里的代码与测试（不落 `.trustee/`） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查` + `git 红线` + `生成 review-input.md` |
-| L0、AS-IS、L4 | **VERIFY** | `L4/verify.md` | `L4/rework-routing.md`<br>`L4/understanding-fidelity.md`<br>`control/metrics.md` | `.trustee/L0/VERIFY/`<br>`backcheck.md`<br>`.trustee/AS-IS/VERIFY/`<br>`current_tests.txt`<br>`.trustee/L4/VERIFY/`<br>`build.txt`<br>`lint.txt`<br>`changed.txt`<br>`review-input.md`<br>`evidence.md`<br>`review.md`<br>`convergence.md` | `assets/L4/evidence.template.md`<br>`assets/L4/review.template.md`<br>`assets/L4/convergence.template.md`<br>`assets/L4/backcheck.template.md` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` |
+| L0、横切 | **CHARTER** | `crosscut/methodology.md`<br>`control/one-shot.md`<br>`L0/agents-contract.md` | `L0/command-contract.md` | `.trustee/L0/CHARTER/`<br>`intake.md`<br>`raw.md`<br>`change-log.md`<br>`impact.md`<br>`.trustee/crosscut/CHARTER/`<br>`charter.md`<br>`constraints.md`<br>`commands.md`<br>`sources.md` | `assets/L0/intake.template.md`<br>`assets/L0/commands.template.md`<br>`assets/L0/sources.template.md` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
+| L1 | **SPEC** | `crosscut/methodology.md`<br>`L1/spec.md`<br>`L1/change-dimensions.md` | `crosscut/layer-model.md`<br>`crosscut/granularity-ladder.md` | `.trustee/L1/SPEC/`<br>`spec.md`<br>`traceability.md`<br>`requirements-checklist.md` | `assets/L1/spec.template.md`<br>`assets/L1/traceability.template.md`<br>`assets/L1/requirements-checklist.template.md` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
+| AS-IS | **SURVEY** | `crosscut/methodology.md`<br>`AS-IS/codebase-reality.md` | `crosscut/layered-traceability.md`<br>`AS-IS/harness-discipline.md` | `.trustee/AS-IS/SURVEY/`<br>`reality-audit.md`<br>`baseline_tests.txt`<br>`build-baseline.txt`<br>`lint-baseline.txt` | `assets/AS-IS/reality-audit.template.md` | `check_reality.py` + `verify_evidence.py` |
+| L2、L3 | **DESIGN** | `crosscut/methodology.md`<br>`L2/design.md` | `crosscut/granularity-ladder.md`<br>`crosscut/document-architecture.md` | `.trustee/L2/DESIGN/`<br>`workorders.md`<br>`.trustee/L3/DESIGN/`<br>`gwt.md` | `assets/L2/workorders.template.md`<br>`assets/L3/gwt.template.md` | `check_units.py` + `check_granularity.py` |
+| — | **IMPLEMENT** | `crosscut/methodology.md`<br>`L3/implement.md` | `crosscut/execution-flows.md` | 项目里的代码与测试（不落 `.trustee/`） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查` + `git 红线` + `生成 review-input.md` |
+| L0、AS-IS、L4 | **VERIFY** | `crosscut/methodology.md`<br>`L4/verify.md` | `L4/rework-routing.md`<br>`L4/understanding-fidelity.md`<br>`control/metrics.md` | `.trustee/L0/VERIFY/`<br>`backcheck.md`<br>`.trustee/AS-IS/VERIFY/`<br>`current_tests.txt`<br>`.trustee/L4/VERIFY/`<br>`build.txt`<br>`lint.txt`<br>`changed.txt`<br>`review-input.md`<br>`evidence.md`<br>`review.md`<br>`convergence.md` | `assets/L4/evidence.template.md`<br>`assets/L4/review.template.md`<br>`assets/L4/convergence.template.md`<br>`assets/L4/backcheck.template.md` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` + `verify_evidence.py` |
 
 <!-- table:a:end -->
 
@@ -49,10 +49,11 @@
 `control/` 与 `meta/` 整列是「—」——那不是缺失，是它们本就不在层的坐标系里。
 
 <!-- table:b:begin 由 paths.py --write-doc-map 生成 -->
-**`crosscut/`** 跨层规则（写工件） 6 篇 · **`control/`** 跑流程（这台机器） 5 篇 · **`meta/`** 维护方法（改 skill 的人） 4 篇
+**`crosscut/`** 跨层规则（写工件） 7 篇 · **`control/`** 跑流程（这台机器） 5 篇 · **`meta/`** 维护方法（改 skill 的人） 4 篇
 
 | 文档（`references/`） | 层 | 什么时候读 |
 |---|---|---|
+| `crosscut/methodology.md` | 全层 | 开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下 |
 | `crosscut/naming-system.md` | 全层 | 命名、ID 前缀、owns / does-not-own 有分歧 |
 | `crosscut/document-architecture.md` | 全层 | 拿不准某内容给谁看、落在哪一层 |
 | `crosscut/granularity-ladder.md` | L0–L4 | 觉得写完了，但下游还是没法执行 |
@@ -85,9 +86,11 @@
 | L0 | 文档 | `command-contract.md` | `references/L0/command-contract.md` |
 | L0 | 脚本 | `check_backcheck.py` | `scripts/L0/check_backcheck.py` |
 | L0 | 脚本 | `check_l0.py` | `scripts/L0/check_l0.py` |
+| L0 | 脚本 | `check_sources.py` | `scripts/L0/check_sources.py` |
 | L0 | 脚本 | `toolchain-probe.py` | `scripts/L0/toolchain-probe.py` |
 | L0 | 模板 | `commands.template.md` | `assets/L0/commands.template.md` |
 | L0 | 模板 | `intake.template.md` | `assets/L0/intake.template.md` |
+| L0 | 模板 | `sources.template.md` | `assets/L0/sources.template.md` |
 | L1 | 文档 | `change-dimensions.md` | `references/L1/change-dimensions.md` |
 | L1 | 文档 | `spec.md` | `references/L1/spec.md` |
 | L1 | 脚本 | `check_spec.py` | `scripts/L1/check_spec.py` |
@@ -125,6 +128,7 @@
 | crosscut | 文档 | `granularity-ladder.md` | `references/crosscut/granularity-ladder.md` |
 | crosscut | 文档 | `layer-model.md` | `references/crosscut/layer-model.md` |
 | crosscut | 文档 | `layered-traceability.md` | `references/crosscut/layered-traceability.md` |
+| crosscut | 文档 | `methodology.md` | `references/crosscut/methodology.md` |
 | crosscut | 文档 | `naming-system.md` | `references/crosscut/naming-system.md` |
 | crosscut | 脚本 | `check_granularity.py` | `scripts/crosscut/check_granularity.py` |
 | control | 文档 | `autonomous-loop.md` | `references/control/autonomous-loop.md` |

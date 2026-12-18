@@ -1,0 +1,36 @@
+{
+  "why": "多仓工作区里 RUN 覆盖 PROJECT 的偏离按端仓分开判：server 仓换了 test 命令而 app 仓没换，只登记 server 那一行才能放行。登记表必须是 | 仓库 | 槽位 | 形式，且未登记时诊断要点名端仓（「server 的 test」）——否则人会去改另一个仓的契约，或者干脆把偏离抹掉。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "toolchain-probe.py",
+      "args": [
+        "--root",
+        "."
+      ],
+      "cwd": "unregistered",
+      "exit": 1,
+      "contains": [
+        "未登记",
+        "server 的 test",
+        "与 PROJECT 的偏离"
+      ]
+    },
+    {
+      "script": "toolchain-probe.py",
+      "args": [
+        "--root",
+        "."
+      ],
+      "cwd": "registered",
+      "exit": 0,
+      "contains": [
+        "仓库 server",
+        "仓库 app",
+        "已登记",
+        "契约已实测"
+      ]
+    }
+  ],
+  "keep_state": true
+}

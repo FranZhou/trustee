@@ -172,8 +172,8 @@
 
 | 阶段 | 正式名 | 别名（兼容） | 产出 |
 |---|---|---|---|
-| CHARTER | 项目章程 | CONTRACT | `charter.md` + `constraints.md` + `commands.md`（命令契约五槽位） |
-| SPEC | 需求规格 | — | `spec.md` + `traceability.md` |
+| CHARTER | 项目章程 | CONTRACT | `charter.md` + `constraints.md` + `commands.md`（命令契约五槽位）+ `sources.md`（外部能力清点） |
+| SPEC | 需求规格 | — | `spec.md`（SL / CT / E2E）+ `traceability.md` |
 | SURVEY | 现状勘察 | — | `reality-audit.md` |
 | DESIGN | 实施设计 | — | `workorders.md` + `gwt.md` |
 | IMPLEMENT | 实现 | — | 代码 + 测试（改动边界记入 `evidence.md`） |

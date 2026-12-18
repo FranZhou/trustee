@@ -32,6 +32,7 @@ human 这一档只剩那份投影（见 artifact_rows 的首行），没有第�
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 TRUSTEE_DIR = ".trustee"
@@ -53,6 +54,10 @@ HUMAN_DOC = "README.md"
 # 各写一遍字面量就会各自漂。
 FEEDBACK_NAME = "feedback.md"
 
+# 外部能力接入（其他 skill / MCP 的清单与取用记录）：CHARTER 的产出，
+# 开工时清点当前会话可用的外部能力，之后全流程只读引用。住 `.trustee/crosscut/CHARTER/`。
+SOURCES_NAME = "sources.md"
+
 # 命令契约（五槽位 build / test / test-log / lint / coverage）：CHARTER 的产出，
 # VERIFY 从这里取命令，所以它住 `.trustee/crosscut/CHARTER/commands.md`。
 # 1.11 及以前写进项目根 `AGENTS.md`——代价是「运行期只写 .trustee/」这句话
@@ -73,6 +78,7 @@ STAGE_OF = {
     "change-log.md": "CHARTER",
     "constraints.md": "CHARTER",
     "commands.md": "CHARTER",
+    "sources.md": "CHARTER",
     # SPEC：L1 需求规格 + 追溯矩阵 + 自检清单
     "impact.md": "CHARTER",
     "spec.md": "SPEC",
@@ -124,6 +130,7 @@ LAYER_OF = {
     "change-log.md": "L0",
     "constraints.md": "横切",
     "commands.md": "横切",
+    "sources.md": "横切",
     "impact.md": "L0",
     "spec.md": "L1",
     "traceability.md": "L1",
@@ -168,6 +175,7 @@ READER_OF = {
     "change-log.md": "machine",        # check_l0 核对新增需求是否走过 amend
     "constraints.md": "ai",            # SPEC 落笔前要读：授权红线与硬约束
     "commands.md": "machine",          # runtests 取槽位命令；toolchain-probe 逐条实测
+    "sources.md": "machine",           # check_sources 核对来源与落点
     "spec.md": "machine",              # check_spec / check_granularity
     "traceability.md": "machine",      # check_units / check_l0 / check_backcheck
     "requirements-checklist.md": "ai",  # SPEC 自检清单，写完备查一遍
@@ -206,6 +214,7 @@ PURPOSE_OF = {
     "charter.md": "这次运行的边界：目标、验收口径、不做清单、已知现状、授权红线",
     "constraints.md": "不可协商的约束（权限、合规、数据规则），每条带 C-xx；SPEC 必须转成 CON 挂到 RS，审查逐条表态",
     "commands.md": "本次开发的 build / test / lint 取值。与项目级（AGENTS.md）不一致的槽位必须登记偏离，否则 CHARTER 不放行",
+    "sources.md": "外部能力接入：当前会话可用的其他 skill / MCP 清单 + 取用记录（落点、采用/拒绝与理由）+ 冲突裁决",
     "spec.md": "需求怎么被理解 + 这一趟怎么走完（含从哪几种合法起点出发） + 设计约束。写「必须做成什么」，不写「怎么实现」",
     "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
     "requirements-checklist.md": "需求的单元测试：22 条问句逐条自查，打勾不等于功能做完",
@@ -242,13 +251,14 @@ LAYER_RANK = {"L0": 0, "L1": 1, "AS-IS": 2,
 
 # ── 阶段 → 门禁（单一来源，供 next/status/README 索引复用） ─────────
 GATE_OF = {
-    "CHARTER": ["toolchain-probe.py"],
+    "CHARTER": ["toolchain-probe.py", "check_sources.py"],
     "SPEC": ["check_spec.py", "check_granularity.py", "check_l0.py"],
     "SURVEY": ["check_reality.py", "verify_evidence.py"],
     "DESIGN": ["check_units.py", "check_granularity.py"],
     "IMPLEMENT": ["replay_gate.py"],
     "VERIFY": ["check_evidence.py", "check_review.py", "rollup_coverage.py",
-               "check_convergence.py", "check_backcheck.py", "replay_gate.py"],
+               "check_convergence.py", "check_backcheck.py", "replay_gate.py",
+               "verify_evidence.py"],
 }
 
 # ── 阶段 → 状态级裁决（没有独立工件，只在 gate / enter 时刻执行） ──────
@@ -284,27 +294,27 @@ GATE_REQUIRED_ARTIFACTS = {
 # 三个桶，见 CROSS_DOCS。
 GUIDE_OF = {
     "CHARTER": {
-        "must": ["control/one-shot.md", "L0/agents-contract.md"],
+        "must": ["crosscut/methodology.md", "control/one-shot.md", "L0/agents-contract.md"],
         "maybe": ["L0/command-contract.md"],
     },
     "SPEC": {
-        "must": ["L1/spec.md", "L1/change-dimensions.md"],
+        "must": ["crosscut/methodology.md", "L1/spec.md", "L1/change-dimensions.md"],
         "maybe": ["crosscut/layer-model.md", "crosscut/granularity-ladder.md"],
     },
     "SURVEY": {
-        "must": ["AS-IS/codebase-reality.md"],
+        "must": ["crosscut/methodology.md", "AS-IS/codebase-reality.md"],
         "maybe": ["crosscut/layered-traceability.md", "AS-IS/harness-discipline.md"],
     },
     "DESIGN": {
-        "must": ["L2/design.md"],
+        "must": ["crosscut/methodology.md", "L2/design.md"],
         "maybe": ["crosscut/granularity-ladder.md", "crosscut/document-architecture.md"],
     },
     "IMPLEMENT": {
-        "must": ["L3/implement.md"],
+        "must": ["crosscut/methodology.md", "L3/implement.md"],
         "maybe": ["crosscut/execution-flows.md"],
     },
     "VERIFY": {
-        "must": ["L4/verify.md"],
+        "must": ["crosscut/methodology.md", "L4/verify.md"],
         "maybe": ["L4/rework-routing.md",
                   "L4/understanding-fidelity.md", "control/metrics.md"],
     },
@@ -322,6 +332,7 @@ GUIDE_OF = {
 # 这三组不是"分层失败的残渣"，是层轴不适用时的三个正当归属。判据只有一条：
 # 这篇文档教人写**某一层**的产物吗？是 → 进那一层；不是 → 进上面三个桶之一。
 CROSS_DOCS = {
+    "crosscut/methodology.md": ("全层", "开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下"),
     "crosscut/naming-system.md": ("全层", "命名、ID 前缀、owns / does-not-own 有分歧"),
     "crosscut/document-architecture.md": ("全层", "拿不准某内容给谁看、落在哪一层"),
     "crosscut/granularity-ladder.md": ("L0–L4", "觉得写完了，但下游还是没法执行"),
@@ -357,6 +368,7 @@ INDEX_DOCS = ("ARTIFACT-MAP.md", "DOC-MAP.md")
 TEMPLATE_OF = {
     "intake.md": "assets/L0/intake.template.md",
     "commands.md": "assets/L0/commands.template.md",
+    "sources.md": "assets/L0/sources.template.md",
     "spec.md": "assets/L1/spec.template.md",
     "traceability.md": "assets/L1/traceability.template.md",
     "requirements-checklist.md": "assets/L1/requirements-checklist.template.md",
@@ -377,6 +389,7 @@ TEMPLATE_OF = {
 SCRIPT_LAYER = {
     # L0：契约与原文保真
     "check_l0.py": "L0",
+    "check_sources.py": "L0",
     "toolchain-probe.py": "L0",
     "check_backcheck.py": "L0",
     # L1–L4：每层一道门
@@ -929,6 +942,118 @@ def doc_map_tables(doc: Path | None = None) -> tuple[str, str, str]:
     """读出 DOC-MAP 三张表现存内容，供自检比对（顺序：A、B、C）。"""
     doc = doc or SKILL_ROOT / "references" / "DOC-MAP.md"
     return _read_block(doc, "a"), _read_block(doc, "b"), _read_block(doc, "c")
+
+
+# ── 需求工作区与端仓 ────────────────────────────────────────────────
+# 一个需求一份 .trustee（放在需求工作区根），端仓是它下面的子目录：
+#   renewal/                 ← 需求根（.trustee 所在处）
+#   ├── .trustee/
+#   ├── server/              ← 端仓
+#   └── app/
+# 单仓项目里需求根就是仓库根，端仓写成 "." —— 同一套规则，不是另一种模式。
+# 端仓清单不另存一份：SPEC「链路分片（SL）」表里「本轮改动」片的端/仓库列
+# 就是本轮交付仓的唯一事实源；这里只提供解析与派生的共用函数。
+
+REPO_AT_RE = re.compile(r"^(?P<label>[^@]+?)\s*@\s*(?P<path>\S+)\s*$")
+
+
+def norm_repo(value: str | None) -> str:
+    """端仓路径归一：去反引号/空白、前导 ./ 与尾斜杠；空或 . 都表示需求根。"""
+    v = (value or "").strip().strip("`").strip()
+    while v.startswith("./"):
+        v = v[2:]
+    v = v.rstrip("/")
+    return v or "."
+
+
+def parse_repo_cell(value: str) -> tuple[str, str | None]:
+    """解析 SL 的「端/仓库」格 → (标签, 仓库路径或 None)。
+
+    三种写法：
+      服务端 @ server/   → ("服务端", "server")
+      server/ 或 .       → ("server/", "server") / (".", ".")
+      服务端             → ("服务端", None)   概念端：没有本工作区里的承载目录
+    """
+    v = (value or "").strip().strip("`").strip()
+    m = REPO_AT_RE.match(v)
+    if m:
+        return m.group("label").strip(), norm_repo(m.group("path"))
+    if v == "." or "/" in v:
+        return v, norm_repo(v)
+    return v, None
+
+
+def repo_dir(root: Path, repo: str) -> Path:
+    r = norm_repo(repo)
+    return root if r == "." else root / r
+
+
+def repo_key(repo: str) -> str:
+    """端仓短键：`.` → 空串（单仓文件名不变）；`services/api` → `services.api`。"""
+    r = norm_repo(repo)
+    return "" if r == "." else r.replace("/", ".")
+
+
+def repo_artifact_name(name: str, repo: str) -> str:
+    """按仓存的日志/清单文件名：单仓 "." 用原名；多仓在扩展名前插入仓键。
+
+    build.txt → build.server.txt；baseline_tests.txt → baseline_tests.server.txt
+    """
+    key = repo_key(repo)
+    if not key:
+        return name
+    stem, dot, ext = name.rpartition(".")
+    return f"{stem}.{key}.{ext}" if dot else f"{name}.{key}"
+
+
+def repo_target(name: str, repo: str = ".", root: Path | None = None) -> Path:
+    """按仓落点的日志/工件路径：name 是登记过的工件名（build.txt 等）。
+
+    单仓 "." 落原名；多仓在扩展名前加仓键，仍在同一个阶段目录里。
+    """
+    p = target(name, root)
+    if norm_repo(repo) == ".":
+        return p
+    return p.with_name(repo_artifact_name(p.name, repo))
+
+
+def repo_problem(root: Path, repo: str) -> str:
+    """端仓路径能不能用；能用返回空串。"""
+    r = norm_repo(repo)
+    if r == ".":
+        return "" if root.is_dir() else f"需求根目录不存在: {root}"
+    p = Path(r)
+    if p.is_absolute():
+        return f"端仓「{r}」不能是绝对路径 — 写相对需求根的路径（如 server/）"
+    if ".." in p.parts:
+        return f"端仓「{r}」不能用 .. 跳出需求工作区 — 端仓要放在需求根下"
+    target = (root / p).resolve()
+    try:
+        target.relative_to(root.resolve())
+    except ValueError:
+        return f"端仓「{r}」解析后落在需求工作区之外"
+    if not target.is_dir():
+        return f"端仓目录「{r}」不存在 — 端仓要作为子目录放在需求工作区里"
+    return ""
+
+
+def delivery_repos(root: Path | None = None) -> list[str]:
+    """本轮交付仓：SPEC 链路分片里「本轮改动」片的端仓，去重排序。
+
+    没有 spec（如 CHARTER）或旧格式读不出时退回 ["."]——单仓是默认退化情形。
+    """
+    root = root or Path.cwd()
+    spec = resolve("spec.md", root)
+    if not spec.exists():
+        return ["."]
+    try:
+        import check_spec
+        model = check_spec.chain_model(spec.read_text(encoding="utf-8", errors="ignore"))
+    except Exception:
+        return ["."]
+    repos = sorted({norm_repo(v.get("repo")) for v in (model.get("slices") or {}).values()
+                    if v.get("status") == "本轮改动" and v.get("repo")})
+    return repos or ["."]
 
 
 if __name__ == "__main__":

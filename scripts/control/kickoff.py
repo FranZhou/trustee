@@ -61,7 +61,6 @@ REQUIRED = {
 
 # 可选项：有默认值，默认即接受。默认一律取"不扩大范围"的保守侧。
 OPTIONAL_DEFAULTS = {
-    "交付端": "单端（原文没有提到第二个端）",
     "范围边界": "SURVEY 勘察后提案，交付 H2 方案决策卡待批（不预先承诺改动范围）",
     "约束": "无显式约束；兼容性以现有测试基线为准",
     "已知现状": "SURVEY 全量勘察",
@@ -75,7 +74,6 @@ FIELD_ALIASES = {
     "需求原文": ("需求原文", "原文", "需求文档", "需求来源", "requirement", "source"),
     "目标": ("目标", "goal", "objective"),
     "不做清单": ("不做清单", "非目标", "不做什么", "non-goals", "out-of-scope"),
-    "交付端": ("交付端", "端", "本轮交付端", "surface", "surfaces"),
     "验收口径": ("验收口径", "验收标准", "验收", "acceptance", "done-when"),
     "范围边界": ("范围边界", "范围", "scope"),
     "约束": ("约束", "constraints"),
@@ -83,52 +81,6 @@ FIELD_ALIASES = {
     "授权红线": ("授权红线", "红线", "redlines"),
     "命令约束": ("命令约束", "命令限制", "工具约束", "command-policy", "commands"),
 }
-
-# 交付端的信号词。**一段原文里出现两个以上端的信号，就必须有人回答本仓库是哪一端**——
-# 这不是 AI 该猜的事：猜错的代价是整篇 AC 按别端的视角写，而 AC 单看都成立，
-# 错在「实现的是别人的活」，到 VERIFY 才发现时返工面已经铺开。
-# 只在原文出现两个以上端时才问；单端项目一句都不多问，否则启动成本会被这一项吃掉。
-SURFACE_SIGNALS = {
-    "客户端": ("客户端", "移动端", "桌面端", "iOS", "Android", "安卓", "小程序", "App",
-             "设备", "本地", "Native", "宿主", "WebView", "JSBridge", "jsbridge"),
-    "服务端": ("服务端", "后端", "后端服务", "server", "接口服务"),
-    "Web 端": ("web", "H5", "前端", "网页", "浏览器", "页面"),
-    "管理端": ("管理后台", "管理端", "运营后台", "后台管理", "CMS"),
-    "开放接口": ("开放平台", "开放接口", "OpenAPI", "第三方对接"),
-}
-
-
-def _signal_hit(raw: str, word: str) -> bool:
-    """英文短词按词边界比，中文按子串比。
-
-    词边界不是洁癖：`app` 直接子串命中 "happen"/"applied"，一个与端无关的英文词
-    就能把单端项目拖进「跨端」问询里；反过来 `web` 又常以 `web 端`/`WebView` 出现，
-    所以查的是边界内出现，而不是整段等于。
-    """
-    if word.isascii():
-        return re.search(rf"\b{re.escape(word)}\b", raw, re.I) is not None
-    return word in raw
-
-
-def surfaces_in(raw: str) -> list[str]:
-    """原文提到的交付端。只认信号词，不做语义判断——它的用途是决定「要不要问人」。"""
-    return [name for name, words in SURFACE_SIGNALS.items()
-            if any(_signal_hit(raw, w) for w in words)]
-
-
-def surface_question(ends: list[str]) -> tuple[str, str]:
-    """跨端需求的问法：把检测到的端逐个报出来，人只需要指一下。"""
-    hit = "、".join(ends)
-    return (
-        f"需求原文同时提到 {hit} 这 {len(ends)} 个端 —— 本仓库是哪一端，代码库里读不出来，"
-        "只能你定。猜错的代价是整篇 AC 按别端的视角写，而每条 AC 单看都成立，"
-        "错在「实现的是别人的活」",
-        f"`## 交付端` 下写一个端名（如「{ends[0]}」），或用 `--surface {ends[0]}`；"
-        "其余端的条款在条款账本里记 `他端: <端名>`，"
-        "并在 spec 的「交付边界」里写清依赖谁的什么契约、本端负责哪几步，"
-        "`check_spec.py` 会按「链路步骤」表核对",
-    )
-
 
 def raw_text_of(fields: dict[str, str], intake_path: Path, root: Path) -> str:
     """条件表里「需求原文」指向的正文。读不到就退回字段本身，绝不因此中断启动。"""
@@ -300,6 +252,27 @@ L0 一经确认即只读。后续任何一层发现需求本身要改，都必�
 
 > 这些 CON-xx 会在 SPEC 阶段被 `check_spec.py` 双向校验：已登记必须被引用，被引用必须已登记。
 
+## 术语表
+
+> 长期沉淀区：澄清过的词一条一行，写清定义与来源（哪次升级/工单/日期）。
+> 见 `references/L0/agents-contract.md`「CHARTER 的长期沉淀区」；没有就保留「暂无」。
+
+暂无。
+
+## 架构决策（ADR）
+
+> 长期沉淀区：`ADR-xx` 记背景/约束 → 选项 → 决定 → 后果/代价 → 何时复看。
+> 只记有来源的决策；追加不改写历史。没有就保留「暂无」。
+
+暂无。
+
+## 通用边界清单
+
+> 长期沉淀区：从升级答复、验证或复盘中长出的边界/失效模式，写触发条件与来源。
+> 没有就保留「暂无」。
+
+暂无。
+
 ## SURVEY 阶段必须回答的问题
 
 {todo_lines}
@@ -378,7 +351,6 @@ def render_intake(feature: str, doc_ref: str, values: dict) -> str:
         one("需求原文", f"路径：{doc_ref}"),
         one("目标", values.get("目标", "")),
         many("不做清单", values.get("不做清单", [])),
-        one("交付端", values.get("交付端", "")),
         one("验收口径", values.get("验收口径", "")),
         one("范围边界", values.get("范围边界", "")),
         many("约束", values.get("约束", [])),
@@ -397,9 +369,6 @@ def main() -> int:
     ap.add_argument("--goal", default="", help="--from 用：目标，一句话含主语")
     ap.add_argument("--not-do", action="append", default=[], help="--from 用：不做清单，可重复")
     ap.add_argument("--accept", default="", help="--from 用：验收口径，命令 + 阈值")
-    ap.add_argument("--surface", default="",
-                    help="--from 用：本仓库是哪一端（客户端 / 服务端 / 管理端 / 开放接口）；"
-                         "原文横跨多个端时必填，否则启动会停下来问")
     ap.add_argument("--scope", default="", help="--from 用：范围边界（可留空，由 SURVEY 提案）")
     ap.add_argument("--constraint", action="append", default=[], help="--from 用：约束，可重复")
     ap.add_argument("--current", default="", help="--from 用：已知现状（可留空）")
@@ -444,7 +413,7 @@ def main() -> int:
         feature = args.feature or (h1.group(1).strip() if h1 else Path(args.from_doc).stem)
         text = render_intake(feature, rel_doc, {
             "目标": args.goal, "不做清单": args.not_do, "验收口径": args.accept,
-            "交付端": args.surface, "范围边界": args.scope, "约束": args.constraint,
+            "范围边界": args.scope, "约束": args.constraint,
             "已知现状": args.current, "授权红线": args.redline,
             "命令约束": args.command_policy,
         })
@@ -504,18 +473,12 @@ def main() -> int:
         missing.append("不做清单")
         fields["不做清单"] = ""
 
-    # 原文横跨多个端时必须人答「本仓库是哪一端」。这一项默认值只在单端需求上成立，
-    # 而猜错的代价在 SPEC 阶段完全不可见：AC 一条条看都成立，做的是别人的活。
-    ends = surfaces_in(raw_text_of(fields, intake_path, root))
-    if len(ends) >= 2 and not is_filled(fields.get("交付端", "")) and "交付端" not in missing:
-        missing.append("交付端")
-
     if missing:
         produced = "只生成了 intake.md" if args.from_doc else "未生成任何文件"
         print(f"[BLOCKED] {feature}：还缺 {len(missing)} 个必答项；{produced}。\n")
         print("这些项代码库里读不出来，只能你定：\n")
         for i, name in enumerate(missing, 1):
-            why, how = REQUIRED[name] if name in REQUIRED else surface_question(ends)
+            why, how = REQUIRED[name]
             print(f"  {i}. {name}")
             print(f"     为什么必答：{why}")
             print(f"     怎么写：{how}")
@@ -530,9 +493,7 @@ def main() -> int:
             flags = {"目标": "--goal", "不做清单": "--not-do", "验收口径": "--accept"}
             hints = []
             for k in missing:
-                if k == "交付端" and ends:
-                    hints.append(f'--surface "{ends[0]}"')   # 端名可能带空格，给个能直接抄的值
-                elif k in flags:
+                if k in flags:
                     hints.append(f'{flags[k]} "..."')
             if hints:
                 print(f"\n补齐只需加参数重跑：{' '.join(hints)}")

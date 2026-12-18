@@ -1,0 +1,53 @@
+{
+  "why": "需求单位是需求工作区，端仓是它下面的目录。本轮改动的片必须写真实存在的相对路径（端名 @ 路径 或路径本身；单仓写 .），否则命令契约、改动清单和证据都不知道落在哪个仓；概念端名只能用于本轮不改的片；路径不能是绝对路径或跳出工作区；. 只表示需求根自身就是唯一仓库，不能和子目录混写。",
+  "checks": [
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-ok.md"
+      ],
+      "exit": 0
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-concept-changed.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "只写了概念名",
+        "仓库路径"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-ghost-repo.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "端仓目录「missing」不存在"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-escape.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "不能用 .. 跳出"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-dot-mixed.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "同时写了「.」和别的仓库路径"
+      ]
+    }
+  ]
+}

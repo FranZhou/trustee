@@ -1,0 +1,14 @@
+{
+  "why": "多仓多链片（3 链片、2 仓、3 条契约边、3 条端到端）下，派生集合必须一致：被触及契约边按「任一侧是改动片」算（CT-02 的消费片是沿用 SL-03，但生产片 SL-01 改了，仍算被触及，两侧都要 AC 与按侧证据）；范围内 E2E 排除依赖另一轮链片的 E2E-03，但 E2E-01 与 E2E-02 每条都要有 AC 与结果；CT-02 消费侧 BLOCKED 在残余风险登记后可放行，写成 PASS 则被拒；把范围外 E2E-03 写成 PASS 被拒。",
+  "checks": [
+    {"script": "check_spec.py", "args": ["spec.md"], "exit": 0},
+    {"script": "check_units.py", "args": ["gwt-ok.md"], "exit": 0},
+    {"script": "check_units.py", "args": ["gwt-no-ct02-cons.md"], "exit": 1, "contains": ["CT-02", "没有消费侧验证"]},
+    {"script": "check_units.py", "args": ["gwt-no-e2e02.md"], "exit": 1, "contains": ["E2E-02", "没有对应的 AC"]},
+    {"script": "check_evidence.py", "args": ["ev-ok.md", "spec.md"], "exit": 0},
+    {"script": "check_evidence.py", "args": ["ev-ct02-blocked.md", "spec.md"], "exit": 0},
+    {"script": "check_evidence.py", "args": ["ev-missing-ct02.md", "spec.md"], "exit": 1, "contains": ["契约边 CT-02 被本轮改动触及"]},
+    {"script": "check_evidence.py", "args": ["ev-e2e03-pass.md", "spec.md"], "exit": 1, "contains": ["依赖了标为「另一轮/不做」的链片"]},
+    {"script": "check_evidence.py", "args": ["ev-missing-e2e02.md", "spec.md"], "exit": 1, "contains": ["端到端验收 E2E-02 没有在证据包"]}
+  ]
+}

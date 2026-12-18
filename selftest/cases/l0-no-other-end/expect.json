@@ -1,0 +1,30 @@
+{
+  "why": "2.0 链路模型删掉了「他端」去向：需求分析永远面向整条链，别端的条款也要先承接成 RQ，再由 spec 的链路分片标出哪片本轮改、哪片沿用/另一轮/不做——账本里留一个「他端」入口等于给条款留了一个不再被任何层承接的黑洞。写「他端:」直接拒，并提示正确写法。",
+  "checks": [
+    {
+      "script": "check_l0.py",
+      "args": [
+        "traceability.md",
+        "--source",
+        "docs/req.md"
+      ],
+      "exit": 0,
+      "contains": [
+        "L0→L1 原子化、承接、解释裁决与事实保真均通过"
+      ]
+    },
+    {
+      "script": "check_l0.py",
+      "args": [
+        "traceability-other-end.md",
+        "--source",
+        "docs/req.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "链路模型里没有『他端』",
+        "链路分片标出"
+      ]
+    }
+  ]
+}

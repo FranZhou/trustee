@@ -41,7 +41,7 @@ CMD_HINTS = ["rg ", "grep ", "find ", "LSP", "find-references", "xcodebuild",
              "swift test", "sed ", "python3 ", "python ", "ls ", "pytest"]
 # 可定位的"源文件"：代码与文档同等对待——方法论/配置仓库的变更对象就是 md 与 py
 LOC_RE = re.compile(r"[\w/.-]+\.(?:swift|m|mm|h|py|ts|tsx|js|jsx|java|kt|rb|go|rs|"
-                    r"md|mdx|json|ya?ml|toml|sh|sql|cs|cpp|c|hpp):\d+")
+                    r"md|mdx|rst|json|ya?ml|toml|sh|sql|cs|cpp|c|hpp):\d+")
 
 
 def section(text: str, title: str) -> str:
@@ -94,6 +94,8 @@ def main() -> int:
             problems.append("基线快照缺构建状态（PASS/FAIL）")
 
         # 基线日志：批准权闸门的输入。只验汇总数字等于放行"无逐 case 证据"。
+        # 多仓按端仓各一条日志，写成 `baseline_tests.server.txt（3 个 case）、
+        # baseline_tests.app.txt（2 个 case）`；每条都要存在、可解析且条数对得上。
         log_field = field(base, "基线日志")
         if is_blank(log_field):
             problems.append("基线快照缺『基线日志』— 没有逐 case 日志，VERIFY 的回归裁决无从执行")
@@ -101,45 +103,53 @@ def main() -> int:
             if not re.search(r"^(无|不适用)\s*[—\-:：（(]\s*(.{6,})", log_field):
                 problems.append("『基线日志』声明无测试但未给理由 — 显式豁免 ≠ 留空")
         else:
-            m = re.match(r"([\w./\\-]+\.\w+)\s*(?:[（(]\s*(\d+)\s*(?:个)?\s*cases?\s*[）)])?", log_field)
-            if not m:
+            # 只认每一项开头的文件名：括注里常写来源（`取自 tests/test_core.py`），
+            # 拿全文找文件名会把说明里的路径当成第二份日志。
+            log_items: list[tuple[str, str | None]] = []
+            for item in re.split(r"[、,，;；]", log_field.strip()):
+                m = re.match(
+                    r"\s*`?([\w./\\-]+\.\w+)`?\s*"
+                    r"(?:[（(]\s*(\d+)\s*(?:个)?\s*cases?\s*[）)])?", item)
+                if m:
+                    log_items.append((m.group(1), m.group(2)))
+            if not log_items:
                 problems.append(f"『基线日志』格式不对（{log_field}）— 应为 `文件名（N 个 case）`")
-            else:
-                log_path = Path(m.group(1))
+            root_doc = paths.root_of(path)
+            for log_name, n_claim in log_items:
+                log_path = Path(log_name)
                 if not log_path.is_absolute():
                     # 文档里写的是裸文件名：老项目在文档旁边，v4 在 .trustee/AS-IS/SURVEY/，v3 在 .trustee/SURVEY/。
-                    # 只在文档旁边找，会把"按新布局写的项目"判成"基线不存在"——
-                    # 而人看到这句话会去补一份重复的日志文件，问题反而被掩盖。
                     cand = path.parent / log_path
                     if not cand.exists():
-                        # 回退按**本轮项目根**解析，不按 cwd：基线日志的落点是
-                        # `.trustee/AS-IS/SURVEY/`，而命令从哪个目录敲是不定的。
-                        alt = paths.resolve(log_path.name, paths.root_of(path))
-                        if alt.exists():
-                            cand = alt
+                        # 回退按**本轮项目根**解析，不按 cwd；多仓日志文件名带仓键，
+                        # 统一解析不了，直接在同一阶段目录里找。
+                        alt = paths.resolve(log_path.name, root_doc)
+                        cand = alt if alt.exists() else cand
                     log_path = cand
                 if not log_path.exists():
-                    problems.append(f"基线日志 {m.group(1)} 不存在 — 声称的基线必须有文件，不能只在文档里写数字")
-                elif _detect_cases is not None:
-                    text_log = log_path.read_text(encoding="utf-8", errors="ignore")
-                    cases_found, fmt = _detect_cases(text_log, "auto", None)
-                    if not cases_found:
+                    problems.append(f"基线日志 {log_name} 不存在 — 声称的基线必须有文件，不能只在文档里写数字")
+                    continue
+                if _detect_cases is None:
+                    continue
+                text_log = log_path.read_text(encoding="utf-8", errors="ignore")
+                cases_found, fmt = _detect_cases(text_log, "auto", None)
+                if not cases_found:
+                    problems.append(
+                        f"基线日志 {log_name} 解析不出任何 case — 需要逐 case 状态行"
+                        "（九种格式见 replay_gate.py，或用 --pattern 自定义）")
+                elif n_claim:
+                    # 口径必须写死，否则用户会拿框架自己的汇总数字来对（jest 的
+                    # "8 total" 含 skipped 与 todo），对不上就以为是门禁算错了，
+                    # 然后去改文档里的数字凑上——正是"改期望而不是改产物"。
+                    n_claimed = int(n_claim)
+                    n_pass = sum(1 for v in cases_found.values() if v == "PASS")
+                    if n_claimed != n_pass:
+                        other = len(cases_found) - n_pass
                         problems.append(
-                            f"基线日志 {m.group(1)} 解析不出任何 case — 需要逐 case 状态行"
-                            "（九种格式见 replay_gate.py，或用 --pattern 自定义）")
-                    elif m.group(2):
-                        # 口径必须写死，否则用户会拿框架自己的汇总数字来对（jest 的
-                        # "8 total" 含 skipped 与 todo），对不上就以为是门禁算错了，
-                        # 然后去改文档里的数字凑上——正是"改期望而不是改产物"。
-                        n_claimed = int(m.group(2))
-                        n_pass = sum(1 for v in cases_found.values() if v == "PASS")
-                        if n_claimed != n_pass:
-                            other = len(cases_found) - n_pass
-                            problems.append(
-                                f"基线日志 case 数与声称不符：文档写 {n_claimed} 个，"
-                                f"日志里通过的只有 {n_pass} 个（解析到 {len(cases_found)} 条，"
-                                f"另有 {other} 条跳过/待办/失败不计入；格式 {fmt}）。"
-                                "N 的口径是『可执行且已通过』，不是测试框架的 total。")
+                            f"基线日志 {log_name} case 数与声称不符：文档写 {n_claimed} 个，"
+                            f"日志里通过的只有 {n_pass} 个（解析到 {len(cases_found)} 条，"
+                            f"另有 {other} 条跳过/待办/失败不计入；格式 {fmt}）。"
+                            "N 的口径是『可执行且已通过』，不是测试框架的 total。")
 
     # ---- 变更项 ----
     cases = parse_cases(text)

@@ -1,0 +1,63 @@
+{
+  "why": "需求是一条链，不是「一个仓库的一端」。链路分片表、契约边表、端到端验收表三者缺一不可：缺链片表＝没拆过链；缺契约边表＝不知道片间靠什么衔接；缺 E2E 或 E2E 覆盖不到 J＝没有证明整条链在用户侧成立。每条 RS 只能挂到「本轮改动」的链片，否则改动归属不明；契约边必须连接两片。",
+  "checks": [
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-ok.md"
+      ],
+      "exit": 0
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-no-sl.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "链路分片"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-no-ct.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "契约边"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-no-e2e.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "端到端验收"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-rs-other-round.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "本轮改动",
+        "链路分片表里没有任何一片"
+      ]
+    },
+    {
+      "script": "check_spec.py",
+      "args": [
+        "spec-ct-same-slice.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "契约边必须连接两片"
+      ]
+    }
+  ]
+}

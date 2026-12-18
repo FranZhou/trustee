@@ -146,6 +146,10 @@ def certified_texts(rev_dir: Path) -> str:
 
     现在按 `paths.resolve()` 取权威位置（含 v3 / v2 / v1 回退），同目录只作为旧布局
     的兜底：v3 项目里 VERIFY 本来就只有 `.trustee/VERIFY/` 一级。
+
+    多仓工作区里日志按端仓命名（`build.<仓>.txt` / `current_tests.<仓>.txt`）：
+    只认两个裸文件名会一份都读不到，多仓项目的这一维核对就静默失效——所以按
+    `paths.delivery_repos()` 展开每个交付仓的日志名，全部读进来。
     """
     parts: list[str] = []
     root = None
@@ -153,10 +157,25 @@ def certified_texts(rev_dir: Path) -> str:
         root = paths.root_of(rev_dir / "review.md")
     except Exception:                  # 路径推导失败时退回旧行为，不因它挡审查
         root = None
-    for name in ("build.txt", "current_tests.txt"):
+    repos = ["."]
+    if root is not None:
+        try:
+            repos = paths.delivery_repos(root) or ["."]
+        except Exception:
+            repos = ["."]
+    jobs: list[tuple[str, str, str]] = []      # (base, repo, 按仓落盘名)
+    for repo in repos:
+        for base in ("build.txt", "current_tests.txt"):
+            name = paths.repo_artifact_name(base, repo)
+            if not any(n == name for _, _, n in jobs):
+                jobs.append((base, repo, name))
+    for base, repo, name in jobs:
         cands: list[Path] = []
         if root is not None:
-            cands.append(paths.resolve(name, root))
+            # 新布局按仓落点；单仓再走 resolve 拿 v3/v2/v1 回退（多仓没有旧布局）
+            cands.append(paths.repo_target(base, repo, root))
+            if repo == ".":
+                cands.append(paths.resolve(base, root))
         cands.append(rev_dir / name)
         for f in cands:
             if not f.exists():

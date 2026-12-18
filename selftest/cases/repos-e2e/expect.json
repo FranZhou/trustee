@@ -1,0 +1,16 @@
+{
+  "why": "多仓多链路的端到端空白：e2e-real 只走单仓「.」，SL 端/仓库列、按仓命令契约、逐仓基线/当前日志、逐仓改动清单、跨仓契约边两侧验证、按仓 review 日志佐证各自只有夹具、没有拼起来跑过。本条用例在工作区根（非 git）+ server/、app/ 两个独立 git 仓上从 kickoff 真走到 DONE，验证逐仓 --run-checks、review 同时读两仓日志（test_merge_empty@server + test_render_contract@app）、verify_evidence --at repo=sha、两仓测试重放与负向变异",
+  "checks": [
+    {
+      "script": "selftest/cases/repos-e2e/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[E2E] 多仓全流程通过",
+        "[RERUN] 多仓门禁重跑通过"
+      ],
+      "timeout": 300
+    }
+  ]
+}

@@ -6,6 +6,171 @@
 `references/` 是规格正文。这里只写变化与代价。版本号随合并提交递增：一次合并涨一个 minor。
 没做的事不进本文件：未采纳的方案、放弃的选项只留在 commit message 里。
 
+## [2.0.0] — 2026-12-18
+
+以方法论驱动 AI 自主完成整件事：把方法论从「散在各层方法文档里的立场」提成开工前必读的总纲，
+再把 README 与 SKILL 的阅读顺序改成方法论先行。随后用两份真实文档（一份 issue 文档、一份 1.8.0 旧流程
+用得上的需求文档）在 rich 上按新流程从 CHARTER 走到 DONE，实跑暴露的符号探针与检查器误报一并修掉；
+这一轮复核还暴露了「自审冒充独立审查」与「措辞迎合检查器」两处流程问题，已如实整改并补上检查器用例与
+独立审查/独立原文回看（三轮审查发现的问题全部修复后复验通过）。
+
+### 为什么改
+
+- 1.x 把大量实跑个案反推成了固定判据：为过检凑可观测动词、删步骤凑 3–7 步、按维度词表堆关键词。
+  结果是门禁看起来很重要，方法论却被挤到后面——换一个项目形态，AI 先猜门禁要什么，而不是先答
+  「这件事应该得到什么、为什么、怎么判断做对了」。
+- 1.x 的 `SKILL.md` 先讲入口与一句话启动，方法论立场（原则、约束优先于脚本）排在文档中段。
+  AI 加载后首先读到的是操作步骤，不是判断依据；在新会话里重新对齐方法论的成本因此落在每轮执行上。
+- 2.0 的目标是无人值守交付：AI 自己探查现状、定默认值继续跑、失败说真话；人只在不可逆取舍、
+  意图冲突、连败超限与越授权红线四类情况下被叫醒。文档结构必须先服务这个目标。
+- 1.x 的需求模型是「一个仓库的一端」：交付边界（端）/ 链路步骤 / 他端去向，全都建立在
+  「一人负责一端」的假设上。一人负责整条需求链路时这个形状不再成立——跨片契约与端到端结果
+  整块消失，而各片 AC 分开看全绿，正是「AI 说做完了」的链路版本。
+- skill 原先只认仓库内的证据，不认用户已经装好的其他 skill / MCP：能取到的可靠外部信息仍被从零重学，
+  取到了什么、落在哪、采信没有也都不留痕。
+
+### 改了什么
+
+**需求是一条链：链路分片 SL / 契约边 CT / 端到端验收 E2E**
+
+- `spec.template.md` 用三张表替换旧「交付边界（端）/ 链路步骤」：**链路分片（SL）**（ID / 链片 / 端·仓库 / 交付物 / 本轮状态 / 依据·代价，状态四选一：本轮改动 / 本轮沿用 / 另一轮 / 不做）、**契约边（CT）**（生产片 / 消费片 / 交互形态 / 契约源 / 兼容·版本 / 验证方式；没有就写 `- 无契约边：{理由}`）、**端到端验收（E2E）**（用户可观察结果 / 涉及片·边 / 验证方式 / 覆盖 J）。每条 RS 加 `- 链片：SL-xx`，只能挂到「本轮改动」片。单端是只有一个 SL 的退化情形，不再另设模式。
+- `check_spec.py`：`chain_model` + `check_chain` 校验链路三表——链片表缺节 / 缺列 / 占位 / 状态非法 / 没有本轮改动片 / 改动片没有 RS / RS 挂非改动片 / 悬空归属都拒；契约边表缺列、生产片=消费片、两侧片不在链片表、任一列空、契约源文件不存在都拒；E2E 缺表 / 空表 / 引用不存在的片边 / 未覆盖 J 都拒，且每个用户旅程 J 必须被至少一条 E2E 覆盖。
+- `check_l0.py`：条款去向删掉 `他端`（写「他端:」直接拒并提示应承接成 RQ、由 spec 的链路分片标状态）。
+- `check_units.py`：每条被本轮改动触及的 CT 两侧都要有 AC（每条 AC 写 `- 契约边：CT-xx` + `- 验证侧：生产侧` 或 `- 验证侧：消费侧` 单值；两侧都要验就写两条 AC、各带一份证据，不接受「双侧」）；验证侧与 RS 所在链片**解耦**（AC 写的是自己验契约边的哪一侧）；本轮交付面内的 E2E 至少一条 AC（`- 端到端：E2E-xx`）；设计单元的 parent RS 必须挂在本轮改动链片上；被触及的 CT、在范围内的 E2E 取自 `check_spec.chain_model` 的派生集合，下游与上游同一份推导。
+- `check_evidence.py`：必需小节新增「契约边验证」「端到端验收」，按 spec 的 CT / E2E 表逐条对账——被触及的 CT 按侧给结果（`| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |`），两侧结果与结论都必须合法、证据非空、**结论不能盖过 FAIL/BLOCKED 的一侧**、任一侧 BLOCKED 必须在「残余风险」里点名登记，表头缺列或旧单结果格式直接拒；本轮 E2E 必须有结果；依赖「另一轮 / 不做」链片的 E2E 不得写 PASS / PARTIAL 且必须在「残余风险」里登记。`BLOCKED` 语义改为 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`：目标须在 SL / CT 表内、不得是本轮「改动/沿用」片或两侧都在本轮交付面内的契约边、须逐条登记进残余风险、整包不能只有 `BLOCKED`。
+- 派生集合收进一处：`check_spec.chain_model` 直接输出 `changed_slices` / `touched_cts` / `in_scope_e2es`（外加「本轮改动」片的交付仓 `repos`），`check_units` 与 `check_evidence` 共用，不再各算一遍「被触及的边」「范围内的 E2E」。
+- `kickoff.py` / `intake.template.md`：移除「本仓库是哪一端」问询与 `--surface`，也不再设「链路范围」与 `--chain-scope`——本轮改哪些端/仓由 SPEC 的链路分片「端/仓库」+「本轮状态」标出，条件表不重复记一份。
+- 模板与夹具：`spec.template.md` / `gwt.template.md` / `evidence.template.md` / `traceability.template.md` / `requirements-checklist.template.md`（22 → 26 条，新增 4 条链路侧；本轮方法审计再补 4 条质量属性/风险条目，共 30）；新增 `spec-chain`、`spec-chain-contracts`、`kickoff-chain`、`l0-no-other-end` 用例，重写 `evidence-blocked` 与 `e2e-real`、`golden` 等夹具，删除 `end-name-consistency`（端名一致性已由 RS / CT 归属检查代替）。
+
+**多端多仓：`.trustee` 属于需求工作区根，端仓是它下面的子目录**
+
+- 布局约定：`.trustee/` 跟着**需求**走，不跟任何端仓走；单端单仓退化为需求根 == 代码仓库根（SL 的「端/仓库」写 `.`），多端多仓时需求根是工作区目录、各端仓（`server/`、`app/`…）是它下面的子目录、各自 `.git`。文档里的路径一律以需求根为基准（多仓带仓前缀，如 `server/src/a.py`）。
+- `scripts/paths.py` 新增端仓助手：`norm_repo` / `parse_repo_cell`（`服务端 @ server/`、路径本身、`.`、概念端名四种写法）/ `repo_dir` / `repo_key` / `repo_artifact_name`（`build.txt` → `build.server.txt`）/ `repo_target` / `repo_problem`（路径存在且是 git 仓）/ `delivery_repos`（从 SL 表「本轮改动」片的端仓去重排序，不另存清单）。`check_spec.py` 的链路分片校验接入：路径必须真实存在、`.` 不能与子目录混写。
+- **命令契约按端仓分节**：`commands.md` 里 `## 仓库：server/` 每仓一节，节内仍是五槽位；命令以该端仓目录为 cwd 执行（`runtests.py --repo <仓>`、`toolchain-probe.py` 逐仓实测），PROJECT 级读完 `<仓>/AGENTS.md`，**不跨仓回落**；偏离表多仓第一列为 `仓库`；单仓不写节标题，同一套解析器。`runtests.py` 的 `.meta.json` 多记 `repo`。
+- **`loopctl.py` 全流程多仓**：`gate --repo`（可重复）与 `--test-log`（可重复、可写 `<仓>=<路径>`，归属依次认显式写、来源戳 `repo`、按位对应）；`--run-checks` 逐仓跑并逐仓落日志；每个交付仓都要有当前日志（缺一个拒并点名「还缺端仓: …」）；`baseline_log` / `current_log` / `provenance` / `survey_base` / `implement_base` 按仓记、`status` 逐仓打印来源；replay 按仓分别裁决、失败原因带 `[仓]` 前缀；SURVEY/VERIFY 的 `verify_evidence` 用 `--at <仓>=<sha>` 逐仓钉快照；IMPLEMENT/VERIFY 的 `changed.txt` 带仓前缀；`review-input.md` 的文件分组、`git grep` 命中、定义式探测、历史热点、测试改动、入度统计逐仓执行；workorders 文件列按需求根相对对账，写成端仓内相对路径时仅当该路径在恰好一个端仓存在才归到该仓前缀（两仓同名不猜、照实报不一致）。
+- **证据包多仓**：`check_evidence.py` 的「必要检查」按端仓各写一行（`build@server` / `build@app`，多仓不写 `@` 的行不落任何仓），`build` 来源戳按仓（`build.server.txt.meta.json`）、断言失败信息带（端仓 x）；改动边界与 `changed.txt` 按仓前缀对账；证据里点名的日志按仓定位。契约边验证表改为**按侧给结果**（`| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |`），两侧都核、结论不许盖过 FAIL/BLOCKED、BLOCKED 侧须在残余风险登记。
+- **审查证据多仓**：`check_review.py` 的 `OK(tool: …)` 佐证按 `delivery_repos` 逐仓读 `build.<仓>.txt` / `current_tests.<仓>.txt` 及其来源戳里的 cmd（此前只读单仓文件名，多仓时 `OK(tool:)` 会被静默判成「日志里没有」）；`review.md` 里 `OK(code: <文件:行>)` 的路径同样按需求根基准写（如 `server/src/…`）。
+- 多仓多链路用例补齐：`review-repos`、`repos-partial`（多仓里只改一个仓）、`repos-testlog-map`（`--test-log` 归属：标签 / 来源戳 / 按位）、`chain-multi`（多链片的 CT 两侧与 E2E 覆盖正反例）、`contract-divergence-repos`（按仓登记偏离/未登记拦截）、`repos-e2e`（双仓 `server`+`app` 从 kickoff 到 DONE，克隆重跑 15 项产物裁决 + 逐仓测试重放 + 负向变异）。
+- **勘察与事实回译多仓**：`verify_evidence.py` 的 `--at` 支持逐仓 `仓库=<rev>`，各铺一份快照叠成需求根视图（任一仓取不到整份退回当前源码并说明基准），`--test-log` 可重复、按各仓通过数之和核对基线声称数；`check_reality.py` 的基线日志支持 `baseline_tests.server.txt（3 个 case）、baseline_tests.app.txt（2 个 case）` 多条解析（每条存在、可解析、条数对得上）。
+- 文档与模板同步：新增 `references/crosscut/document-architecture.md` 的「需求工作区根与端仓」一节；`L1/spec.md`、`L2/design.md`、`L4/verify.md`、`L0/command-contract.md`、`AS-IS/codebase-reality.md`、`control/{loop-controller,state-machine}.md` 补多仓口径；`commands.template.md` 增「多端 / 多仓需求」分节示例与偏离表仓库列；`workorders.template.md` 写明文件列口径；`check_release.py` 新增 `loop-controller.md` 门禁表 ↔ `paths.GATE_OF` / `STATE_GATE_EXTRA` 对拍（并补记 VERIFY 的 `verify_evidence.py`）。新增用例 `spec-repos`、`contract-repos`、`repos-gate`（多仓全流程：SURVEY 逐仓 `--run-checks` 与全仓日志门槛、state 按仓、IMPLEMENT 跨仓 `changed.txt`/`review-input`、设计声明归一、多仓证据包、缺端仓拒、按仓回归点名）、`gwt-chain-sides`（验证侧解耦与单值、被触及 CT 两侧、未触及 CT、E2E AC）、`evidence-chain-sides`（按侧表正反例、结论不许盖过 FAIL、BLOCKED 需残余风险、旧表头缺列、缺 CT 行）、`verify-at-repos`（多仓 `--at` 快照叠加、快照缺失退回说明、多日志求和）。
+
+**外部能力接入：sources.md 把其他 skill / MCP 变成可追溯的输入**
+
+- 新增产物 `sources.md`（`.trustee/crosscut/CHARTER/sources.md`，模板 `assets/L0/sources.template.md`）：可用外部能力（`SRC-xx`：类型 skill / mcp / tool / cli、名称、能提供什么、可用性、取用边界；没有就写「- 无可用外部能力（已核对当前会话的 skill / MCP 列表）」）、取用记录（`U-xx`：来源 / 取到的信息 / 落点 / 采用或拒绝 / 理由）、冲突与裁决（没有冲突也要写一行）。
+- 新增 `scripts/L0/check_sources.py`：登记项合法且编号唯一、类型与可用性在词表内、取用来源必须已登记、「采用」必须有真实存在的落点文件且文件里引用对应 `SRC-xx`、各产物引用的 `SRC-xx` 必须已登记；`gate CHARTER pass` 缺 `sources.md` 直接拒，存在则跑 `check_sources.py`。外部能力是**输入不是证据**：`evidence.md` 仍只认可复现的执行结果。
+- `paths.py` 登记 `sources.md`（L0 / 横切 / machine / 模板 / CHARTER 门禁 `check_sources.py`），`loopctl.py` 把它接进 `ARTIFACT_CHECKS` 与 CHARTER 状态级检查；`references/L0/agents-contract.md`、`references/control/loop-controller.md`、`SKILL.md`、`README.md` 同步；新增 `sources-check` 用例（正例、无能力、缺节、类型非法、来源未登记、落点不存在、落点无引用、产物引用了未登记来源）。
+
+- 新增 `references/crosscut/methodology.md`：面向 AI 的方法论总纲——受托人的两个义务、三条工作立场
+  （方法论而非结论反推、每步可推导可核验、无人干预闭环）、从意图到证据的推导链、自主决策与四类升级
+  边界、完成与失败判据、与门禁的关系、反模式清单。
+- `SKILL.md` 把「不可动摇的原则」整节前置到开头（含「约束优先于脚本」），并在 `## 加载哪些文档`
+  的导航表首行指向方法论总纲；`README.md` 将「方法论驱动，无人值守交付」提到定位章节，删掉重复的
+  原则段；`scripts/paths.py` 把 `crosscut/methodology.md` 加入全部六个阶段的 `GUIDE_OF.must`，
+  `DOC-MAP.md` / `ARTIFACT-MAP.md` 随之重生成。
+- rich 实跑暴露 `review-input` 的符号探针把非源码文件算成调用点：`Status.__init__` 退到归属名 `Status`
+  后命中 `pyproject.toml` 的 `Development Status :: 5` 分类器，把 3 处构造调用报成「申报少 2 处」。
+  现在探针过滤文档、配置与数据文件（`.toml` / `.yaml` / `.json` / `.ini` 等），`review-input-noise`
+  补一份含分类器的 `pyproject.toml` 夹具钉住「配置不算源码」。
+- 用 rich issue #1797（`Status` 支持 `transient=False`）作为需求原文按新流程走通：CHARTER → SPEC →
+  SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE 全部走完并通过门禁（门禁提示后修正产物，未改期望、未跳过），`Status` 与 `Console.status` 均新增
+  `transient: bool = True` 并传给 `Live`，同步文档；基线 956 passed / 25 skipped，交付 966 passed /
+  25 skipped，受保护行为 981 项无回归；`rollup_coverage` 覆盖率 100%、兑现率 100%，`review` 与
+  `backcheck` 均完成。
+- 用 1.8.0 旧流程曾用过的需求文档 `docs/requirements/markdown-task-lists.md`（rich 的 GFM 任务列表支持）
+  在干净 rich 副本上按 2.0 新流程完整走通 CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE，
+  验证新方法承接旧文档不卡：`ListItem` 识别并渲染 `☐` / `☑`、新增 `task_lists` 开关与
+  `markdown.task.checked` / `unchecked` 样式、补 `docs/source/markdown.rst` 与 6 条新用例；
+  基线 956 passed / 25 skipped，交付 962 passed / 25 skipped，受保护行为 981 项无回归。
+- 实跑暴露两处检查器误报并修复（均为门禁近似失效，非产物缺项）：
+  - `check_spec.py` 的未勾选门禁检查原来全文找 `- [ ]`，规格正文讲 GFM 任务列表语法时被误判为
+    未勾选门禁项；改为只扫描「## 门禁」小节，并新增 `spec-task-syntax` 用例钉住正文放行、门禁拦截。
+  - `check_reality.py` / `verify_evidence.py` 的 `文件:行号` 正则不认 `.rst`（以及部分文档/脚本后缀），
+    文档类现状定位被 check_reality 判成缺定位、被 verify_evidence 跳过核对；补上 `.rst` 等后缀，
+    新增 `reality-rst-location` 用例钉住 `.rst` 定位放行与缺失文件拦截。
+- 复核发现并纠正两类流程失真（rich-legacy 实跑记录如实重做）：
+  - **自审冒充独立审查**：原 `review.md` / `backcheck.md` 在实现同一上下文写成却自称独立审查者与独立回看者，
+    `evidence.md` 头部也写了「独立 Verifier（新上下文，未参与实现）」。现已改为如实标注：evidence 为
+    「与实现同一上下文整理的自证证据包（非独立）」，审查与原文回看被迁出旧文件后，分别由两个全新上下文的
+    独立角色重做并写完最终版本（旧版仅归档留作审计，不再作为放行依据）。
+  - **措辞迎合检查器**：`check_evidence.py` 用 `\S{6,}` 判 build/lint「未配置」理由，把带空格的中文理由
+    （如「仓库未接入 lint 工具」）误判成没给理由；当时产物为过检去掉了理由里的空格，属于反向改写产物。
+    修复检查器：新增 `has_reason()` 按去掉空白后的实质字符数 ≥6 且排除占位词判定；恢复产物中的自然措辞；
+    新增 `evidence-reason-spaces` 自检用例（带空格理由放行、占位「不适用：无」拦截）。
+- 独立审查与原文回看共三轮，发现全部修复并补充测试与契约：
+  - 第一轮：硬换行被标记切片吞掉（P1）→ 保留硬换行；转义/行内代码与样式包裹的 `[x]` 被误识别（P2）→ 改为
+    解析前按行内源文本识别；断言偏弱、以及访问 `Renderables._renderables` 私有属性（P2）→ 加强断言并去掉私有访问。
+  - 第二轮：文档定义 `[x]: url` 引用时列表项被解析成链接（P1）→ 识别前移到行内解析前并新增引用定义用例；
+    `render_bullet`/`render_number` 样式选择重复（P2）→ 提取共用 `_task()`。独立回看推翻两条 assumed 枝干：
+    BR-15（`Theme({}, inherit=False)` 实则输出无样式而非内置默认）、BR-17（文档测试只匹配关键词、未校验
+    `Markdown` 签名）→ 修正 RS-05/RS-06、BR-15 口径并补签名核对与未注册样式断言；新增 BR-19 记录链接引用边界。
+  - 第三轮：空标记项与有序项续行前导空白泄露（P1）→ 切片后剥离续行前导空白并补用例；终审独立审查
+    APPROVED（P0=0 / P1=0 / P2=2）：P2-1 混合空格/制表符分隔残留多余空白，作为非阻塞建议登记残余风险留待后续；
+    P2-2 日志停在旧 HEAD，按最终提交 `df8f6df` 重新生成 build/current_tests/changed/review-input 并重跑门禁。
+  - 同步文档与契约：`spec.md`（BR-15/BR-18/BR-19、RS-01~RS-06 边界与失败样例）、`gwt.md`（17 条 AC + REG-01，
+    共 18 条验收契约）、`traceability.md`（EV-01~EV-18）、`workorders.md`（DS-01 识别前移到 `_extract_task_markers`
+    与 `extract_task_marker`）、`docs/source/markdown.rst` 与 `tests/test_markdown.py`（16 项测试，+8 个测试函数）。
+- `loopctl.py` 修复两处快照/基线时点缺陷（rich-legacy 实跑复现）：
+  - `gate SURVEY pass` 后 `survey_base` 原取当前 HEAD，且 SURVEY 复核未带 `--at`，代码提交后复核会把勘察事实
+    误判成失实；现 `survey_base` 取基线测试日志来源戳的 `git_head`，SURVEY 的 `verify_evidence.py` 加 `--at survey_base`。
+  - `enter IMPLEMENT` 的 `implement_base` 原取当前 HEAD，返工/重跑后会把实现期间已提交的改动漏出 `changed.txt`；
+    现取 `survey_base` 回退 `git_head()`，确保本轮所有实现与修复提交都进入改动清单。
+- 一致性/冗余清理：`README.md` 与 `SKILL.md` 明确 `toolchain-probe.py --write` 只在契约不存在时建待填模板、
+  不代替实测；`intake.template.md` 与 `SKILL.md` 的旧表述「三个问题 + 三个默认值 / 三个问题」改为
+  「缺的必答项（最多四个问题）」；`state-machine.md` 与 `execution-flows.md` 的旧角色名 Diff Auditor /
+  Gatekeeper 改为确定性对账与闸门脚本（`changed.txt` + `check_evidence.py`、`loopctl gate` / `replay_gate.py`）；
+  `loop-controller.md` 补 SURVEY `survey_base`、IMPLEMENT `implement_base` 与 VERIFY `--run-checks`
+  （build / test-log / lint 及来源戳）说明；`verify.md` 同步理由判定口径与 `implement_base` 口径；
+  `agents-contract.md` 精简命令契约重复段，`commands.template.md` 补充 `--write` 边界。
+
+**方法论逐层梳理：风险优先、质量属性场景与测试强度**
+
+逐层核对 L0–L4 / AS-IS / crosscut / control / meta 的方法论，补上知名方法论的落点与原先隐藏在反面里的反模式限制（只补方法层与模板提示，不新增门禁维度——脚本是近似检查，方法论优先）：
+
+- 总纲 `crosscut/methodology.md`：新增「先处理最不确定、最不可逆的部分（风险优先）」——风险排序（不确定性×影响面×不可逆性）、最薄端到端切片先走通（walking skeleton / tracer bullet）、调研时间盒（spike 结论落点、探针不是交付证据）、设计定稿前与交付前各做一次 pre-mortem、风险须有验证或残余风险登记；反模式追加重试到过/长期 quarantine 掩盖 flaky、质量属性简化成一个数字、只测主路径与最终态、按实现顺手程度排期、图/ADR/术语表当一次性材料、覆盖率或绿灯等同验证强度、先写抽象或为假想需求扩张。
+- L0 CHARTER：`charter.md` 明确三节**长期沉淀区**（append-only，带日期与来源）——`## 术语表`（定义+来源，DDD ubiquitous language）、`## 架构决策（ADR）`（`ADR-xx`：背景/约束→备选→决定→代价→何时复看，Nygard ADR）、`## 通用边界清单`（边界/失效模式→触发条件→来源），`kickoff.py` 生成空节占位；此前多处文档说沉淀到这里却无实际落点，现补齐并统一所有引用（含 `L4/understanding-fidelity.md`、`execution-flows.md`、`autonomous-loop.md`、`metrics.md`、`rework-routing.md`、`SKILL.md`）。
+- L1 SPEC：四条不做补充（图只能由表派生、不新增并行文件）；情态动词分级（RFC 2119）；用户故事自检（INVEST）；枚举遗漏的风险扫描表（SFDIPOT + 安全/可观测性，启发式非门禁，命中须落 RS/BR/非目标）；`X-NFR` 改写为可验证的**质量属性场景**（ATAM 六要素：来源/刺激/工件/环境/响应/响应度量，ISO/IEC 25010 类别自查；响应度量三形态：带条件的阈值数字、标准符合项、可观察比值/事件数；安全/隐私/无障碍靠可执行场景+负向用例）；`requirements-checklist.template.md` 26 → 30 条（新增 4 条质量属性/风险人工判断条目）。
+- AS-IS：勘察补环境指纹（语言/运行时/工具版本/锁文件）、非功能基线（有 `X-NFR` 时必填：当前值/测量命令/负载与规模）、已知 flaky 清单（不能当受保护基线、不靠重试）；第 2 步拆分「跨进程与运行时耦合」五类（配置与开关、跨进程契约与序列化、任务与调度、权限与安全边界、可观测性与运维资产）补齐符号搜索漏掉的一半；改存量前先写特征测试（Feathers characterization tests）钉现状。
+- L2 DESIGN：状态流转与并发语义、异常与恢复、测试分层含契约测试/变异/断言强度（Pact 思想）、ADR 五段式选型取舍、按风险触发的设计补充（安全用 STRIDE/ASVS、可观测性、兼容迁移、FMEA-lite、架构适应度函数）；切片按风险不按顺手（walking skeleton / tracer bullet、限时 spike），风险触发项做 pre-mortem；`workorders.template.md` 同步（并发/幂等语义、测试分层扩展、ADR 格式、风险触发补充）。
+- L3 IMPLEMENT 与 L4 VERIFY：新增测试设计工具箱（等价类/边界值、判定表/组合覆盖、状态迁移、属性测试、契约测试、滥用用例、故障注入、变异测试、兼容矩阵）；测试确定性（hermetic、不靠重试、flaky 有出口登记、pass^k）；改存量代码先钉住现状（特征测试为 `REG-xx` 证据来源）；证据包补四项环境事实与发布就绪（回滚/迁移回退、兼容窗口、开关灰度止损、黄金信号与告警阈值、runbook）；`P3` 处理明确（能写出触发条件与代价写 `P2` 并注复看条件）；审查与证据模板补「按风险加查」六项（安全 STRIDE/OWASP ASVS、界面 WCAG 2.2 AA、迁移兼容、运行时发布、并发幂等、核心逻辑变异/断言强度，命中写进对应维度、未命中写理由）；返工归桶补 5 Whys / blameless 根因与从返工到长期记忆（澄清→术语表、拍板→ADR、边界→通用边界清单）。
+- `meta/methodology-map.md` 逐层对照补齐对标来源与借鉴（29148、INCOSE、INVEST、ATAM、RFC 2119、EARS、SFDIPOT、Feathers、STRIDE、FMEA、C4、arc42、适应度函数、SRE、ISTQB、Pact、属性测试、OWASP ASVS、WCAG 2.2 AA、ODC、5 Whys 等）。
+
+**精简：SKILL 回到入口，细节各归其位**
+
+- `SKILL.md` 从 324 行压缩到 152 行：只保留「两个义务 / 十条原则 / 何时用 / 命中与一句话启动 / 运行中追加 / 只写一个家 / 状态机骨架 / 收敛与升级 / 定位索引」；删掉与 `references/` 重复的完整门禁表、各层职责表、目录说明、资产/模板逐条清单与三轴论述，改为指向唯一权威（`loop-controller.md`「与门禁脚本的绑定」、`DOC-MAP.md`、`ARTIFACT-MAP.md`、各层方法文档）。`check_release` 的计数锚点与 loopctl 子命令清单保留。
+- 返工归桶表从 `SKILL.md` 移入 `references/L4/rework-routing.md`「判定表」并与原有口诀表合并为一张（11 类），`SKILL.md`/`execution-flows.md`/`autonomous-loop.md`/`metrics.md` 的引用同步；失败预算与「三档 git 红线」移入 `references/control/loop-controller.md`，各文档改指该处；修复 `loop-controller.md` 中重复的 IMPLEMENT 门禁行。
+- `references/control/one-shot.md` 精简为 55 行的首次上手指引（不再重复 SKILL 的步骤与四类升级表）；`autonomous-loop.md` 去掉与总纲重复的升级表；`README.md` 去重方法论三条立场；遗留的「CHARTER/L1 模板/Gotchas」旧沉淀措辞统一到 `charter.md` 三节与 `loopctl.py rule`。
+- CI 首次实跑（Linux，无 `PYTHONDONTWRITEBYTECODE`）暴露夹具跨环境不一致：多仓用例的样例仓没有 `.gitignore`，测试生成的 `__pycache__/*.pyc` 被改动清单算成本轮改动、进而判成「设计没声明」→ 两个样例仓补 `.gitignore`（`__pycache__/`、`*.pyc`）；`repos-testlog-map` 用例的 `str | None` 标注在 Python 3.9 运行时求值失败改为 `Optional[str]`（项目声明支持 ≥3.9）；CI 的 selftest 加 `--verbose`，失败时打印用例原始诊断。
+
+### 升级要做什么
+
+- `spec.md` 新增三张表并取代旧的「交付边界 / 链路步骤」：**链路分片（SL）**、**契约边（CT）**、**端到端验收（E2E）**；每条 RS 加 `- 链片：SL-xx`（只能挂「本轮改动」片）。单端项目写一行 `SL-01` + 一行 `- 无契约边：{理由}` + 一条覆盖 `J-01` 的 `E2E-01`；多端项目把整条链的片列全，未改的片标 `本轮沿用 / 另一轮 / 不做` 并写依据。
+- 条款账本 `traceability.md` 的 `他端: <端名>` 去向被删除：别端条款同样承接成 `RQ-xx`（或 `本轮不做 / 另一轮`），哪片本轮改由 SL 表的状态列标出；写成「他端」G1 会拒。
+- `gwt.md`：被本轮改动触及的每条契约边两侧都要有 AC——每条 AC 写 `- 契约边：CT-xx` + `- 验证侧：生产侧` 或 `- 验证侧：消费侧`（单值，不接受「双侧」；两侧都要验就写两条 AC、各自有可复现证据），验证侧与 RS 所在链片无关；本轮交付面内的每条 E2E 至少一条 AC（`- 端到端：E2E-xx`）；`evidence.md` 必须补「契约边验证」（按侧表头 `| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |`）「端到端验收」两节；`BLOCKED` 写法改为 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`。
+- CHARTER 新增必填产物 `.trustee/crosscut/CHARTER/sources.md`（模板 `assets/L0/sources.template.md`）：清点当前会话可用的 skill / MCP / 工具与取用记录；没有可用能力也要写一行「- 无可用外部能力…」，否则 `gate CHARTER pass` 不通过。
+- `charter.md` 新增三个长期沉淀小节（`kickoff.py` 生成空节占位，旧项目可手工补在「约束登记」之后）：`## 术语表`、`## 架构决策（ADR）`、`## 通用边界清单`；格式与追加纪律见 `references/L0/agents-contract.md`「CHARTER 的长期沉淀区」，没有就保留「暂无」。
+- `kickoff.py` 的 `--surface` 与 `--chain-scope` 均移除：不再问「本仓库是哪一端」，条件表不再有「链路范围」字段——本轮改哪些端/仓由 SPEC 链路分片的「端/仓库」与「本轮状态」标出。
+- 多端多仓是可选布局，单端单仓项目不用动：SL 表「端/仓库」写 `.`（或概念端名）即可，命令契约不分节、日志沿用 `build.txt` / `baseline_tests.txt` / `current_tests.txt`。要拆成多仓时：把 `.trustee/` 放在需求工作区根、各端仓放在下面子目录（各自 `.git`），SL 的端仓库写 `端名 @ 仓路径`；`commands.md` 按 `## 仓库：<仓>` 分节；`gate` 可带 `--repo` / 多份 `--test-log`，`--run-checks` 逐仓跑并生成 `baseline_tests.<仓>.txt` / `current_tests.<仓>.txt` / `build.<仓>.txt`；`evidence.md` 的「必要检查」按端仓各写一行 `build@<仓>`，契约边验证用按侧表头；`workorders.md` 文件列与 `evidence.md` 改动边界都写需求根相对路径（带仓前缀）。
+- 无目录布局与状态文件变更；`.trustee/` 产物沿用现有结构。
+- 团队若自定义过 `SKILL.md` 的加载顺序，把 `references/crosscut/methodology.md` 补进各阶段必读，
+  并确认每次开工先读它再读本阶段方法。
+- 2.0 不再靠数字阈值当判据：既有项目里的字段与结构不必迁移，但门禁拒绝时应先判产物是否真的满足
+  约束，再决定补产物、记 `advice` 还是修检查器，不得为通过检查反向改写产物。
+
+### 验证
+
+- `selftest.py` → **509 checks / 142 个用例集 / 0 unexpected**（新增 `spec-chain`、`spec-chain-contracts`、`spec-repos`、`contract-repos`、`kickoff-chain`、`l0-no-other-end`、`sources-check`、`repos-gate`、`gwt-chain-sides`、`evidence-chain-sides`、`verify-at-repos`、`review-repos`、`repos-partial`、`repos-testlog-map`、`chain-multi`、`contract-divergence-repos`、`repos-e2e`，删除 `end-name-consistency`）
+- `check_release.py --root .` → exit 0
+- rich 验证目录 `/tmp/trustee-validate/rich-2.0`（分支 `trustee/status-transient`，需求原文
+  `docs/requirements/status-transient.md`）：新流程七阶段全绿，交付提交 `d07e876a`；
+  `replay_gate --require-green` 981 项受保护行为无回归；新增 10 条用例逐条对应 AC；
+  `evidence` / `review` / `convergence` / `backcheck` 与逐项门禁脚本均 exit 0。
+- 旧文档验证目录 `/tmp/trustee-validate/rich-legacy`（分支 `trustee/markdown-task-lists-v2`，基线 `3a109cc`，
+  需求原文 `docs/requirements/markdown-task-lists.md`）：2.0 新流程七阶段全绿，最终交付提交 `df8f6df`
+  （实现提交 `b6bc05e2`，经三轮独立审查/回看修复后收口）；全量 pytest 964 passed / 25 skipped，
+  `replay_gate --require-green` 981 项受保护行为无回归；17 条 AC + REG-01 共 18 条契约均有 auto 证据，
+  `rollup_coverage` 覆盖率与兑现率 100%；最终独立审查 APPROVED（P0=0/P1=0/P2=2，P2-2 已重生成日志、P2-1 记入残余风险），
+  独立回看全部 RQ 成立且无未承接项；`evidence` / `review` / `convergence` / `backcheck` 与逐项门禁脚本均 exit 0。
+
 ## [1.8.0] — 2026-12-16
 
 两处结构性缺口：需求横跨多个交付端时，AI 认不出「本仓库做哪一端」，也答不出「这一端在链路上负责哪几步」；CR 只看当次 diff，看不出「这段改动在需求里是哪一条、在整仓里排第几」。另有三处在 VERIFY 最后一公里失效：收敛判定只认自己填的 yes/no，依赖未就绪时没有任何出口，改动对账在非 git 仓库里悄悄降级成一行警告。同时撤掉升级路径：布局迁移脚本与其三个用例一并删除。删完之后实测三代老项目，发现状态的读取位与写入位是同一个常量——v1/v2 项目连 `status` 都起不来。

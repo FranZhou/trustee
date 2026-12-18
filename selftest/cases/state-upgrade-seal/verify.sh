@@ -21,6 +21,24 @@ fail=0
 export ROOT
 $L init upgrade >/dev/null
 
+
+mkdir -p .trustee/crosscut/CHARTER
+cat > .trustee/crosscut/CHARTER/sources.md <<'EOF'
+# SOURCES — 外部能力接入（样例）
+
+## 可用外部能力
+
+- 无可用外部能力（已核对当前会话的 skill / MCP / 工具列表）
+
+## 取用记录
+
+- 未取用：当前会话没有可用的外部 skill / MCP，需求信息全部来自原文与仓库现状
+
+## 冲突与裁决
+
+- 无冲突：没有外部来源，本轮以需求原文与本仓库约束为准
+EOF
+
 # 1) 换成 1.6.0 的封印口径：应当认下，且必须说明是旧口径
 python3 - <<'PY'
 import json, os, pathlib, sys

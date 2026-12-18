@@ -21,6 +21,14 @@ run() {
   python3 "$ROOT/scripts/meta/check_release.py" --root "$1" 2>&1
 }
 
+VERSION=$(python3 - "$ROOT/SKILL.md" <<'PY'
+import re, sys
+from pathlib import Path
+m = re.search(r"^version:\s*([0-9.]+)", Path(sys.argv[1]).read_text(encoding="utf-8"), re.M)
+print(m.group(1) if m else "")
+PY
+)
+
 expect_hit() {
   # $1=场景名 $2=输出 $3=期望出现的固定片段
   if printf '%s\n' "$2" | grep -F -q -- "$3"; then
@@ -45,11 +53,13 @@ rm -rf "$d"
 
 # 2) 版本不一致。SKILL.md 改版本而 README 徽章没跟：用户按徽章找 CHANGELOG 会翻错段。
 d=$(new_copy)
-python3 - "$d/SKILL.md" <<'PY'
-import sys
+GUARD_VERSION="$VERSION" python3 - "$d/SKILL.md" <<'PY'
+import os, sys
 from pathlib import Path
 p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
-t = t.replace("version: 1.8.0", "version: 0.0.0", 1)
+old = "version: " + os.environ.get("GUARD_VERSION", "")
+assert old in t, f"SKILL.md 里找不到 {old!r}"
+t = t.replace(old, "version: 0.0.0", 1)
 p.write_text(t, encoding="utf-8")
 PY
 out=$(run "$d" || true)
@@ -66,7 +76,7 @@ t = t.replace("### 验证", "### 验收记录", 1)
 p.write_text(t, encoding="utf-8")
 PY
 out=$(run "$d" || true)
-expect_hit "CHANGELOG 缺段被拦" "$out" "CHANGELOG 的 [1.8.0] 缺「验证」小节"
+expect_hit "CHANGELOG 缺段被拦" "$out" "CHANGELOG 的 [$VERSION] 缺「验证」小节"
 rm -rf "$d"
 
 # 4) 数字漂移：checks 徽章、脚本数、模板数三处都是人写的，必须从目录读数来判。
@@ -76,8 +86,8 @@ import re, sys
 from pathlib import Path
 p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
 t = re.sub(r"gates-\d+%20checks", "gates-99999%20checks", t, count=1)
-t = t.replace("22 个脚本", "999 个脚本", 1)
-t = t.replace("模板在 `assets/`（12 个）", "模板在 `assets/`（999 个）", 1)
+t = re.sub(r"\d+ 个脚本", "999 个脚本", t, count=1)
+t = re.sub(r"模板在 `assets/`（\d+ 个）", "模板在 `assets/`（999 个）", t, count=1)
 p.write_text(t, encoding="utf-8")
 PY
 out=$(run "$d" || true)
@@ -95,7 +105,7 @@ from pathlib import Path
 r = Path(sys.argv[1]); t = r.read_text(encoding="utf-8")
 t = re.sub(r"\d+ checks, 0 unexpected", "445 checks passed", t, count=1)
 t = re.sub(r"（\d+ 个用例集 / \d+ 条检查）", "（用例若干）", t, count=1)
-t = t.replace("22 个脚本", "若干脚本", 1)
+t = re.sub(r"\d+ 个脚本", "若干脚本", t, count=1)
 r.write_text(t, encoding="utf-8")
 s = Path(sys.argv[2]); u = s.read_text(encoding="utf-8")
 u = re.sub(r"\d+ 条(?:检查|用例)\s*/\s*\d+ 个用例集", "数量略", u, count=1)
@@ -146,6 +156,20 @@ d=$(new_copy)
 mkdir -p "$d/references/other"
 out=$(run "$d" || true)
 expect_hit "未登记桶被拦" "$out" "references/other/ 不在层目录与登记桶（DIR_GLOSS）里"
+rm -rf "$d"
+
+# 9) 门禁表与 paths.GATE_OF 对拍：文档表少写一个脚本，照表做的人就会漏跑那道检查。
+d=$(new_copy)
+python3 - "$d/references/control/loop-controller.md" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
+t = t.replace("`check_convergence`（convergence.md）、", "", 1)
+p.write_text(t, encoding="utf-8")
+PY
+out=$(run "$d" || true)
+expect_hit "门禁表少脚本被拦" "$out" "loop-controller.md 的 VERIFY 门禁表与 paths.GATE_OF"
+expect_hit "门禁表点名缺哪个脚本" "$out" "缺少 check_convergence"
 rm -rf "$d"
 
 exit $fail

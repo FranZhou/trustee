@@ -1,8 +1,0 @@
-{
-  "why": "条款账本原来的四个去向里，只有「另一轮」表示「不归我做」——而它是时间切片：下个迭代我还会做。需求横跨多个交付端时，别端的条款写成「另一轮」就等于承诺了一件永远不会发生的事，「本轮不做」又抹掉了「它还得有人做」。`他端: <端名>` 补的是这一格，并且强制写依赖契约：没有契约的两个端各自实现都会自洽，联调才发现对不上，那时两边都已各自验收过。第三条钉「只写他端不写端名」——不写端名等于没说是谁。",
-  "checks": [
-    {"script": "check_l0.py", "args": ["traceability.md", "--source", "docs/req.md"], "exit": 0, "contains": ["L0→L1 原子化、承接、解释裁决与事实保真均通过"]},
-    {"script": "check_l0.py", "args": ["traceability-no-contract.md", "--source", "docs/req.md"], "exit": 1, "contains": ["依据里没有契约"]},
-    {"script": "check_l0.py", "args": ["traceability-no-end.md", "--source", "docs/req.md"], "exit": 1, "contains": ["他端必须带端名"]}
-  ]
-}

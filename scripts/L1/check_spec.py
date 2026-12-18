@@ -31,6 +31,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import paths  # noqa: E402  （sys.path 在上面设好后才能裸名导入）
+
 SKILL_ROOT = Path(__file__).resolve().parents[2]
 VALE_INI = SKILL_ROOT / "assets" / "vale" / ".vale.ini"
 VALE_CANDIDATES = [
@@ -724,323 +726,351 @@ def cell_by(row: dict[str, str], *needles: str) -> str:
     return ""
 
 
-# ── 交付边界（端）：这条需求横跨哪几个端，本仓库做哪一个 ──────────────────
-# 需求文档的默认叙述视角是「业务」：客户端要什么、服务端要什么、后台要什么写在同一段里。
-# 只按这份叙述写 AC，本端会把别端的条款也写成自己的验收——AC 单看都成立，
-# 错在「实现的是别人的活」；而本端真正该做的那部分没人认领，缺口在覆盖统计里也是 0，
-# 因为漏掉的那条根本没被写进 AC。
+# ── 需求链路（SL / CT / E2E）：分析永远面向整条链，本轮只圈定交付面 ──────
+# 2.0 重构前的「交付边界 / 端表 / 链路步骤」把「一人一端」写进了分析基准：
+# 别端条款写 `他端: <端名>` 移出分母，只要求「契约文档存在」。一人负责整条链时，
+# 这会让跨端衔接永远不在核验范围内——各端 AC 分开看全绿，联调才炸。
 #
-# 判据只拦机械可查的四件事：小节在不在（或单端豁免）、表的四列全不全、
-# 本仓库是否确实是其中一端、以及**别端有没有写依赖契约**。
-# 最后一条是这一节的全部意义：没有契约的两个端，各自实现都会自洽，联调才发现对不上。
-SURFACE_TITLE_RE = re.compile(r"^##\s*交付边界.*$", re.M)
-SURFACE_EXEMPT_RE = re.compile(r"^[-*]\s*单端[^\n：:]*[：:]\s*(.{6,})$", re.M)
-SURFACE_COLS = ("端", "本仓库", "本轮", "依赖契约")
-SURFACE_PLACEHOLDER_RE = re.compile(r"^\{.*\}$")
+# 这一版把「需求链路」定为一等对象：
+#   SL 链片：可独立验收的交付片；端/仓库只是属性；本轮状态决定它这次改不改；
+#   CT 契约边：链片之间的契约（生产方/消费方/交互形态/契约源/兼容/验证方式）；
+#   E2E 端到端验收：跨片合成的用户可观察结果。
+# 一次运行只改部分端也只是把对应 SL 标成「本轮改动」，分析形状不变：
+# 仍要列全链的 SL、CT、E2E；没改的片只能标「本轮沿用 / 另一轮 / 不做」。
+SL_ID_RE = re.compile(r"^SL-\d{2,}$")
+CT_ID_RE = re.compile(r"^CT-\d{2,}$")
+E2E_ID_RE = re.compile(r"^E2E-\d{2,}$")
+SL_STATUS = ("本轮改动", "本轮沿用", "另一轮", "不做")
+PLACEHOLDER_RE = re.compile(r"^(\{.*\}|[.…\-—]+|n/?a|待定|待补|tbd|todo|无|未填)$", re.I)
 
 
-# ── 链路步骤（本端在这一趟里负责哪几步）───────────────────────────────
-# 「本仓库是哪一端」只回答了一个词，回答不了「这一端在链路上负责哪几步」。
-# 「后端给全量日程 → web 调接口 → web 经 jsbridge 写入设备 → 结果回传后端标记」这样的需求，
-# 两端的活都不是同一件事：客户端是实现 bridge，web 是编排 + 兜失败 + 回传。
-# 只写「本仓库 = Web 端」，AI 动手时才开始猜 bridge 的方法名、入参结构、回调时序与失败语义，
-# 整条链路就建在一个假设上——而每条 AC 单看都成立，到联调才炸。
-#
-# 判据只拦机械可查的三件事：跨端需求有没有步骤表、本端有没有一步是「实现」、
-# 以及**每处跨端调用的契约能不能指到具体位置**。
-# 最后一条是这一节的全部意义：指不出来的契约，就是两端各写各的、联调对不上的那一处。
-STEP_TITLE_RE = re.compile(r"^###?\s*链路步骤.*$", re.M)
-STEP_COLS = ("步", "动作", "实现方", "本端角色", "契约出处")
-STEP_OTHER_RE = re.compile(r"^他端\s*[:：]\s*(\S+)")
-STEP_UNDEFINED_RE = re.compile(
-    r"^(?:未知|待确认|待定|待补|TBD|TODO|\{.*\}|—+|-+|无|无\.|/|N/?A|na)$", re.I)
-STEP_PATH_RE = re.compile(
-    r"(?<![\w:/])[\w./@-]*[/\w.-]*[\w-]\.(?:md|markdown|ya?ml|json|ts|tsx|js|jsx|"
-    r"java|kt|swift|py|go|rs|proto|sql|txt|pdf|docx?)(?::\d+(?:-\d+)?)?")
-STEP_URL_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://\S+")
+def _section(text: str, title: str) -> str:
+    m = re.search(rf"^##[^\n]*{re.escape(title)}[^\n]*\n(.*?)(?=^##\s|\Z)",
+                  text, flags=re.M | re.S)
+    return m.group(1) if m else ""
 
 
-def contract_unreadable(dep: str, root: Path | None) -> str:
-    """契约出处指到的本地文件在不在。只判「看起来是本地路径」的那一类。
-
-    不判「服务端文档在 Confluence 第 3 节」这种：它没有可解析的落点，硬判会把
-    真契约挡在门外。但**写了路径就要求文件在**——编一个不存在的 bridge 文档
-    恰恰是最常见的假契约形态，而它在这张表里和真契约长得一模一样。
-    """
-    text = STEP_URL_RE.sub(" ", dep)     # URL 先整段剔掉：它里面的 .md 不是本地文件
-    for token in STEP_PATH_RE.findall(text):
-        rel = token.split(":")[0].strip()
-        if not rel or STEP_URL_RE.search(rel):
-            continue
-        if root is None:
-            return ""
-        if (root / rel).exists():
-            continue
-        return rel
-    return ""
-
-
-def check_surface_steps(chunk: str, other_ends: set[str], root: Path | None) -> list[str]:
-    """交付边界里跨端那一半：别端出现了，就得写清本端落在链路的哪几步。"""
-    if not other_ends:
-        return []
-    m = STEP_TITLE_RE.search(chunk)
-    if not m:
-        return ["「## 交付边界」有 " + "、".join(sorted(other_ends)) + " 等别端，但没有「链路步骤」表 — "
-                "「本仓库是哪一端」只说了一个词，说不出本端要做什么。"
-                "按 `| 步 | 动作 | 实现方 | 本端角色 | 契约出处 |` 铺一遍："
-                "哪些步他端做、本端只是调用，哪些步是本端实现"]
-    rest = chunk[m.end():]
-    nxt = re.search(r"^##\s", rest, re.M)
-    block = rest[:nxt.start()] if nxt else rest
-
-    tables = tables_in(block)
-    if not tables:
-        return ["「链路步骤」下没有表 — 列名应为 | 步 | 动作 | 实现方 | 本端角色 | 契约出处 |"]
-    header, rows = tables[0]
-    missing = [c for c in STEP_COLS if not any(c in h for h in header)]
-    if missing:
-        return ["链路步骤表缺列：" + "、".join(missing) +
-                " — 应为 | 步 | 动作 | 实现方 | 本端角色 | 契约出处 |"]
-
-    problems: list[str] = []
-    mine = 0
-    for row in rows:
-        action = cell_by(row, "动作")
-        who = cell_by(row, "实现方")
-        role = cell_by(row, "本端角色")
-        dep = cell_by(row, "契约出处")
-        label = f"链路步骤「{action[:12] or '（未写动作）'}」"
-        if not action or SURFACE_PLACEHOLDER_RE.match(action):
-            problems.append("链路步骤表有一行没写动作 — 空行看起来像已经分过工")
-            continue
-        if not who:
-            problems.append(f"{label} 没写「实现方」— 写「本仓库」或「他端: <端名>」")
-            continue
-        other = STEP_OTHER_RE.match(who)
-        if "本仓库" in who:
-            # 只认「实现」：本端一行「调用」只是发起请求，产出仍在对端。
-            # 整张表只有调用没有实现，说明这一趟在本仓库只剩转发——那是要问人的形态，
-            # 不是能直接开工的形态。
-            if "实现" in role:
-                mine += 1
-            continue
-        if not other:
-            problems.append(f"{label} 的「实现方」是「{who[:10]}」— 只认「本仓库」或"
-                            "「他端: <端名>」：后者必须点名是哪一端")
-            continue
-        end = other.group(1).strip("`* ，,。")
-        if end not in other_ends:
-            problems.append(f"{label} 的「实现方」写作「他端: {end}」，但交付边界端表里没有"
-                            f"这个别端（已有的别端：{'、'.join(sorted(other_ends))}）— "
-                            "端名两端对不上，等于这一端谁都没认领")
-            continue
-        if "实现" in role:
-            problems.append(f"{label} 由「{end}」执行，本端却写「实现」— "
-                            "跨端那一步的实现方只有一处，写反了会导致本端去实现别人的接口")
-            continue
-        if "调用" in role or "依赖" in role:
-            mine += 0
-            dep_s = dep.strip("`* ")
-            if not dep_s or STEP_UNDEFINED_RE.match(dep_s):
-                problems.append(f"{label} 由「{end}」执行、本端只调用，但「契约出处」是空的 — "
-                                "写清调用的方法名 / 入参 / 返回 / 失败语义，以及它写在哪"
-                                "（file:line、URL，或文档名 + 小节）")
-                continue
-            bad = contract_unreadable(dep_s, root)
-            if bad:
-                problems.append(f"{label} 的契约出处「{bad}」在本仓库里不存在 — "
-                                "契约指到不存在的文件，等于按假设对接")
-    if not mine:
-        problems.append("链路步骤表里本端没有一步是「本仓库 + 实现」— 那这一趟在本仓库"
-                        "只剩转发，先确认本端是不是真的没有实现工作（还是端选错了）")
-    return problems
-
-
-def root_of_spec(path: Path) -> Path | None:
-    """契约出处里的相对路径按项目根解析。反推失败就不判路径，只判「有没有写」。"""
-    try:
-        import paths as _paths                                  # noqa: PLC0415
-        return _paths.root_of(path)
-    except Exception:                                            # noqa: BLE001
-        return None
-
-
-# ── 端名只有一个出处：spec 的端表 ──────────────────────────────────────
-# 「本仓库是哪一端」在四个地方各写一次：kickoff 问人得到的「交付端」（落在 intake.md）、
-# spec 端表的「本仓库」列、条款账本里的 `他端: <端名>`、链路步骤的「实现方」。
-# 只有最后一处跟端表对过账。于是最贵的那次问人——kickoff 专门停下来问「你是哪一端」——
-# 可以写进 intake 之后再没人读；账本里也可以凭空出现一个端表里根本没有的端，两边都不报。
-# 「同一件事归谁」在四处各答一次、谁也不对谁，正是跨端需求返工的起点：
-# 端错了，整篇 AC 都按别端的视角写，而每条 AC 单看都成立。
-END_SECTION_RE = re.compile(r"^##\s*交付端\s*$", re.M)
-END_NAME_RE = re.compile(r"他端\s*[:：]\s*([^\s|，,。；;]+)")
-END_PLACEHOLDER_RE = re.compile(r"^\{.*\}$")
-
-
-def _end_norm(s: str) -> str:
-    return re.sub(r"[\s`*「」]", "", s).lower()
-
-
-def same_end(a: str, b: str) -> bool:
-    """端名允许写法略不同（「Web 端」/「Web」），但必须是同一个端。"""
-    x, y = _end_norm(a), _end_norm(b)
-    if not x or not y:
+def _substantive(val: str, min_chars: int = 2) -> bool:
+    v = (val or "").strip().strip("`").strip()
+    if not v or PLACEHOLDER_RE.match(v):
         return False
-    return x == y or x in y or y in x
+    return len(re.sub(r"\s+", "", v)) >= min_chars
 
 
-def _artifact_text(name: str, root: Path | None, spec_path: Path | None) -> str:
-    """同轮工件：先按 .trustee 布局找，再退回 spec 同目录（夹具常这么摆）。
+def chain_model(text: str) -> dict:
+    """解析链路三张表与 RS→SL 映射。供 check_evidence / check_units 复用。"""
+    out: dict = {"slices": {}, "rs_to_slice": {}, "edges": {}, "e2es": {},
+                 "journeys": [jid for jid, _ in journey_blocks(text)]}
+    sl_chunk = _section(text, "链路分片")
+    if sl_chunk:
+        _, rows = parse_md_table(sl_chunk)
+        for r in rows:
+            sid = (cell_by(r, "ID") or "").strip().strip("`")
+            if not sid:
+                continue
+            end_raw = cell_by(r, "端", "仓库")
+            out["slices"][sid] = {
+                "id": sid,
+                "name": cell_by(r, "链片"),
+                "end": end_raw,
+                "label": paths.parse_repo_cell(end_raw)[0],
+                "repo": paths.parse_repo_cell(end_raw)[1],
+                "deliverable": cell_by(r, "交付物"),
+                "status": cell_by(r, "本轮状态", "状态"),
+                "basis": cell_by(r, "依据", "代价"),
+            }
+    ct_chunk = _section(text, "契约边")
+    if ct_chunk:
+        _, rows = parse_md_table(ct_chunk)
+        for r in rows:
+            cid = (cell_by(r, "ID") or "").strip().strip("`")
+            if cid:
+                out["edges"][cid] = {
+                    "id": cid,
+                    "producer": cell_by(r, "生产"),
+                    "consumer": cell_by(r, "消费"),
+                    "form": cell_by(r, "交互"),
+                    "source": cell_by(r, "契约源"),
+                    "compat": cell_by(r, "兼容", "版本"),
+                    "verify": cell_by(r, "验证"),
+                }
+    e2e_chunk = _section(text, "端到端验收")
+    if e2e_chunk:
+        _, rows = parse_md_table(e2e_chunk)
+        for r in rows:
+            eid = (cell_by(r, "ID") or "").strip().strip("`")
+            if eid:
+                out["e2es"][eid] = {
+                    "id": eid,
+                    "result": cell_by(r, "可观察", "结果"),
+                    "refs": cell_by(r, "涉及"),
+                    "verify": cell_by(r, "验证"),
+                    "journey": cell_by(r, "覆盖"),
+                }
+    # RS → 链片：每条 RS 块里唯一一行 `- 链片：SL-xx`
+    for m in re.finditer(r"^###\s*((?:RS|R)-\d+[a-z]?)", text, re.M):
+        rid = m.group(1)
+        seg = unit_segment(text, rid)
+        found = re.findall(r"^\s*[-*]\s*链片[：:]\s*(SL-\d+)\s*$", seg, re.M)
+        if found:
+            out["rs_to_slice"][rid] = found[0]
+    # 本轮交付仓：改动片的端仓路径（唯一事实源是 SL 表，不另存清单）
+    out["repos"] = sorted({v["repo"] for v in out["slices"].values()
+                           if v.get("status") == "本轮改动" and v.get("repo")})
+    # 派生集合只算一次，下游（check_units / check_evidence）共用同一份推导：
+    #   changed_slices  本轮改动的片
+    #   touched_cts     被本轮改动触及的契约边（任一侧是改动片）
+    #   in_scope_e2es   本轮交付面内应闭合的端到端验收（不依赖另一轮/不做的片）
+    changed = {sid for sid, v in out["slices"].items() if v.get("status") == "本轮改动"}
+    outside = {sid for sid, v in out["slices"].items()
+               if v.get("status") in ("另一轮", "不做")}
+    out["changed_slices"] = sorted(changed)
+    out["touched_cts"] = sorted(
+        cid for cid, e in out["edges"].items()
+        if {e.get("producer"), e.get("consumer")} & changed)
 
-    找不到就返回空串、跳过对账，不报错：`traceability.md` 在 SPEC 里是可选产物，
-    为它新增一条必填会让单端项目也停下来，那不是这一节要抓的东西。
-    """
-    cands: list[Path] = []
+    def _slices_of(einfo: dict) -> set[str]:
+        inv: set[str] = set()
+        for ref in re.findall(r"(?:SL|CT)-\d{2,}", einfo.get("refs") or ""):
+            if ref in out["slices"]:
+                inv.add(ref)
+            elif ref in out["edges"]:
+                inv.add(out["edges"][ref].get("producer") or "")
+                inv.add(out["edges"][ref].get("consumer") or "")
+        inv.discard("")
+        return inv
+
+    out["in_scope_e2es"] = sorted(
+        eid for eid, info in out["e2es"].items()
+        if not (_slices_of(info) & outside))
+    return out
+
+
+def _contract_source_missing(value: str, root: Path | None) -> str:
+    """契约源写到具体文件就要存在；写成「文档名 + 小节」由验证方式承接。"""
+    v = (value or "").strip().strip("`").strip()
+    looks_path = ("/" in v or re.search(
+        r"\.(?:md|mdx|rst|ya?ml|json|proto|graphql|gql|ts|js|py|swift|kt|go|sql|avro)$", v))
+    if not looks_path:
+        return ""
+    base = v.split("#")[0].strip()
+    if not base:
+        return ""
+    cands = [Path(base)] if Path(base).is_absolute() else []
     if root is not None:
-        try:
-            import paths as _paths                       # noqa: PLC0415
-            cands.append(_paths.resolve(name, root))
-        except Exception:                                # noqa: BLE001
-            pass
-        cands.append(Path(root) / name)
-    if spec_path is not None:
-        cands.append(Path(spec_path).parent / name)
+        cands += [root / base]
     for c in cands:
         if c.exists():
-            return c.read_text(encoding="utf-8", errors="replace")
-    return ""
+            return ""
+    return f"契约源「{v}」指的文件不存在 — 不存在的契约和没写一样"
 
 
-def check_end_names(text: str, mine_ends: set[str], other_ends: set[str],
-                    root: Path | None, spec_path: Path | None) -> list[str]:
+def check_chain(text: str, root: Path | None = None,
+                spec_path: Path | None = None) -> list[str]:
+    """链路切分门禁：SL 表、CT 表、E2E 表与 RS→SL 归属。"""
     problems: list[str] = []
+    model = chain_model(text)
+    slices = model["slices"]
+    rs_ids = [m.group(1) for m in re.finditer(r"^###\s*((?:RS|R)-\d+[a-z]?)", text, re.M)]
 
-    intake = _artifact_text("intake.md", root, spec_path)
-    m = END_SECTION_RE.search(intake) if intake else None
-    if m:
-        rest = intake[m.end():]
-        nxt = re.search(r"^##\s", rest, re.M)
-        chunk = rest[:nxt.start()] if nxt else rest
-        chunk = re.sub(r"<!--.*?-->", "", chunk, flags=re.S)
-        val = next((ln.strip() for ln in chunk.splitlines() if ln.strip()), "").strip("`* ")
-        if val and not END_PLACEHOLDER_RE.match(val) and mine_ends:
-            if not any(same_end(val, e) for e in mine_ends):
-                problems.append(
-                    f"intake 的「交付端」写的是「{val}」，spec 端表里「本仓库」写「是」的却是"
-                    f"「{'、'.join(sorted(mine_ends))}」— 这两处必须指同一个端。"
-                    "kickoff 问出来的答案不落到端表上，那次问人就等于白问；"
-                    "而整篇 AC 会按端表那一端写，错在实现的是别人的活")
-
-    ledger = _artifact_text("traceability.md", root, spec_path)
-    if ledger:
-        for name in sorted({n.strip("`* ") for n in END_NAME_RE.findall(ledger)}):
-            if any(same_end(name, e) for e in mine_ends):
-                problems.append(
-                    f"条款账本里记 `他端: {name}`，但端表里它正是本仓库这一端 — "
-                    "归给别端的条款必须写在别的端名下，否则这条谁都不做")
-            elif other_ends and not any(same_end(name, e) for e in other_ends):
-                problems.append(
-                    f"条款账本里记 `他端: {name}`，但端表里没有这个端"
-                    f"（别端只有：{'、'.join(sorted(other_ends))}）— "
-                    "端名对不上，这条就挂在了一个不存在的端上，也不会出现在任何一端的清单里")
-    return problems
-
-
-def surface_ends(text: str) -> tuple[set[str], set[str]]:
-    """端表里「本仓库 = 是」的端，与别端。→ (本端, 别端)
-
-    单端豁免与没有表都返回空集：调用方只按「有没有他端」分支，不必自己判断形态。
-    抽成函数是因为第二个调用方出现了——`check_evidence` 判 `BLOCKED: 依赖 <端>` 时
-    要拿同一张端表核对端名。两边各解析一遍就会各错各的。
-    """
-    m = SURFACE_TITLE_RE.search(text)
-    if not m:
-        return set(), set()
-    rest = text[m.end():]
-    nxt = re.search(r"^##\s", rest, re.M)
-    chunk = rest[:nxt.start()] if nxt else rest
-    if SURFACE_EXEMPT_RE.search(chunk):
-        return set(), set()
-    tables = tables_in(chunk)
-    if not tables:
-        return set(), set()
-    header, rows = tables[0]
-    if not all(any(c in h for h in header) for c in ("端", "本仓库")):
-        return set(), set()
-    mine: set[str] = set()
-    other: set[str] = set()
-    for row in rows:
-        name = cell_by(row, "端").strip("`* ")
-        if not name or SURFACE_PLACEHOLDER_RE.match(name):
-            continue
-        if "是" in cell_by(row, "本仓库"):
-            mine.add(name)
+    # ---- 1. 链路分片（SL）----
+    sl_chunk = _section(text, "链路分片")
+    if not sl_chunk.strip():
+        problems.append(
+            "缺少「## 链路分片（SL）」小节 — 需求分析永远面向整条链：先把需求拆成可独立"
+            "验收的链片，标清每片的端/仓库、交付物与本轮状态（本轮改动 / 本轮沿用 / 另一轮 / 不做）")
+    else:
+        header, rows = parse_md_table(sl_chunk)
+        need = ("ID", "链片", "端/仓库", "交付物", "本轮状态", "依据/代价")
+        miss = [c for c in need if col_any(header, c) is None]
+        if miss:
+            problems.append("链路分片表缺列：" + "、".join(miss) +
+                            " — 应为 | ID | 链片 | 端/仓库 | 交付物 | 本轮状态 | 依据/代价 |")
+        elif not rows:
+            problems.append("链路分片表是空的 — 至少列出一个链片，单端项目就是只有一个 SL-01")
         else:
-            other.add(name)
-    return mine, other
+            seen: set[str] = set()
+            path_rows: list[tuple[str, str]] = []
+            for r in rows:
+                sid = (cell_by(r, "ID") or "").strip().strip("`")
+                if not SL_ID_RE.match(sid):
+                    problems.append(f"链片 ID 非法: {sid!r} — 用 SL-01 形式")
+                    continue
+                if sid in seen:
+                    problems.append(f"链片 {sid} 重复 — 一片一行")
+                seen.add(sid)
+                end_raw = cell_by(r, "端", "仓库")
+                for label, val, mn in (("链片", cell_by(r, "链片"), 2),
+                                       ("交付物", cell_by(r, "交付物"), 2),
+                                       ("依据/代价", cell_by(r, "依据", "代价"), 6)):
+                    if not _substantive(val, mn):
+                        problems.append(f"{sid} 没写清「{label}」— 空着等于这片没被分析过")
+                if (not _substantive(end_raw, 1)
+                        and paths.parse_repo_cell(end_raw)[1] is None):
+                    problems.append(f"{sid} 没写清「端/仓库」— 空着等于这片没被分析过")
+                st = (cell_by(r, "本轮状态", "状态") or "").strip()
+                if st not in SL_STATUS:
+                    problems.append(f"{sid} 的「本轮状态」是「{st or '空'}」— 只能是 "
+                                    f"{' / '.join(SL_STATUS)}")
+                _, repo = paths.parse_repo_cell(end_raw)
+                if repo is not None:
+                    path_rows.append((sid, repo))
+                    if root is not None:
+                        bad = paths.repo_problem(root, repo)
+                        if bad:
+                            problems.append(f"{sid} 的端仓路径不可用：{bad}")
+                if st == "本轮改动" and repo is None:
+                    problems.append(
+                        f"{sid} 标了「本轮改动」但端/仓库只写了概念名「{end_raw or '空'}」— "
+                        "要改的片必须写出需求工作区里的仓库路径（server/ 或 服务端 @ server/；"
+                        "单仓写 .）：没有仓库路径，命令契约、改动清单与证据都不知道落在哪个仓")
+            changed = {sid for sid, v in slices.items() if v.get("status") == "本轮改动"}
+            if not changed:
+                problems.append("链路分片表里没有任何一片标「本轮改动」— 这一轮没有要改的"
+                                "交付面；要么把要改的片标出来，要么先确认这次要交付什么")
+            repos = sorted({repo for _, repo in path_rows})
+            if "." in repos and len(repos) > 1:
+                problems.append(
+                    "链片表里同时写了「.」和别的仓库路径（" +
+                    "、".join(r for r in repos if r != ".") +
+                    "）— 「.」只在需求根自身就是唯一仓库时用；多仓工作区把每个端仓写成"
+                    "相对子目录（如 server/）")
 
+            # RS → SL：每条 RS 只属于一片，且该片必须是本轮改动
+            for rid in rs_ids:
+                seg = unit_segment(text, rid)
+                refs = re.findall(r"^\s*[-*]\s*链片[：:]\s*(SL-\d+)\s*$", seg, re.M)
+                if not refs:
+                    problems.append(f"{rid} 没写「- 链片：SL-xx」— 每条需求规格必须挂到一个"
+                                    "「本轮改动」的链片上，否则它的改动归属不明")
+                    continue
+                if len(set(refs)) > 1:
+                    problems.append(f"{rid} 挂了多个链片（{'、'.join(sorted(set(refs)))}）— "
+                                    "一条 RS 只属于一个本轮改动链片，跨片的能力请拆 RS")
+                sid = refs[0]
+                if sid not in slices:
+                    problems.append(f"{rid} 指向的链片 {sid} 不在链路分片表里 — 悬空归属")
+                elif slices[sid].get("status") != "本轮改动":
+                    problems.append(
+                        f"{rid} 挂在 {sid}（{slices[sid].get('status')}）上 — 只有"
+                        "「本轮改动」的链片才写 RS/AC/证据；未改的片留在链路分片表里"
+                        "（本轮沿用 / 另一轮 / 不做），详细验收写进契约边 CT 或端到端 E2E")
+            for sid in sorted(changed):
+                if not any(v == sid for v in model["rs_to_slice"].values()):
+                    problems.append(f"{sid} 标了「本轮改动」却没有任何 RS 挂在它下面 — "
+                                    "要改什么没写成需求规格")
 
-def check_surfaces(text: str, root: Path | None = None,
-                   spec_path: Path | None = None) -> list[str]:
-    m = SURFACE_TITLE_RE.search(text)
-    if not m:
-        return ["缺「## 交付边界」小节 — 一条需求横跨几个端时，「本仓库做哪一端」没有落点："
-                "别端的条款会被照抄成 AC，而每条 AC 单看都成立。"
-                "单端项目写一行「- 单端：{为什么只有一个端}」即可豁免"]
-    rest = text[m.end():]
-    nxt = re.search(r"^##\s", rest, re.M)
-    chunk = rest[:nxt.start()] if nxt else rest
+    # ---- 2. 契约边（CT）----
+    ct_chunk = _section(text, "契约边")
+    if not ct_chunk.strip():
+        problems.append(
+            "缺少「## 契约边（CT）」小节 — 链片之间靠什么衔接（生产方/消费方/交互形态/"
+            "契约源/兼容与版本/验证方式）必须是一等交付物；没有跨片契约就写一行"
+            "「- 无契约边：{为什么没有}」")
+    else:
+        none_line = re.search(r"^\s*[-*]\s*无契约边[：:]\s*(.+)$", ct_chunk, re.M)
+        header, rows = parse_md_table(ct_chunk)
+        if none_line and rows:
+            problems.append("契约边同时写了「无契约边」和表 — 二选一")
+        elif none_line:
+            if len(re.sub(r"\s+", "", none_line.group(1))) < 6:
+                problems.append("「无契约边」要写清为什么没有跨片契约（至少 6 个字）")
+        elif not rows:
+            problems.append("契约边既没有表，也没有「- 无契约边：{理由}」— 沉默无法区分"
+                            "「没有跨片依赖」和「没想过」")
+        else:
+            need = ("ID", "生产片", "消费片", "交互形态", "契约源", "兼容/版本", "验证方式")
+            miss = [c for c in need if col_any(header, c) is None]
+            if miss:
+                problems.append("契约边表缺列：" + "、".join(miss) +
+                                " — 应为 | ID | 生产片 | 消费片 | 交互形态 | 契约源 | 兼容/版本 | 验证方式 |")
+            else:
+                seen: set[str] = set()
+                for r in rows:
+                    cid = (cell_by(r, "ID") or "").strip().strip("`")
+                    if not CT_ID_RE.match(cid):
+                        problems.append(f"契约边 ID 非法: {cid!r} — 用 CT-01 形式")
+                        continue
+                    if cid in seen:
+                        problems.append(f"契约边 {cid} 重复")
+                    seen.add(cid)
+                    prod = (cell_by(r, "生产") or "").strip().strip("`")
+                    cons = (cell_by(r, "消费") or "").strip().strip("`")
+                    for label, sid in (("生产片", prod), ("消费片", cons)):
+                        if sid not in slices:
+                            problems.append(f"{cid} 的{label}「{sid or '空'}」不在链路分片表里 — 悬空边")
+                    if prod and cons and prod == cons:
+                        problems.append(f"{cid} 的生产片与消费片都是 {prod} — 契约边必须连接两片")
+                    for label, val, mn in (("交互形态", cell_by(r, "交互"), 2),
+                                           ("契约源", cell_by(r, "契约源"), 3),
+                                           ("兼容/版本", cell_by(r, "兼容", "版本"), 3),
+                                           ("验证方式", cell_by(r, "验证"), 4)):
+                        if not _substantive(val, mn):
+                            problems.append(f"{cid} 没写清「{label}」— 契约边不能只写名字；"
+                                            "没有定义、兼容策略或验证方式的契约不算交付物")
+                    bad = _contract_source_missing(cell_by(r, "契约源"), root)
+                    if bad:
+                        problems.append(f"{cid} 的{bad}")
 
-    if SURFACE_EXEMPT_RE.search(chunk):
-        return []
-
-    tables = tables_in(chunk)
-    if not tables:
-        return ["「## 交付边界」没有表 — 列出本条需求涉及的每一端，标明哪一端是本仓库、"
-                "哪一端本轮做、别端的契约写在哪；只有一端就写「- 单端：{原因}」"]
-    header, rows = tables[0]
-    missing = [c for c in SURFACE_COLS if not any(c in h for h in header)]
-    if missing:
-        return ["交付边界表缺列：" + "、".join(missing) +
-                " — 应为 | 端 | 本仓库 | 本轮 | 依赖契约 |"]
-
-    problems: list[str] = []
-    seen: set[str] = set()
-    mine_ends, other_ends = surface_ends(text)
-    for row in rows:
-        name = cell_by(row, "端").strip("`* ")
-        here = cell_by(row, "本仓库")
-        now = cell_by(row, "本轮")
-        dep = cell_by(row, "依赖契约")
-        if not name or SURFACE_PLACEHOLDER_RE.match(name):
-            problems.append("交付边界表有一行没写端名 — 空行比没有表更糟：它看起来像已经分过端")
-            continue
-        if name in seen:
-            problems.append(f"端「{name}」在交付边界表里出现两次 — 一端一行，合并掉")
-        seen.add(name)
-        if not re.search(r"[是否]", here):
-            problems.append(f"「{name}」的「本仓库」列要写是或否（现在写的是「{here[:8]}」）— "
-                            "这一列决定本端做不做")
-            continue
-        if not re.search(r"[是否]", now):
-            problems.append(f"「{name}」的「本轮」列要写是或否（现在写的是「{now[:8]}」）")
-            continue
-        is_here = "是" in here
-        is_now = "是" in now
-        if is_here and is_now:
-            continue
-        # 不是本端本轮的事：必须交代依赖谁的什么契约，否则这一端的条款在两端之间悬空。
-        if not dep or dep.strip("`* ") in ("无", "—", "-", "N/A", "na", "不依赖"):
-            problems.append(f"「{name}」不是本端本轮做的，但「依赖契约」是空的 — "
-                            "写清依赖它的什么（接口名 / 字段 / 事件 / 时序 / 错误码）以及写在哪；"
-                            "真的不依赖就写「无，{为什么}」")
-    if not mine_ends:
-        problems.append("交付边界表里没有任何一端的「本仓库」写「是」— 那本轮在这个仓库里"
-                        "没有活可做，先确认是不是开错了仓库或写错了端")
-    problems.extend(check_surface_steps(chunk, other_ends, root))
-    problems.extend(check_end_names(text, mine_ends, other_ends, root, spec_path))
+    # ---- 3. 端到端验收（E2E）----
+    e2e_chunk = _section(text, "端到端验收")
+    if not e2e_chunk.strip():
+        problems.append(
+            "缺少「## 端到端验收（E2E）」小节 — 跨片合成的用户可观察结果必须单列；"
+            "各片 AC 分开看全绿不等于整件事成立")
+    else:
+        header, rows = parse_md_table(e2e_chunk)
+        need = ("ID", "用户可观察结果", "涉及片/边", "验证方式", "覆盖")
+        miss = [c for c in need if col_any(header, c) is None]
+        if miss:
+            problems.append("端到端验收表缺列：" + "、".join(miss) +
+                            " — 应为 | ID | 用户可观察结果 | 涉及片/边 | 验证方式 | 覆盖 J |")
+        elif not rows:
+            problems.append("端到端验收表是空的 — 至少一条跨片用户可观察结果；"
+                            "单端单片的项目就把 J-01 落成 E2E-01")
+        else:
+            seen = set()
+            journeys = set(model["journeys"])
+            covered_j: set[str] = set()
+            for r in rows:
+                eid = (cell_by(r, "ID") or "").strip().strip("`")
+                if not E2E_ID_RE.match(eid):
+                    problems.append(f"端到端验收 ID 非法: {eid!r} — 用 E2E-01 形式")
+                    continue
+                if eid in seen:
+                    problems.append(f"端到端验收 {eid} 重复")
+                seen.add(eid)
+                if not _substantive(cell_by(r, "可观察", "结果"), 4):
+                    problems.append(f"{eid} 没写清用户可观察结果 — 端到端验收不是内部接口自测")
+                refs = cell_by(r, "涉及")
+                ref_ids = re.findall(r"(?:SL|CT)-\d{2,}", refs or "")
+                if not ref_ids:
+                    problems.append(f"{eid} 的「涉及片/边」没有指向任何 SL/CT — 说不出它穿过哪些片")
+                for ref in ref_ids:
+                    if ref not in slices and ref not in model["edges"]:
+                        problems.append(f"{eid} 引用了不存在的片/边 {ref} — 悬空端到端路径")
+                if not _substantive(cell_by(r, "验证"), 4):
+                    problems.append(f"{eid} 没写清验证方式 — 端到端验收必须能跑或能走查")
+                jrefs = re.findall(r"J-\d+", cell_by(r, "覆盖") or "")
+                if not jrefs:
+                    problems.append(f"{eid} 没写「覆盖 J」— 端到端验收要挂回用户旅程 J-xx")
+                for jid in jrefs:
+                    if journeys and jid not in journeys:
+                        problems.append(f"{eid} 覆盖的 {jid} 在「用户旅程」里不存在 — 悬空覆盖")
+                    covered_j.add(jid)
+            for jid in sorted(journeys - covered_j):
+                problems.append(f"用户旅程 {jid} 没有任何端到端验收（E2E）覆盖 — "
+                                "写了用户走完的旅程，就要有一条端到端验收证明它成立")
     return problems
+
+
+def col_any(header: list[str], needle: str) -> str | None:
+    """表头里有包含该关键词的列就返回它；用于『ID/链片/端/仓库』这类宽松列名。"""
+    key = needle.replace(" ", "")
+    for h in header:
+        if key in h.replace(" ", ""):
+            return h
+    return None
 
 
 def start_table(block: str) -> list[dict[str, str]]:
@@ -1383,9 +1413,10 @@ def main() -> int:
     #     期望会变。这一段是 QA 写 testcase 时的「前置条件」，两块都不接：
     #     flow 不写分支，BR 只接异常。缺了它，实现按一条做完，验收一测就异。
     problems.extend(check_start_states(text))
-    # 0.7 交付边界：一条需求常横跨多个端。不写它，本端会把别端的条款照抄成 AC，
-    #     而每条 AC 单看都成立——错在实现的是别人的活，覆盖统计也看不出来。
-    problems.extend(check_surfaces(text, root_of_spec(path), path))
+    # 0.7 需求链路：SL 链片 / CT 契约边 / E2E 端到端验收。分析永远面向整条链，
+    #     本轮改哪几片只是「本轮状态」——单端、指定几端、多端共用同一套形状与判据。
+    import paths as _paths  # noqa: PLC0415
+    problems.extend(check_chain(text, _paths.root_of(path), path))
 
     # 1. 散文规则：Vale 优先（跳过代码块、带行列号），未安装时退回内置词表
     vale_hits, vale_note = run_vale(path)
@@ -1559,8 +1590,11 @@ def main() -> int:
     if not any(w in text for w in boundary_words):
         problems.append("未发现边界/异常场景描述")
 
-    # 6. 空白门禁检查
-    if "- [ ]" in text:
+    # 6. 空白门禁检查：只查「## 门禁」小节里的 checkbox。
+    # 需求正文本身可能就在讲任务列表语法（例如 GFM task list 的 `- [ ]`），
+    # 全文匹配会把规格内容误判成未勾选的门禁项；门禁项只定义在门禁小节内。
+    gate_sections = re.findall(r"^##\s*门禁[^\n]*\n(.*?)(?=^##\s|\Z)", text, re.M | re.S)
+    if any("- [ ]" in section for section in gate_sections):
         problems.append("存在未勾选的门禁项 — G1 放行前必须全部完成")
 
     # 7. 未消解的澄清标记

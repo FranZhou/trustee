@@ -134,6 +134,7 @@ def _fill_artifact_paths(item: str) -> str:
 STAGE_CHECKLIST = {
     "CHARTER": [
         "条件表四必答齐（kickoff 生成，不手抄模板）",
+        "可用外部能力已清点并登记（sources.md：skill / MCP / 工具，取用有落点；没有也要显式写）",
         "命令契约 test 槽位实测能跑（toolchain-probe）",
         "RUN 覆盖了 PROJECT 槽位时，偏离表已登记（commands.md）",
     ],
@@ -672,13 +673,114 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def git_head() -> str:
-    """当前 HEAD。不是 git 仓库就返回空——git 是加速器，不是使用 trustee 的前提。"""
+def git_head(directory: Path | None = None) -> str:
+    """给定目录（默认 cwd）的 HEAD。不是 git 仓库就返回空——git 是加速器，不是前提。"""
     try:
-        p = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
+        p = subprocess.run(["git", "-C", str(directory or Path.cwd()), "rev-parse", "HEAD"],
+                           capture_output=True, text=True)
     except Exception:
         return ""
     return p.stdout.strip() if p.returncode == 0 else ""
+
+
+# ── 多仓工作区：交付仓由 SPEC 的链路分片派生，基线/日志按仓记 ───────────
+def repos_now(root: Path | None = None) -> list[str]:
+    """本轮交付仓（本轮改动链片的端仓）；单仓/无 spec 退回 ["."]。"""
+    return paths.delivery_repos(root or Path.cwd())
+
+
+def repo_bases(state: dict, field: str) -> dict[str, str]:
+    """state 里的按仓基线 → {repo: sha}。老状态单仓是一个字符串，按 "." 读。"""
+    v = (state or {}).get(field)
+    if isinstance(v, dict):
+        return {paths.norm_repo(k): str(x) for k, x in v.items() if x}
+    if isinstance(v, str) and v:
+        return {".": v}
+    return {}
+
+
+def store_bases(state: dict, field: str, bases: dict[str, str]) -> None:
+    """写回基线：单仓保持字符串（老格式不变）；多仓写 {repo: sha}。"""
+    bases = {paths.norm_repo(k): v for k, v in bases.items() if v}
+    if set(bases) <= {"."}:
+        state[field] = bases.get(".", "")
+    else:
+        state[field] = bases
+
+
+def log_records(state: dict, field: str) -> dict[str, dict]:
+    """state 里的基线/当前日志登记 → {repo: {path, sha}}。"""
+    v = (state or {}).get(field) or {}
+    if isinstance(v, dict) and isinstance(v.get("repos"), dict):
+        return {paths.norm_repo(k): x for k, x in v["repos"].items() if isinstance(x, dict)}
+    if isinstance(v, dict) and v.get("path"):
+        return {".": v}
+    return {}
+
+
+def store_log_records(state: dict, field: str, records: dict[str, dict]) -> None:
+    records = {paths.norm_repo(k): v for k, v in records.items() if v}
+    if set(records) <= {"."}:
+        state[field] = records.get(".", {})
+    else:
+        state[field] = {"repos": records}
+
+
+def log_meta_repo(log_path: str) -> str | None:
+    """日志来源戳里登记了它属于哪个端仓吗；老日志/手写日志没有就是 None。"""
+    try:
+        meta = json.loads(Path(str(log_path) + META_SUFFIX).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    repo = meta.get("repo")
+    return paths.norm_repo(repo) if isinstance(repo, str) and repo else None
+
+
+def distribute_logs(raw_list: list[str], repos: list[str]) -> tuple[dict[str, str], str]:
+    """把 --test-log（可重复，可写 `仓库=路径`）按端仓归位 → ({repo: path}, 错误)。"""
+    items: list[tuple[str | None, str]] = []
+    for raw in raw_list:
+        repo, path = None, raw
+        if "=" in raw:
+            left, right = raw.split("=", 1)
+            cand = paths.norm_repo(left)
+            if left.strip() and right.strip() and (
+                    cand in repos or (Path.cwd() / cand).is_dir()):
+                repo, path = cand, right
+        items.append((repo, path))
+    out: dict[str, str] = {}
+    for idx, (repo, path) in enumerate(items):
+        p = Path(path)
+        if not p.exists():
+            p = paths.resolve(path)
+        p_str = str(p) if p.exists() else str(Path(p).resolve())
+        if repo is None:
+            repo = log_meta_repo(p_str)
+        if repo is None:
+            if len(items) == 1 and len(repos) == 1:
+                repo = repos[0]
+            elif len(items) == len(repos):
+                repo = repos[idx]
+            else:
+                return {}, (
+                    f"日志 {path} 看不出属于哪个端仓 — 多仓时写 `<仓>=<路径>`，"
+                    "或让它由 runtests 生成（来源戳里带 repo）")
+        if repo in out:
+            return {}, f"端仓 {repo} 给了多份 --test-log"
+        out[repo] = p_str
+    return out, ""
+
+
+def merge_provenance(per: dict[str, dict]) -> dict:
+    """单仓保持平铺（老状态格式）；多仓收进 repos，并在顶层汇总 verified。"""
+    per = {paths.norm_repo(k): v for k, v in per.items() if v}
+    if len(per) == 1:
+        return next(iter(per.values()))
+    out = {"verified": all(bool(v.get("verified")) for v in per.values()), "repos": per}
+    if not out["verified"]:
+        out["source"] = next((v.get("source", "") for v in per.values()
+                              if not v.get("verified")), "")
+    return out
 
 
 # 客户端 / 技能自己的家目录。它们出现在项目里只有一种原因：有人把 skill 装在了
@@ -687,30 +789,31 @@ def git_head() -> str:
 AGENT_HOME_DIRS = {".workbuddy", ".claude", ".codex", ".cursor", ".agents"}
 
 
-def changed_files(base: str) -> list[str]:
-    """从 base 到现在改过的文件（含未跟踪），路径相对本项目根。
+def changed_files(base: str, directory: Path | None = None, prefix: str = "") -> list[str]:
+    """从 base 到现在改过的文件（含未跟踪），路径相对需求根。
 
-    git 给的是相对仓库根的路径；项目常常只是仓库的一个子目录，所以要按 cwd 归一到
-    项目根，仓库里其它目录的改动本来也不该算进这一轮。
+    directory 是执行 git 的端仓目录（默认 cwd）；路径相对该目录，多仓时前面加
+    \"<repo>/\" 前缀。项目只是仓库的一个子目录时按目录归一双向过滤。
     """
     if not base:
         return []
+    cwd = directory or Path.cwd()
     try:
-        top = subprocess.run(["git", "rev-parse", "--show-toplevel"],
+        top = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--show-toplevel"],
                              capture_output=True, text=True)
         if top.returncode != 0:
             return []
         repo = Path(top.stdout.strip())
-        diff = subprocess.run(["git", "diff", "--name-only", base, "--"],
+        diff = subprocess.run(["git", "-C", str(cwd), "diff", "--name-only", base, "--"],
                               capture_output=True, text=True)
-        unt = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"],
-                             capture_output=True, text=True)
+        unt = subprocess.run(["git", "-C", str(cwd), "ls-files", "--others",
+                              "--exclude-standard"], capture_output=True, text=True)
     except Exception:
         return []
     raw = [ln.strip() for ln in diff.stdout.splitlines() if ln.strip()]
     raw += [ln.strip() for ln in unt.stdout.splitlines() if ln.strip()]
     try:
-        rel = Path.cwd().resolve().relative_to(repo)
+        rel = cwd.resolve().relative_to(repo)
     except Exception:
         rel = Path(".")
     out = []
@@ -722,12 +825,39 @@ def changed_files(base: str) -> list[str]:
         if p == paths.TRUSTEE_DIR or p.startswith(paths.TRUSTEE_DIR + "/"):
             continue                    # 门禁自己的产物不是"这一轮的改动"
         if p.split("/", 1)[0] in AGENT_HOME_DIRS:
-            # 技能/客户端自己的家目录。`install.sh --project` 会把整个技能装进项目
-            # （实测 588 个文件），它们既不是源码也不是这一轮的设计声明——算进来就是
-            # 「改了 217 个设计没声明的文件」，一条以安装行为触发、与需求无关的 DENY。
-            continue
-        out.append(p)
+            continue                    # 技能/客户端自己的家目录（install --project）
+        out.append(prefix + p)
     return sorted(set(out))
+
+
+def changed_files_all(bases: dict[str, str], root: Path | None = None) -> list[str]:
+    """本轮所有交付仓的改动并集，路径以需求根为基准（带 <repo>/ 前缀）。"""
+    root = root or Path.cwd()
+    out: list[str] = []
+    for r in sorted(bases):
+        base = bases.get(r) or ""
+        if not base:
+            continue
+        prefix = "" if r == "." else r.rstrip("/") + "/"
+        out += changed_files(base, paths.repo_dir(root, r), prefix)
+    return sorted(set(out))
+
+
+def _group_by_repo(files: list[str], repos: list[str]) -> dict[str, list[str]]:
+    """需求根相对路径 → {端仓: [仓内相对路径]}（与 repo 前缀精确对齐）。"""
+    out: dict[str, list[str]] = {}
+    for f in files:
+        best = "."
+        for r in repos:
+            if r == ".":
+                continue
+            rr = r.rstrip("/")
+            if f == rr or f.startswith(rr + "/"):
+                if best == "." or len(rr) > len(best.rstrip("/")):
+                    best = r
+        rel = f if best == "." else f[len(best.rstrip("/")) + 1:]
+        out.setdefault(best, []).append(rel)
+    return out
 
 
 def write_changed_list(state: dict) -> None:
@@ -738,22 +868,27 @@ def write_changed_list(state: dict) -> None:
     差集就是夹带或谎报。不在 git 仓库里就什么都不写：加一个「必须是 git 仓库」的
     前置条件，比不做这项对账更贵。
     """
-    base = state.get("implement_base") or git_head()
-    files = changed_files(base)
-    if not base:
+    repos = repos_now()
+    bases = repo_bases(state, "implement_base")
+    if not any(bases.values()):
+        bases = {r: git_head(paths.repo_dir(Path.cwd(), r)) for r in repos}
+        bases = {r: v for r, v in bases.items() if v}
+    files = changed_files_all(bases)
+    if not bases:
         print("[WARN] 这一段不在 git 仓库里，改动清单没有生成 — 边界表无法对账"
               "（不是失败，但覆盖率只能靠自述）")
         return
     out = paths.resolve("changed.txt")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(files) + ("\n" if files else ""), encoding="utf-8")
-    meta = {"cmd": f"git diff --name-only {base} -- （另含未跟踪文件）",
-            "exit": 0, "base": base, "count": len(files),
+    first = next(iter(bases.values()), "")
+    meta = {"cmd": "逐仓 git diff --name-only <base> --（另含未跟踪文件）",
+            "exit": 0, "base": first, "bases": bases, "count": len(files),
             "log_sha": sha256_file(out), "finished_at": now()}
     Path(str(out) + META_SUFFIX).write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[OK] 改动清单 {len(files)} 个文件 → {paths.display('changed.txt')}"
-          f"（base {base[:7]}）")
+          f"（base {first[:7]}" + (f" 等 {len(bases)} 个仓" if len(bases) > 1 else "") + "）")
     for name in files[:5]:
         print(f"       {name}")
     if len(files) > 5:
@@ -774,6 +909,35 @@ TEST_PATH_RE = re.compile(
     r"(?:^|/)test_[^/]+\.py$|_test\.(?:go|py|rs|cc|cpp)$|\.(?:test|spec)\.[jt]sx?$", re.I)
 DOC_PATH_RE = re.compile(r"\.(?:md|rst|txt)$", re.I)
 
+# 符号探针只数源码：文档、配置与数据文件里的同名词不是调用点。rich 实测：
+# `Status.__init__` 退到归属名 `Status`，命中 pyproject.toml 的
+# "Development Status :: 5" 分类器，把 3 处构造调用报成「申报少 2 处」。
+SYMBOL_NONSOURCE_RE = re.compile(
+    r"\.(?:md|markdown|rst|txt|toml|ya?ml|json|json5|ini|cfg|conf|lock|xml|html?|"
+    r"css|scss|sass|less|svg|png|jpe?g|gif|webp|ico|pdf|csv|tsv)$", re.I)
+
+
+def _declared_repo_path(name: str, repos: list[str] | None = None) -> str:
+    """workorders 里声明的文件路径 → 需求根相对路径（与 changed.txt 同口径）。
+
+    统一口径是需求根相对（`server/src/a.py`），但设计时人常按端仓内路径写
+    （`src/a.py`）——端仓各自独立时那是那里的真实路径。只有当该路径在**恰好
+    一个**端仓里存在时才补上端仓前缀；两个仓都有同名文件时不猜，原样返回，
+    让它按不一致报出来（猜错会把另一仓的改动算成「已声明」）。
+    """
+    if repos is None:
+        repos = repos_now()
+    repos = [r for r in repos if r != "."]
+    if not repos:
+        return name
+    for r in repos:
+        if name == r or name.startswith(r + "/"):
+            return name
+    hits = [r for r in repos if (paths.repo_dir(Path.cwd(), r) / name).exists()]
+    if len(hits) == 1:
+        return f"{hits[0]}/{name}"
+    return name
+
 
 def design_declared_files() -> set[str]:
     """workorders 两张符号表里声明的文件。读不出就返回空集（旧格式，降级处理）。"""
@@ -786,6 +950,7 @@ def design_declared_files() -> set[str]:
     except Exception:
         return set()
     out: set[str] = set()
+    repos = repos_now()
     for row in rows:
         name = (row.get("file") or "").strip().replace("\\", "/")
         while name.startswith("./"):
@@ -795,17 +960,17 @@ def design_declared_files() -> set[str]:
         # 既报「改了没声明」又报「声明了没动」，两条都是假的。行号在这里没有意义。
         name = re.sub(r":\d+(?:-\d+)?$", "", name)
         if name:
-            out.add(name)
+            out.add(_declared_repo_path(name, repos))
     return out
 
 
 def check_design_scope(state: dict) -> tuple[list[str], list[str]]:
     """返回 (必须拦下的问题, 只看一眼的提示)。判定单位是源码文件，方向两边都要看。"""
-    base = state.get("implement_base") or ""
-    if not base:
+    bases = repo_bases(state, "implement_base")
+    if not any(bases.values()):
         return [], []
     declared = design_declared_files()
-    changed = changed_files(base)
+    changed = changed_files_all(bases)
     if not declared:
         if changed:
             return [], ["workorders 没有声明任何文件（两张符号表都是「无」），"
@@ -864,38 +1029,60 @@ def workorders_scope_files() -> set[str]:
     # 会漏掉 DS-02 之后的改动边界与测试文件（rich 实测：docs/source/markdown.rst
     # 与 tests/test_markdown.py 都被判成「没申报」）；模板明确把测试文件写在
     # 「测试分层」里，那一节同样算申报。
+    repos = repos_now()
     for m in re.finditer(
         r"(?ms)^#{2,4}\s*(?:改动边界|测试分层).*?(?=^#{2,4}\s|\Z)", text
     ):
         for line in m.group(0).splitlines():
             for tok in re.findall(r"[A-Za-z0-9_./-]+\.[A-Za-z0-9]{1,6}\b", line):
-                out.add(tok.lstrip("./"))
+                out.add(_declared_repo_path(tok.lstrip("./"), repos))
     return out
 
 
+def _repo_for_path(path: str) -> tuple[str, str]:
+    """需求根相对路径 → (端仓, 仓内相对路径)；不属于任何非根仓就归 "."。"""
+    p = path.replace("\\", "/")
+    best = "."
+    for r in repos_now():
+        if r == ".":
+            continue
+        rr = r.rstrip("/")
+        if p == rr or p.startswith(rr + "/"):
+            if best == "." or len(rr) > len(best.rstrip("/")):
+                best = r
+    if best == ".":
+        return ".", p
+    return best, p[len(best.rstrip("/")):].lstrip("/")
+
+
 def staged_files() -> list[str]:
-    """暂存区里待提交的文件（仓库根相对）。空表示还没 add——那时没什么可拦。"""
+    """所有交付仓暂存区里待提交的文件（需求根相对，多仓带前缀）。空 = 还没 add。"""
     out: list[str] = []
-    for line in _git(["diff", "--cached", "--name-only"]).splitlines():
-        name = line.strip().replace("\\", "/")
-        # 不能用 lstrip("./")：它按字符集剥，会把 `.trustee/` 剥成 `trustee/`，
-        # 于是产物目录看起来像普通目录，判据整条失效。
-        while name.startswith("./"):
-            name = name[2:]
-        if name:
-            out.append(name)
+    for r in repos_now():
+        d = paths.repo_dir(Path.cwd(), r)
+        prefix = "" if r == "." else r.rstrip("/") + "/"
+        for line in _git(["diff", "--cached", "--name-only"], d).splitlines():
+            name = line.strip().replace("\\", "/")
+            # 不能用 lstrip("./")：它按字符集剥，会把 `.trustee/` 剥成 `trustee/`，
+            # 于是产物目录看起来像普通目录，判据整条失效。
+            while name.startswith("./"):
+                name = name[2:]
+            if name:
+                out.append(prefix + name)
     return out
 
 
 def _git_ignored(path: str) -> bool:
-    """这个文件被 .gitignore 的规则命中吗。命中还被 add，就是 -f 强加的。
+    """这个文件被所在端仓的 .gitignore 命中吗。命中还被 add，就是 -f 强加的。
 
     必须带 `--no-index`：默认的 `check-ignore` 会跳过已经在索引里的文件，
     而这里问的恰恰是「已经 add 了、但规则说它不该在」——不给这个参数，
     判据对目标场景恒为假。
     """
+    repo, rel = _repo_for_path(path)
+    d = paths.repo_dir(Path.cwd(), repo)
     try:
-        p = subprocess.run(["git", "check-ignore", "--no-index", "-q", path],
+        p = subprocess.run(["git", "-C", str(d), "check-ignore", "--no-index", "-q", rel],
                            capture_output=True, text=True, timeout=10)
     except Exception:
         return False
@@ -911,7 +1098,7 @@ def check_commit_scope(state: dict | None = None) -> tuple[list[str], list[str]]
         # 一个只核空集的检查永远为真，它给出的绿灯是假绿。
         # 所以不拦，但把「此刻没有可核对象」说出来，并且只在真有改动时说。
         notes: list[str] = []
-        if workorders_scope_files() or changed_files(_base_for_scope(state)):
+        if workorders_scope_files() or changed_files_all(_bases_for_scope(state)):
             notes.append("暂存区为空（还没 `git add`）— 这道检查此刻没有可核对象。"
                          "要交付就把本轮改动 add 进来再记门禁，否则「暂存区 ⊆ 申报」"
                          "一直是空集恒真")
@@ -956,13 +1143,15 @@ def check_commit_scope(state: dict | None = None) -> tuple[list[str], list[str]]
     return problems, notes
 
 
-def _base_for_scope(state: dict | None = None) -> str:
-    """这一轮改动清单的起点：IMPLEMENT 记过的 base，没有就用 HEAD。"""
+def _bases_for_scope(state: dict | None = None) -> dict[str, str]:
+    """这一轮改动清单的起点：IMPLEMENT 记过的按仓 base，没有就用各仓 HEAD。"""
     try:
-        base = (state or {}).get("implement_base") or load().get("implement_base")
-        return base or git_head() or ""
+        bases = repo_bases(state or load(), "implement_base")
+        if any(bases.values()):
+            return bases
+        return {r: git_head(paths.repo_dir(Path.cwd(), r)) or "" for r in repos_now()}
     except Exception:
-        return ""
+        return {}
 
 
 def git_history_rewrite() -> str:
@@ -973,15 +1162,19 @@ def git_history_rewrite() -> str:
     默认红线是「不改写已推送的历史」，因为它是本 skill 唯一无法自动回滚的操作；
     用户明确同意后，用 `loopctl.py rule "<理由>" --scope git` 记下来，这句判据才放行。
     """
-    up = _git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).strip()
-    if not up or up == "HEAD":
-        return ""
-    try:
-        p = subprocess.run(["git", "merge-base", "--is-ancestor", up, "HEAD"],
-                           capture_output=True, text=True, timeout=20)
-    except Exception:
-        return ""
-    return up if p.returncode == 1 else ""
+    for r in repos_now():
+        d = paths.repo_dir(Path.cwd(), r)
+        up = _git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], d).strip()
+        if not up or up == "HEAD":
+            continue
+        try:
+            p = subprocess.run(["git", "-C", str(d), "merge-base", "--is-ancestor", up, "HEAD"],
+                               capture_output=True, text=True, timeout=20)
+        except Exception:
+            continue
+        if p.returncode == 1:
+            return up if r == "." else f"{r} 的 {up}"
+    return ""
 
 
 def git_redline_allowed(state: dict) -> bool:
@@ -997,9 +1190,10 @@ def git_redline_allowed(state: dict) -> bool:
 #   2. 这些文件历史上被改过几次、修过几次 —— 热点文件该看得更细；
 #   3. 设计声明的调用方数与实际出现次数 —— 差得多说明设计阶段就没查。
 # 它们不解题，只把"审查者手里有没有外部信息"从感受变成可核对的事实。
-def _git(args: list[str]) -> str:
+def _git(args: list[str], directory: Path | None = None) -> str:
     try:
-        p = subprocess.run(["git", *args], capture_output=True, text=True, timeout=20)
+        p = subprocess.run(["git", "-C", str(directory or Path.cwd()), *args],
+                           capture_output=True, text=True, timeout=20)
     except Exception:
         return ""
     return p.stdout if p.returncode == 0 else ""
@@ -1014,31 +1208,41 @@ def _is_source(name: str) -> bool:
                 or ENGINEERING_RE.search(name) or GENERATED_RE.search(name))
 
 
-def source_churn(base: str, src: list[str]) -> tuple[int, int]:
-    """(增, 删) 行数，只算源码。已跟踪的走 numstat，未跟踪的整份算新增。"""
+def source_churn(base, src: list[str]) -> tuple[int, int]:
+    """(增, 删) 行数，只算源码。已跟踪的走 numstat，未跟踪的整份算新增。
+
+    base 可以是单个 sha（单仓）或 {repo: sha}（state 里的按仓基线）。
+    """
+    bases = base if isinstance(base, dict) else ({".": base} if base else {})
+    repos = sorted(bases) or ["."]
+    groups = _group_by_repo(src, repos)
     added = removed = 0
-    seen: set[str] = set()
-    if base:
-        for line in _git(["diff", "--numstat", base, "--"]).splitlines():
-            parts = line.split("\t")
-            if len(parts) != 3:
+    seen: set[tuple[str, str]] = set()
+    for repo, rels in groups.items():
+        b = bases.get(repo) or (bases.get(".") if len(bases) == 1 else "") or ""
+        d = paths.repo_dir(Path.cwd(), repo)
+        relset = set(rels)
+        if b:
+            for line in _git(["diff", "--numstat", b, "--"], d).splitlines():
+                parts = line.split("\t")
+                if len(parts) != 3:
+                    continue
+                a, r, path = parts
+                if path not in relset:
+                    continue
+                seen.add((repo, path))
+                added += int(a) if a.isdigit() else 0
+                removed += int(r) if r.isdigit() else 0
+        for rel in rels:
+            if (repo, rel) in seen:
                 continue
-            a, r, path = parts
-            if path not in src:
+            p = d / rel
+            if not p.exists():
                 continue
-            seen.add(path)
-            added += int(a) if a.isdigit() else 0
-            removed += int(r) if r.isdigit() else 0
-    for f in src:
-        if f in seen:
-            continue
-        p = Path(f)
-        if not p.exists():
-            continue
-        try:
-            added += len(p.read_text(encoding="utf-8", errors="ignore").splitlines())
-        except Exception:
-            pass
+            try:
+                added += len(p.read_text(encoding="utf-8", errors="ignore").splitlines())
+            except Exception:
+                pass
     return added, removed
 
 
@@ -1061,13 +1265,16 @@ def _definition_hits(ident: str) -> list[tuple[str, str]]:
     两份」就查不到——而那正是最常见的一种。
     """
     hits: list[tuple[str, str]] = []
-    for ln in _git(["grep", "-n", "-I", "--untracked", "-E", _def_pattern(ident)]).splitlines():
-        parts = ln.split(":", 2)
-        if len(parts) < 2:
-            continue
-        f, n = parts[0], parts[1]
-        if _is_source(f) and n.isdigit():
-            hits.append((f, n))
+    for repo in repos_now():
+        d = paths.repo_dir(Path.cwd(), repo)
+        prefix = "" if repo == "." else repo.rstrip("/") + "/"
+        for ln in _git(["grep", "-n", "-I", "--untracked", "-E", _def_pattern(ident)], d).splitlines():
+            parts = ln.split(":", 2)
+            if len(parts) < 2:
+                continue
+            f, n = prefix + parts[0], parts[1]
+            if _is_source(f) and n.isdigit():
+                hits.append((f, n))
     return hits
 
 
@@ -1214,11 +1421,10 @@ def _has_test(f: str, test_stems: list[str], test_files: set[str]) -> bool:
     if "." not in mod:
         if (stem in ("__main__", "__init__") and "/" in f and mod
                 and re.match(r"^[A-Za-z_]\w*$", mod)):
-            hits = _git(["grep", "-l", "-F", "-e", f"from {mod}", "-e", f"import {mod}"]
-                        ).splitlines()
+            hits = _grep_l_args(["-F", "-e", f"from {mod}", "-e", f"import {mod}"])
             return any(Path(h).as_posix() in test_files for h in hits if h.strip())
         return False
-    hits = _git(["grep", "-l", "-F", mod]).splitlines()
+    hits = _grep_l_args(["-F", mod])
     return any(Path(h).as_posix() in test_files for h in hits if h.strip())
 
 
@@ -1237,8 +1443,8 @@ def _symbol_probe(sym: str) -> tuple[list[str], str]:
     probe = ident.group(0) if ident else ""
     if not probe:
         return [], "—"
-    hits = _git(["grep", "-l", "-F", probe]).splitlines()
-    hits = [h for h in hits if h.strip() and not DOC_PATH_RE.search(h)
+    hits = _grep_l(probe)
+    hits = [h for h in hits if h.strip() and not SYMBOL_NONSOURCE_RE.search(h)
             and not h.startswith(".trustee/")]
     if hits or "." not in probe:
         return hits, probe
@@ -1256,10 +1462,24 @@ def _symbol_probe(sym: str) -> tuple[list[str], str]:
     else:
         probe = member
         how = probe
-    hits = _git(["grep", "-l", "-F", probe]).splitlines() if probe else []
-    hits = [h for h in hits if h.strip() and not DOC_PATH_RE.search(h)
+    hits = _grep_l(probe) if probe else []
+    hits = [h for h in hits if h.strip() and not SYMBOL_NONSOURCE_RE.search(h)
             and not h.startswith(".trustee/")]
     return hits, how
+
+
+def _grep_l_args(extra: list[str]) -> list[str]:
+    """全仓 grep -l（多仓逐仓跑，命中路径以需求根为基准）。"""
+    out: list[str] = []
+    for repo in repos_now():
+        d = paths.repo_dir(Path.cwd(), repo)
+        prefix = "" if repo == "." else repo.rstrip("/") + "/"
+        out += [prefix + h for h in _git(["grep", "-l", *extra], d).splitlines() if h.strip()]
+    return out
+
+
+def _grep_l(probe: str) -> list[str]:
+    return _grep_l_args(["-F", probe])
 
 
 # ── 业务坐标与全局现状：审查者要的两类视角 ──────────────────────────────
@@ -1332,9 +1552,9 @@ def business_coords(files: list[str]) -> list[tuple[str, str, str, str, str]]:
     return out
 
 
-def trunk_ref() -> str:
+def trunk_ref(directory: Path | None = None) -> str:
     for name in ("origin/main", "main", "origin/master", "master"):
-        if _git(["rev-parse", "--verify", "--quiet", name + "^{commit}"]).strip():
+        if _git(["rev-parse", "--verify", "--quiet", name + "^{commit}"], directory).strip():
             return name
     return ""
 
@@ -1346,20 +1566,23 @@ def parallel_changes(files: list[str]) -> list[tuple[str, str, list[str]]]:
     也在 base 之后——按 base 算，本轮每一次提交都会被列成「别人同期改的同一批文件」，
     等于把唯一的判据变成恒真的噪音。
     """
-    trunk = trunk_ref()
-    if not trunk or not files:
-        return []
-    raw = _git(["log", "--name-only", "--pretty=format:%x01%h\t%s",
-                f"HEAD..{trunk}", "--"] + files)
     out: list[tuple[str, str, list[str]]] = []
-    for chunk in raw.split("\x01"):
-        lines = [ln for ln in chunk.splitlines() if ln.strip()]
-        if not lines:
+    for repo, rels in _group_by_repo(files, repos_now()).items():
+        d = paths.repo_dir(Path.cwd(), repo)
+        prefix = "" if repo == "." else repo.rstrip("/") + "/"
+        trunk = trunk_ref(d)
+        if not trunk or not rels:
             continue
-        head = lines[0].split("\t", 1)
-        if len(head) < 2:
-            continue
-        out.append((head[0], head[1], lines[1:]))
+        raw = _git(["log", "--name-only", "--pretty=format:%x01%h\t%s",
+                    f"HEAD..{trunk}", "--"] + rels, d)
+        for chunk in raw.split("\x01"):
+            lines = [ln for ln in chunk.splitlines() if ln.strip()]
+            if not lines:
+                continue
+            head = lines[0].split("\t", 1)
+            if len(head) < 2:
+                continue
+            out.append((head[0], head[1], [prefix + x for x in lines[1:]]))
     return out
 
 
@@ -1371,7 +1594,9 @@ def inbound_counts(files: list[str]) -> dict[str, int]:
         if len(stem) < 3:
             counts[f] = -1
             continue
-        hits = [ln for ln in _git(["grep", "-l", "-F", stem]).splitlines() if ln.strip()]
+        repo, _rel = _repo_for_path(f)
+        hits = [ln for ln in _git(["grep", "-l", "-F", stem],
+                                  paths.repo_dir(Path.cwd(), repo)).splitlines() if ln.strip()]
         counts[f] = max(len(set(hits)) - 1, 0)
     return counts
 
@@ -1389,77 +1614,98 @@ TEST_DEF_RE = re.compile(
     r"@Test\b|public\s+void\s+test\w+\s*\()")
 
 
-def test_changes(base: str, files: list[str]) -> list[dict]:
+def test_changes(base, files: list[str]) -> list[dict]:
     """本轮动过的测试文件：它和源码一样在 diff 里，却不在「改动规模」与符号表的分母里。
 
     replay_gate 能抓「基线用例消失或变 FAIL」，抓不住「断言被改松 / 写死期望 / 加 skip」——
     那几种在日志里仍是全绿。这一节只给坐标：改了哪些测试、增删多少行、有没有删掉含断言
     的行或测试定义、有没有加上 skip/only 标记。判不判由审查者定。
     """
+    bases = base if isinstance(base, dict) else ({".": base} if base else {})
     tfs = [f for f in files if TEST_PATH_RE.search(f)]
     if not tfs:
         return []
-    tracked = {ln.strip() for ln in _git(["ls-files"]).splitlines() if ln.strip()}
+    repos = sorted(bases) or ["."]
     rows: list[dict] = []
-    for f in tfs:
-        adds = dels = 0
-        removed_asserts = removed_defs = added_skips = 0
-        if not Path(f).exists():
-            status = "删除"
-            ns = _git(["diff", "--numstat", base, "--", f]).split()
-            if len(ns) >= 2 and ns[1].isdigit():
-                dels = int(ns[1])
-        elif f not in tracked:
-            status = "新增"
-            try:
-                adds = len(Path(f).read_text(encoding="utf-8", errors="ignore").splitlines())
-            except OSError:
-                adds = 0
-        else:
-            status = "修改"
-            ns = _git(["diff", "--numstat", base, "--", f]).split()
-            if len(ns) >= 2:
-                adds = int(ns[0]) if ns[0].isdigit() else 0
-                dels = int(ns[1]) if ns[1].isdigit() else 0
-            for ln in _git(["diff", "-U0", base, "--", f]).splitlines():
-                if ln.startswith(("---", "+++")):
-                    continue
-                if ln.startswith("-"):
-                    body = ln[1:]
-                    if ASSERT_LINE_RE.search(body):
-                        removed_asserts += 1
-                    if TEST_DEF_RE.search(body):
-                        removed_defs += 1
-                elif ln.startswith("+") and SKIP_MARK_RE.search(ln[1:]):
-                    added_skips += 1
-        flags = []
-        if status == "删除":
-            flags.append("⚠ 整个测试文件被删（既有保护面缩小）")
-        if removed_asserts:
-            flags.append(f"⚠ 删了 {removed_asserts} 行含断言的代码")
-        if removed_defs:
-            flags.append(f"⚠ 删了 {removed_defs} 个测试定义")
-        if added_skips:
-            flags.append(f"⚠ 新增 {added_skips} 处 skip/only/xfail 标记")
-        rows.append({"file": f, "status": status, "adds": adds, "dels": dels, "flags": flags})
+    for repo, rels in _group_by_repo(tfs, repos).items():
+        d = paths.repo_dir(Path.cwd(), repo)
+        prefix = "" if repo == "." else repo.rstrip("/") + "/"
+        b = bases.get(repo) or (bases.get(".") if len(bases) == 1 else "") or ""
+        tracked = {ln.strip() for ln in _git(["ls-files"], d).splitlines() if ln.strip()}
+        for rel in rels:
+            f = prefix + rel
+            adds = dels = 0
+            removed_asserts = removed_defs = added_skips = 0
+            if not (d / rel).exists():
+                status = "删除"
+                ns = _git(["diff", "--numstat", b, "--", rel], d).split() if b else []
+                if len(ns) >= 2 and ns[1].isdigit():
+                    dels = int(ns[1])
+            elif rel not in tracked:
+                status = "新增"
+                try:
+                    adds = len((d / rel).read_text(encoding="utf-8", errors="ignore").splitlines())
+                except OSError:
+                    adds = 0
+            else:
+                status = "修改"
+                ns = _git(["diff", "--numstat", b, "--", rel], d).split() if b else []
+                if len(ns) >= 2:
+                    adds = int(ns[0]) if ns[0].isdigit() else 0
+                    dels = int(ns[1]) if ns[1].isdigit() else 0
+                for ln in (_git(["diff", "-U0", b, "--", rel], d).splitlines() if b else []):
+                    if ln.startswith(("---", "+++")):
+                        continue
+                    if ln.startswith("-"):
+                        body = ln[1:]
+                        if ASSERT_LINE_RE.search(body):
+                            removed_asserts += 1
+                        if TEST_DEF_RE.search(body):
+                            removed_defs += 1
+                    elif ln.startswith("+") and SKIP_MARK_RE.search(ln[1:]):
+                        added_skips += 1
+            flags = []
+            if status == "删除":
+                flags.append("⚠ 整个测试文件被删（既有保护面缩小）")
+            if removed_asserts:
+                flags.append(f"⚠ 删了 {removed_asserts} 行含断言的代码")
+            if removed_defs:
+                flags.append(f"⚠ 删了 {removed_defs} 个测试定义")
+            if added_skips:
+                flags.append(f"⚠ 新增 {added_skips} 处 skip/only/xfail 标记")
+            rows.append({"file": f, "status": status, "adds": adds, "dels": dels, "flags": flags})
     return rows
 
 
 def write_review_input(state: dict) -> None:
     """IMPLEMENT 出口算一份 `review-input.md`：审查者该看、但实现者不会主动给的东西。"""
-    base = state.get("implement_base") or ""
-    files = changed_files(base) if base else []
-    src = [f for f in files if _is_source(f)]
-    if not base or not src:
+    bases = repo_bases(state, "implement_base")
+    if not bases:
+        b = state.get("implement_base") or ""
+        if isinstance(b, str) and b:
+            bases = {".": b}
+    if not bases:
         return
-    tracked = [f for f in _git(["ls-files"]).splitlines() if f.strip()]
+    files = changed_files_all(bases)
+    src = [f for f in files if _is_source(f)]
+    if not src:
+        return
+    base = next(iter(bases.values()), "")
+    multi = len(bases) > 1 or set(bases) != {"."}
+    tracked: list[str] = []
+    for r in sorted(set(bases) | set(repos_now())):
+        d = paths.repo_dir(Path.cwd(), r)
+        prefix = "" if r == "." else r.rstrip("/") + "/"
+        tracked += [prefix + t for t in _git(["ls-files"], d).splitlines() if t.strip()]
     test_files = {Path(t).as_posix() for t in tracked if TEST_PATH_RE.search(t)}
     test_stems = [Path(t).stem for t in test_files]
     gaps = [f for f in src if not _has_test(f, test_stems, test_files)]
     hot = []
     for f in src:
-        log = _git(["log", "--format=%h", "-n", "300", "--", f]).split()
-        fixes = _git(["log", "--format=%h", "-n", "300", "-i", "--grep=fix", "--", f]).split()
+        repo, rel = _repo_for_path(f)
+        d = paths.repo_dir(Path.cwd(), repo)
+        log = _git(["log", "--format=%h", "-n", "300", "--", rel], d).split()
+        fixes = _git(["log", "--format=%h", "-n", "300", "-i", "--grep=fix", "--", rel], d).split()
         hot.append((f, len(log), len(fixes)))
     declared = []
     wo_text = ""
@@ -1490,8 +1736,10 @@ def write_review_input(state: dict) -> None:
             biz_lines.append(f"| `{f}` | {ds or '—'} | {ac or '—'} | {rs or '—'} "
                              f"| {js or '—'} | {flag} |")
 
+    base_note = (f"base `{base[:7]}`" if not multi else
+                 "base " + " / ".join(f"`{r}:{s[:7]}`" for r, s in sorted(bases.items())))
     lines = ["# 审查外部输入", "",
-             f"> 脚本现算，不经实现者之手。base `{base[:7]}`，改动 {len(src)} 个源码文件。",
+             f"> 脚本现算，不经实现者之手。{base_note}，改动 {len(src)} 个源码文件。",
              "> 读它不改变结论，但结论里要能看出读过了——`review.md` 的「外部输入」小节逐条处置。",
              "", *biz_lines, "", "## 改动规模", "",
              "> 依据 SmartBear / Cisco 2,500 次评审实测：单次 200–400 行、60–90 分钟，"
@@ -1533,7 +1781,7 @@ def write_review_input(state: dict) -> None:
         lines.append(f"| `{f}` | {n} | {fx} | {flag} |")
     if declared:
         lines += ["", "## 声明符号的实际出现", "",
-                  "> 口径：按标识符文本 `git grep`（只数源码，文档与 `.trustee/` 不算），"
+                  "> 口径：按标识符文本 `git grep`（只数源码，文档、配置与 `.trustee/` 不算），"
                   "跨语言不保证全覆盖；只用来发现数量级差异。",
                   "> 点号符号（`Class.method`）在源码里通常不连写，按字面量 grep 恒为 0；"
                   "这类退到末段成员名再数一次；`Class.__init__`/`__new__` 退到归属类名"
@@ -1833,9 +2081,20 @@ def cmd_status(args) -> int:
         line += f"\n          artifact: {item['path']} @{item['sha']}"
     prov = (gate or {}).get("provenance")
     if prov:
-        line += ("\n          日志来源: 已验证" + (f"（{prov.get('cmd', '')[:48]}）" if prov.get("cmd") else "")
-                 if prov.get("verified") else
-                 f"\n          日志来源: 未经验证 — {prov.get('source', '')}（降级放行）")
+        per_repo = prov.get("repos") if isinstance(prov.get("repos"), dict) else {}
+        if per_repo:
+            for r in sorted(per_repo):
+                pv = per_repo[r]
+                if pv.get("verified"):
+                    line += (f"\n          [{r}] 日志来源: 已验证"
+                             + (f"（{pv.get('cmd', '')[:48]}）" if pv.get("cmd") else ""))
+                else:
+                    line += (f"\n          [{r}] 日志来源: 未经验证 — "
+                             f"{pv.get('source', '')}（降级放行）")
+        else:
+            line += ("\n          日志来源: 已验证" + (f"（{prov.get('cmd', '')[:48]}）" if prov.get("cmd") else "")
+                     if prov.get("verified") else
+                     f"\n          日志来源: 未经验证 — {prov.get('source', '')}（降级放行）")
     print(line)
     stale = gate_stale(state)
     if stale:
@@ -1933,7 +2192,15 @@ def cmd_enter(args) -> int:
     if target == "IMPLEMENT":
         # 改动清单以这一刻为分母。用"现在"当起点会把实现之前的改动漏掉，用
         # 仓库第一次提交当起点则会把别人的历史算进来——只在进入实现时钉一次。
-        state["implement_base"] = git_head()
+        # 基线提交以 SURVEY 钉住的快照为准：返工/重跑时 HEAD 可能已包含本轮提交，
+        # 拿 HEAD 当起点会把已做的改动从清单里漏掉。
+        bases = repo_bases(state, "survey_base")
+        for r in repos_now():
+            if not bases.get(r):
+                h = git_head(paths.repo_dir(Path.cwd(), r))
+                if h:
+                    bases[r] = h
+        store_bases(state, "implement_base", bases)
     log(state, "enter", target=target)
     # 交付是窗口的终点：还没到期的默认值在这里一并结算，不能带着「待否决」出门。
     # 短跑（十几分钟就跑完）永远到不了 24 小时，所以这个点必须结算；
@@ -2007,6 +2274,10 @@ ARTIFACT_CHECKS = {
     "backcheck.md": (
         ["backcheck.md", "traceability.md", "spec.md", "raw.md"],
         [["check_backcheck.py", "backcheck.md", "traceability.md", "spec.md"]],
+    ),
+    "sources.md": (
+        ["sources.md"],
+        [["check_sources.py", "sources.md"]],
     ),
 }
 
@@ -2137,8 +2408,9 @@ def check_l0_anchor(state: dict) -> list[str]:
     return []
 
 
-def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
+def run_state_checks(target: str, state: dict, logs: dict[str, str] | None = None) -> list[str]:
     reasons: list[str] = []
+    logs = {paths.norm_repo(k): v for k, v in (logs or {}).items() if v}
 
     if target in ("CHARTER", "SPEC"):
         reasons.extend(check_l0_anchor(state))
@@ -2158,6 +2430,14 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
             reasons.extend(run_scripts([cmd]))
 
     if target == "CHARTER":
+        # 开工先清点当前会话可用的外部能力（其他 skill / MCP / 工具）：
+        # 没有清单与取用记录，取到的信息就消失在对话里；没有能力也要显式写一行。
+        if not paths.resolve("sources.md").exists():
+            reasons.append("缺少 sources.md — 开工时清点当前会话可用的 skill / MCP / 工具，"
+                           "登记取到了什么、落在哪、采用还是拒绝；没有就写一行「无可用外部能力…」"
+                           "（模板 assets/L0/sources.template.md）")
+        else:
+            reasons.extend(run_scripts([["check_sources.py", paths.display("sources.md")]]))
         # 启动门禁的问题只有一个：现在能不能自动验收。探针自己会实测 test 槽位。
         probe = paths.script("toolchain-probe.py")
         if not probe.exists():
@@ -2183,33 +2463,54 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
         # 事实回译必须在 SURVEY 就做：reality-audit.md 里"调用方 1 处 / 基线 128 passed"
         # 这类声称如果等到 VERIFY 才核对，中间 DESIGN/IMPLEMENT 全部建在假现状上。
         # 基线日志此刻刚由 --test-log 给出，正好是核对"声称的 case 数"的输入。
+        #
+        # 重跑 SURVEY（reset / rework 回来）时代码可能已经改完：勘察写的是基线那一刻
+        # 的事实，必须和 VERIFY 一样绑到基线快照，否则「命中 0 处」会被当前树判失实。
         if paths.resolve("reality-audit.md").exists():
             cmd = ["verify_evidence.py", paths.display("reality-audit.md"), "."]
-            if test_log:
-                cmd += ["--test-log", test_log]
+            for repo in sorted(logs):
+                cmd += ["--test-log", logs[repo]]
+            cmd += _at_args(repo_bases(state, "survey_base"))
             reasons.extend(run_scripts([cmd]))
 
     if target in ("IMPLEMENT", "VERIFY"):
-        base = (state.get("baseline_log") or {}).get("path") or ""
-        if not base:
+        base_recs = log_records(state, "baseline_log")
+        cur_recs = log_records(state, "current_log")
+        names = sorted(set(base_recs) | set(logs) | set(repos_now()))
+        multi = len(names) > 1 or names != ["."]
+        if not base_recs:
             reasons.append("没有基线日志可用 —— 回归裁决无从执行。\n"
                            "        先重跑 SURVEY 门禁并登记基线：\n"
                            f"        {gate_hint('SURVEY')}")
         else:
-            cur = test_log or (state.get("current_log") or {}).get("path") or "current_tests.txt"
-            if not Path(base).exists():
-                reasons.append(f"基线日志不存在: {base}")
-            elif not Path(cur).exists():
-                reasons.append(f"当前测试日志不存在: {cur} —— 先跑 test-log 槽位导出\n"
-                               f"        {gate_hint(target)}")
-            else:
+            changed = registered_baseline_changes()
+            for repo in names:
+                tag = f"端仓 {repo} " if multi else ""
+                base = (base_recs.get(repo) or {}).get("path") or ""
+                if not base:
+                    reasons.append(f"{tag}没有基线日志可用 —— 回归裁决无从执行。\n"
+                                   "        先重跑 SURVEY 门禁并登记基线：\n"
+                                   f"        {gate_hint('SURVEY')}")
+                    continue
+                cur = logs.get(repo) or (cur_recs.get(repo) or {}).get("path") or ""
+                if not Path(base).exists():
+                    reasons.append(f"{tag}基线日志不存在: {base}")
+                    continue
+                if not cur or not Path(cur).exists():
+                    cur_text = cur or "current_tests.txt"
+                    reasons.append(f"{tag}当前测试日志不存在: {cur_text} —— 先跑 test-log 槽位导出\n"
+                                   f"        {gate_hint(target)}")
+                    continue
                 # --require-green：验收的标准是「现在全绿」，
                 # 只比「旧的全部还绿」会放行"新增用例挂红灯"的实现。
                 cmd = ["replay_gate.py", base, cur, "--require-green"]
-                changed = registered_baseline_changes()
                 if changed:
                     cmd += ["--allow-changed", ",".join(dict.fromkeys(changed))]
+                before = len(reasons)
                 reasons.extend(run_scripts([cmd]))
+                if multi:
+                    for i in range(before, len(reasons)):
+                        reasons[i] = f"[{repo}] {reasons[i]}"
 
     if target == "VERIFY":
         # 完成度反推与证据核验都属 VERIFY 的裁决范围，不再只写在文档里。
@@ -2221,17 +2522,35 @@ def run_state_checks(target: str, state: dict, test_log: str) -> list[str]:
         else:
             reasons.append("缺少 traceability.md —— 完成度无法反推")
         if paths.resolve("reality-audit.md").exists():
-            base = (state.get("baseline_log") or {}).get("path")
-            cmds = [["verify_evidence.py", paths.display("reality-audit.md"), "."]]
-            if base:
-                cmds[0] += ["--test-log", base]
+            base_recs2 = log_records(state, "baseline_log")
+            cmd = ["verify_evidence.py", paths.display("reality-audit.md"), "."]
+            for repo in sorted(base_recs2):
+                p = (base_recs2.get(repo) or {}).get("path") or ""
+                if p:
+                    cmd += ["--test-log", p]
             # 数字必须按 SURVEY 那一刻的源码核：那时写的「命中 0 处」是对的，
             # 用交付时的代码重数只会得到「勘察失实」这一条假结论。
-            survey_base = state.get("survey_base") or ""
-            if survey_base:
-                cmds[0] += ["--at", survey_base]
-            reasons.extend(run_scripts(cmds))
+            cmd += _at_args(repo_bases(state, "survey_base"))
+            reasons.extend(run_scripts([cmd]))
     return reasons
+
+
+def _at_args(bases: dict[str, str]) -> list[str]:
+    """把按仓基线 → verify_evidence.py 的 --at 参数。
+
+    单仓写 `--at <sha>`（老行为不变）；多仓逐仓 `--at <repo>=<sha>`，由
+    verify_evidence 按仓各铺一份快照后叠到需求根视图上。
+    """
+    bases = {paths.norm_repo(k): v for k, v in (bases or {}).items() if v}
+    if not bases:
+        return []
+    if set(bases) <= {"."}:
+        return ["--at", bases["."]]
+    out: list[str] = []
+    for repo, sha in sorted(bases.items()):
+        if sha:
+            out += ["--at", f"{repo}={sha}"]
+    return out
 
 
 def _escalation(target: str, n: int, note: str) -> dict:
@@ -2295,8 +2614,20 @@ def cmd_gate(args) -> int:
     # 裸文件名也走统一解析：新布局在 .trustee/<阶段>/，旧项目仍在项目根。
     # 1.3.0 之前这里直接用 Path(args.test_log)，于是"按文档写 baseline_tests.txt"
     # 在 v3 布局下指向一个不存在的路径——门禁报"日志不存在"，而文件明明在 .trustee/ 里。
-    if args.test_log:
-        args.test_log = str(paths.resolve(args.test_log))
+    raw_logs = [str(x) for x in (args.test_log or []) if str(x).strip()]
+    delivery = repos_now()
+    repos = [paths.norm_repo(r) for r in (args.repo or []) if str(r).strip()]
+    if not repos:
+        repos = delivery
+    for r in repos:
+        prob = paths.repo_problem(Path.cwd(), r)
+        if prob:
+            print(f"[ERROR] {prob}")
+            return 1
+    explicit_logs, log_err = (distribute_logs(raw_logs, repos) if raw_logs else ({}, ""))
+    if log_err:
+        print(f"[ERROR] {log_err}")
+        return 1
 
     # 一个阶段可能由多份产物共同担保（DESIGN = workorders + gwt，VERIFY = evidence +
     # convergence）。1.3.0 起 --artifact 可重复，一次把本阶段所有产物都裁决掉：
@@ -2347,7 +2678,7 @@ def cmd_gate(args) -> int:
             try:
                 from runtests import contract_path_command      # noqa: PLC0415
                 for slot in ("lint", "build"):
-                    if contract_path_command(Path("."), slot):
+                    if any(contract_path_command(Path("."), slot, r) for r in repos):
                         checks.append(slot)
             except Exception:              # 契约读不出来时退回原行为，不阻断检查
                 checks = []
@@ -2356,73 +2687,83 @@ def cmd_gate(args) -> int:
         print(f"[ERROR] --run-checks / --run-tests 只用于 {'/'.join(PROVENANCE_STATES)} —"
               " 这些阶段才拿执行结果做裁决")
         return 1
+    logs: dict[str, str] = dict(explicit_logs)
     if target in PROVENANCE_STATES and checks:
         from runtests import contract_path_command       # noqa: PLC0415
-        for slot in checks:
-            # lint / build 都有两个落点：SURVEY 的是基线（分母），VERIFY 的是本轮结果。
-            # 同名会互相覆盖，于是下一轮 SURVEY 一跑就把上一轮的结论抹掉。
-            if slot in ("lint", "build") and target == "SURVEY":
-                name = f"{slot}-baseline.txt"
-            else:
-                name = {"build": "build.txt", "lint": "lint.txt"}.get(slot) or (
-                    "baseline_tests.txt" if target == "SURVEY" else "current_tests.txt")
-            slot_cmd = contract_path_command(Path("."), slot)
-            if slot == "test-log" and not slot_cmd:
-                # test-log 可省：runtests 自己会退回 test 槽位（模板与
-                # 命令契约文档都这么写）。这里按 test-log 判空会在「未配置」
-                # 时跳过整段执行，随后又因没有日志把项目拒死——省掉 test-log
-                # 的合法项目永远跑不完 --run-checks。判有没有可执行命令要按
-                # 回退后的槽位算。
-                slot_cmd = contract_path_command(Path("."), "test")
-            if not slot_cmd:
-                # 没配就不跑：纯脚本项目本来就没有编译步骤、也没有 lint。
-                # 但 evidence.md 里必须写「未配置：理由」，check_evidence 会追这一句。
-                print(f"[SKIP] {slot} 未在命令契约里配置 — 证据包里要写"
-                      f"「{slot}：未配置：<为什么>」")
-                continue
-            out = args.test_log if (slot == "test-log" and args.test_log) else paths.display(name)
-            # 落在该阶段目录里（产物单根）：1.3.0 之前 --run-tests 会把日志写到项目根，
-            # 而 1.2.0 刚把"项目根零散落"定成原则。
-            runner = paths.script("runtests.py")
-            if not runner.exists():
-                print(f"[ERROR] 执行器不存在: {runner} — 没有它就只能靠 --test-log 自证")
-                return 1
-            print(f"[RUN] 执行 {slot}（{target}）→ {out}")
-            proc = subprocess.run([sys.executable, str(runner), "--root", ".", "--slot", slot,
-                                   "--out", out])
-            if proc.returncode != 0:
-                # lint 与 build/test 的失败语义不同：build/test 非 0 就是「这件事没成」，
-                # lint 非 0 常常只是「存量里本来就有告警」。所以 lint 不在这里拦，
-                # 交给 check_evidence 拿它和 SURVEY 基线比——比的是**本轮新增了几条**。
-                # 126/127 例外：那是命令本身跑不起来（找不到工具），基线同样跑不起来，
-                # 两句错互相印证会让「lint 一直是绿的」这种假象过关。
-                if slot == "lint" and target != "SURVEY" and proc.returncode not in (126, 127):
-                    print(f"[NOTE] lint 退出码 {proc.returncode} — 有告警是常态，"
-                          "是否放行看「本轮新增」而不是总数；日志已留。")
-                elif slot in ("lint", "build") and target == "SURVEY":
-                    # 基线是这里顺手建的，不是用户要求的动作。工具没装好、工程本来就编不过，
-                    # 都不该把 SURVEY 拦住——那会让人为了过门禁去删槽位。VERIFY 时再严格：
-                    # 那时是交付，跑不起来的 lint / 编不过的工程不能算「没有新增」。
-                    print(f"[WARN] {slot} 基线没建成（exit {proc.returncode}）— 契约需要修；"
-                          "没有分母时 VERIFY 只能说清「本轮改动文件上的告警」，判不了全局新增。")
+        runner = paths.script("runtests.py")
+        multi = len(repos) > 1 or repos != ["."]
+        for repo in repos:
+            tag = f" · {repo}" if multi else ""
+            for slot in checks:
+                # lint / build 都有两个落点：SURVEY 的是基线（分母），VERIFY 的是本轮结果。
+                # 同名会互相覆盖，于是下一轮 SURVEY 一跑就把上一轮的结论抹掉。
+                if slot in ("lint", "build") and target == "SURVEY":
+                    name = f"{slot}-baseline.txt"
                 else:
-                    print(f"[DENY] {slot} 没通过（exit {proc.returncode}）— 日志留下了，"
-                          "但它不能作为放行依据")
-                    print("        先把失败修掉；没过就记 pass，等于让闸门自己骗自己。")
-                    record_deny(state, target, f"{slot} exit {proc.returncode}")
+                    name = {"build": "build.txt", "lint": "lint.txt"}.get(slot) or (
+                        "baseline_tests.txt" if target == "SURVEY" else "current_tests.txt")
+                slot_cmd = contract_path_command(Path("."), slot, repo)
+                if slot == "test-log" and not slot_cmd:
+                    # test-log 可省：runtests 自己会退回 test 槽位（模板与
+                    # 命令契约文档都这么写）。这里按 test-log 判空会在「未配置」
+                    # 时跳过整段执行，随后又因没有日志把项目拒死——省掉 test-log
+                    # 的合法项目永远跑不完 --run-checks。判有没有可执行命令要按
+                    # 回退后的槽位算。
+                    slot_cmd = contract_path_command(Path("."), "test", repo)
+                if not slot_cmd:
+                    # 没配就不跑：纯脚本项目本来就没有编译步骤、也没有 lint。
+                    # 但 evidence.md 里必须写「未配置：理由」，check_evidence 会追这一句。
+                    print(f"[SKIP] {slot}{tag} 未在命令契约里配置 — 证据包里要写"
+                          f"「{slot}：未配置：<为什么>」")
+                    continue
+                if slot == "test-log" and repo in explicit_logs:
+                    out = explicit_logs[repo]
+                else:
+                    out = paths.display(paths.repo_target(name, repo, Path.cwd()))
+                # 落在该阶段目录里（产物单根）：1.3.0 之前 --run-tests 会把日志写到项目根，
+                # 而 1.2.0 刚把"项目根零散落"定成原则。
+                if not runner.exists():
+                    print(f"[ERROR] 执行器不存在: {runner} — 没有它就只能靠 --test-log 自证")
                     return 1
-            if slot == "test-log":
-                args.test_log = out
-            if slot == "lint" and target == "VERIFY":
-                # 老项目在 VERIFY 才第一次配 lint，没有基线可比。用本次结果补一份，
-                # 让分母从这一轮开始存在；否则「新增 0 条」将永远无从验证。
-                base = paths.display("lint-baseline.txt")
-                if not Path(base).exists():
-                    print(f"[WARN] 没有 lint 基线（{base}）— 把本次结果当作基线建一份。"
-                          "下一次起就只比新增，不比总数。")
-                    Path(base).parent.mkdir(parents=True, exist_ok=True)
-                    Path(base).write_text(Path(out).read_text(encoding="utf-8"),
-                                          encoding="utf-8")
+                print(f"[RUN] 执行 {slot}（{target}{tag}）→ {out}")
+                cmd = [sys.executable, str(runner), "--root", ".", "--slot", slot,
+                       "--out", out]
+                if repo != ".":
+                    cmd += ["--repo", repo]
+                proc = subprocess.run(cmd)
+                if proc.returncode != 0:
+                    # lint 与 build/test 的失败语义不同：build/test 非 0 就是「这件事没成」，
+                    # lint 非 0 常常只是「存量里本来就有告警」。所以 lint 不在这里拦，
+                    # 交给 check_evidence 拿它和 SURVEY 基线比——比的是**本轮新增了几条**。
+                    # 126/127 例外：那是命令本身跑不起来（找不到工具），基线同样跑不起来，
+                    # 两句错互相印证会让「lint 一直是绿的」这种假象过关。
+                    if slot == "lint" and target != "SURVEY" and proc.returncode not in (126, 127):
+                        print(f"[NOTE] lint 退出码 {proc.returncode} — 有告警是常态，"
+                              "是否放行看「本轮新增」而不是总数；日志已留。")
+                    elif slot in ("lint", "build") and target == "SURVEY":
+                        # 基线是这里顺手建的，不是用户要求的动作。工具没装好、工程本来就编不过，
+                        # 都不该把 SURVEY 拦住——那会让人为了过门禁去删槽位。VERIFY 时再严格：
+                        # 那时是交付，跑不起来的 lint / 编不过的工程不能算「没有新增」。
+                        print(f"[WARN] {slot}{tag} 基线没建成（exit {proc.returncode}）— 契约需要修；"
+                              "没有分母时 VERIFY 只能说清「本轮改动文件上的告警」，判不了全局新增。")
+                    else:
+                        print(f"[DENY] {slot}{tag} 没通过（exit {proc.returncode}）— 日志留下了，"
+                              "但它不能作为放行依据")
+                        print("        先把失败修掉；没过就记 pass，等于让闸门自己骗自己。")
+                        record_deny(state, target, f"{slot}{tag} exit {proc.returncode}")
+                        return 1
+                if slot == "test-log" and proc.returncode == 0:
+                    logs[repo] = out
+                if slot == "lint" and target == "VERIFY":
+                    # 老项目在 VERIFY 才第一次配 lint，没有基线可比。用本次结果补一份，
+                    # 让分母从这一轮开始存在；否则「新增 0 条」将永远无从验证。
+                    base = paths.display(paths.repo_target("lint-baseline.txt", repo, Path.cwd()))
+                    if not Path(base).exists():
+                        print(f"[WARN] 没有 lint 基线（{base}）— 把本次结果当作基线建一份。"
+                              "下一次起就只比新增，不比总数。")
+                        Path(base).parent.mkdir(parents=True, exist_ok=True)
+                        Path(base).write_text(Path(out).read_text(encoding="utf-8"),
+                                              encoding="utf-8")
 
     # 红线：改写已推送的历史是这条流水线上唯一回滚不了的操作。用户没有把
     # 「允许改写」写下来（`rule --scope git`）时，这里一律拦——force push 之后
@@ -2469,7 +2810,16 @@ def cmd_gate(args) -> int:
             print("[OK] 设计声明的文件与本轮源码改动对得上")
         write_review_input(state)
 
-    if result == "pass" and target == "SURVEY" and not args.test_log:
+    recorded_logs: dict[str, dict] = {}
+    fallback_repos: set[str] = set()
+    if result == "pass" and target in ("IMPLEMENT", "VERIFY"):
+        recorded_logs = log_records(state, "current_log")
+        for repo, rec in recorded_logs.items():
+            if repo not in logs and rec.get("path"):
+                logs[repo] = rec["path"]
+                fallback_repos.add(repo)
+
+    if result == "pass" and target == "SURVEY" and not logs:
         print("[ERROR] SURVEY 记 pass 必须带 --test-log <基线日志>")
         print("        基线是后面所有回归裁决的唯一输入。不在这里钉住，"
               "IMPLEMENT/VERIFY 就无从证明『原本通过的还在』。")
@@ -2486,34 +2836,41 @@ def cmd_gate(args) -> int:
     # 带 --test-log 记 pass 被 DENY，不带则放行。实测可复现：先前一次合法运行登记了
     # current_log，事后把该文件换成基线副本，`gate IMPLEMENT pass --artifact ...`
     # 直接 exit 0。这正是"修不动就把日志换掉"的那条捷径。
-    log_used = args.test_log
-    log_recorded: dict = {}
     if result == "pass" and target in PROVENANCE_STATES:
-        if not log_used and target in ("IMPLEMENT", "VERIFY"):
-            # 回退到上次登记的那份：它必须还是登记时的字节，否则这次裁决据以
-            # 放行的内容已经不是当时那次执行的产物。
-            log_recorded = state.get("current_log") or {}
-            log_used = log_recorded.get("path") or ""
-            if not log_used:
-                # 一份都没有时，run_state_checks 会退回字面 "current_tests.txt"（cwd 下），
-                # 老布局项目里那可能真有文件——于是回归裁决在没有来源的情况下照样跑。
-                print(f"[ERROR] {target} 记 pass 必须有一份当前测试日志：带 --test-log，"
-                      "或先 --run-checks 跑一遍")
-                print("        没有日志就没有回归裁决；空着记 pass 等于让闸门给自己签放行。")
+        if not logs:
+            # 一份都没有时，run_state_checks 会退回字面 "current_tests.txt"（cwd 下），
+            # 老布局项目里那可能真有文件——于是回归裁决在没有来源的情况下照样跑。
+            print(f"[ERROR] {target} 记 pass 必须有一份当前测试日志：带 --test-log，"
+                  "或先 --run-checks 跑一遍")
+            print("        没有日志就没有回归裁决；空着记 pass 等于让闸门给自己签放行。")
+            return 1
+        missing_logs = [r for r in delivery if r not in logs]
+        if missing_logs:
+            print(f"[ERROR] {target} 记 pass 需要每个交付仓都有测试日志 — 还缺端仓: "
+                  + "、".join(missing_logs))
+            print("        用 --run-checks 自动逐仓跑，或对缺的端仓补 --test-log（可写 仓库=路径）。"
+                  "只验一部分端仓就记 pass，会让其余端仓的回归裁决不存在。")
+            return 1
+        if args.trust_log and raw_logs:
+            if not (args.note or "").strip():
+                print("[ERROR] --trust-log 必须配 --note 说明日志来源")
+                print("        降级可以，但要留下可复查的理由：CI 地址、谁跑的、什么时候。")
                 return 1
-        if log_used:
-            if args.trust_log and args.test_log:
-                if not (args.note or "").strip():
-                    print("[ERROR] --trust-log 必须配 --note 说明日志来源")
-                    print("        降级可以，但要留下可复查的理由：CI 地址、谁跑的、什么时候。")
-                    return 1
-                provenance = {"verified": False, "source": (args.note or "").strip()}
-                print("[WARN] 已显式降级：日志来源未经机器证明，此状态会长期显示在 status 里。")
-            else:
+            provenance = merge_provenance(
+                {repo: {"verified": False, "source": (args.note or "").strip()}
+                 for repo in logs})
+            print("[WARN] 已显式降级：日志来源未经机器证明，此状态会长期显示在 status 里。")
+        else:
+            per: dict[str, dict] = {}
+            multi_tags = len(logs) > 1 or set(logs) != {"."}
+            for repo in sorted(logs):
+                log_used = logs[repo]
+                label = f"（端仓 {repo}）" if multi_tags else ""
                 probs = provenance_problems(log_used)
                 swappd = False
-                if not probs and log_recorded:
-                    recorded_sha = log_recorded.get("sha") or ""
+                rec = (recorded_logs.get(repo) or {}) if repo in fallback_repos else {}
+                if not probs and rec:
+                    recorded_sha = rec.get("sha") or ""
                     now_sha = fingerprint(Path(log_used))
                     if recorded_sha and recorded_sha != now_sha:
                         # sidecar 也对得上（连它一起伪造了）也拦在这里：这次没带
@@ -2522,7 +2879,7 @@ def cmd_gate(args) -> int:
                         probs = [f"{log_used} 与上次记 pass 时登记的内容不一致 — "
                                  f"登记 {recorded_sha}，现在 {now_sha}"]
                 if probs:
-                    print(f"[DENY] {target} 不能放行：{log_used} 没有可信来源")
+                    print(f"[DENY] {target} 不能放行：{log_used}{label} 没有可信来源")
                     for p in probs:
                         print(f"  - {p}")
                     if swappd:
@@ -2534,22 +2891,23 @@ def cmd_gate(args) -> int:
                     return 1
                 meta = json.loads(
                     Path(str(Path(log_used)) + META_SUFFIX).read_text(encoding="utf-8"))
-                provenance = {"verified": True, "cmd": meta.get("cmd", ""),
-                              "git_head": meta.get("git_head", ""),
-                              "at": meta.get("finished_at", ""),
-                              "path": str(Path(log_used).resolve())}
-                print(f"[OK] 日志来源已验证：exit 0，{meta.get('cases', '?')} 个用例"
+                per[repo] = {"verified": True, "cmd": meta.get("cmd", ""),
+                             "git_head": meta.get("git_head", ""),
+                             "at": meta.get("finished_at", ""),
+                             "path": str(Path(log_used).resolve())}
+                print(f"[OK] 日志来源已验证{label}：exit 0，{meta.get('cases', '?')} 个用例"
                       f"（{meta.get('format', '?')}）"
                       + (f"，HEAD {str(meta.get('git_head'))[:7]}" if meta.get("git_head") else ""))
-                if not args.test_log:
+                if repo in fallback_repos:
                     print(f"       用的是上次登记的那份：{log_used}（内容与登记时一致）")
+            provenance = merge_provenance(per)
 
     # 记 pass 之前先真的跑裁决脚本。跳过这一步，gate 就只是"AI 说它跑过了"的登记处。
     if result == "pass":
         blocking = []
         for a in arts:
             blocking += run_artifact_checks(Path(a))
-        blocking += run_state_checks(target, state, args.test_log or "")
+        blocking += run_state_checks(target, state, logs)
         if blocking:
             print(f"[DENY] {target} 不能放行：产物未通过裁决脚本")
             for i, reason in enumerate(blocking, 1):
@@ -2572,15 +2930,36 @@ def cmd_gate(args) -> int:
         "provenance": provenance,
     }
     # 基线在 SURVEY 钉住，之后 IMPLEMENT / VERIFY 都用它做回归裁决。
-    if result == "pass" and target == "SURVEY" and args.test_log:
-        tp = Path(args.test_log)
-        state["baseline_log"] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}
-        # 勘察写的是「改动前」的事实。VERIFY 再核这些数字时必须回到这一刻，
-        # 否则改完的代码自然对不上（实测「命中 0 处」变成 24 处，被判失实）。
-        state["survey_base"] = git_head()
-    if result == "pass" and target in ("IMPLEMENT", "VERIFY") and args.test_log:
-        tp = Path(args.test_log)
-        state["current_log"] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}
+    if result == "pass" and target == "SURVEY" and logs:
+        recs: dict[str, dict] = {}
+        bases: dict[str, str] = {}
+        for repo, logp in sorted(logs.items()):
+            tp = Path(logp)
+            recs[repo] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}
+            # 勘察写的是「改动前」的事实。VERIFY 再核这些数字时必须回到这一刻，
+            # 否则改完的代码自然对不上（实测「命中 0 处」变成 24 处，被判失实）。
+            # 基线提交以基线日志来源戳为准：重跑 SURVEY 时 HEAD 可能已经是实现后的版本，
+            # 拿 HEAD 当快照会把基线事实判成失实。
+            try:
+                meta = json.loads(
+                    Path(str(tp) + META_SUFFIX).read_text(encoding="utf-8")
+                )
+                bases[repo] = str(meta.get("git_head") or "")
+            except (OSError, ValueError):
+                bases[repo] = ""
+        store_log_records(state, "baseline_log", recs)
+        filled: dict[str, str] = {}
+        for repo in sorted(set(bases) | set(repos)):
+            sha = bases.get(repo) or git_head(paths.repo_dir(Path.cwd(), repo))
+            if sha:
+                filled[repo] = sha
+        store_bases(state, "survey_base", filled)
+    if result == "pass" and target in ("IMPLEMENT", "VERIFY") and logs:
+        recs = {}
+        for repo, logp in sorted(logs.items()):
+            tp = Path(logp)
+            recs[repo] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}
+        store_log_records(state, "current_log", recs)
     if result == "pass":
         state["attempts"][target] = 0
         # 过了就清零：预算是「连续」，不是累计。跨修复累计会让长任务在第 6 次
@@ -3360,8 +3739,12 @@ def main() -> int:
     p.add_argument("--artifact", action="append", metavar="PATH",
                    help="产物路径，可重复；记 pass 时必须给（CHARTER/IMPLEMENT 除外）。"
                         "本阶段有几份产物就传几次，缺一份 enter 会拒")
-    p.add_argument("--test-log", default="",
-                   help="SURVEY 记基线日志；IMPLEMENT/VERIFY 记当前日志（replay_gate 的输入）")
+    p.add_argument("--repo", action="append", default=[], metavar="REPO",
+                   help="多仓：指定端仓（相对需求根，可重复）；缺省取 SPEC「本轮改动」"
+                        "分片里的全部端仓，单仓为 .")
+    p.add_argument("--test-log", action="append", default=[], metavar="PATH",
+                   help="SURVEY 记基线日志；IMPLEMENT/VERIFY 记当前日志（replay_gate 的输入）。"
+                        "可重复；多仓时写 仓库=路径，或让 runtests 生成的来源戳带 repo")
     p.add_argument("--run-checks", action="store_true",
                    help="先真跑 build / lint / test（契约里配了才跑）并各留来源戳——"
                         "测试绿不代表工程能编译，两件都要真跑过")
