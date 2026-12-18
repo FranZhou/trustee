@@ -123,9 +123,10 @@ python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass \
 # ---- 单元：归属规则 ----
 python3 - <<'PY' || fail=1
 import json, pathlib, tempfile, sys
+from typing import Optional
 import loopctl
 
-def meta_file(d: pathlib.Path, name: str, repo: str | None) -> str:
+def meta_file(d: pathlib.Path, name: str, repo: Optional[str]) -> str:
     p = d / name
     p.write_text("ok\n", encoding="utf-8")
     if repo:
