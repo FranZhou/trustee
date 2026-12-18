@@ -1,5 +1,7 @@
 # SPEC 阶段：需求的澄清与补充（AC-centric SDD）
 
+> **按需读（完整版）**：先看操作卡 `references/L1/spec-card.md`——照它写够过门；本文回答为什么、反例与边界情况。
+
 ## 核心目标
 
 **SPEC 只做一件事：把干系人需求澄清、补充成一份"验收标准（AC）为核心"的可判定规格。** 不写实现方案，不写模块划分（那是 L2 实施设计的事），不写 GWT 契约细节（那是 L3 的事）。对标来源：GitHub Spec Kit / Kiro 的 SDD 三件套——`requirements.md` 用用户故事 + EARS 验收标准组织，`/clarify` 让 AI 反过来审规格列歧义，未定项打 `[NEEDS CLARIFICATION]` 而不是猜。

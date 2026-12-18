@@ -1,0 +1,91 @@
+# VERIFY 操作卡（必读）
+
+> 这是 VERIFY 阶段的**操作卡**：照它写出能过 G3 的 `evidence.md`、`review.md`、
+> `convergence.md`、`backcheck.md`。角色隔离的理由、分级判据、反例与完整版见按需文档
+> `references/L4/verify.md`；返工归桶见 `references/L4/rework-routing.md`。
+
+## 产出四件套（缺一不可，逐份记 pass）
+
+| 文件 | 谁写 | 谁裁决 |
+|---|---|---|
+| `evidence.md`（`assets/L4/evidence.template.md`） | Verifier | `check_evidence.py` + `rollup_coverage.py` + `verify_evidence.py` + `replay_gate.py` |
+| `review.md`（`assets/L4/review.template.md`） | 独立审查者（全新上下文） | `check_review.py` |
+| `convergence.md`（`assets/L4/convergence.template.md`） | 收敛判定 | `check_convergence.py` |
+| `backcheck.md`（`assets/L4/backcheck.template.md`） | 回看者（只看 `raw.md`，**不看 `spec.md`**） | `check_backcheck.py` |
+
+命令：`loopctl.py gate VERIFY pass --artifact evidence.md --artifact review.md --artifact convergence.md --artifact backcheck.md --run-checks`（`--run-checks` 真跑 build / test-log / lint 并写来源戳）。拿不准先加 `--dry-run` 预检。
+
+## evidence.md
+
+- **头部**：关联规格、验证者、验证环境、确定性（seed/时钟/时区/替身/已知 flaky）、基线日志、当前日志、生成时间。
+- **`## 逐条验收证据`**：`| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令（槽位） |`——每条 RS 一行；结果 ∈ `PASS` / `PARTIAL` / `FAIL` / `BLOCKED`；证据非空非占位。
+  `BLOCKED` 只认格式 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（<说明>）`，且：目标是 spec 的 SL/CT 且不在本轮交付面内、该 RS 逐条登记进「残余风险」、整包不能只有 BLOCKED。
+- **`## 契约边验证`**：表头固定 `| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |`——被本轮改动触及的每条 CT 一行；两侧结果与结论都 ∈ 四值；**结论不能盖过未通过的一侧**（任一侧 FAIL/BLOCKED 时结论不得写 PASS/PARTIAL）；任一侧 BLOCKED 必须在「残余风险」点名该 CT；旧的总结果表头会被拒。
+- **`## 端到端验收`**：`| 端到端 | 用户可观察结果 | 结果 | 证据 |`——本轮交付面内每条 E2E 都要有结果与非占位证据；依赖「另一轮 / 不做」链片而未闭合的 E2E 不得写 PASS/PARTIAL，并登记残余风险。
+- **`## 改动边界`**：逐片表 `| 切片 | 源码 | 工程与锁文件 | 生成物 | 本片自检 |`——与 `changed.txt` **双向对账**（改了没申报 = 夹带；申报了没改 = 谎报，都拒）；工程文件与锁文件混进源码列会被拒，列了这两列必须括号写明「为什么它必须进这次提交」；「本片自检」必须提到 build；另写 `- 越界：…` / `- 夹带：…`。清单缺失且属旧布局项目时写 `- 改动清单：不可用（<为什么>）`。
+- **`## 失败样例验证`**：负向样例与预期失败的结果。
+- **`## 必要检查`**：按五槽位写 `- [x] build：PASS（…）` / `- [x] test-log：…` / `- [x] lint：…`；多仓写 `build@server：…`。规则：
+  - 写 PASS ⇒ 同目录有对应日志文件且来源戳 exit 0、sha 对得上（build 还要求相对基线**新增告警 0**；lint 写「不新增：N 条」时相对 `lint-baseline.txt` **新增 0 条**）；
+  - 写「未配置：<理由>」⇒ 理由去空白后实质字符 ≥6；存在 `Package.swift` / `*.xcodeproj` / `go.mod` 等构建描述文件时说未配置被拒。
+- **`## 回归裁决`**：`replay_gate.py baseline_tests.txt current_tests.txt --require-green` 的结果（受保护行为零回归）。
+- **`## 残余风险`**：所有 BLOCKED 涉及的 RS / CT 必须逐条点名。
+
+## review.md（全新上下文，输入 = `raw.md` + `spec.md` + `gwt.md` + `constraints.md` + diff + `review-input.md`）
+
+必需小节：`审查输入` / `需求侧发现` / `发现` / `通用质量维度` / `缺陷类型覆盖` / `外部输入` / `处置` / `裁决`。
+
+- **审查输入**：必须含 `raw.md` 与 `review-input.md`，逐项处置 `review-input.md` 里标 ⚠ 的项；写明看了什么、没看什么（作者推理 / evidence 自评 / 上轮 review 结论）。
+- **发现**：每条发现落到 `文件:行`；`P0` / `P1` 必须写 `- 级别依据：…`（P0 指到不可逆那一步；P1 指到 RS/AC/BR 编号或一个阈值；指不到降 P2）。P3 不单列。
+- **通用质量维度**（表 `| 维度 | 结论 | 依据 |`，八行逐项表态，不得缺行）：
+  并发与时序 / 资源生命周期 / 错误处理 / 数据与状态边界 / 安全 / 性能 / 可维护性 / 测试有效性。
+  结论四选一：`OK(tool: <命令或测试名>)`（必须出现在本轮 `build.txt` / `current_tests.txt` 里）/ `OK(code: 文件:行)` / `见 Pn-m`（必须指向存在的发现）/ `N/A：理由`（必须给理由）。八个维度全 OK 且零发现时，至少一条 `tool`。
+- **缺陷类型覆盖**（表 `| 类型 | 本次核查点 | 结论 |`，八类逐行）：赋值与初始化 / 检查与条件 / 接口 / 时序与串行化 / 算法与数据结构 / 功能 / 构建·打包·合并 / 文档。每类结论三选一：`覆盖：<核查点>` / `N/A：<理由>` / `见 Pn-m`；6 类以上 N/A 只提醒。
+- **需求侧发现**：回答「spec 少写了什么」；写 0 条也必须给理由。
+- **处置**：P0/P1 逐条 `已改` 或 `关掉：<理由>`；**裁决**：APPROVED / 不通过，与发现一致（有未处置 P0/P1 不得 APPROVED）。
+
+## convergence.md
+
+- **理解视角比对**：`| ID | A 功能视角 | B 场景视角 | C 约束反例视角 | 一致 | 消解依据 |`——三列都有内容且**互不相同**（写成同一句话拒）；`一致=no` 的必须给消解依据。
+- **回写记录（append-only）**：`| 轮次 | 回写层 | 变更 ID | 原因 | 影响面（失效的 RS/AC/EV） | 有信息增量 |`。
+- **Loop 轮次**：`| 轮次 | 新增GWT | 改设计 | 新发现P0P1 | 消解分叉 | 新增auto证据 | 有信息增量 |`——五个计数列缺一即拒；写 `yes`/`no` 必须与计数合计一致（全 0 写 yes、合计 >0 写 no 都拒）。
+- **收敛签字**：三行签字都勾。
+
+## backcheck.md（只看 `raw.md` + 能跑的交付物，**不读 spec.md**）
+
+- 每条 `## RQ-01 — …` 一节，五栏必填：`- 原文锚点：`（`raw.md` 里逐字存在的片段，≥6 字）/ `- 现在成立吗：`（成立 | 部分 | 不成立）/ `- 验证方式：`（命令或真实文件:行）/ `- 缺口：`（无 | 具体行为）/ `- 回写：`（无 | `RS-xx@N` / `RQ-xx` / change-log 第 N 条）。有缺口就必须给回写落点。
+- **`## 旅程回放`**：一行一趟旅程，起点/中段/终点/中断逐步给落点（文件:行、命令或截图）；断在某步就写断点，且「回看结论」的「新增需求」不能是「无」。
+- **`## 假设核对`**：逐条 BR 假设给核对结论与依据。
+- **`## 回看结论`**：`新增需求：…` / `未承接：…`（原文里说了但没人承接的句子）。
+
+## 三重闭合（任一失败不放行）
+
+```
+需求闭合：覆盖缺口=0 且 兑现缺口=0
+行为闭合：review.md 无未处置 P0/P1 且 无 self 证据
+现状闭合：check_reality 通过 且 verify_evidence 通过 且 回归缺口=0 且 每个 REG 有 auto/review 证据
+批准闸门：replay_gate.py 退出码 0（受保护行为零回归）
+```
+
+证据强度：自动化测试 `auto`、人工走查 `manual`、独立审查 `review`、AI 自报 `self`（权重 0）。REG 只接受 `auto` / `review`。
+
+## 常见被拒 → 修法
+
+| 报错 / 缺口 | 修法 |
+|---|---|
+| 缺必需小节 / 小节为空或占位 | 按上面骨架补写；小标题按二级标题写 |
+| `evidence` 某 RS 无证据 / 结果非法 | 给每条 RS 填非占位证据与四值结果；验不了按 BLOCKED 四条写 |
+| 改动边界与 `changed.txt` 对不上 | 按 `changed.txt` 补/删边界行；越界与夹带如实写进对应行 |
+| 契约边结论盖过未通过一侧 | 任一侧 FAIL/BLOCKED 就改结论并登记残余风险 |
+| 必要检查声明缺来源戳 | 用 `--run-checks` 真跑；或按槽位补 `--test-log` |
+| 通用质量维度缺行 / N/A 无理由 / 全 OK 零发现却无 tool | 补齐八行；给 N/A 写清为什么；加一条真跑过的 `OK(tool: …)` |
+| 缺陷类型缺类 / 结论留空 | 补齐八类并逐类表态 |
+| 发现落不到行 / P0P1 无级别依据 | 每条补 `文件:行`；P0/P1 写可被反驳的依据，否则降 P2 |
+| `review-input.md` 的 ⚠ 项未处置 | 「外部输入」逐项交代：为什么不是问题，或开一条发现 |
+| 收敛轮次计数缺列 / 有信息增量与计数矛盾 | 五列填齐；全 0 写 no，>0 写 yes |
+| 回看缺原文锚点 / 有缺口无回写 | 逐字抄 `raw.md` 片段（≥6 字）；缺口指向具体回写位置 |
+
+## 按需再读（触发才读）
+
+- `references/L4/verify.md`：角色隔离的理由、严重度分级依据、证据强度、审查与回看的判据全文、flaky 纪律、三振出局；
+- `references/L4/rework-routing.md`：发现问题后回哪一层；
+- `references/L4/understanding-fidelity.md`、`references/control/metrics.md`：理解保真与度量口径。

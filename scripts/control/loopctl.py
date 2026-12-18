@@ -1061,7 +1061,7 @@ def _group_by_repo(files: list[str], repos: list[str]) -> dict[str, list[str]]:
     return out
 
 
-def write_changed_list(state: dict) -> None:
+def write_changed_list(state: dict, write: bool = True) -> None:
     """IMPLEMENT 出口把「这一轮到底改了哪些文件」算成一份带来源戳的清单。
 
     evidence 的「改动边界」是作者写的表，它只能证明"他说改了这些"。覆盖度的分母
@@ -1081,8 +1081,6 @@ def write_changed_list(state: dict) -> None:
               "改动清单没有生成 — 边界表无法对账（不是失败，但覆盖率只能靠自述）")
         return
     out = paths.resolve("changed.txt")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(files) + ("\n" if files else ""), encoding="utf-8")
     first = next(iter(bases.values()), "")
     snap_based = [r for r, b in bases.items() if str(b).startswith(SNAP_PREFIX)]
     git_based = [r for r, b in bases.items() if not str(b).startswith(SNAP_PREFIX)]
@@ -1092,13 +1090,22 @@ def write_changed_list(state: dict) -> None:
         method, cmd_text = "mixed", "逐仓 git diff / 文件快照比对"
     else:
         method, cmd_text = "git", "逐仓 git diff --name-only <base> --（另含未跟踪文件）"
+    content = "\n".join(files) + ("\n" if files else "")
     meta = {"cmd": cmd_text, "method": method,
             "exit": 0, "base": first, "bases": bases, "count": len(files),
-            "log_sha": sha256_file(out), "finished_at": now()}
-    Path(str(out) + META_SUFFIX).write_text(
-        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"[OK] 改动清单 {len(files)} 个文件 → {paths.display('changed.txt')}"
-          f"（base {_base_label(first)}" + (f" 等 {len(bases)} 个仓" if len(bases) > 1 else "") + "）")
+            "log_sha": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+            "finished_at": now()}
+    if write:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(content, encoding="utf-8")
+        Path(str(out) + META_SUFFIX).write_text(
+            json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[OK] 改动清单 {len(files)} 个文件 → {paths.display('changed.txt')}"
+              f"（base {_base_label(first)}" + (f" 等 {len(bases)} 个仓" if len(bases) > 1 else "") + "）")
+    else:
+        print(f"[DRY-RUN] 改动清单（预检只算不落盘）：{len(files)} 个文件"
+              f"（base {_base_label(first)}"
+              + (f" 等 {len(bases)} 个仓" if len(bases) > 1 else "") + "）")
     for name in files[:5]:
         print(f"       {name}")
     if len(files) > 5:
@@ -2010,7 +2017,7 @@ def test_changes(base, files: list[str]) -> list[dict]:
     return rows
 
 
-def write_review_input(state: dict) -> None:
+def write_review_input(state: dict, write: bool = True) -> None:
     """IMPLEMENT 出口算一份 `review-input.md`：审查者该看、但实现者不会主动给的东西。"""
     bases = repo_bases(state, "implement_base")
     if not bases:
@@ -2219,9 +2226,13 @@ def write_review_input(state: dict) -> None:
         for cid, text_, at in cons:
             lines.append(f"| `{cid}` | {text_} | {at} | ⚠ 这条约束在实现里让开了吗 |")
     out = paths.resolve("review-input.md")
+    flagged = sum(1 for ln in lines if "⚠" in ln)
+    if not write:
+        print(f"[DRY-RUN] 审查外部输入（预检只算不落盘）→ 将写 "
+              f"{paths.display('review-input.md')}（{flagged} 项需要处置）")
+        return
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    flagged = sum(1 for ln in lines if "⚠" in ln)
     print(f"[OK] 审查外部输入 → {paths.display('review-input.md')}"
           f"（{flagged} 项需要处置）")
     if flagged:
@@ -2913,7 +2924,7 @@ def _escalation(target: str, n: int, note: str) -> dict:
     }
 
 
-def record_deny(state: dict, target: str, reason: str) -> None:
+def record_deny(state: dict, target: str, reason: str, dry: bool = False) -> None:
     """内容不合格的拦截也计入失败预算。
 
     与 gate fail 的差别只是「谁先发现问题」：fail 是 AI 主动承认，deny 是门禁当场
@@ -2922,10 +2933,16 @@ def record_deny(state: dict, target: str, reason: str) -> None:
 
     用法错误（少了 --artifact、阶段不支持 --run-checks）不计数：那是调用方式错，
     报错后下一句就能改对，不该消耗预算。
+
+    dry=True（预检）：只报告"正式记 gate 会在这里被拦"，不写 state、不计连败。
     """
     # 裁决器的失败原因是多行文本；压成一行再记，否则它会顺着 escalation 流进
     # status 和选择题里，把「一句话说清要人定什么」撑成一段日志。
     reason = " ".join(str(reason).split())[:160]
+    if dry:
+        print(f"[DRY-RUN] 正式记 gate 会被拦下（并计一次连败）：{reason}")
+        print("          预检不写 state、不计连败；修好后重跑预检，或去掉 --dry-run 正式记。")
+        return
     n = state.setdefault("deny", {}).get(target, 0) + 1
     state["deny"][target] = n
     log(state, "gate_deny", target=target, attempt=n, reason=reason)
@@ -2955,6 +2972,13 @@ def cmd_gate(args) -> int:
     if result not in ("pass", "fail"):
         print("[ERROR] 门禁结果只能是 pass 或 fail")
         return 1
+    dry = bool(getattr(args, "dry_run", False))
+    if dry and result != "pass":
+        print("[ERROR] --dry-run 只用于预演 pass 能否放行；记 fail 不预检")
+        return 1
+    if dry:
+        print(f"[DRY-RUN] {target} 预检：跑与正式 gate 相同的裁决，但不写 state、"
+              "不计连败、不落 changed.txt / review-input.md")
 
     # 裸文件名也走统一解析：新布局在 .trustee/<阶段>/，旧项目仍在项目根。
     # 1.3.0 之前这里直接用 Path(args.test_log)，于是"按文档写 baseline_tests.txt"
@@ -3095,7 +3119,7 @@ def cmd_gate(args) -> int:
                         print(f"[DENY] {slot}{tag} 没通过（exit {proc.returncode}）— 日志留下了，"
                               "但它不能作为放行依据")
                         print("        先把失败修掉；没过就记 pass，等于让闸门自己骗自己。")
-                        record_deny(state, target, f"{slot}{tag} exit {proc.returncode}")
+                        record_deny(state, target, f"{slot}{tag} exit {proc.returncode}", dry=dry)
                         return 1
                 if slot == "test-log" and proc.returncode == 0:
                     logs[repo] = out
@@ -3121,7 +3145,7 @@ def cmd_gate(args) -> int:
             print("       回滚不了的动作：别人的分支、CI 跑过的提交都对不上了。")
             print("       若用户明确同意过，把这条写下来再重跑：")
             print(f"         loopctl.py rule \"允许改写已推送历史：<原因>\" --scope git")
-            record_deny(state, target, "检测到已推送历史被改写")
+            record_deny(state, target, "检测到已推送历史被改写", dry=dry)
             return 1
 
     # 暂存区：diff 只说明工作区改过什么，**进历史的是暂存区**。
@@ -3136,12 +3160,12 @@ def cmd_gate(args) -> int:
             print("[DENY] 暂存区与这一轮该提交的东西对不上：")
             for r in commit_reasons:
                 print(f"  - {r}")
-            record_deny(state, target, "暂存区含未申报或产物文件")
+            record_deny(state, target, "暂存区含未申报或产物文件", dry=dry)
             return 1
 
     # IMPLEMENT 出口：把"这一轮到底改了哪些文件"算成清单，交 VERIFY 与边界表对账。
     if result == "pass" and target == "IMPLEMENT":
-        write_changed_list(state)
+        write_changed_list(state, write=not dry)
         scope_reasons, scope_notes = check_design_scope(state)
         for note in scope_notes:
             print(f"[WARN] {note}")
@@ -3149,11 +3173,11 @@ def cmd_gate(args) -> int:
             print("[DENY] 设计声明与实际改动对不上：")
             for r in scope_reasons:
                 print(f"  - {r}")
-            record_deny(state, target, "设计声明与改动清单不符")
+            record_deny(state, target, "设计声明与改动清单不符", dry=dry)
             return 1
         if design_declared_files():
             print("[OK] 设计声明的文件与本轮源码改动对得上")
-        write_review_input(state)
+        write_review_input(state, write=not dry)
 
     recorded_logs: dict[str, dict] = {}
     fallback_repos: set[str] = set()
@@ -3232,7 +3256,7 @@ def cmd_gate(args) -> int:
                               "它已被改过就不能再用来放行。")
                         print("        确有一次新执行：带 --test-log 重新记 pass。"
                               "没有新执行：把日志恢复成原样，或老实跑一遍。")
-                    record_deny(state, target, "测试日志无可信来源")
+                    record_deny(state, target, "测试日志无可信来源", dry=dry)
                     return 1
                 meta = json.loads(
                     Path(str(Path(log_used)) + META_SUFFIX).read_text(encoding="utf-8"))
@@ -3258,7 +3282,7 @@ def cmd_gate(args) -> int:
             for i, reason in enumerate(blocking, 1):
                 print(f"  {i}. {reason}")
             print("        门禁不接受『我看过了』；只接受脚本 exit 0。")
-            record_deny(state, target, blocking[0])
+            record_deny(state, target, blocking[0], dry=dry)
             return 1
 
     prev = state.setdefault("gates", {}).get(target) or {}
@@ -3306,6 +3330,19 @@ def cmd_gate(args) -> int:
             recs[repo] = {"path": str(tp.resolve()), "sha": fingerprint(tp)}
         store_log_records(state, "current_log", recs)
     if result == "pass":
+        if dry:
+            nxt = FORWARD.get(target)
+            still = missing_artifacts(
+                target, {"artifacts": [{"path": a} for a in arts]})
+            print(f"[DRY-RUN] 预检通过：{target} 记 pass 应能放行（未写 state、未计连败）")
+            if still:
+                print(f"          还差 {', '.join(still)} 才允许 enter {nxt}：")
+                print(f"          {gate_hint(target)}")
+            else:
+                print(f"          正式记（去掉 --dry-run）: {gate_hint(target)}")
+                if nxt:
+                    print(f"          通过后: loopctl.py enter {nxt}")
+            return 0
         state["attempts"][target] = 0
         # 过了就清零：预算是「连续」，不是累计。跨修复累计会让长任务在第 6 次
         # 正常迭代时莫名转人工。
@@ -3446,6 +3483,7 @@ def cmd_next(args) -> int:
     # 这里不再补「另一份也要记一次」：1.3.0 起 --artifact 可重复，那一行会让 AI
     # 多跑一次 gate，恰好抵消上一版修掉的东西。
     print(f"       {gate_hint(current)}")
+    print("       拿不准先预检（不写 state、不计连败）: 上面命令末尾加 --dry-run")
     if len(GATE_REQUIRED_ARTIFACTS.get(current, [])) > 1:
         print(f"       本阶段由 {' + '.join(GATE_REQUIRED_ARTIFACTS[current])} 共同担保，"
               f"上面这条命令一次裁决全部")
@@ -4097,6 +4135,9 @@ def main() -> int:
                    help="只跑测试（--run-checks 的子集，保留旧写法）")
     p.add_argument("--trust-log", action="store_true",
                    help="显式降级：承认日志不是本机执行产生的（必须配 --note，会显示在 status）")
+    p.add_argument("--dry-run", action="store_true",
+                   help="预检：跑与正式 gate 相同的裁决，但不写 state、不计连败、"
+                        "不落 changed.txt / review-input.md——修到预检通过再去掉本参数正式记")
     p.set_defaults(func=cmd_gate)
 
     p = sub.add_parser("escalate", help="登记决策：可逆的给默认值继续跑，不可逆的停下等人")

@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.1.0-blue?style=flat-square" alt="version"></a>
-  <a href="#验证"><img src="https://img.shields.io/badge/gates-510%20checks-brightgreen?style=flat-square" alt="gates"></a>
+  <a href="#验证"><img src="https://img.shields.io/badge/gates-511%20checks-brightgreen?style=flat-square" alt="gates"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square" alt="python"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/deps-stdlib%20only-lightgrey?style=flat-square" alt="deps"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="license"></a>
@@ -24,6 +24,9 @@
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：给它一份需求原文和验收口径，它按五层工件把事做完，每一层由脚本门禁裁决，最后交给你一页可核验的证据。
 
 它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**：你说清「要什么、怎么算成、别碰什么」；它证明「做了什么、凭什么说做对了、哪里没做到」。
+
+> [!WARNING]
+> **这是重型 skill，没有轻量 / 降级模式。** 它把「想清边界与验收、留可复核证据」的成本一次性付清，只在大任务上划算。动手前先**预估工作难度**：改文案、调按钮、写个小脚本、解释一段代码这类简单需求，**直接交给 agent 处理**就行，不必走 trustee。
 
 ```mermaid
 flowchart LR
@@ -148,11 +151,13 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter SURVEY              # 门禁
 
 **什么时候该用它，什么时候别用**
 
-| 适合交给 trustee | 不适合（入口会挡下） |
+| 适合交给 trustee | 不适合（直接交给 agent 就好） |
 |---|---|
 | 有需求原文、验收能跑的功能 / 重构 / 迁移 | 改一个按钮颜色、写个正则、解释一段代码 |
 | 要跨会话推进、需要可复核的证据 | 一次性的探索脚本、随口问答 |
 | 希望 AI 一次做完，只在不可逆处问人 | 需求还没想清、只想先聊聊 |
+
+**先估难度再决定。** trustee 是重型流程，没有降级路径；简单需求走完整套流程，成本比直接让 agent 做高得多。判断标准很简单：**如果这件事你不需要它「交账」、一次对话就能收尾，就直接交给 agent。**
 
 ---
 
@@ -217,7 +222,7 @@ flowchart LR
 | **VERIFY** | 独立审查、重放测试、组装证据 | 证据包 + 收敛结论 + 回看原文 |
 | **DONE** | 交付 | 一页总结：交付了什么、哪里没做到 |
 
-`gate pass` **自己执行**裁决脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`，超 200 行只警告），`workorders.md` 末尾的「实施顺序」给出会话分组。
+`gate pass` **自己执行**裁决脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处。拿不准产物过不过，在同一条命令末尾加 `--dry-run` 预检：跑同一套裁决，但不写 state、不计连败，修到通过再正式记。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`，超 200 行只警告），`workorders.md` 末尾的「实施顺序」给出会话分组。
 
 <details>
 <summary><b>每个阶段具体跑哪些门禁（点开看完整表）</b></summary>
@@ -311,7 +316,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 | 读者 | 文档 | 怎么写 | 怎么消费 |
 |---|---|---|---|
 | **人** | `README.md` · `CHANGELOG.md` · `.trustee/README.md` | 结论先行，图 + 表 + 可复制命令；细节折叠在「点开看」里，不要求先懂术语 | 几分钟扫读；`.trustee/README.md` 随状态自动重写，随时打开 |
-| **AI** | `SKILL.md` · `references/` | 命令式规则、显式触发条件与判据、每条指向唯一权威，不抄第二份 | 开工前读方法论，之后 `next` 点名哪篇读哪篇，不通读 |
+| **AI** | `SKILL.md` · `references/`（每阶段一页**操作卡**必读，完整方法按需） | 命令式规则、显式触发条件与判据、每条指向唯一权威，不抄第二份 | 开工前读方法论，之后 `next` 点名哪篇读哪篇，不通读 |
 | **机器** | `references/DOC-MAP.md` · `references/ARTIFACT-MAP.md` · `assets/` 模板 · `scripts/paths.py` | 固定表格、固定锚点、ID 引用，由脚本生成或解析 | `check_release.py` / `check_*.py` 逐行比对，手改一次自检就红 |
 
 **机器看的那套不手改**：`DOC-MAP.md` 与 `ARTIFACT-MAP.md` 分别由 `paths.py --write-doc-map` / `--write-artifact-map` 生成；`assets/` 的模板由具体 `check_*.py` 按固定小节解析。设计依据见 `references/crosscut/document-architecture.md`。
@@ -332,7 +337,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-510 checks, 0 unexpected
+511 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -350,7 +355,7 @@ gate-formats      replay_gate.py ...           1     PASS(拦截)
 <details>
 <summary><b>每个小改动都要走五层吗？太重了吧？</b></summary>
 
-不用，也不该用。改文案、写正则、解释代码这类琐碎任务不会命中入口（`SKILL.md` 的 description 与触发词就是为此设计的）；一旦命中，门禁本身是本地 Python 脚本，秒级出结果，重的是把边界和验收想清楚的那部分——也正是在大任务里省掉返工的那部分。
+是的——**这是重型 skill，没有降级路径**，不会为小任务切一个「只走两层」的轻模式。所以用之前先估一下工作难度：改文案、写正则、调颜色、解释代码这类简单需求，直接交给 agent 处理就行，不要走 trustee；只有需要想清边界与验收、可能跨会话推进、需要拿得出可复核证据的任务，才值得付这套成本。一旦决定用，门禁是本地 Python 脚本、单步几十到几百毫秒，重的是把边界和验收想清楚的那部分——也正是在大任务里省掉返工的那部分。
 </details>
 
 <details>
@@ -419,7 +424,7 @@ scripts/                  # 23 个脚本（含仓库根的 install.sh）：根�
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（143 个用例集 / 510 条检查）
+selftest/                 # 门禁自身的回归矩阵（144 个用例集 / 511 条检查）
 ```
 
 ---

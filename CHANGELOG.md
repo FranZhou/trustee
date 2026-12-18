@@ -10,7 +10,13 @@
 
 不把 skill 绑在 git 上：基线标识与改动清单在非 git 项目里自动改用文件快照（`snap-…`），
 暂存区与可改写历史这类 git 专属检查只在 git 仓生效；同时把 README 的两张流程示意图换成
-Mermaid，给读文档的人看。
+Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pass --dry-run` 预检（不计连败）、
+阶段方法拆成「操作卡（必读）+ 完整版（按需）」，并在 README 明确这是重型 skill、没有降级
+模式，简单需求建议直接交给 agent。
+
+全部相对 2.0.0；相对 2.1 分支上早先的提交（`13cf417` 及之前）看，新增的是：预检模式、
+四篇操作卡（`spec-card` / `survey-card` / `design-card` / `verify-card`）、`GUIDE_OF` 必读
+瘦身、README 重型 skill 提示、`gate-dry-run` 用例。
 
 ### 为什么改
 
@@ -23,6 +29,12 @@ Mermaid，给读文档的人看。
 - 文档原先按「文件放哪」组织，没有按读者分开：README 里混着只有维护者才需要的门禁细节，
   AI 执行协议里夹着给人看的说明，机器索引与手写散文混排。同一份内容想同时服务人、AI、机器，
   结果三种读者都要在别人的段落里找自己的那一句。
+- AI 只能盲写产物后赌一次 `gate`：失败一次就计一次连败，3 次直接 `BLOCKED` 转人工，
+  于是倾向「少跑、赌一次过」，返工与升级反而更多。
+- 每阶段必读文档太大（SPEC 56 KB、VERIFY 50 KB），真正的操作规则与原理、反例、出处混在
+  一起；上下文越长越稀释指令，关键字段反而容易被漏。
+- README 没有说清这是**重型** skill：它把边界、验收、证据的成本一次性付清，没有降级模式——
+  简单需求按「一句话启动」走整套流程，成本比直接让 agent 做高得多。
 
 ### 改了什么
 
@@ -61,9 +73,28 @@ Mermaid，给读文档的人看。
   `--dry-run` 改为真实安装到临时目录，并断言目标不含 `.git`。
 - **新用例 `vcs-agnostic`**：在没有 `git init` 的普通目录上从 kickoff 走到 DONE，钉住
   `survey_base` / `implement_base` 为同一个 `snap-…`、`changed.txt` 由快照比对得出、`--at <snap>`
-  能回到基线源码、无 git 专属警告、review-input 仍生成且明确标注「无版本历史」。用例总数
-  143 个用例集 / 510 条检查；版本号 2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、
-  `install.sh` 同步）。
+  能回到基线源码、无 git 专属警告、review-input 仍生成且明确标注「无版本历史」。
+- **门禁预检 `gate <STATE> pass --dry-run`**：跑与正式 `gate` 相同的一套裁决（产物校验、
+  状态级裁决、来源戳、`--run-checks` 照跑），但不写 `state.json`、不计 `attempts` / `deny`、
+  不落 `changed.txt` / `review-input.md`；通过 exit 0，会被拦 exit 1 并逐条列原因。`next`
+  的输出与 `loop-controller.md` / `SKILL.md` 同步说明。修到预检通过再正式记，连败预算留给
+  真试过还不过的情形。
+- **阶段方法拆「操作卡 + 完整版」**：新增 `references/L1/spec-card.md`、
+  `references/AS-IS/survey-card.md`、`references/L2/design-card.md`、
+  `references/L4/verify-card.md` 四篇操作卡（产出骨架、必填字段、判据、常见被拒→修法、按需
+  再读指针）；完整版 `L1/spec.md`、`AS-IS/codebase-reality.md`、`L2/design.md`、`L4/verify.md`
+  降为按需读（顶部加指引）。`paths.GUIDE_OF` 同步：各阶段 `must` 只留 `methodology.md` +
+  操作卡（CHARTER 留 `agents-contract.md`，`one-shot.md` 移到 maybe），每阶段必读从
+  18–56 KB 降到约 15–18 KB；`change-dimensions.md` 也改为按需。`DOC-MAP.md` 重生成，
+  references 文档数 29 → 33。
+- **README 定位补充**：首屏加 `[!WARNING]`「重型 skill，无轻量/降级模式」；适用/不适用表
+  改为「直接交给 agent 就好」并加「先估难度再决定」；FAQ「每个小改动都要走五层吗」改成
+  明确说明没有降级路径、先预估工作难度、简单需求直接交给 agent；补充 `--dry-run` 预检用法；
+  三类读者表注明「每阶段一页操作卡必读，完整方法按需」。
+- **新用例 `gate-dry-run`**：钉住预检通过 exit 0 且 `state.json` 一字节不变、预检失败 exit 1
+  且 `attempts`/`deny` 不增、IMPLEMENT 出口预检不落 `changed.txt` / `review-input.md`、
+  预检通过后去掉 `--dry-run` 正式记 pass 能成功并落盘。用例总数 144 个用例集 / 511 条检查；
+  版本号 2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
 
 ### 升级要做什么
 
@@ -73,10 +104,13 @@ Mermaid，给读文档的人看。
 - 文档里的「git 红线」小节改名为「版本管理红线」；`loopctl.py rule "…" --scope git` 的写法不变。
 - 外部脚本若读取 `state.json` 的 `survey_base` / `implement_base`，注意非 git 项目里它们是
   `snap-…` 字符串而不是 40 位 sha，按字符串处理即可。
+- AI 侧若之前直接读 `L1/spec.md` / `L4/verify.md` / `L2/design.md` / `AS-IS/codebase-reality.md`
+  开工，改为先读同层的 `*-card.md` 操作卡，完整版按需查；旧路径都还在，不需要改脚本。
+- 旧的 `gate` 调用不用改：`--dry-run` 是可选参数，不带时行为与原来一致。
 
 ### 验证
 
-- `selftest.py` → **510 checks / 143 个用例集 / 0 unexpected**（新增 `vcs-agnostic`）
+- `selftest.py` → **511 checks / 144 个用例集 / 0 unexpected**（新增 `vcs-agnostic`、`gate-dry-run`）
 - `check_release.py --root .` → exit 0
 - 反向验证：`vcs-agnostic` 去掉快照或把 `--at` 换成当前源码时 `verify_evidence` 的核对立刻
   转为「勘察失实」拒；非 git 项目全程无「暂存区 / git add」输出。

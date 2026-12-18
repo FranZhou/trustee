@@ -119,7 +119,7 @@ AI 收到后固定六步：
 CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 ```
 
-每一层产出 → 独立自检 → 归桶 → 就地修复 → 重跑，`gate <状态> pass --artifact <产物>` 自己执行对应裁决脚本（多份产物须逐份记 pass），门禁 pass 才允许 `enter` 下一层：
+每一层产出 → 独立自检 → 归桶 → 就地修复 → 重跑，`gate <状态> pass --artifact <产物>` 自己执行对应裁决脚本（多份产物须逐份记 pass），门禁 pass 才允许 `enter` 下一层。**拿不准产物过不过就先预检**：同一条 `gate ... pass` 命令加 `--dry-run`——跑同一套裁决但不写 state、不计连败、不落 `changed.txt` / `review-input.md`，修到预检通过再正式记：
 
 - **CHARTER**：`charter.md` · `raw.md` · `commands.md` · `sources.md`，绑定原文指纹；
 - **SPEC**：`spec.md`（链路分片 SL / 契约边 CT / 端到端验收 E2E / 用户旅程 J / 主路径 F / 起始状态 S / 枝干 BR / 交互闭环）+ `traceability.md`（条款账本，覆盖缺口为零）；
@@ -132,7 +132,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 ## 门禁自身的可靠性
 
-**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**510 条检查 / 143 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿）；发布前跑 `python3 scripts/meta/check_release.py --root .`。
+**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**511 条检查 / 144 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿）；发布前跑 `python3 scripts/meta/check_release.py --root .`。
 
 ## 自动收敛与异常升级
 
@@ -158,7 +158,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 ## 加载哪些文档
 
-**29 篇文档里没有"通读"这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`，此后一次会话通常只读本阶段那一篇方法；**本阶段要做完哪几件事不在这 29 篇里**——`next` 每次把清单和已沉淀的规矩打出来，那是唯一权威。索引见 `references/DOC-MAP.md`（阶段读什么 / 跨阶段读什么 / 哪个文件属于哪层）与 `references/ARTIFACT-MAP.md`（工件读者 / 层 / 阶段 / 门禁）。
+**33 篇文档里没有"通读"这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`，此后一次会话只读本阶段那页操作卡（`L1/spec-card.md` / `AS-IS/survey-card.md` / `L2/design-card.md` / `L4/verify-card.md`；IMPLEMENT 读 `L3/implement.md`），完整方法文档（为什么、反例）按需再读；**本阶段要做完哪几件事不在这 29 篇里**——`next` 每次把清单和已沉淀的规矩打出来，那是唯一权威。索引见 `references/DOC-MAP.md`（阶段读什么 / 跨阶段读什么 / 哪个文件属于哪层）与 `references/ARTIFACT-MAP.md`（工件读者 / 层 / 阶段 / 门禁）。
 
 **23 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 15 个是被 `gate` 自动调用的裁决器；剩下 4 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `agents_hook.py`）。
 

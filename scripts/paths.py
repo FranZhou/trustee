@@ -292,30 +292,35 @@ GATE_REQUIRED_ARTIFACTS = {
 # 把 5 篇都写成必读，等于没有必读。
 # 路径相对 references/，第一段就是层目录；不服务任何单一层的进 crosscut / control / meta
 # 三个桶，见 CROSS_DOCS。
+# 每阶段必读控制在「操作卡」量级：must 只放产出够过门的操作卡（+ 全层共用的方法论），
+# 完整方法文档（为什么、反例、边界）全部降到 maybe——触发才读，而不是开工先读。
 GUIDE_OF = {
     "CHARTER": {
-        "must": ["crosscut/methodology.md", "control/one-shot.md", "L0/agents-contract.md"],
-        "maybe": ["L0/command-contract.md"],
+        "must": ["crosscut/methodology.md", "L0/agents-contract.md"],
+        "maybe": ["control/one-shot.md", "L0/command-contract.md"],
     },
     "SPEC": {
-        "must": ["crosscut/methodology.md", "L1/spec.md", "L1/change-dimensions.md"],
-        "maybe": ["crosscut/layer-model.md", "crosscut/granularity-ladder.md"],
+        "must": ["crosscut/methodology.md", "L1/spec-card.md"],
+        "maybe": ["L1/spec.md", "L1/change-dimensions.md",
+                  "crosscut/layer-model.md", "crosscut/granularity-ladder.md"],
     },
     "SURVEY": {
-        "must": ["crosscut/methodology.md", "AS-IS/codebase-reality.md"],
-        "maybe": ["crosscut/layered-traceability.md", "AS-IS/harness-discipline.md"],
+        "must": ["crosscut/methodology.md", "AS-IS/survey-card.md"],
+        "maybe": ["AS-IS/codebase-reality.md", "crosscut/layered-traceability.md",
+                  "AS-IS/harness-discipline.md"],
     },
     "DESIGN": {
-        "must": ["crosscut/methodology.md", "L2/design.md"],
-        "maybe": ["crosscut/granularity-ladder.md", "crosscut/document-architecture.md"],
+        "must": ["crosscut/methodology.md", "L2/design-card.md"],
+        "maybe": ["L2/design.md", "crosscut/granularity-ladder.md",
+                  "crosscut/document-architecture.md"],
     },
     "IMPLEMENT": {
         "must": ["crosscut/methodology.md", "L3/implement.md"],
         "maybe": ["crosscut/execution-flows.md"],
     },
     "VERIFY": {
-        "must": ["crosscut/methodology.md", "L4/verify.md"],
-        "maybe": ["L4/rework-routing.md",
+        "must": ["crosscut/methodology.md", "L4/verify-card.md"],
+        "maybe": ["L4/verify.md", "L4/rework-routing.md",
                   "L4/understanding-fidelity.md", "control/metrics.md"],
     },
 }

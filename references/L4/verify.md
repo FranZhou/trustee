@@ -1,5 +1,7 @@
 # VERIFY 阶段：独立验证与证据包
 
+> **按需读（完整版）**：先看操作卡 `references/L4/verify-card.md`——照它写够过门；本文回答角色隔离的理由、分级判据与完整反例。
+
 > 本文件平台无关。验证命令从 `references/L0/command-contract.md` 的五个槽位取；
 > 走查方式与 UI 测试工具属于项目自己的事，写进该项目的 `AGENTS.md`，不在本 skill 里。
 
