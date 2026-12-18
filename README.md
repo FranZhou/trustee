@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.1.0-blue?style=flat-square" alt="version"></a>
-  <a href="#验证"><img src="https://img.shields.io/badge/gates-514%20checks-brightgreen?style=flat-square" alt="gates"></a>
+  <a href="#验证"><img src="https://img.shields.io/badge/gates-520%20checks-brightgreen?style=flat-square" alt="gates"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square" alt="python"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/deps-stdlib%20only-lightgrey?style=flat-square" alt="deps"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="license"></a>
@@ -337,15 +337,16 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-514 checks, 0 unexpected
+520 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
 
-回归矩阵本身覆盖 Python / Node.js 工程、非 git 项目与 1500 文件大仓的完整 `kickoff → DONE`，
+回归矩阵本身覆盖 Python / Node.js 工程、非 git 项目、带既有失败测试的工程与 1500 文件大仓的完整 `kickoff → DONE`，
 并做锁定 commit 重跑、日志重放与负向变异。依赖外部工具链的用例（如 `e2e-node` 需要 Node ≥ 18）
 在缺工具时标 SKIP，安装目标不必额外装 Node；CI 与维护机用 `--strict-tools` 把 SKIP 当失败，
-避免覆盖被静默跳过。
+避免覆盖被静默跳过。`check_doc_commands.py` 另外核对 README / SKILL / references 里的每条示例命令
+都真的对得上脚本、子命令与参数（真实 argparse 解析，不靠文档自述）。
 
 ---
 
@@ -424,12 +425,12 @@ references/               # 方法论正文（AI 读），按层分目录
   AS-IS/                  # 代码现状（第二只读锚）
   crosscut/ control/ meta/  # 跨层规则 / 跑流程 / 维护方法
 assets/                   # 13 个可复制模板（按 L0–L4 / AS-IS 分目录）+ vale/ 词表规则
-scripts/                  # 23 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
+scripts/                  # 24 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
   L0/ L1/ L2/ L4/         # 每层门禁；L3 没有独立脚本，验收契约由 check_units 兼判
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（147 个用例集 / 514 条检查）
+selftest/                 # 门禁自身的回归矩阵（150 个用例集 / 520 条检查）
 ```
 
 ---

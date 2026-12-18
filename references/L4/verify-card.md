@@ -24,10 +24,10 @@
 - **`## 端到端验收`**：`| 端到端 | 用户可观察结果 | 结果 | 证据 |`——本轮交付面内每条 E2E 都要有结果与非占位证据；依赖「另一轮 / 不做」链片而未闭合的 E2E 不得写 PASS/PARTIAL，并登记残余风险。
 - **`## 改动边界`**：逐片表 `| 切片 | 源码 | 工程与锁文件 | 生成物 | 本片自检 |`——与 `changed.txt` **双向对账**（改了没申报 = 夹带；申报了没改 = 谎报，都拒）；工程文件与锁文件混进源码列会被拒，列了这两列必须括号写明「为什么它必须进这次提交」；「本片自检」必须提到 build；另写 `- 越界：…` / `- 夹带：…`。清单缺失且属旧布局项目时写 `- 改动清单：不可用（<为什么>）`。
 - **`## 失败样例验证`**：负向样例与预期失败的结果。
-- **`## 必要检查`**：按五槽位写 `- [x] build：PASS（…）` / `- [x] test-log：…` / `- [x] lint：…`；多仓写 `build@server：…`。规则：
+- **`## 必要检查`**：按五槽位写 `- [x] build：PASS（…）` / `- [x] test-log：…` / `- [x] lint：…`；多仓写 `build@server：…`。规则（基线允许带既有失败：结果数照日志写成 `N passed, M failed`，不能写成全绿，也不能把失败项漏掉）：
   - 写 PASS ⇒ 同目录有对应日志文件且来源戳 exit 0、sha 对得上（build 还要求相对基线**新增告警 0**；lint 写「不新增：N 条」时相对 `lint-baseline.txt` **新增 0 条**）；
   - 写「未配置：<理由>」⇒ 理由去空白后实质字符 ≥6；存在 `Package.swift` / `*.xcodeproj` / `go.mod` 等构建描述文件时说未配置被拒。
-- **`## 回归裁决`**：`replay_gate.py baseline_tests.txt current_tests.txt --require-green` 的结果（受保护行为零回归）。
+- **`## 回归裁决`**：`replay_gate.py baseline_tests.txt current_tests.txt --require-green` 的结果（现有通过项零回归且无新增失败；基线既有失败仍在不算回归但须如实写出失败数，删/改名/skip 既有失败会被否决）。
 - **`## 残余风险`**：所有 BLOCKED 涉及的 RS / CT 必须逐条点名。
 
 ## review.md（全新上下文，输入 = `raw.md` + `spec.md` + `gwt.md` + `constraints.md` + diff + `review-input.md`）

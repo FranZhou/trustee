@@ -1,0 +1,10 @@
+{
+  "why": "带既有失败测试的仓库是常态：基线本来就红，要求一次清零会把 agent 逼向删用例/加 skip/改判据（门禁反模式）。这条用例钉住重放闸门对存量红的三条边界：基线既有失败保持 FAIL 不算本轮回归，但必须逐条列出、不得当成全绿；基线之外的新增失败仍被 --require-green 否决；既有失败靠删除或跳过从日志里消失必须否决——修好只能是 FAIL→PASS。",
+  "isolate": true,
+  "checks": [
+    {"script": "replay_gate.py", "args": ["baseline_tests.txt", "current_ok.txt", "--require-green"], "exit": 0, "contains": ["无回归", "基线既有失败 1 项仍在", "test_legacy_gap_expectation_pending"]},
+    {"script": "replay_gate.py", "args": ["baseline_tests.txt", "current_newfail.txt", "--require-green"], "exit": 1, "contains": ["当前有 1 个新增失败用例", "test_merge_gap_stays_split"]},
+    {"script": "replay_gate.py", "args": ["baseline_tests.txt", "current_deleted_known.txt", "--require-green"], "exit": 1, "contains": ["基线既有失败", "消失", "test_legacy_gap_expectation_pending"]},
+    {"script": "replay_gate.py", "args": ["baseline_tests.txt", "current_skipped_known.txt", "--require-green"], "exit": 1, "contains": ["跳过不算修复", "test_legacy_gap_expectation_pending"]}
+  ]
+}

@@ -2420,7 +2420,15 @@ META_SUFFIX = ".meta.json"
 
 
 def provenance_problems(log_path: str) -> list[str]:
-    """检查日志旁边有没有可信的来源戳。返回阻塞原因（空 = 通过）。"""
+    """检查日志旁边有没有可信的来源戳。返回阻塞原因（空 = 通过）。
+
+    来源戳证明「这份日志来自一次真实执行、字节没被改过」，不是「执行全绿」：
+    - 基线（SURVEY）本来就可以带既有失败——那是动手前的事实，逼它绿只会逼出删用例；
+    - 当前日志（IMPLEMENT/VERIFY）带失败时交给 replay_gate 比基线裁决：基线既有失败
+      可以留下并如实登记，新增失败 / 回归照样否决。
+    这里只拦一种假日志：exit != 0 却在日志里解析不到任何失败用例——命令本身没跑对，
+    或输出不是逐 case 日志，不能拿来当证据。
+    """
     p = Path(log_path)
     meta_path = Path(str(p) + META_SUFFIX)
     if not meta_path.exists():
@@ -2440,8 +2448,16 @@ def provenance_problems(log_path: str) -> list[str]:
         problems.append(
             f"{meta_path.name} 记录的 log_sha 与当前日志不一致 — 日志在该次执行之后被改过")
     if meta.get("exit") != 0:
-        problems.append(
-            f"该次执行 exit {meta.get('exit')} — 测试没有全绿，不能作为放行依据")
+        try:
+            from replay_gate import detect_cases
+            cases, _ = detect_cases(p.read_text(encoding="utf-8", errors="ignore"), "auto", None)
+        except Exception:
+            cases = {}
+        failed = [n for n, st in cases.items() if st == "FAIL"]
+        if not failed:
+            problems.append(
+                f"该次执行 exit {meta.get('exit')}，但日志里解析不到失败用例 — "
+                "命令本身可能没跑对，或输出不是逐 case 日志；这样的日志不能当证据")
     return problems
 
 
@@ -3188,12 +3204,27 @@ def cmd_gate(args) -> int:
                     cmd += ["--repo", repo]
                 proc = subprocess.run(cmd)
                 if proc.returncode != 0:
+                    if slot == "test-log":
+                        # 测试日志允许带既有失败：日志是事实，不是放行裁决。
+                        # 基线（SURVEY）要求 reality-audit 如实写失败数，当前日志
+                        # （IMPLEMENT/VERIFY）交给 replay_gate 比基线——新增失败与
+                        # 回归一律否决，基线既有失败可留但要如实登记。
+                        if target == "SURVEY":
+                            print(f"[WARN] 基线测试 exit {proc.returncode} — 基线照样登记；"
+                                  "reality-audit 的基线结果必须如实写出失败数"
+                                  "（既有失败不算本轮回归，但不得写成全绿）")
+                        else:
+                            print(f"[WARN] 当前测试 exit {proc.returncode} — 日志保留，"
+                                  "是否放行交给 replay_gate：只允许基线既有失败留下，"
+                                  "新增失败一律否决")
                     # lint 与 build/test 的失败语义不同：build/test 非 0 就是「这件事没成」，
                     # lint 非 0 常常只是「存量里本来就有告警」。所以 lint 不在这里拦，
                     # 交给 check_evidence 拿它和 SURVEY 基线比——比的是**本轮新增了几条**。
                     # 126/127 例外：那是命令本身跑不起来（找不到工具），基线同样跑不起来，
                     # 两句错互相印证会让「lint 一直是绿的」这种假象过关。
-                    if slot == "lint" and target != "SURVEY" and proc.returncode not in (126, 127):
+                    if slot == "test-log":
+                        pass          # 已在上面按阶段给出 WARN；失败归属交给 replay_gate
+                    elif slot == "lint" and target != "SURVEY" and proc.returncode not in (126, 127):
                         print(f"[NOTE] lint 退出码 {proc.returncode} — 有告警是常态，"
                               "是否放行看「本轮新增」而不是总数；日志已留。")
                     elif slot in ("lint", "build") and target == "SURVEY":
@@ -3208,7 +3239,7 @@ def cmd_gate(args) -> int:
                         print("        先把失败修掉；没过就记 pass，等于让闸门自己骗自己。")
                         record_deny(state, target, f"{slot}{tag} exit {proc.returncode}", dry=dry)
                         return 1
-                if slot == "test-log" and proc.returncode == 0:
+                if slot == "test-log":
                     logs[repo] = out
                 if slot == "lint" and target == "VERIFY":
                     # 老项目在 VERIFY 才第一次配 lint，没有基线可比。用本次结果补一份，
@@ -3351,9 +3382,11 @@ def cmd_gate(args) -> int:
                              "git_head": meta.get("git_head", ""),
                              "at": meta.get("finished_at", ""),
                              "path": str(Path(log_used).resolve())}
-                print(f"[OK] 日志来源已验证{label}：exit 0，{meta.get('cases', '?')} 个用例"
+                exit_code = meta.get("exit", 0)
+                print(f"[OK] 日志来源已验证{label}：exit {exit_code}，{meta.get('cases', '?')} 个用例"
                       f"（{meta.get('format', '?')}）"
-                      + (f"，HEAD {str(meta.get('git_head'))[:7]}" if meta.get("git_head") else ""))
+                      + (f"，HEAD {str(meta.get('git_head'))[:7]}" if meta.get("git_head") else "")
+                      + ("" if exit_code == 0 else "；含失败用例，是否为既有失败由 replay_gate 裁决"))
                 if repo in fallback_repos:
                     print(f"       用的是上次登记的那份：{log_used}（内容与登记时一致）")
             provenance = merge_provenance(per)

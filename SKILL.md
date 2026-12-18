@@ -132,7 +132,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 ## 门禁自身的可靠性
 
-**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**514 条检查 / 147 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；依赖外部工具链的用例缺工具时标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；发布前跑 `python3 scripts/meta/check_release.py --root .`。
+**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**520 条检查 / 150 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；依赖外部工具链的用例缺工具时标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；发布前跑 `python3 scripts/meta/check_release.py --root .`。
 
 ## 自动收敛与异常升级
 
@@ -160,6 +160,6 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 **33 篇文档里没有"通读"这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`，此后一次会话只读本阶段那页操作卡（`L1/spec-card.md` / `AS-IS/survey-card.md` / `L2/design-card.md` / `L4/verify-card.md`；IMPLEMENT 读 `L3/implement.md`），完整方法文档（为什么、反例）按需再读；**本阶段要做完哪几件事不在这 29 篇里**——`next` 每次把清单和已沉淀的规矩打出来，那是唯一权威。索引见 `references/DOC-MAP.md`（阶段读什么 / 跨阶段读什么 / 哪个文件属于哪层）与 `references/ARTIFACT-MAP.md`（工件读者 / 层 / 阶段 / 门禁）。
 
-**23 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 15 个是被 `gate` 自动调用的裁决器；剩下 4 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `agents_hook.py`）。
+**24 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 15 个是被 `gate` 自动调用的裁决器；剩下 5 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `check_doc_commands.py` / `agents_hook.py`）。
 
 两个容易误判的地方：日志的来源与内容分开判（`runtests.py` 写 `.meta.json`；单跑 `replay_gate.py` 只比内容、不认来源，要放行走 `gate`）；豁免只能从 REG 来（`--allow-changed` 只能由 `gwt.md` 的 REG 块登记，不接受命令行临时给）。其余参数看 `--help`；脚本成功静默、失败才输出。

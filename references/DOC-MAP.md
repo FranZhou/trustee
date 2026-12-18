@@ -149,6 +149,7 @@
 | meta | 文档 | `harness-survey.md` | `references/meta/harness-survey.md` |
 | meta | 文档 | `methodology-map.md` | `references/meta/methodology-map.md` |
 | meta | 文档 | `tooling-map.md` | `references/meta/tooling-map.md` |
+| meta | 脚本 | `check_doc_commands.py` | `scripts/meta/check_doc_commands.py` |
 | meta | 脚本 | `check_release.py` | `scripts/meta/check_release.py` |
 | dev | 脚本 | `runtests.py` | `scripts/dev/runtests.py` |
 | dev | 脚本 | `selftest.py` | `scripts/dev/selftest.py` |

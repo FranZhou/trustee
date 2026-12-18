@@ -220,13 +220,28 @@ def main() -> int:
 
     # 用例之间互不共享工作目录（会写的都 isolate 到自己的临时目录），按用例并发：
     # 一个用例内部的 check 仍按顺序跑（同一个夹具可能前后依赖），只是多条用例同时跑。
+    #
+    # 提交顺序按「声明的最长超时」降序（长任务先跑）：按用例名顺序时，1500 文件大仓
+    # 与全流程 E2E 这类十几秒的用例可能排在队尾，前面几轮短任务跑完后只剩它一个在
+    # 耗着，尾部延迟白等。结果仍按原用例顺序归一，输出表不乱。
+    def _weight(case: Path) -> int:
+        try:
+            meta = json.loads((case / "expect.json").read_text(encoding="utf-8"))
+            return max((int(c.get("timeout") or TIMEOUT) for c in meta.get("checks", [])),
+                       default=TIMEOUT)
+        except (OSError, ValueError):
+            return TIMEOUT
+
     jobs = args.jobs or min(8, os.cpu_count() or 1)
     jobs = max(1, min(jobs, len(cases)))
     if jobs == 1:
         results = [run_case(c) for c in cases]
     else:
+        order = sorted(range(len(cases)), key=lambda i: (-_weight(cases[i]), i))
         with ThreadPoolExecutor(max_workers=jobs) as pool:
-            results = list(pool.map(run_case, cases))
+            got = list(pool.map(run_case, [cases[i] for i in order]))
+        by_idx = dict(zip(order, got))
+        results = [by_idx[i] for i in range(len(cases))]
     rows: list[tuple] = []
     temps: list[Path] = []
     for case_rows, tmp in results:

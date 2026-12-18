@@ -256,6 +256,28 @@ def parse_test_log(log_path: Path) -> int | None:
     return max(nums) if nums else None
 
 
+def parse_test_failures(log_path: Path) -> int | None:
+    """返回日志里的失败 case 数（口径同 replay_gate：只数 FAIL，SKIP 不算失败）。
+
+    基线允许带既有失败，所以「失败数」和「通过数」一样要被回译核对：
+    日志里明明有 1 条 FAIL，文档却只写「3 passed, 0 failed」是假陈述；写个
+    「1 failed」才能让读者知道交付时还有一笔没还的债。
+    """
+    try:
+        text = log_path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None
+    try:
+        from replay_gate import detect_cases
+        cases, _ = detect_cases(text, "auto", None)
+        if cases:
+            return sum(1 for status in cases.values() if status == "FAIL")
+    except Exception:
+        pass
+    m = re.search(r"(\d+)\s+failed", text, re.I)
+    return int(m.group(1)) if m else None
+
+
 # ---------------- 变异测试报告（Muter） ----------------
 
 def _is_survived(mutant: object) -> bool:
@@ -494,11 +516,17 @@ def main() -> int:
     if log_vals:
         total = 0
         parsed = 0
+        failed_total = 0
+        failed_parsed = 0
         for lg in log_vals:
             n = parse_test_log(Path(lg))
             if n is not None:
                 total += n
                 parsed += 1
+            nf = parse_test_failures(Path(lg))
+            if nf is not None:
+                failed_total += nf
+                failed_parsed += 1
         base_sec = re.search(r"^##\s+基线快照[^\n]*\n(.*?)(?=^##|\Z)", text, re.M | re.S)
         if parsed and base_sec:
             claimed = re.search(r"(\d+)\s*(?:passed|tests?\s*passed)", base_sec.group(1), re.I)
@@ -506,6 +534,23 @@ def main() -> int:
                 problems.append(
                     f"基线结果声称 {claimed.group(1)} passed，实际测试日志 {total} tests — 基线数字失实"
                 )
+            # 既有失败允许留在基线里，但必须如实写出失败数：写成「全绿」是假陈述，
+            # 删掉失败数则让下游以为没有这笔债——两者都比多写一行更危险。
+            if failed_parsed:
+                claimed_f = re.search(r"(\d+)\s*failed", base_sec.group(1), re.I)
+                if failed_total > 0:
+                    if not claimed_f:
+                        problems.append(
+                            f"基线日志里有 {failed_total} 条失败用例，但基线结果没写失败数 — "
+                            f"既有失败可以保留，但必须写成「{total} passed, {failed_total} failed」，"
+                            "不能写成全绿")
+                    elif int(claimed_f.group(1)) != failed_total:
+                        problems.append(
+                            f"基线结果声称 {claimed_f.group(1)} failed，实际测试日志 "
+                            f"{failed_total} 条失败 — 基线数字失实")
+                elif claimed_f and int(claimed_f.group(1)) != 0:
+                    problems.append(
+                        f"基线结果声称 {claimed_f.group(1)} failed，实际测试日志 0 条失败 — 基线数字失实")
 
     if not problems:
         return 0

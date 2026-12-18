@@ -1,0 +1,18 @@
+{
+  "why": "文档里手写的脚本命令只在路径与子命令清单上有门禁，参数名（--artifact / --dry-run / --test-log 等）无人核对：脚本改参数或文档写错字母时，照着敲的人只会得到一行 argparse 参数错误。这里钉住三件事：真实文档全部对得上；未知参数必须被拦；把一个子命令的参数写到另一个子命令上（如 next --artifact）必须被单独点名，而不是只在参数表里撞运气。",
+  "checks": [
+    {
+      "script": "selftest/cases/doc-command-guard/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 干净副本放行",
+        "[OK] 未知参数被拦",
+        "[OK] 未知子命令被拦",
+        "[OK] 跨子命令参数错位被拦"
+      ],
+      "timeout": 120
+    }
+  ]
+}

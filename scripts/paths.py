@@ -419,6 +419,7 @@ SCRIPT_LAYER = {
     "runtests.py": "dev",
     # 元：检查 skill 自身
     "check_release.py": "meta",
+    "check_doc_commands.py": "meta",
 }
 
 # 被所有层共用的两个模块，留在 scripts/ 根：它们不判任何东西，只提供路径与 --help。

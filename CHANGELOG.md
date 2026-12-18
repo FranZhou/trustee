@@ -14,7 +14,9 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
 阶段方法拆成「操作卡（必读）+ 完整版（按需）」，并在 README 明确这是重型 skill、没有降级
 模式，简单需求建议直接交给 agent。回归矩阵也补上了语言无关与大仓的全链路验证（Node.js
 `node --test` 工程、1500 文件非 git 大仓、锁定 commit 重放与负向变异），并把自检并行化、
-给非 git 大仓加缓存。
+给非 git 大仓加缓存。另修掉门禁自身的一处反模式：基线允许带既有失败（known-red），既有失败
+不算本轮回归、也不能靠删除/改名/跳过藏成「全绿」，必须如实登记；文档里每条示例命令也纳入
+自检（真实 argparse 解析核对，不靠自述）；selftest 并发提交改为最长超时用例优先。
 
 全部相对 2.0.0；相对 2.1 分支上早先的提交（`13cf417` 及之前）看，新增的是：预检模式、
 四篇操作卡（`spec-card` / `survey-card` / `design-card` / `verify-card`）、`GUIDE_OF` 必读
@@ -127,8 +129,40 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
 - **新用例 `judgment-mutations`**：从两份合规基线（`spec-ok.md` + 证据夹具）出发做 13 处
   定点变异——规格 7 处（删链路分片 / 删 E2E / 删 AC / AC 改模糊 / 删 RS-02 / 改坏 RS-01 编号 /
   删设计约束表），证据 6 处（删失败样例 / 删改动边界 / 删必要检查 / 全改未勾选 / 清空结果列 /
-  删残余风险）；基线必须先放行，每处变异必须被拒且报出对的原因。用例总数 147 个用例集 /
-  514 条检查；版本号 2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
+  删残余风险）；基线必须先放行，每处变异必须被拒且报出对的原因。
+- **文档命令即测试（`check_doc_commands.py`）**：解析 README / SKILL / `references/**/*.md`
+  围栏块与行内反引号里的每条示例命令，核对脚本存在、子命令存在、`--flag` 属于当前子命令
+  （区分「属于别的子命令」与「完全未知」）。Python 脚本用真实 `argparse` 探针 dump 子命令与
+  选项（子进程 patch `parse_args` 捕获 parser，不要求脚本支持 `--help` 语义），shell 脚本按
+  `case` 分支正则提取选项；实测覆盖 115 条真实文档命令、18 个脚本。`paths.SCRIPT_LAYER`
+  登记并重生成 `DOC-MAP.md`；脚本总数 23 → 24（含 `install.sh`）。新用例 `doc-command-guard`
+  四向回归：干净副本放行、README 未知参数被拦、references 未知子命令被拦、SKILL 跨子命令
+  参数错位被拦。
+- **既有失败（known-red）工程的门禁语义**：旧门禁把「基线本来就有失败」的合法工程卡死——
+  `runtests.py` 对 test-log 非零退出不保留日志、`loopctl.provenance_problems` 一律拒 `exit≠0`、
+  `gate --run-checks` 对 test-log 非零直接 DENY。如今：
+  - `runtests.py` / `loopctl.py`：test-log 非零退出照样保留日志、写来源戳并登记，打 WARN 交给
+    `replay_gate` 裁决；来源戳只拦「`exit≠0` 但日志里解析不到任何失败用例」的假日志（命令没跑对）。
+  - `replay_gate.py`：区分基线既有失败与新增失败；基线 FAIL 当前仍 FAIL 不算回归但逐条列出
+    且不算全绿；`--require-green` 只否决「不在基线既有失败中的失败」；既有失败消失（被删/改名/
+    未执行）或标 SKIP 一律否决（跳过不算修复，修好只能是 FAIL→PASS）。
+  - `verify_evidence.py`：新增 `parse_test_failures`，把基线/当前结果里声称的 `N failed` 与
+    日志失败数回译核对——日志有失败却写 0 failed 或漏写失败数判失实（`3 passed, 1 failed`
+    合规，`3 passed, 0 failed` 被拦）。
+  - 新用例 `replay-known-fail`（4 条：无回归放行但登记既有失败、新增失败否决、删除既有失败
+    否决、跳过既有失败否决）与 `e2e-known-fail`（带 1 条存量红的 Python 工程从 kickoff 真走到
+    DONE，再 clone 做四次反证：基线数字说谎 / 弄坏基线通过用例 / 本轮新增失败 / 删掉既有失败
+    让日志变绿）。
+- **自检调度优化**：`selftest.py` 并发提交顺序按每条用例声明的最大 `timeout` 降序（长任务先跑，
+  缩短拖尾），结果按原用例顺序还原，输出表不乱。
+- **方法论吸收外部实践**（不照搬工具，只取判据）：`references/crosscut/methodology.md`
+  「与门禁的关系」补四条——完整性校验≠人工审批（门禁只判齐不齐、对不对得上，取舍与不可逆
+  决策归人）；门禁不能把合法流程卡死（互相等待只会逼出绕过，判据要写清「修好之后是什么样」）；
+  存量债务与本轮缺陷分开（不算本轮回归，也不能删/跳过藏成全绿，修好只能是 FAIL→PASS）；
+  豁免/降级必须留痕带理由、不得静默跳过（误报同样有害，且更会训练人绕过门禁）。
+  `L4/verify.md`、`L4/verify-card.md`、`control/loop-controller.md` 的 `--require-green` /
+  来源戳失败表同步为新语义。用例总数 150 个用例集 / 520 条检查；版本号 2.0.0 → 2.1.0
+  （README 徽章、SKILL frontmatter、`install.sh` 同步）。
 
 ### 升级要做什么
 
@@ -143,18 +177,25 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
 - 旧的 `gate` 调用不用改：`--dry-run` 是可选参数，不带时行为与原来一致。
 - 自检里 `e2e-node` 需要 Node ≥ 18；没装 Node 的机器跑 `selftest.py` 会把这条标 SKIP 并继续，
   不阻断使用与安装；CI 或维护机加 `--strict-tools` 让 SKIP 算失败，防止覆盖静默消失。
+- 行为口径变化（不升级就无感）：测试命令非零退出不再一律拒绝，只要日志里有可解析的失败用例
+  就保留为证据，由 `replay_gate` 相对基线裁决；`--require-green` 现在表示「现有通过项零回归
+  且不新增失败」，不要求顺手修完存量失败；证据里的结果数必须与日志一致（有失败就写
+  `N passed, M failed`，写 `0 failed` 或漏写 `M failed` 会被 `verify_evidence.py` 判失实）。
 
 ### 验证
 
-- `selftest.py --strict-tools` → **514 checks / 147 个用例集 / 0 unexpected**（新增
-  `vcs-agnostic`、`gate-dry-run`、`judgment-mutations`、`e2e-node`、`large-repo-e2e`）
+- `selftest.py --strict-tools` → **520 checks / 150 个用例集 / 0 unexpected**（新增
+  `vcs-agnostic`、`gate-dry-run`、`judgment-mutations`、`e2e-node`、`large-repo-e2e`、
+  `doc-command-guard`、`replay-known-fail`、`e2e-known-fail`）
 - `check_release.py --root .` → exit 0
 - 反向验证：`vcs-agnostic` 去掉快照或把 `--at` 换成当前源码时 `verify_evidence` 的核对立刻
   转为「勘察失实」拒；非 git 项目全程无「暂存区 / git add」输出；`judgment-mutations` 的
   13 处变异全部被拦且命中预期原因；`e2e-node` 把 `mergeIntervals` 的相接边界改错时
   `runtests` / `replay_gate` 立刻判红；缺 Node 时自检标 SKIP、`--strict-tools` 判失败；
   `large-repo-e2e` 在 1500 个填充文件的非 git 项目上全流程约 17s（预算 60s），
-  `changed.txt` 只含 3 个真实改动。
+  `changed.txt` 只含 3 个真实改动；`doc-command-guard` 对 `--artifcat` / `gte` / 跨子命令
+  `--artifact` 的合成错误全部命中；`e2e-known-fail` 的 4 个反证（谎报 `3 passed, 0 failed`、
+  弄坏基线通过用例、新增失败、删掉既有失败用例）全部被拦。
 
 ## [2.0.0] — 2026-12-18
 

@@ -1,0 +1,10 @@
+test_contains_inclusive_bounds (tests.test_core.TestInterval.test_contains_inclusive_bounds) ... ok
+test_interval_rejects_inverted_bounds (tests.test_core.TestInterval.test_interval_rejects_inverted_bounds) ... ok
+test_legacy_gap_expectation_pending (tests.test_core.TestInterval.test_legacy_gap_expectation_pending) ... skipped 'legacy known red'
+test_overlaps_touching_endpoints_count (tests.test_core.TestInterval.test_overlaps_touching_endpoints_count) ... ok
+test_merge_touching (tests.test_merge.TestMerge.test_merge_touching) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.002s
+
+OK (skipped=1)

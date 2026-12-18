@@ -18,7 +18,12 @@
   - 若给 --allow-changed，这些 case 退出受保护范围并在输出里逐条列出；
     它们必须在 gwt.md 的 REG 块里登记过（loopctl 会替你传），不允许在命令行临时豁免
   - baseline 中 FAIL 且 current PASS → 记为修复，不算回归
+  - baseline 中 FAIL 且 current FAIL → 记为「基线既有失败仍在」：不算本轮回归，
+    但也不算全绿，必须在输出与证据里如实登记；靠删除 / 改名 / skip 让既有失败
+    从日志里消失 → 否决（既有失败不是留给消掉的）
   - baseline PASS 但 current 被 skip → 单列为『证据缺口』，否决（跳过等于不再验证）
+  - --require-green：当前不允许出现「不在基线既有失败中」的失败（新增用例挂红灯也不许）；
+    基线既有失败是动手前就存在的债，不要求本轮顺手清零——逼人清零只会逼出删用例
   - 两侧都解析不到 case，或两边 case 交集为空 → 报错退出（拒绝在无可比证据时放行）
 
 已知盲点（无法从日志发现，必须靠人）:
@@ -346,6 +351,18 @@ def main() -> int:
     fixes: list[str] = []
     newfails: list[str] = []
     skipped: list[str] = []
+    removed_known: list[str] = []
+    hidden_known: list[str] = []
+
+    # 基线里本来就失败的 case：它们是动手前就存在的事实，不是本轮引入的问题。
+    known_red = {n for n, st in before.items() if st == "FAIL"}
+    for name in sorted(known_red - allowed):
+        now = after.get(name)
+        if now is None:
+            removed_known.append(
+                f"{name}: 基线既有失败用例在当前日志里消失（被删除、改名或未执行）")
+        elif now == "SKIP":
+            hidden_known.append(f"{name}: 基线既有失败用例当前被跳过 — 跳过不算修复")
 
     scope = (protected if protected is not None else set(before)) - allowed
     for name in sorted(scope):
@@ -364,14 +381,19 @@ def main() -> int:
         if after[name] == "FAIL":
             newfails.append(name)
 
-    # --require-green：不只是"没弄坏旧的"，还要"现在全绿"。
-    # IMPLEMENT 门禁要的正是这一条——新增用例挂着红灯不能算实现完成。
+    # --require-green：不只是"没弄坏旧的"，还要"相对基线不新增失败"。
+    # 基线既有失败（known_red）不要求本轮清零：存量债务是现状，逼清零只会逼出删用例。
+    # 但基线之外出现的任何失败——新增用例挂红灯、原通过项变红——都不算实现完成。
     all_fails = sorted(n for n, st in after.items() if st == "FAIL")
-    if require_green and all_fails and not regressions:
-        print(f"[REPLAY GATE: 否决] 当前仍有 {len(all_fails)} 个失败用例（不只是回归）:")
-        for i, n in enumerate(all_fails, 1):
+    known_still_red = sorted(n for n in all_fails if n in known_red)
+    new_fails = sorted(n for n in all_fails if n not in known_red)
+    if require_green and new_fails and not regressions:
+        print(f"[REPLAY GATE: 否决] 当前有 {len(new_fails)} 个新增失败用例（不在基线既有失败中）:")
+        for i, n in enumerate(new_fails, 1):
             print(f"  {i}. {n}")
-        print("        实现完成的标准是测试全绿，不是『旧的全部还绿』。")
+        if known_still_red:
+            print(f"        注：基线既有失败另有 {len(known_still_red)} 项仍在，不属本轮新增")
+        print("        实现完成的标准是「现有通过项零回归且不新增失败」。")
         return 1
 
     if regressions:
@@ -384,6 +406,8 @@ def main() -> int:
             print(f"  附带修复 {len(fixes)} 项：{', '.join(fixes)} — 但不足以抵销回归")
         if newfails:
             print(f"  另新增失败 {len(newfails)} 项：{', '.join(newfails)}")
+        if known_still_red:
+            print(f"  另基线既有失败 {len(known_still_red)} 项仍在（不计入受保护范围）")
         return 1
 
     if skipped:
@@ -393,8 +417,22 @@ def main() -> int:
         print("  确属环境不可用时，须在证据里登记为 manual 并说明缺口，不能算 auto 通过。")
         return 1
 
+    broken_known = removed_known + hidden_known
+    if broken_known:
+        print(f"[REPLAY GATE: 否决] 基线既有失败 {len(known_red)} 项里 {len(broken_known)} 项靠消失/跳过被「处理」了:")
+        for i, r in enumerate(broken_known, 1):
+            print(f"  {i}. {r}")
+        print("  既有失败留在基线里是事实：修好了应是 FAIL → PASS；本轮不修就保持 FAIL 并如实登记。")
+        return 1
+
     print(f"[REPLAY GATE: 通过] 受保护行为 {len(scope)} 项无回归（格式 {fmt_a}）"
           + (f"，修复 {len(fixes)} 项" if fixes else ""))
+    # 基线既有失败仍在：不算本轮回归，但也绝不能当作「全绿」交给下游。
+    if known_still_red:
+        print(f"  基线既有失败 {len(known_still_red)} 项仍在（不算本轮回归，但也不是全绿；"
+              "须在证据里如实登记，不得写成 0 failed）:")
+        for i, n in enumerate(known_still_red, 1):
+            print(f"    {i}. {n}")
     # 登记过的变更必须打在输出里，不能静默少算：读者要能一眼看出
     # "这次放行是从哪几个旧行为上松的手"。
     if allowed:

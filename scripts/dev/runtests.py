@@ -341,6 +341,9 @@ def main() -> int:
     if code != 0:
         if args.slot == "lint":
             print("       有告警不影响这份日志的效力：裁决比的是与基线的「新增」，不是总数。")
+        elif args.slot == "test-log":
+            print("       测试没通过时日志照样留下——它是事实，不是草稿；基线允许带既有失败，"
+                  "当前日志里的新增失败由 replay_gate 相对基线裁决。")
         else:
             print("       测试没通过时日志照样留下——它是证据，不是草稿；但 gate 不会认它。")
     return code
