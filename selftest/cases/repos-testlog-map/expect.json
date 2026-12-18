@@ -1,0 +1,13 @@
+{
+  "why": "多仓下 --test-log 可以有多个，归属必须确定而不是靠参数顺序猜：显式 `<仓>=<路径>` 优先，其次认 runtests 盖在来源戳里的 repo，都对不上就报错不填；同一端仓交两份要拒（否则后一份悄悄顶掉前一份的回归裁决）；只给一个仓的日志记 pass 必须报「还缺端仓」，与日志来源已验证与否无关。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/repos-testlog-map/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": ["distribute_logs：标签>来源戳>不猜，同仓重复拒", "[OK] 多仓日志归属：标签优先/来源戳次之/同仓重复拒/缺仓拦"]
+    }
+  ]
+}

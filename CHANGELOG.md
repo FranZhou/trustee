@@ -49,6 +49,8 @@
 - **命令契约按端仓分节**：`commands.md` 里 `## 仓库：server/` 每仓一节，节内仍是五槽位；命令以该端仓目录为 cwd 执行（`runtests.py --repo <仓>`、`toolchain-probe.py` 逐仓实测），PROJECT 级读完 `<仓>/AGENTS.md`，**不跨仓回落**；偏离表多仓第一列为 `仓库`；单仓不写节标题，同一套解析器。`runtests.py` 的 `.meta.json` 多记 `repo`。
 - **`loopctl.py` 全流程多仓**：`gate --repo`（可重复）与 `--test-log`（可重复、可写 `<仓>=<路径>`，归属依次认显式写、来源戳 `repo`、按位对应）；`--run-checks` 逐仓跑并逐仓落日志；每个交付仓都要有当前日志（缺一个拒并点名「还缺端仓: …」）；`baseline_log` / `current_log` / `provenance` / `survey_base` / `implement_base` 按仓记、`status` 逐仓打印来源；replay 按仓分别裁决、失败原因带 `[仓]` 前缀；SURVEY/VERIFY 的 `verify_evidence` 用 `--at <仓>=<sha>` 逐仓钉快照；IMPLEMENT/VERIFY 的 `changed.txt` 带仓前缀；`review-input.md` 的文件分组、`git grep` 命中、定义式探测、历史热点、测试改动、入度统计逐仓执行；workorders 文件列按需求根相对对账，写成端仓内相对路径时仅当该路径在恰好一个端仓存在才归到该仓前缀（两仓同名不猜、照实报不一致）。
 - **证据包多仓**：`check_evidence.py` 的「必要检查」按端仓各写一行（`build@server` / `build@app`，多仓不写 `@` 的行不落任何仓），`build` 来源戳按仓（`build.server.txt.meta.json`）、断言失败信息带（端仓 x）；改动边界与 `changed.txt` 按仓前缀对账；证据里点名的日志按仓定位。契约边验证表改为**按侧给结果**（`| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |`），两侧都核、结论不许盖过 FAIL/BLOCKED、BLOCKED 侧须在残余风险登记。
+- **审查证据多仓**：`check_review.py` 的 `OK(tool: …)` 佐证按 `delivery_repos` 逐仓读 `build.<仓>.txt` / `current_tests.<仓>.txt` 及其来源戳里的 cmd（此前只读单仓文件名，多仓时 `OK(tool:)` 会被静默判成「日志里没有」）；`review.md` 里 `OK(code: <文件:行>)` 的路径同样按需求根基准写（如 `server/src/…`）。
+- 多仓多链路用例补齐：`review-repos`、`repos-partial`（多仓里只改一个仓）、`repos-testlog-map`（`--test-log` 归属：标签 / 来源戳 / 按位）、`chain-multi`（多链片的 CT 两侧与 E2E 覆盖正反例）、`contract-divergence-repos`（按仓登记偏离/未登记拦截）、`repos-e2e`（双仓 `server`+`app` 从 kickoff 到 DONE，克隆重跑 15 项产物裁决 + 逐仓测试重放 + 负向变异）。
 - **勘察与事实回译多仓**：`verify_evidence.py` 的 `--at` 支持逐仓 `仓库=<rev>`，各铺一份快照叠成需求根视图（任一仓取不到整份退回当前源码并说明基准），`--test-log` 可重复、按各仓通过数之和核对基线声称数；`check_reality.py` 的基线日志支持 `baseline_tests.server.txt（3 个 case）、baseline_tests.app.txt（2 个 case）` 多条解析（每条存在、可解析、条数对得上）。
 - 文档与模板同步：新增 `references/crosscut/document-architecture.md` 的「需求工作区根与端仓」一节；`L1/spec.md`、`L2/design.md`、`L4/verify.md`、`L0/command-contract.md`、`AS-IS/codebase-reality.md`、`control/{loop-controller,state-machine}.md` 补多仓口径；`commands.template.md` 增「多端 / 多仓需求」分节示例与偏离表仓库列；`workorders.template.md` 写明文件列口径；`check_release.py` 新增 `loop-controller.md` 门禁表 ↔ `paths.GATE_OF` / `STATE_GATE_EXTRA` 对拍（并补记 VERIFY 的 `verify_evidence.py`）。新增用例 `spec-repos`、`contract-repos`、`repos-gate`（多仓全流程：SURVEY 逐仓 `--run-checks` 与全仓日志门槛、state 按仓、IMPLEMENT 跨仓 `changed.txt`/`review-input`、设计声明归一、多仓证据包、缺端仓拒、按仓回归点名）、`gwt-chain-sides`（验证侧解耦与单值、被触及 CT 两侧、未触及 CT、E2E AC）、`evidence-chain-sides`（按侧表正反例、结论不许盖过 FAIL、BLOCKED 需残余风险、旧表头缺列、缺 CT 行）、`verify-at-repos`（多仓 `--at` 快照叠加、快照缺失退回说明、多日志求和）。
 
@@ -136,7 +138,7 @@
 
 ### 验证
 
-- `selftest.py` → **493 checks / 136 个用例集 / 0 unexpected**（新增 `spec-chain`、`spec-chain-contracts`、`spec-repos`、`contract-repos`、`kickoff-chain`、`l0-no-other-end`、`sources-check`、`repos-gate`、`gwt-chain-sides`、`evidence-chain-sides`、`verify-at-repos`，删除 `end-name-consistency`）
+- `selftest.py` → **509 checks / 142 个用例集 / 0 unexpected**（新增 `spec-chain`、`spec-chain-contracts`、`spec-repos`、`contract-repos`、`kickoff-chain`、`l0-no-other-end`、`sources-check`、`repos-gate`、`gwt-chain-sides`、`evidence-chain-sides`、`verify-at-repos`、`review-repos`、`repos-partial`、`repos-testlog-map`、`chain-multi`、`contract-divergence-repos`、`repos-e2e`，删除 `end-name-consistency`）
 - `check_release.py --root .` → exit 0
 - rich 验证目录 `/tmp/trustee-validate/rich-2.0`（分支 `trustee/status-transient`，需求原文
   `docs/requirements/status-transient.md`）：新流程七阶段全绿，交付提交 `d07e876a`；

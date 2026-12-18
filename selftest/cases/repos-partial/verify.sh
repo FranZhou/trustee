@@ -1,0 +1,226 @@
+#!/bin/sh
+# 多仓工作区里「本轮只动一端」：工作区有 server/ 与 app/，但 SPEC 里 app 那片是
+# 本轮沿用。交付仓由「本轮改动」的链片机械推导，只有 server——
+#   - 基线只跑/只要求 server 的日志，不因为目录里有 app/ 就多要一份；
+#   - 但仓名不能退化成 `.`：日志/证据仍按端仓命名（baseline_tests.server.txt、
+#     build@server），否则和 app 仓的产物撞在同一组裸文件名上；
+#   - 被触及契约边（CT-01）的另一侧虽在本轮沿用片，证据仍须给消费侧结果。
+set -e
+ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+cd "$d"
+mkdir -p server app
+cat > server/calc.py <<'PY'
+def add(a, b):
+    return a + b
+PY
+cat > server/test_calc.py <<'PY'
+import unittest
+from calc import add
+
+class CalcTest(unittest.TestCase):
+    def test_add(self):
+        self.assertEqual(add(1, 2), 3)
+PY
+cat > app/view.py <<'PY'
+def render(x):
+    return str(x)
+PY
+cat > app/test_view.py <<'PY'
+import unittest
+from view import render
+
+class ViewTest(unittest.TestCase):
+    def test_render(self):
+        self.assertEqual(render(1), "1")
+PY
+for r in server app; do
+  git init -q "$r"
+  git -C "$r" config user.email t@t
+  git -C "$r" config user.name t
+  git -C "$r" add -A
+  git -C "$r" commit -qm "init $r"
+done
+
+mkdir -p .trustee/crosscut/CHARTER .trustee/L1/SPEC .trustee/AS-IS/SURVEY .trustee/L2/DESIGN
+cat > .trustee/crosscut/CHARTER/commands.md <<'EOF_MD'
+# RUN 命令契约 — 只改 server 的多仓工作区
+
+## 仓库：server/
+
+- test：`python3 -m unittest discover -v -p 'test_*.py'`
+EOF_MD
+cat > .trustee/L1/SPEC/spec.md <<'EOF_MD'
+# SPEC — 多仓工作区只改一端
+
+## 链路分片（SL）
+
+| ID | 链片 | 端/仓库 | 交付物 | 本轮状态 | 依据/代价 |
+|---|---|---|---|---|---|
+| SL-01 | 服务端计算 | 服务端 @ server/ | 计算结果 | 本轮改动 | 本轮只改计算 |
+| SL-02 | 客户端展示 | 客户端 @ app/ | 展示结果 | 本轮沿用 | 现有页面直接展示新值，本轮不改 |
+
+## 契约边（CT）
+
+| ID | 生产片 | 消费片 | 交互形态 | 契约源 | 兼容/版本 | 验证方式 |
+|---|---|---|---|---|---|---|
+| CT-01 | SL-01 | SL-02 | 返回字段 | server/calc.py | 字段只增不删 | 两侧单测 |
+
+## 端到端验收（E2E）
+
+| ID | 用户可观察结果 | 涉及片/边 | 验证方式 | 覆盖 J |
+|---|---|---|---|---|
+| E2E-01 | 用户看到计算结果 | SL-01、CT-01、SL-02 | 两侧单测 | J-01 |
+
+### RS-01 — 合计算对
+- 链片：SL-01
+EOF_MD
+cat > .trustee/AS-IS/SURVEY/reality-audit.md <<'EOF_MD'
+# REALITY AUDIT — 多仓只改一端
+
+## 基线快照
+
+- 分支 / commit：server 仓 main、app 仓 main
+- 全量测试命令：python3 -m unittest discover -v -p 'test_*.py'（server 端仓）
+- 基线日志：baseline_tests.server.txt（1 个 case）
+- 基线结果：1 passed, 0 failed
+- 基线构建：PASS
+
+## C-01 — 计算入口
+
+- parent：RS-01
+- 对应设计单元：DS-01
+- 需求侧：RS-01 合计算对
+- 现状侧：server/calc.py:1 `add()` 已是加法入口
+- 勘察证据：`grep -rn "needle" server` 命中 0 处；阅读实现确认入口位置
+- 变更分类：复用
+- 判定依据：入口语义一致
+- 复用位置：server/calc.py:1 — 语义吻合理由：同一入口
+EOF_MD
+
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
+fail=0
+say() { echo "[FAIL] $*"; fail=1; }
+
+python3 "$ROOT/scripts/control/loopctl.py" init feat >/dev/null
+python3 - <<'PY'
+import loopctl
+s = loopctl.load()
+s["state"] = "SURVEY"
+loopctl.save(s)
+PY
+
+out=$(python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass \
+      --artifact .trustee/AS-IS/SURVEY/reality-audit.md --run-checks 2>&1) || rc=$?
+echo "$out" | grep -q "执行 test-log（SURVEY · server）" || say "未跑 server 基线：$out"
+echo "$out" | grep -q "SURVEY · app" && say "app 本轮沿用却被要求跑基线：$out"
+echo "$out" | grep -q "SURVEY 门禁通过" || say "SURVEY 未通过：$out"
+[ -f .trustee/AS-IS/SURVEY/baseline_tests.server.txt ] || say "缺 baseline_tests.server.txt"
+[ -f .trustee/AS-IS/SURVEY/baseline_tests.app.txt ] && say "不该为沿用的 app 生成基线日志"
+
+python3 - <<'PY' || fail=1
+import json, sys
+s = json.load(open(".trustee/state.json", encoding="utf-8"))
+bl = s.get("baseline_log", {})
+if set((bl.get("repos") or {})) != {"server"}:
+    print("[FAIL] baseline_log 应只记 server:", bl); sys.exit(1)
+sb = s.get("survey_base", {})
+if set(sb) != {"server"} or len(sb.get("server", "")) != 40:
+    print("[FAIL] survey_base 应只记 server 的 40 位 sha:", sb); sys.exit(1)
+PY
+
+# 设计声明按端仓内路径写（calc.py），对账要归到 server/calc.py
+cat > .trustee/L2/DESIGN/workorders.md <<'EOF_MD'
+## DS-01 — 计算
+
+### 既有符号（本片改动）
+
+| 符号 | 动作 | 文件 | 调用方数 | 为什么改 |
+|---|---|---|---|---|
+| `add` | 改语义 | `calc.py` | 1 | 调整计算 |
+EOF_MD
+
+python3 - <<'PY'
+import loopctl
+s = loopctl.load()
+s["state"] = "IMPLEMENT"
+s["implement_base"] = dict(s["survey_base"])
+loopctl.save(s)
+PY
+printf '\n# changed\n' >> server/calc.py
+out=$(python3 "$ROOT/scripts/control/loopctl.py" gate IMPLEMENT pass --run-checks 2>&1) || rc=$?
+echo "$out" | grep -q "current_tests.server.txt" || say "没生成 server 当前日志：$out"
+echo "$out" | grep -q "改动清单 1 个文件" || say "改动清单数不对：$out"
+echo "$out" | grep -q "等 2 个仓" && say "不该把沿用的 app 算进交付仓：$out"
+echo "$out" | grep -q "IMPLEMENT 门禁通过" || say "IMPLEMENT 未通过：$out"
+grep -qx "server/calc.py" .trustee/L4/VERIFY/changed.txt || say "changed.txt 缺 server/calc.py"
+grep -qx "calc.py" .trustee/L4/VERIFY/changed.txt && say "changed.txt 不该出现无前缀的 calc.py"
+
+# 证据包：按端仓命名仍是 build@server（不是裸 build），契约边两侧都给结果
+for r in server; do
+  printf 'build ok (%s)\n' "$r" > ".trustee/L4/VERIFY/build.$r.txt"
+  printf '{"tool":"selftest","slot":"build","exit":0}\n' > ".trustee/L4/VERIFY/build.$r.txt.meta.json"
+done
+cat > .trustee/L4/VERIFY/evidence.md <<'EOF_MD'
+# EVIDENCE — 多仓只改一端
+
+## 逐条验收证据
+
+| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+|---|---|---|---|---|
+| RS-01 | 合计要算对 | test_add 通过 | PASS | `python3 -m unittest discover -v` |
+
+## 失败样例验证
+
+- 样例 1：错误输入 → 实际结果：断言失败（按预期失败）
+
+## 必要检查
+
+- [x] build@server：PASS（build.server.txt）
+- [x] test：1 passed, 0 failed
+- [x] lint/format@server：不适用（样例未接 lint）
+
+## 契约边验证
+
+| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
+|---|---|---|---|---|
+| CT-01 | PASS | PASS | 生产侧：server/test_calc.py 的 test_add；消费侧：app/test_view.py 的 test_render（沿用既有用例） | PASS |
+
+## 端到端验收
+
+| 端到端 | 用户可观察结果 | 结果 | 证据 |
+|---|---|---|---|
+| E2E-01 | 用户看到计算结果 | PASS | server test_add 与 app test_render 走查记录 |
+
+## 改动边界
+
+| 切片 | 源码 | 工程与锁文件 | 生成物 | 本片自检 |
+|---|---|---|---|---|
+| DS-01 | `server/calc.py`（改） | 无 | 无 | build PASS；test 1/1 |
+
+- 越界：无
+- 夹带：无
+
+## 残余风险
+
+- 无
+
+## 门禁
+
+- [x] `check_evidence.py` 通过
+EOF_MD
+out=$(python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/L4/VERIFY/evidence.md \
+      .trustee/L1/SPEC/spec.md .trustee/L4/VERIFY/changed.txt 2>&1) && rc=0 || rc=$?
+[ "$rc" = 0 ] || say "只改一端的多仓证据包应放行，实得 exit=$rc：$out"
+
+# 写成裸 build：多仓下未限定端仓的行不落到任何仓上 → 必须拦（否则会盖掉「app 没验」这类缺行）
+sed 's/- \[x\] build@server：PASS（build.server.txt）/- [x] build：PASS（build.server.txt）/' \
+  .trustee/L4/VERIFY/evidence.md > .trustee/L4/VERIFY/ev-flat.md
+out=$(python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/L4/VERIFY/ev-flat.md \
+      .trustee/L1/SPEC/spec.md 2>&1) && rc=0 || rc=$?
+[ "$rc" = 1 ] || say "多仓证据写裸 build 应被拦，实得 exit=$rc"
+echo "$out" | grep -q "build@server" || say "缺行诊断没给出按端仓写法：$out"
+
+[ "$fail" = 0 ] && echo "[OK] 多仓只改一端：只要求该仓日志/证据，仓名不退化，契约另一侧仍验"
+exit "$fail"
