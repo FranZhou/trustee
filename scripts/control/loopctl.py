@@ -841,16 +841,75 @@ def _walk_files(directory: Path) -> list[str]:
     return out
 
 
+# 文件内容的 sha256 缓存（按 resolved path 记 size/mtime_ns）：非 git 项目的
+# 改动比对一次会走多遍（出口 changed_files_all、审查输入、快照），大仓里每遍
+# 全量 sha256 会把一次门禁拖到几秒；stat 没变的文件直接复用摘要。
+# 进程内缓存——一次 loopctl 调用里源码不会变；stat 变化（size/mtime_ns）即失效，
+# 同进程的测试夹具改完文件也不会读到旧值。
+_HASH_CACHE: dict[str, tuple[int, int, str]] = {}
+_MANIFEST_CACHE: dict[str, tuple[tuple[tuple[str, int, int], ...], dict[str, str]]] = {}
+_TEXT_CACHE: dict[str, tuple[int, int, str]] = {}
+_TEXT_CACHE_MAX = 2 * 1024 * 1024      # 超过 2MB 的文本不进内存缓存，避免大文件撑爆
+
+
+def _file_stat(path: Path) -> tuple[int, int] | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return st.st_size, st.st_mtime_ns
+
+
+def _read_text_cached(path: Path) -> str | None:
+    """读文本（utf-8，坏字节忽略），按 (size, mtime_ns) 缓存。返回 None 表示不可读。"""
+    st = _file_stat(path)
+    if st is None:
+        return None
+    key = os.path.abspath(str(path))
+    hit = _TEXT_CACHE.get(key)
+    if hit and hit[0] == st[0] and hit[1] == st[1]:
+        return hit[2]
+    try:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None
+    if st[0] <= _TEXT_CACHE_MAX:
+        _TEXT_CACHE[key] = (st[0], st[1], text)
+    return text
+
+
 def vcs_manifest(directory: Path) -> dict[str, str]:
-    """目录下普通文件 → sha256 清单（改动比对的分母）。"""
+    """目录下普通文件 → sha256 清单（改动比对的分母）。
+
+    目录内容未变（逐文件 size/mtime_ns 相同）直接复用上次结果；变了的文件只重算
+    它自己。非 git 项目每轮出口要反复拿这份清单，大仓不再每次全量重算。
+    """
     d = Path(directory)
-    out: dict[str, str] = {}
+    stats: list[tuple[str, int, int]] = []
     for rel in _walk_files(d):
+        st = _file_stat(d / rel)
+        if st is not None:
+            stats.append((rel, st[0], st[1]))
+    sig = tuple(stats)
+    dkey = str(d.resolve())
+    hit = _MANIFEST_CACHE.get(dkey)
+    if hit and hit[0] == sig:
+        return dict(hit[1])
+    out: dict[str, str] = {}
+    for rel, size, mtime in stats:
+        fkey = dkey + "\0" + rel
+        cached = _HASH_CACHE.get(fkey)
+        if cached and cached[0] == size and cached[1] == mtime:
+            out[rel] = cached[2]
+            continue
         try:
-            out[rel] = sha256_file(d / rel)
+            digest = sha256_file(d / rel)
         except OSError:
             continue
-    return out
+        _HASH_CACHE[fkey] = (size, mtime, digest)
+        out[rel] = digest
+    _MANIFEST_CACHE[dkey] = (sig, out)
+    return dict(out)
 
 
 def _snapshot_root_dir() -> Path:
@@ -905,12 +964,17 @@ def snapshot_ensure(repo: str, directory: Path | None = None,
         tmp = base / f".{sid}.tmp"
         shutil.rmtree(tmp, ignore_errors=True)
         tmp.mkdir(parents=True, exist_ok=True)
+        made: set[str] = set()
         for rel in manifest:
             if Path(rel).suffix.lower() not in SNAP_TEXT_EXTS:
                 continue
             try:
                 dst = tmp / rel
-                dst.parent.mkdir(parents=True, exist_ok=True)
+                parent = os.path.dirname(rel)
+                # 每个文件都 mkdir 是几千次多余系统调用（沙箱/网络盘上很贵）；只建新目录。
+                if parent and parent not in made:
+                    (tmp / parent).mkdir(parents=True, exist_ok=True)
+                    made.add(parent)
                 dst.write_bytes((d / rel).read_bytes())
             except OSError:
                 continue
@@ -1535,9 +1599,8 @@ def _definition_hits(ident: str) -> list[tuple[str, str]]:
                 f = prefix + rel
                 if not _is_source(f):
                     continue
-                try:
-                    text = (d / rel).read_text(encoding="utf-8", errors="ignore")
-                except OSError:
+                text = _read_text_cached(d / rel)
+                if text is None:
                     continue
                 for i, line in enumerate(text.splitlines(), 1):
                     if py_rx.search(line):
@@ -1737,17 +1800,20 @@ def _symbol_probe(sym: str) -> tuple[list[str], str]:
 
 def _fs_grep(directory: Path, patterns: list[str], fixed: bool) -> list[str]:
     """非 git 项目的 `grep -l`：遍历文件找包含任一模式的文本文件。"""
-    rxs = [re.compile(re.escape(p) if fixed else p) for p in patterns if p]
-    if not rxs:
+    pats = [p for p in patterns if p]
+    if not pats:
         return []
+    rxs = [] if fixed else [re.compile(p) for p in pats]
     hits: list[str] = []
     d = Path(directory)
     for rel in _walk_files(d):
-        try:
-            text = (d / rel).read_text(encoding="utf-8", errors="ignore")
-        except OSError:
+        text = _read_text_cached(d / rel)
+        if text is None:
             continue
-        if any(rx.search(text) for rx in rxs):
+        if fixed:
+            if any(p in text for p in pats):
+                hits.append(rel)
+        elif any(rx.search(text) for rx in rxs):
             hits.append(rel)
     return hits
 

@@ -16,7 +16,8 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
 
 全部相对 2.0.0；相对 2.1 分支上早先的提交（`13cf417` 及之前）看，新增的是：预检模式、
 四篇操作卡（`spec-card` / `survey-card` / `design-card` / `verify-card`）、`GUIDE_OF` 必读
-瘦身、README 重型 skill 提示、`gate-dry-run` 用例。
+瘦身、README 重型 skill 提示、`gate-dry-run` 用例；以及自检并行、非 git 大仓缓存、判据变异
+用例。
 
 ### 为什么改
 
@@ -35,6 +36,9 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   一起；上下文越长越稀释指令，关键字段反而容易被漏。
 - README 没有说清这是**重型** skill：它把边界、验收、证据的成本一次性付清，没有降级模式——
   简单需求按「一句话启动」走整套流程，成本比直接让 agent 做高得多。
+- 自检矩阵串行跑约 153s，改一行脚本要等三分多钟才能看到全量结论；非 git 项目每轮出口反复
+  全量 sha256 上千文件、审查输入又逐文件重读重搜，大仓一次门禁被拖慢到秒级甚至十秒级；
+  判据漏报只靠手写负例，覆盖不到「字段在、值不对」的细处。
 
 ### 改了什么
 
@@ -93,8 +97,20 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   三类读者表注明「每阶段一页操作卡必读，完整方法按需」。
 - **新用例 `gate-dry-run`**：钉住预检通过 exit 0 且 `state.json` 一字节不变、预检失败 exit 1
   且 `attempts`/`deny` 不增、IMPLEMENT 出口预检不落 `changed.txt` / `review-input.md`、
-  预检通过后去掉 `--dry-run` 正式记 pass 能成功并落盘。用例总数 144 个用例集 / 511 条检查；
-  版本号 2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
+  预检通过后去掉 `--dry-run` 正式记 pass 能成功并落盘。
+- **自检并行**：`selftest.py` 按用例并发（`--jobs N`，默认 `min(8, CPU)`；一个用例内部 check
+  仍按序跑，会写的用例各自隔离在临时目录），子进程强制 `PYTHONDONTWRITEBYTECODE=1`；
+  `--verbose` 重放失败时带与首跑相同的环境与超时。本机 10 核 8 并发下全量 153s → 55s。
+- **非 git 大仓性能**：`loopctl.py` 给 `vcs_manifest` 加逐文件 `(size, mtime_ns)` sha256
+  缓存与整份清单缓存（文件变了只重算它）、给非 git 搜索/定义探测加文本缓存、固定串 `grep -l`
+  改子串匹配、快照复制只在目录首次出现时 `mkdir`。3000 文件非 git 项目实测：重复
+  `changed_files` 约 1.7s → 0.09s，二次 `snapshot_ensure` 约 7s → 0.09s，3000 文件全量读取
+  后二次 `_grep_l_args` 0.17s。
+- **新用例 `judgment-mutations`**：从两份合规基线（`spec-ok.md` + 证据夹具）出发做 13 处
+  定点变异——规格 7 处（删链路分片 / 删 E2E / 删 AC / AC 改模糊 / 删 RS-02 / 改坏 RS-01 编号 /
+  删设计约束表），证据 6 处（删失败样例 / 删改动边界 / 删必要检查 / 全改未勾选 / 清空结果列 /
+  删残余风险）；基线必须先放行，每处变异必须被拒且报出对的原因。用例总数 145 个用例集 /
+  512 条检查；版本号 2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
 
 ### 升级要做什么
 
@@ -110,10 +126,12 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
 
 ### 验证
 
-- `selftest.py` → **511 checks / 144 个用例集 / 0 unexpected**（新增 `vcs-agnostic`、`gate-dry-run`）
+- `selftest.py` → **512 checks / 145 个用例集 / 0 unexpected**（新增 `vcs-agnostic`、
+  `gate-dry-run`、`judgment-mutations`）
 - `check_release.py --root .` → exit 0
 - 反向验证：`vcs-agnostic` 去掉快照或把 `--at` 换成当前源码时 `verify_evidence` 的核对立刻
-  转为「勘察失实」拒；非 git 项目全程无「暂存区 / git add」输出。
+  转为「勘察失实」拒；非 git 项目全程无「暂存区 / git add」输出；`judgment-mutations` 的
+  13 处变异全部被拦且命中预期原因。
 
 ## [2.0.0] — 2026-12-18
 

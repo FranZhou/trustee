@@ -2,7 +2,7 @@
 """门禁自检矩阵：证明"门禁会拦"与"合规不误报"。
 
 用法:
-  python3 scripts/dev/selftest.py [--verbose] [--case NAME] [--list]
+  python3 scripts/dev/selftest.py [--verbose] [--case NAME] [--list] [--jobs N]
 
 为什么需要它（这是本 skill 的第一性要求）:
   一个永远返回 0 的门禁，和没有门禁没有区别，但它让人更放心——这比没有更危险。
@@ -50,6 +50,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -86,13 +87,11 @@ def build_cmd(check: dict) -> tuple[list[str], Path]:
     raise SystemExit(f"[ERROR] 未知 runner: {runner}")
 
 
-def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
-    cmd, script = build_cmd(check)
-    if not script.exists():
-        return False, f"脚本不存在: {check['script']}", cmd
-    # env: 覆盖单条检查的环境变量。值里的 {case} 展开成用例目录——
-    # 没有它就没法测"按 HOME 探测客户端目录"这类行为，只能测不需要环境的路径。
+def build_env(case_dir: Path, check: dict) -> dict[str, str]:
+    """子进程环境：隔离宿主 git 配置（GIT_CONFIG_GLOBAL/NOSYSTEM），再按 check.env 覆盖。"""
     env = os.environ.copy()
+    # 并发跑用例时不要在仓库里写 __pycache__：既污染 git status，也让并行进程互踩。
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     # 用例里的 `git init` / `git commit` 必须只受用例自己控制。
     # 原先它们继承宿主机（或 Agent 环境）的全局配置，于是同一个仓库在两台机器上
     # 结论不同：装了 commit-msg 钩子要求 Co-authored-by 的环境、开了 commit.gpgsign
@@ -108,6 +107,16 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
     env["GIT_CONFIG_NOSYSTEM"] = "1"
     for k, v in (check.get("env") or {}).items():
         env[str(k)] = str(v).replace("{case}", str(case_dir))
+    return env
+
+
+def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str]]:
+    cmd, script = build_cmd(check)
+    if not script.exists():
+        return False, f"脚本不存在: {check['script']}", cmd
+    # env: 覆盖单条检查的环境变量。值里的 {case} 展开成用例目录——
+    # 没有它就没法测"按 HOME 探测客户端目录"这类行为，只能测不需要环境的路径。
+    env = build_env(case_dir, check)
     limit = int(check.get("timeout") or TIMEOUT)
     # cwd: 默认在用例根跑。要钉「在阶段目录里跑也成立」时必须能站在别处——
     # AI 在真实工程里就是从 `.trustee/L1/SPEC/` 这种目录敲命令的。
@@ -158,6 +167,8 @@ def main() -> int:
     ap.add_argument("--verbose", action="store_true", help="失败时打印脚本原始输出")
     ap.add_argument("--case", help="只跑某个 case")
     ap.add_argument("--list", action="store_true", help="列出全部 case")
+    ap.add_argument("--jobs", type=int, default=0,
+                    help="并发用例数（默认 0=自动：min(8, CPU)；1=串行，便于逐条调试）")
     args = ap.parse_args()
 
     cases = discover(args.case)
@@ -170,11 +181,10 @@ def main() -> int:
             print(f"{c.name:<24} {meta.get('why', '')}")
         return 0
 
-    rows: list[tuple[str, str, str, bool, str, list[str], Path]] = []
-    temps: list[Path] = []
-    for case in cases:
+    def run_case(case: Path) -> tuple[list[tuple], Path | None]:
         meta = json.loads((case / "expect.json").read_text(encoding="utf-8"))
         workdir = case
+        tmp: Path | None = None
         # isolate：用例会写文件时，先复制到临时目录再跑。
         # 否则第二次运行会读到上一次的产物，把"状态残留"误判成"门禁行为变了"。
         if meta.get("isolate"):
@@ -189,17 +199,35 @@ def main() -> int:
             if not meta.get("keep_state"):
                 ignore.append(".trustee")
             shutil.copytree(case, workdir, ignore=shutil.ignore_patterns(*ignore))
-            temps.append(tmp)
+        rows: list[tuple] = []
         for check in meta.get("checks", []):
             label = " ".join([check["script"], *map(str, check.get("args", []))])
             ok, reason, cmd = run_check(workdir, check)
-            rows.append((case.name, label, f"{check.get('exit', 0)}", ok, reason, cmd, workdir))
+            rows.append((case.name, label, f"{check.get('exit', 0)}", ok, reason, cmd,
+                         workdir, check))
+        return rows, tmp
+
+    # 用例之间互不共享工作目录（会写的都 isolate 到自己的临时目录），按用例并发：
+    # 一个用例内部的 check 仍按顺序跑（同一个夹具可能前后依赖），只是多条用例同时跑。
+    jobs = args.jobs or min(8, os.cpu_count() or 1)
+    jobs = max(1, min(jobs, len(cases)))
+    if jobs == 1:
+        results = [run_case(c) for c in cases]
+    else:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            results = list(pool.map(run_case, cases))
+    rows: list[tuple] = []
+    temps: list[Path] = []
+    for case_rows, tmp in results:
+        rows.extend(case_rows)
+        if tmp is not None:
+            temps.append(tmp)
 
     width = max(len(r[1]) for r in rows)
     print(f"{'CASE':<24}{'CHECK':<{width + 2}}{'WANT':<6}{'RESULT'}")
     print("-" * (24 + width + 2 + 12))
     unexpected = 0
-    for case, label, want, ok, reason, cmd, workdir in rows:
+    for case, label, want, ok, reason, cmd, workdir, check in rows:
         if ok:
             result = "PASS(放行)" if want == "0" else "PASS(拦截)"
         else:
@@ -209,8 +237,13 @@ def main() -> int:
         if not ok and args.verbose:
             # 用真实命令重放，而不是从 label 反解析——参数含空格时反解析会跑成别的命令
             limit = int(check.get("timeout") or TIMEOUT)
-            proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=limit)
-            print((proc.stdout + proc.stderr).rstrip())
+            case_dir = workdir
+            try:
+                proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True,
+                                      timeout=limit, env=build_env(case_dir, check))
+                print((proc.stdout + proc.stderr).rstrip())
+            except subprocess.TimeoutExpired:
+                print(f"[超时 {limit}s]")
             print()
 
     for tmp in temps:
