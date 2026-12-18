@@ -316,7 +316,7 @@ GUIDE_OF = {
     },
     "IMPLEMENT": {
         "must": ["crosscut/methodology.md", "L3/implement.md"],
-        "maybe": ["crosscut/execution-flows.md"],
+        "maybe": ["crosscut/execution-flows.md", "L3/debug-fix.md"],
     },
     "VERIFY": {
         "must": ["crosscut/methodology.md", "L4/verify-card.md"],

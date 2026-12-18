@@ -147,7 +147,7 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 
 ## 文档与脚本导航
 
-**33 篇文档里没有「通读」这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段那页操作卡（`L1/spec-card.md` / `AS-IS/survey-card.md` / `L2/design-card.md` / `L4/verify-card.md`；IMPLEMENT 读 `L3/implement.md`），完整方法文档按需再读。**本阶段要做完哪几件事不在这里**——`next` 每次把清单与已沉淀的规矩打出来，那是唯一权威。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
+**34 篇文档里没有「通读」这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段那页操作卡（`L1/spec-card.md` / `AS-IS/survey-card.md` / `L2/design-card.md` / `L4/verify-card.md`；IMPLEMENT 读 `L3/implement.md`），完整方法按需再读（缺陷修复/重构/依赖升级/性能优化等非新功能任务读 `L3/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次把清单与已沉淀的规矩打出来，那是唯一权威。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
 
 **24 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 15 个是被 `gate` 自动调用的裁决器；剩下 5 个是库与维护工具（`paths.py` / `cli.py` / `check_release.py` / `check_doc_commands.py` / `agents_hook.py`）。
 

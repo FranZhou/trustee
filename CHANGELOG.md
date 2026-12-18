@@ -134,7 +134,7 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   围栏块与行内反引号里的每条示例命令，核对脚本存在、子命令存在、`--flag` 属于当前子命令
   （区分「属于别的子命令」与「完全未知」）。Python 脚本用真实 `argparse` 探针 dump 子命令与
   选项（子进程 patch `parse_args` 捕获 parser，不要求脚本支持 `--help` 语义），shell 脚本按
-  `case` 分支正则提取选项；实测覆盖 121 条真实文档命令、19 个脚本。`paths.SCRIPT_LAYER`
+  `case` 分支正则提取选项；实测覆盖 121 条真实文档命令、19 个脚本（后续方法文档补充后现为 125 条）。`paths.SCRIPT_LAYER`
   登记并重生成 `DOC-MAP.md`；脚本总数 23 → 24（含 `install.sh`）。新用例 `doc-command-guard`
   四向回归：干净副本放行、README 未知参数被拦、references 未知子命令被拦、SKILL 跨子命令
   参数错位被拦。
@@ -202,6 +202,26 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `L4/verify-card.md` 的已知失败与零回归口径；`scripts/paths.py` 的需求清单说明按实际
   `30 条` 问句更正（原写 22 条）。用例总数 153 个用例集 / 523 条检查；版本号
   2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
+- **缺陷修复/排查方法（新文档 `references/L3/debug-fix.md`）**：新功能之外的常见任务不再只有
+  「照 AC 写失败测试」一种起手式。先按根因分层分流（L3 缺陷 / SPEC 漏需求 / DESIGN 漏验收 /
+  SURVEY 现状误判 / L0 矛盾升级 / 非代码缺陷）；修复链为复现 → 最小化 → 假设与证伪定位根因
+  （区分根因与症状）→ 先写复现失败测试（红）→ 最小修复 → 全量零回归 → 同类扫描 → 证据与回写；
+  并给出重构（特征测试钉现状）、依赖升级（兼容矩阵与工程/锁文件单列）、性能优化（同条件基线数字）、
+  数据迁移（旧数据/幂等/回滚）各自的起手式与完成口径。`L3/implement.md` 加任务类型分叉；
+  `L4/rework-routing.md` 缺陷行、`crosscut/methodology.md` 反模式（把「现象没了」当修好了）、
+  `paths.py` 的 `GUIDE_OF["IMPLEMENT"]["maybe"]`、`SKILL.md` 文档导航同步（references 文档 33 → 34 篇）。
+- **人工走查操作法（`L4/verify.md` / `L4/verify-card.md`）**：把「留可复核产物」的判据补成可执行步骤——
+  走查脚本按 AC × 状态矩阵逐行列出（操作步骤 / 预期引 AC / 产物 / 结论）；单端、多端、全链路按交付面取全；
+  数据、账号、构建号与环境写清；产物按 `<AC>-<状态>-<序号>.png` 命名并放项目约定证据目录，路径写进
+  `evidence.md` 证据列（注明不要自造 `.trustee/` 子目录，会被判散落文件）；跨进程/重启/权限切换必须覆盖；
+  走查由独立上下文的 Verifier 执行。**OCR 回读渲染文本只列为可选辅助**（辅助发现文案错字/截断/未渲染，
+  看不到几何/动效/读屏且有误识，不单独作门禁、不替代走查与独立审查；要用按 `loopctl.py source` 登记外部能力）
+  ——本 skill 覆盖单端/多端/全链路全情况，OCR 不是核心。`assets/L4/evidence.template.md` 同步走查路径示例。
+- **pass^k 口径收口（去掉悬空硬要求）**：`AS-IS/harness-discipline.md`、`control/state-machine.md`、
+  `L4/verify.md`、`L3/implement.md` 原先要求独立审查/三视角理解重复采样并在 `convergence.md` 记录，
+  但模板与 `check_convergence.py` 没有对应字段。统一改为：pass^k（k=3 起）是高风险/争议/疑似 flaky
+  结论的可选强化，普通轮次单次即可；做了的写进 `evidence.md` 证据行或 `convergence.md` 判定备注，
+  不新增门禁字段。
 
 ### 升级要做什么
 
@@ -228,6 +248,8 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `doc-command-guard`、`replay-known-fail`、`e2e-known-fail`、`help-guard`、`sources-hint`、
   `source-capture`）
 - `check_release.py --root .` → exit 0
+- `check_doc_commands.py --root .` → **125 条**文档命令全部对得上（覆盖 19 个脚本；新增
+  `L3/debug-fix.md` 与走查段的 `loopctl.py source` 示例）
 - 反向验证：`vcs-agnostic` 去掉快照或把 `--at` 换成当前源码时 `verify_evidence` 的核对立刻
   转为「勘察失实」拒；非 git 项目全程无「暂存区 / git add」输出；`judgment-mutations` 的
   13 处变异全部被拦且命中预期原因；`e2e-node` 把 `mergeIntervals` 的相接边界改错时
