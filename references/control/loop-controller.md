@@ -19,6 +19,8 @@ Spec Kit / Kiro 这类 SDD 工具把流程拆得很清楚（constitution → spe
 
 **关键纪律：状态只能由 `loopctl.py` 改，门禁结果只能来自脚本。** AI 可以写代码、写文档、跑脚本，但不能手改 `state.json` 把 `fail` 改成 `pass`——那等于自己给自己发许可证。
 
+**失败预算**：同层连续 `fail` 3 次，或记 `pass` 被门禁拦下 5 次 → `BLOCKED`；两条路径各自计数，任一次 `gate pass` 通过都清零，同一层反复换归因不重置（计的是「这一层卡了多久」）。这两个数字是当前校准值，不是方法论——约束是「连续到上限就停、把决策交还给人」。
+
 ## 状态机
 
 ```
@@ -112,7 +114,6 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 | SURVEY | `check_reality`（reality-audit.md） | `verify_evidence.py reality-audit.md . --test-log <基线>`（声称的行号/命中数/基线数字回译核对） | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state；基线日志来源戳的 `git_head` 记为 `survey_base`（SURVEY 门禁复核与 VERIFY 的 `verify_evidence --at` 绑定这个快照） |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
 | IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写 `changed.txt`（`git diff --name-only <implement_base>` + 未跟踪文件，带来源戳；`implement_base` 在 `enter IMPLEMENT` 时钉住为 `survey_base`，回退当前 HEAD，使实现轮内的修复提交仍计入清单）与 workorders 声明的文件对账（源码改了没声明 → 拒；测试/文档/工程文件不在源码对账里，但提交时仍须在「改动边界」或「测试分层」里申报，否则暂存区核对会拒），并生成 `review-input.md`（改动规模按 200/400 分档；测试缺口；返工热点；申报偏差；已有同名实现；结构原语分散；本轮约束 `C-xx`） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
-| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写 `changed.txt`（`git diff --name-only <implement_base>` + 未跟踪文件，带来源戳；`implement_base` 在 `enter IMPLEMENT` 时钉住为 `survey_base`，回退当前 HEAD，使实现轮内的修复提交仍计入清单）与 workorders 声明的文件对账（源码改了没声明 → 拒；测试/文档/工程文件不在源码对账里，但提交时仍须在「改动边界」或「测试分层」里申报，否则暂存区核对会拒），并生成 `review-input.md`（改动规模按 200/400 分档；测试缺口；返工热点；申报偏差；已有同名实现；结构原语分散；本轮约束 `C-xx`） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
 | VERIFY | 每份产物各跑对应校验器：`check_evidence`（evidence.md，含与 `changed.txt` 双向对账）、`check_review`（review.md，`OK(tool: …)` 要能在本轮日志里找到）、`check_convergence`（convergence.md）、`check_backcheck`（backcheck.md） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | 四份产物全要记 pass，缺一份 `enter` 即拒；`--run-checks` 跑 `build`、`test-log`（契约配置了 `lint` 时加跑 `lint`）并写 `build.txt` / `current_tests.txt` / `lint.txt` 及来源戳——`evidence.md` 的 build/test-log/lint 结论按来源戳与 SURVEY 基线判新增（build 告警新增 0、lint 新增 0），不能靠手写 PASS |
 
 **多端 / 多仓（需求工作区根下 `server/`、`app/` 各一个 git 仓）**：
@@ -182,6 +183,18 @@ AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.tr
 两种错法代价不对称，所以 `escalate` 必须当场表态，没有默认路径。
 
 人的介入形式固定为选择题：`问题 + 已尝试 + 根因假设 + 2–3 选项及代价 + 推荐项`。回答必须带 `--rule`，否则同类问题会再问一次——这是人工成本单调下降的唯一机制。可逆项的默认值也要在交付时逐条列出，理由相同：没人反对不等于没人知道。
+
+## git 红线：写历史是本流程唯一回滚不了的动作
+
+按不可逆性分三档：
+
+| 档 | 命令 | 默认 |
+|---|---|---|
+| 可自行做 | `add` / `commit` / `status` / `diff` / `log` | 允许 |
+| 要问 | `push`、`reset --hard`、`checkout --`、删分支、装 hook | 除非用户当次明确要求，否则不做 |
+| 红线 | `push --force`、rebase / `amend` 已推送的提交、改写别人的分支 | 一律不做；检测到就停下 |
+
+`gate` 每次 pass 都核一次「上游是否仍是 HEAD 的祖先」：amend 掉已推送提交、rebase、force push 之后它不再是，门禁当场 DENY。要越过这条线，只能由用户明确同意后写下 `loopctl.py rule "允许改写已推送历史：<原因>" --scope git`——一句话、留痕、下次还生效。
 
 ## 反模式
 

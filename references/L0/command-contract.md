@@ -40,7 +40,7 @@ VERIFY 阶段唯一不能接受的事，是回头问人"你们测试怎么跑"�
    回答写进 `.trustee/crosscut/CHARTER/commands.md`。**只问一次**，问完落盘——
    问第二次就是流程缺陷，不是用户的问题。
 2. **用户口述、AI 转写**。落点同样是契约。口述里常带"我们用的是 make test 但要先 source 一下环境"
-   这类无法从代码推断的前提，这些都该进 Gotchas 区。
+   这类无法从代码推断的前提，写进 `commands.md` 对应槽位或偏离表；跨需求的通用边界写 `charter.md`「通用边界清单」。
 3. **用户不答，AI 自己探索**。读构建文件（`package.json` / `pyproject.toml` / `go.mod` /
    `Cargo.toml` / `pom.xml` / `*.xcodeproj` / `Makefile` / `.github/workflows/`），试命令，
    把试通的写进契约，行尾标 `← agent 探测，未确认`。
