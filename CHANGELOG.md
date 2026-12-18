@@ -134,7 +134,7 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   围栏块与行内反引号里的每条示例命令，核对脚本存在、子命令存在、`--flag` 属于当前子命令
   （区分「属于别的子命令」与「完全未知」）。Python 脚本用真实 `argparse` 探针 dump 子命令与
   选项（子进程 patch `parse_args` 捕获 parser，不要求脚本支持 `--help` 语义），shell 脚本按
-  `case` 分支正则提取选项；实测覆盖 115 条真实文档命令、18 个脚本。`paths.SCRIPT_LAYER`
+  `case` 分支正则提取选项；实测覆盖 117 条真实文档命令、19 个脚本。`paths.SCRIPT_LAYER`
   登记并重生成 `DOC-MAP.md`；脚本总数 23 → 24（含 `install.sh`）。新用例 `doc-command-guard`
   四向回归：干净副本放行、README 未知参数被拦、references 未知子命令被拦、SKILL 跨子命令
   参数错位被拦。
@@ -161,8 +161,18 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   存量债务与本轮缺陷分开（不算本轮回归，也不能删/跳过藏成全绿，修好只能是 FAIL→PASS）；
   豁免/降级必须留痕带理由、不得静默跳过（误报同样有害，且更会训练人绕过门禁）。
   `L4/verify.md`、`L4/verify-card.md`、`control/loop-controller.md` 的 `--require-green` /
-  来源戳失败表同步为新语义。用例总数 150 个用例集 / 520 条检查；版本号 2.0.0 → 2.1.0
-  （README 徽章、SKILL frontmatter、`install.sh` 同步）。
+  来源戳失败表同步为新语义。
+- **文档整体梳理**：`SKILL.md` 重排为十节（定位与速查 → 核心原则 → 何时使用与入口 →
+  一句话启动 → 状态机与门禁 → 运行中追加的话 → 自动收敛与异常升级 → 持久化 loop →
+  产物与边界 → 文档与脚本导航；165 → 150 行），合并碎片小节与重复说明，修正「29 篇」等
+  过期数字和旧节名引用（`one-shot.md`、`methodology.md`）。`README.md` 去重（重型 skill
+  提示、适不适合表与 FAQ 各留一处权威表述），IMPLEMENT 口径改为「build 通过、test 相对
+  基线无新增失败」，五层表补齐 `backcheck.md`，改正命令契约与目录说明。统一
+  `loop-controller.md`、`state-machine.md`、`L3/implement.md`、`AS-IS/codebase-reality.md`、
+  `control/autonomous-loop.md`、`crosscut/execution-flows.md`、`crosscut/granularity-ladder.md`、
+  `L4/verify-card.md` 的已知失败与零回归口径；`scripts/paths.py` 的需求清单说明按实际
+  `30 条` 问句更正（原写 22 条）。用例总数 150 个用例集 / 520 条检查；版本号
+  2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
 
 ### 升级要做什么
 

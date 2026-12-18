@@ -108,4 +108,4 @@
 
 ---
 
-更下层的十条不可动摇的原则见 `SKILL.md`「不可动摇的原则」；分层边界见 `crosscut/layer-model.md`，全链下沉见 `crosscut/granularity-ladder.md`，流程怎么跑见 `control/state-machine.md` 与 `crosscut/execution-flows.md`。
+更下层的十条底线见 `SKILL.md`「核心原则」；分层边界见 `crosscut/layer-model.md`，全链下沉见 `crosscut/granularity-ladder.md`，流程怎么跑见 `control/state-machine.md` 与 `crosscut/execution-flows.md`。

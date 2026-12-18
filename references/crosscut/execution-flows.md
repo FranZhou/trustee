@@ -98,7 +98,7 @@ IMPLEMENT 产代码
 
 **动作**：
 1. 逐条执行验收：每条 GWT 有 `auto` 强度证据，无 `self` 自报。
-2. 必要检查：build / test / lint 全绿，含显式失败样例。
+2. 必要检查：build 通过、test 相对基线无新增失败、lint 相对基线无新增告警，含显式失败样例。
 3. 证据包完整性（`check_evidence.py`）：每条验收有证据、失败样例存在、测试日志引用。
 4. 完成度反推（`rollup_coverage.py`）：覆盖缺口与兑现缺口分开列，分母用上层总数。
 5. 收敛判定（`check_convergence.py`）：代码侧 / 理解侧 / loop 侧三组条件同时满足。

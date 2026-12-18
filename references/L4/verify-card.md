@@ -63,7 +63,7 @@
 需求闭合：覆盖缺口=0 且 兑现缺口=0
 行为闭合：review.md 无未处置 P0/P1 且 无 self 证据
 现状闭合：check_reality 通过 且 verify_evidence 通过 且 回归缺口=0 且 每个 REG 有 auto/review 证据
-批准闸门：replay_gate.py 退出码 0（受保护行为零回归）
+批准闸门：replay_gate.py 退出码 0（现有通过项零回归且无新增失败；基线既有失败保持原样并如实写出失败数）
 ```
 
 证据强度：自动化测试 `auto`、人工走查 `manual`、独立审查 `review`、AI 自报 `self`（权重 0）。REG 只接受 `auto` / `review`。

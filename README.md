@@ -26,7 +26,7 @@
 它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**：你说清「要什么、怎么算成、别碰什么」；它证明「做了什么、凭什么说做对了、哪里没做到」。
 
 > [!WARNING]
-> **这是重型 skill，没有轻量 / 降级模式。** 它把「想清边界与验收、留可复核证据」的成本一次性付清，只在大任务上划算。动手前先**预估工作难度**：改文案、调按钮、写个小脚本、解释一段代码这类简单需求，**直接交给 agent 处理**就行，不必走 trustee。
+> **重型 skill，没有轻量 / 降级模式。** 它把「想清边界与验收、留可复核证据」的成本一次性付清，只在大任务上划算。动手前先**预估工作难度**：改文案、调按钮、写个小脚本、解释一段代码这类简单需求，**直接交给 agent** 就行。
 
 ```mermaid
 flowchart LR
@@ -147,9 +147,9 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter SURVEY              # 门禁
 
 **一句话**：以方法论作为 AI 执行的依据，而不是让脚本规则充当目标，使 AI 在不依赖人工干预的情况下，把一整件事做准、做完，并给出可核验的证据。
 
-三条工作立场是底线：**方法论指导而不是结论反推**（门禁、词表与阈值是近似检查，不得为过检凑关键词、改数字）、**每一步可推导可核验**（关键决策说清依据与代价）、**无人干预下的完整闭环**（只在授权红线、不可逆操作与影响方向的需求歧义上升级）。完整推导链、风险优先、完成判据与反模式见 `references/crosscut/methodology.md`（AI 每个阶段开工前必读）；更底层的十条不可动摇的原则收在 `SKILL.md`。
+三条工作立场是底线：**方法论指导而不是结论反推**（门禁、词表与阈值只是近似检查，不得为过检凑关键词、改数字）、**每一步可推导可核验**（关键决策说清依据与代价）、**无人干预下的完整闭环**（只在四类异常上升级）。完整推导链、风险优先、完成判据与反模式见 `references/crosscut/methodology.md`（每个阶段开工前必读）；更底层的十条原则收在 `SKILL.md`。
 
-**什么时候该用它，什么时候别用**
+**适不适合用，一眼判断**
 
 | 适合交给 trustee | 不适合（直接交给 agent 就好） |
 |---|---|
@@ -157,7 +157,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter SURVEY              # 门禁
 | 要跨会话推进、需要可复核的证据 | 一次性的探索脚本、随口问答 |
 | 希望 AI 一次做完，只在不可逆处问人 | 需求还没想清、只想先聊聊 |
 
-**先估难度再决定。** trustee 是重型流程，没有降级路径；简单需求走完整套流程，成本比直接让 agent 做高得多。判断标准很简单：**如果这件事你不需要它「交账」、一次对话就能收尾，就直接交给 agent。**
+判断标准只有一条：**如果这件事你不需要它「交账」、一次对话就能收尾，就直接交给 agent。**
 
 ---
 
@@ -189,7 +189,7 @@ flowchart TB
 | **L1 需求规格** | 要做什么、边界在哪（不写方案） | `spec.md`（链路分片 / 契约边 / 端到端验收） |
 | **L2 实施设计** | 怎么拆、接口、改动边界（不留待定） | `workorders.md`（`DS-xx`） |
 | **L3 验收契约** | 怎么证明做对了、失败长什么样 | `gwt.md`（`AC-xx` / `REG-xx`） |
-| **L4 实现证据** | 代码 + 测试 + 可复核记录 | `evidence.md` + `review.md` + `convergence.md` |
+| **L4 实现证据** | 代码 + 测试 + 可复核记录 | `evidence.md` + `review.md` + `convergence.md` + `backcheck.md` |
 
 每根枝干落笔就要带**来源 + 可逆性**：有原文或现状锚点的直接做；两处都指不到但可回滚的，AI 定默认值继续跑；只有无锚且不可逆的（迁移、对外契约、删数据、计费）才停下问人。幻觉与真实发现在文本上完全同形，所以判别只能前置到落笔那一刻。
 
@@ -218,11 +218,11 @@ flowchart LR
 | **SPEC** | 把原文拆成可验证的需求规格 | 链路分片、契约边、端到端验收，条款覆盖缺口为零 |
 | **SURVEY** | 先看代码现状与基线测试，再谈设计 | 现状审计与回归不变式（禁止凭记忆描述代码） |
 | **DESIGN** | 定怎么拆、怎么证明 | 设计单元 + 验收契约 |
-| **IMPLEMENT** | 按设计单元实现与测试 | 每片 build / test 全绿，改动清单对账 |
+| **IMPLEMENT** | 按设计单元实现与测试 | 每片 build 通过、test 相对基线无新增失败；改动清单对账 |
 | **VERIFY** | 独立审查、重放测试、组装证据 | 证据包 + 收敛结论 + 回看原文 |
 | **DONE** | 交付 | 一页总结：交付了什么、哪里没做到 |
 
-`gate pass` **自己执行**裁决脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处。拿不准产物过不过，在同一条命令末尾加 `--dry-run` 预检：跑同一套裁决，但不写 state、不计连败，修到通过再正式记。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`，超 200 行只警告），`workorders.md` 末尾的「实施顺序」给出会话分组。
+`gate pass` **自己执行**裁决脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处（测试命令非零但日志里有可解析的失败用例时，日志照样保留，由 `replay_gate` 相对基线裁决：只放过基线既有失败，新增失败一律否决）。拿不准产物过不过，在同一条命令末尾加 `--dry-run` 预检：跑同一套裁决，但不写 state、不计连败，修到通过再正式记。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`，超 200 行只警告），`workorders.md` 末尾的「实施顺序」给出会话分组。
 
 <details>
 <summary><b>每个阶段具体跑哪些门禁（点开看完整表）</b></summary>
@@ -235,7 +235,7 @@ flowchart LR
 | **SPEC** | `spec.md`（链路分片 SL（端/仓库列标端仓：单仓 `.`，多仓 `端 @ 仓路径`） + 契约边 CT + 端到端验收 E2E + 用户旅程 J + 主路径 F + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款同样承接成 RQ） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（链路三表 + RS 归属 + 端到端覆盖）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0） |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `check_reality.py` + `verify_evidence.py`（要基线日志） |
 | **DESIGN** | `workorders.md`（每个 DS 带一张**新增符号表**：调用方数 / 不做的话谁会疼）+ `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒；走完时打一行「新增对外符号 N 个，其中只有 1 个调用方的 M 个」 |
-| **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 出口现算 `changed.txt`（改动清单） | 失败测试先行 + 每片 build/test 全绿 + 改动范围内 + `replay_gate.py` |
+| **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 出口现算 `changed.txt`（改动清单） | 失败测试先行 + 每片 build 通过、test 无新增失败（基线既有失败如实登记） + 改动范围内 + `replay_gate.py` |
 | **VERIFY** | `evidence.md`（改动边界=逐片表，**工程/锁文件与生成物单列**，与 `changed.txt` 双向对账；生不出清单须声明「不可用 + 为什么」）+ `review.md`（含需求侧发现；质量维度每条标 `OK(tool:)`/`OK(code:)`）+ `convergence.md` + `backcheck.md` | `check_evidence.py` + `check_review.py` + `check_convergence.py`（信息增量与五项计数对账）+ `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
 
 </details>
@@ -269,7 +269,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 
 ## 产物与目录
 
-产物全在你的项目里，只有一个目录（IMPLEMENT 只写代码，不落工件）。本 skill 不改你的 `.gitignore`——`.trustee/` 进不进版本库由你决定：
+产物全在你的项目里，只有一个目录（IMPLEMENT 阶段的产出是代码与测试；出口的 `changed.txt` / `review-input.md` 由 `loopctl` 现算，落在 VERIFY 目录）。本 skill 不改你的 `.gitignore`——`.trustee/` 进不进版本库由你决定：
 
 ```
 .trustee/
@@ -280,7 +280,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
   L1/SPEC/       # 规格、追溯、需求清单
   AS-IS/SURVEY/  # 现状审计与基线日志    AS-IS/VERIFY/  # 当前测试日志
   L2/DESIGN/     # 实施设计              L3/DESIGN/     # 验收契约
-  L4/VERIFY/     # 证据、审查、收敛
+  L4/VERIFY/     # 证据、审查、收敛、回看与对账清单
   crosscut/CHARTER/  # 章程、约束、命令契约
   .snapshots/    # 非 git 项目的基线快照（清单 + 源码副本；不算工件、不进改动清单）
   archive/       # 上一轮整套产物
@@ -298,7 +298,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 
 命令靠实测，不靠猜平台名——同一个语言在不同项目里，参数、scheme、设备名都可能不一样：
 
-```bash
+```text
 1. 问用户三件事：怎么构建 / 测试怎么跑 / 结果怎么看到逐条用例
 2. 不答就读 package.json·pyproject.toml·go.mod·Cargo.toml·pom.xml·*.xcodeproj 试出来
 3. 写进 .trustee/crosscut/CHARTER/commands.md 的五槽位（build / test / test-log / lint / coverage）
@@ -361,13 +361,13 @@ gate-formats      replay_gate.py ...           1     PASS(拦截)
 <details>
 <summary><b>每个小改动都要走五层吗？太重了吧？</b></summary>
 
-是的——**这是重型 skill，没有降级路径**，不会为小任务切一个「只走两层」的轻模式。所以用之前先估一下工作难度：改文案、写正则、调颜色、解释代码这类简单需求，直接交给 agent 处理就行，不要走 trustee；只有需要想清边界与验收、可能跨会话推进、需要拿得出可复核证据的任务，才值得付这套成本。一旦决定用，门禁是本地 Python 脚本、单步几十到几百毫秒，重的是把边界和验收想清楚的那部分——也正是在大任务里省掉返工的那部分。
+是的——**重型 skill，没有降级路径**（见上文「适不适合用」）。简单需求直接交给 agent；决定用之后，门禁是本地 Python 脚本、单步几十到几百毫秒，重的是把边界和验收想清楚的那部分，也正是在大任务里省掉返工的那部分。
 </details>
 
 <details>
 <summary><b>必须用 git 吗？我用 hg / jj / svn 甚至不用版本管理行不行？</b></summary>
 
-行。git 仓直接用 commit 与 `git diff`；其他项目自动建 `.trustee/.snapshots/` 文件快照做基线，改动清单、双向对账、`--at` 回看源码照常工作。只有暂存区与历史改写检测这类 git 专属检查在 git 仓生效。
+行。git 仓用 commit 与 `git diff`；其他项目自动建 `.trustee/.snapshots/` 文件快照做基线，改动清单、双向对账、`--at` 回看源码照常工作；只有暂存区与历史改写检测这类 git 专属检查在 git 仓生效。详见 `references/control/loop-controller.md`「版本管理红线」。
 </details>
 
 <details>
@@ -409,7 +409,7 @@ meta/                   维护方法：改本 skill 的人才读
 | **每个文档 / 脚本 / 模板属于哪一层** | `DOC-MAP.md` 表 C（一次登记一行，按层排） |
 | 某份工件属于哪层、谁读、归哪个门禁 | `references/ARTIFACT-MAP.md` |
 
-三张表同源于 `scripts/paths.py`，`check_release.py` 逐行比对，并核对目录里没有未登记的文件、没有躺错层的文件。所以「新写了一篇没人读得到」和「表里写 L1、文件躺在 crosscut」都会被抓住。
+两张索引表同源于 `scripts/paths.py`，`check_release.py` 逐行比对，并核对目录里没有未登记的文件、没有躺错层的文件。所以「新写了一篇没人读得到」和「表里写 L1、文件躺在 crosscut」都会被抓住。
 
 ---
 

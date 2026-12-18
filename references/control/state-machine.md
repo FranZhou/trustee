@@ -103,7 +103,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 动作：一次会话只做一个设计单元。先写失败测试 → 实现 → 跑绿 → 留证据片段。
 每个设计单元的自动门禁：
 - 失败测试先于实现存在（否则退回本单元重来）
-- 相关 build/test 全绿
+- 相关 build 通过、test 相对基线无新增失败（基线既有失败如实登记，见 `L4/verify.md`）
 - diff 在 workorders.md 声明的"改动边界"内，无范围外改动
 - 每个 REG-xx 对应的回归测试已执行且 PASS（不只是本设计单元的新测试）
 - 全量测试结果与 reality-audit.md 的基线快照对比，无新增 FAIL
@@ -117,8 +117,8 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 退出条件（默认自动放行）：
 - **需求闭合**：`rollup_coverage.py traceability.md reality-audit.md` 覆盖缺口=0、回归缺口=0
 - **行为闭合**：`review.md` 无未处置的 P0/P1、无 self 证据
-- **现状闭合**：`check_reality.py` + `verify_evidence.py` 通过、每个 REG 有 auto/review 证据、全量测试结果 = 基线快照
-- **批准闸门**：`replay_gate.py <基线日志> <当前日志>` 退出码 0——受保护行为零回归。闸门脚本持批准权，AI 自述不算数。两份日志的具体位置由 `gate` 从 `state.json` 取，不写死——旧布局项目读它当年的位置。多仓时逐仓各比一对（`baseline_tests.<仓>.txt` vs `current_tests.<仓>.txt`），任一仓缺日志都不放行
+- **现状闭合**：`check_reality.py` + `verify_evidence.py` 通过、每个 REG 有 auto/review 证据、全量测试相对基线无新增失败（基线既有失败保持原样并如实写出失败数）
+- **批准闸门**：`replay_gate.py <基线日志> <当前日志>` 退出码 0——现有通过项零回归且无新增失败。闸门脚本持批准权，AI 自述不算数。两份日志的具体位置由 `gate` 从 `state.json` 取，不写死——旧布局项目读它当年的位置。多仓时逐仓各比一对（`baseline_tests.<仓>.txt` vs `current_tests.<仓>.txt`），任一仓缺日志都不放行
 - 理解侧：无未消解分叉、`backcheck.md` 确认交付物与 L0 原文无偏差、L0→L1→L2 逐层承接完整
 - loop 侧：至少一轮有信息增量、最近 2 轮无 no-op（由 `check_convergence.py` 判定）；关键判据重复采样（pass^k，k=3）
 升级条件：连败超限、分叉消解不了、回看发现交付物偏离原文、连续空转、触及安全/资金/不可逆操作。
