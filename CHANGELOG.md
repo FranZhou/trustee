@@ -51,7 +51,7 @@ Mermaid，给读文档的人看。
   `scripts/paths.py` 的 `changed.txt` 描述与 IMPLEMENT 状态级文案同步，重生成
   `DOC-MAP.md` / `ARTIFACT-MAP.md`。
 - **文档按读者分三套：人 / AI / 机器**：
-  - 人：README 重排为「快速开始三步 → 它解决什么问题 → 五层工件 → 一条需求怎么走完 → 什么时候会来找你 → 产物与目录 → 三类读者三套文档 → 验证 → 资料地图 → 仓库结构」，新增导航表、两张 Mermaid 图与折叠的完整门禁表；`.trustee/README.md` 仍是唯一随状态重写的人页。
+  - 人：README 作为对外门面重排为「快速开始三步 → 它解决什么问题 → 五层工件 → 一条需求怎么走完 → 什么时候会来找你 → 产物与目录 → 三类读者三套文档 → 验证 → 常见问题 → 资料地图 → 仓库结构」：居中头部 + 可点击徽章 + 锚点导航；三张 Mermaid 图（主循环、五层工件、阶段与门禁）；GitHub alert 提示块；折叠的完整门禁表与 `.trustee/README.md` 示意节选；新增「什么时候该用 / 别用」对照表与五条 FAQ；`.trustee/README.md` 仍是唯一随状态重写的人页。
   - AI：`SKILL.md` 顶部加「速查」表（要做什么 → 看哪节 → 唯一权威）；`references/control/one-shot.md` 加流程示意图；`references/crosscut/document-architecture.md` 新增「这套 skill 自己的文档也按三套分」并补记 `.snapshots/`。
   - 机器：`references/DOC-MAP.md` / `ARTIFACT-MAP.md` 头部标注读者与生成方式（表块仍由 `paths.py` 生成、自检逐行比对），明确「不是给人从头读的散文」。
 - **新用例 `vcs-agnostic`**：在没有 `git init` 的普通目录上从 kickoff 走到 DONE，钉住
