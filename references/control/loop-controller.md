@@ -73,7 +73,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `archive <路径> [--label 名字]` | 把上一轮留下的一整套产物收进 `.trustee/archive/<名字>/`。层目录或 `层/阶段/` 目录、`state.json`、越界路径、重名一律拒绝 |
 | `reset` | 状态被改坏或要重来时的**唯一出口**：回到 CHARTER、清空门禁与尝试次数，并记一条 reset 事件（不验链，因为链正是坏的那部分） |
 
-`.trustee/` 根下只有五种东西：`state.json`、`README.md`、`feedback.md`、层目录、`archive/`。前三种是运行态（状态源、人的视图、执行建议），`archive/` 是**上一轮的唯一去处**——没有这个位置时，agent 会自己发明 `_previous_run_v2/` 之类的新目录，把整套旧工件混进运行目录，同一个 `spec.md` 出现两份，改错版本就是整轮返工。
+`.trustee/` 根下只有六种东西：`state.json`、`README.md`、`feedback.md`、层目录、`archive/`、`.snapshots/`（非 git 项目的文件快照基线，见「版本管理红线」）。前三种是运行态（状态源、人的视图、执行建议），`archive/` 是**上一轮的唯一去处**——没有这个位置时，agent 会自己发明 `_previous_run_v2/` 之类的新目录，把整套旧工件混进运行目录，同一个 `spec.md` 出现两份，改错版本就是整轮返工。
 
 工件路径按 `.trustee/<层>/<阶段>/` 组织（层决定回哪一层改，阶段决定谁产出），由 `scripts/paths.py` 统一解析；旧项目根目录与 `.ai-workflow/` 里的文件继续可读——只读回退，没有搬迁工具，新写入一律落 v4。状态文件同理，且读与写是两个入口：读 `paths.state_read_file()`（v4 优先，旧代 `.ai-workflow/state.json` 认），写只落 `paths.state_file()`——只认写入位的话，v1/v2 项目连 `status` 都起不来；写跟着读到哪写到哪的话，旧代项目永远升不到 v4。老项目第一次写入就在 `.trustee/state.json` 建出新基线，旧文件留在原地不再被读。用户只需要看 `.trustee/README.md`——它是 `state.json` 的视图，每次状态变更自动重写。
 
@@ -111,18 +111,20 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 |---|---|---|---|
 | CHARTER | — | `check_l0_anchor`（`raw.md` 指纹未变）+ `check_sources.py sources.md`（外部能力清点与取用记录，没有可用能力也要显式写）+ `toolchain-probe.py --root .`（五槽位各实测一遍，`test` 还要求能解析出用例） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
 | SPEC | `check_spec`（含链路分片 / 契约边 / 端到端验收三表与 RS 归属）+ `check_granularity`（spec.md） | `check_l0_anchor` + `check_l0.py traceability.md --source <raw.md> --spec spec.md`（条款覆盖与 L0 承接） | `--artifact spec.md`，且 `traceability.md` 必须已产出 |
-| SURVEY | `check_reality`（reality-audit.md） | `verify_evidence.py reality-audit.md . --test-log <基线>`（声称的行号/命中数/基线数字回译核对） | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state；基线日志来源戳的 `git_head` 记为 `survey_base`（SURVEY 门禁复核与 VERIFY 的 `verify_evidence --at` 绑定这个快照） |
+| SURVEY | `check_reality`（reality-audit.md） | `verify_evidence.py reality-audit.md . --test-log <基线>`（声称的行号/命中数/基线数字回译核对） | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state；基线日志来源戳的 `git_head` 记为 `survey_base`（git 仓记 commit，非 git 项目记文件快照 `snap-…`；SURVEY 门禁复核与 VERIFY 的 `verify_evidence --at` 绑定这个基线） |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
-| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写 `changed.txt`（`git diff --name-only <implement_base>` + 未跟踪文件，带来源戳；`implement_base` 在 `enter IMPLEMENT` 时钉住为 `survey_base`，回退当前 HEAD，使实现轮内的修复提交仍计入清单）与 workorders 声明的文件对账（源码改了没声明 → 拒；测试/文档/工程文件不在源码对账里，但提交时仍须在「改动边界」或「测试分层」里申报，否则暂存区核对会拒），并生成 `review-input.md`（改动规模按 200/400 分档；测试缺口；返工热点；申报偏差；已有同名实现；结构原语分散；本轮约束 `C-xx`） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
+| IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写 `changed.txt`（git 仓用 `git diff --name-only <implement_base>` + 未跟踪文件，非 git 项目用 `snap-…` 文件快照与当前文件清单比对，带来源戳；`implement_base` 在 `enter IMPLEMENT` 时钉住为 `survey_base`，git 仓回退当前 HEAD，使实现轮内的修复提交仍计入清单）与 workorders 声明的文件对账（源码改了没声明 → 拒；测试/文档/工程文件不在源码对账里，但提交时仍须在「改动边界」或「测试分层」里申报，否则暂存区核对会拒），并生成 `review-input.md`（改动规模按 200/400 分档；测试缺口；返工热点；申报偏差；已有同名实现；结构原语分散；本轮约束 `C-xx`） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
 | VERIFY | 每份产物各跑对应校验器：`check_evidence`（evidence.md，含与 `changed.txt` 双向对账）、`check_review`（review.md，`OK(tool: …)` 要能在本轮日志里找到）、`check_convergence`（convergence.md）、`check_backcheck`（backcheck.md） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | 四份产物全要记 pass，缺一份 `enter` 即拒；`--run-checks` 跑 `build`、`test-log`（契约配置了 `lint` 时加跑 `lint`）并写 `build.txt` / `current_tests.txt` / `lint.txt` 及来源戳——`evidence.md` 的 build/test-log/lint 结论按来源戳与 SURVEY 基线判新增（build 告警新增 0、lint 新增 0），不能靠手写 PASS |
 
-**多端 / 多仓（需求工作区根下 `server/`、`app/` 各一个 git 仓）**：
+**多端 / 多仓（需求工作区根下 `server/`、`app/` 各一个代码仓，可以是 git、其他版本管理工具或不带版本管理的普通目录）**：
 
 - **交付仓从 SL 表推导**：`本轮改动` 片「端/仓库」列里的仓路径去重排序（`paths.delivery_repos`），不另记清单；`--repo` 不给时就是这些仓。单仓退化成一个 `.`，行为与老流程完全一致。
 - **`--run-checks` 逐仓跑**：外层端仓、内层槽位，写出的日志按仓带键——`build.<仓>.txt`、`baseline_tests.<仓>.txt`、`current_tests.<仓>.txt`、`lint.<仓>.txt`（同一阶段目录；来源戳 `.meta.json` 里记 `repo`）。逐仓的 build/test 独立跑，命令取该端仓节的命令契约、cwd 是该端仓目录。
 - **全仓日志门槛**：SURVEY / IMPLEMENT / VERIFY 记 pass 时，每个交付仓都要有一份当前日志——只交一个仓的会被拒并点名「还缺端仓: …」，不能拿一个仓的回归裁决顶另一个仓。`--test-log` 可重复；日志归属依次认 `<仓>=<路径>`、来源戳的 `repo`、按位置与 `--repo` 一一对应。
-- **state 按仓记**：`baseline_log` / `current_log` 为 `{"repos": {"<仓>": {path, sha}}}`，`survey_base` / `implement_base` 为 `{"<仓>": "<sha>"}`；provenance 多仓同样收在 `repos` 下（顶层 `verified` 为各仓全通过）。单仓仍写老格式，`status` 多仓时逐仓打印来源（`[server] 日志来源: 已验证`）。
-- **VERIFY 多仓产物**：`evidence.md` 的「必要检查」按端仓各一行（`build@server` / `build@app`）、契约边按侧给结果；`verify_evidence.py` 用 `--at server=<sha> --at app=<sha>` 逐仓铺快照叠成需求根视图、`--test-log` 可重复并按各仓通过数之和核对基线总数；`review-input.md` 的改动清单与热点逐仓算。
+- **state 按仓记**：`baseline_log` / `current_log` 为 `{"repos": {"<仓>": {path, sha}}}`，`survey_base` / `implement_base` 为 `{"<仓>": "<基线标识>"}`（git 仓是 commit sha，非 git 项目是 `snap-…`）；provenance 多仓同样收在 `repos` 下（顶层 `verified` 为各仓全通过）。单仓仍写老格式，`status` 多仓时逐仓打印来源（`[server] 日志来源: 已验证`）。
+- **VERIFY 多仓产物**：`evidence.md` 的「必要检查」按端仓各一行（`build@server` / `build@app`）、契约边按侧给结果；`verify_evidence.py` 用 `--at server=<基线标识> --at app=<基线标识>` 逐仓铺快照叠成需求根视图、`--test-log` 可重复并按各仓通过数之和核对基线总数；`review-input.md` 的改动清单与热点逐仓算。
+
+**暂存区检查、提交范围检查与「上游祖先」检查只对 git 仓生效。** 非 git 项目（hg / jj / svn / 无版本管理目录）没有暂存区与可改写的历史——`check_commit_scope` 在没有 git 仓时直接跳过，基线靠 `.trustee/.snapshots/<snap-…>/` 文件快照（见下节「版本管理红线」）；改动清单、申报对账、review-input 里除历史返工外的一切照常工作。
 
 **暂存区在每一次 `gate pass` 与 `enter DONE` 都核**，不再只挂 IMPLEMENT 出口：那时暂存区往往还是空的，
 AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.trustee/` 产物、被 `.gitignore` 命中仍被 `add`、
@@ -154,10 +156,10 @@ AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.tr
 | sidecar 的 `log_sha` 与日志不符 / 那次 `exit≠0` | 拒绝——日志在执行后被改过，或那次本来就没全绿 |
 | IMPLEMENT/VERIFY 记 pass 不带 `--test-log`，但上次登记的那份日志内容变了 | 拒绝——这次没有新执行，裁决依据只能是登记时那份；改了它就不再是那次执行的产物（连 sidecar 一起伪造也拦得住） |
 | `--trust-log` 没配 `--note` | 拒绝——降级可以，但要留下可复查的理由，且会长期显示在 `status` |
-| 「改动边界」列的文件与 `changed.txt` 对不上 | 拒绝——改了没申报是夹带，申报了没改是谎报；不在 git 仓库里则只告警，不生成清单 |
+| 「改动边界」列的文件与 `changed.txt` 对不上 | 拒绝——改了没申报是夹带，申报了没改是谎报；既不在 git 仓、也建不了文件快照（旧布局项目）时只告警，不生成清单 |
 | 质量维度标了 `OK(tool: …)`，但本轮日志里没有那条命令/测试 | 拒绝——没跑过的检查写成跑过，比不写更糟 |
-| 暂存区里有 `.trustee/` 产物 / 被 ignore 仍强加 / 设计未申报的文件 | 拒绝——源码对账看不见它们，`git add` 那一步正是它们进来的地方 |
-| 上游分支不再是 HEAD 的祖先（rebase / amend 已推送提交 / force push） | 拒绝——这是本流程唯一回滚不了的操作；用户明确同意后写 `rule "…" --scope git` 才放行 |
+| 暂存区里有 `.trustee/` 产物 / 被 ignore 仍强加 / 设计未申报的文件（仅 git 仓） | 拒绝——源码对账看不见它们，`git add` 那一步正是它们进来的地方 |
+| 上游分支不再是 HEAD 的祖先（rebase / amend 已推送提交 / force push；仅 git 仓） | 拒绝——这是本流程唯一回滚不了的操作；用户明确同意后写 `rule "…" --scope git` 才放行 |
 | 手改 `state.json` | `status` 报「chain 校验失败」，`enter`/`gate`/`next` 一律拒绝，只能 `reset` |
 | `enter` 时该层多份产物只记了一份 | 拒绝，并逐份列出该跑的 `gate ... pass --artifact` |
 | IMPLEMENT/VERIFY 拿不到基线或当前日志 | 拒绝，并提示 `test-log` 槽位导出命令 |
@@ -184,7 +186,11 @@ AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.tr
 
 人的介入形式固定为选择题：`问题 + 已尝试 + 根因假设 + 2–3 选项及代价 + 推荐项`。回答必须带 `--rule`，否则同类问题会再问一次——这是人工成本单调下降的唯一机制。可逆项的默认值也要在交付时逐条列出，理由相同：没人反对不等于没人知道。
 
-## git 红线：写历史是本流程唯一回滚不了的动作
+## 版本管理红线：写历史是本流程唯一回滚不了的动作
+
+**本流程不绑定 git。** 门禁只要求两件事：有一个能复算的**基线**（`survey_base` / `implement_base`），以及一份由基线现算的**改动清单**（`changed.txt`）。git 仓直接用 `git diff` + 未跟踪文件；非 git 项目（hg / jj / svn，或完全不用版本管理工具的普通目录）由 `loopctl` 在 `enter SURVEY` / `enter IMPLEMENT` 时建一份文件快照——`snap-<12位>`（由仓名与文件 sha256 清单哈希得出），放在 `.trustee/.snapshots/<snap-…>/`（清单 `<sid>.manifest.json` + 文本文件副本），改动清单由快照清单与当前文件清单比对得出（新增 / 修改 / 删除都算）。快照不是版本历史，只服务门禁；不再被 `survey_base` / `implement_base` 引用的快照随 `save()` 自动清理。
+
+以下三档针对 git 仓（其他版本管理工具按同样的不可逆性理解）；非 git 项目没有可改写的历史，这块检查自然跳过：
 
 按不可逆性分三档：
 
@@ -194,7 +200,7 @@ AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.tr
 | 要问 | `push`、`reset --hard`、`checkout --`、删分支、装 hook | 除非用户当次明确要求，否则不做 |
 | 红线 | `push --force`、rebase / `amend` 已推送的提交、改写别人的分支 | 一律不做；检测到就停下 |
 
-`gate` 每次 pass 都核一次「上游是否仍是 HEAD 的祖先」：amend 掉已推送提交、rebase、force push 之后它不再是，门禁当场 DENY。要越过这条线，只能由用户明确同意后写下 `loopctl.py rule "允许改写已推送历史：<原因>" --scope git`——一句话、留痕、下次还生效。
+`gate` 每次 pass 都对 git 仓核一次「上游是否仍是 HEAD 的祖先」：amend 掉已推送提交、rebase、force push 之后它不再是，门禁当场 DENY。要越过这条线，只能由用户明确同意后写下 `loopctl.py rule "允许改写已推送历史：<原因>" --scope git`——一句话、留痕、下次还生效。
 
 ## 反模式
 

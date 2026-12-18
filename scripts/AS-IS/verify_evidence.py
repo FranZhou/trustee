@@ -7,11 +7,13 @@
 用法:
   python3 verify_evidence.py <reality-audit.md> <项目根目录> [--test-log <测试输出文件>]
                              [--mutation-report <muter 的 mutation.json>]
-                             [--at <git rev>]
+                             [--at <版本标识>]
 
 `--at`：按**当时那一版**核对，而不是按现在的源码。勘察写的是改动前的事实，
 到 VERIFY 拿改完的代码重跑，「命中 0 处」自然变成几十处，诚实的勘察被判失实
 （实测 0 → 24）。所以 VERIFY 复核 SURVEY 的数字时必须绑快照。
+版本标识可以是 git commit，也可以是非 git 项目的基线快照号 `snap-…`
+（loopctl 存在 `.trustee/.snapshots/`；两种都取不到时退回当前源码并说明基准）。
 
 核对项（确定性优先，避免口径误伤）:
   1. 现状侧/复用位置的『文件:行号』——文件存在、行号有效、附近含声称的符号
@@ -60,13 +62,34 @@ LOC_RE = re.compile(r"([\w/.\-]+\.(?:swift|m|h|mm|py|ts|tsx|js|jsx|java|kt|rb|go
                     r"md|mdx|rst|json|ya?ml|toml|sh|sql)):(\d+)")
 
 
+def local_snapshot(workspace: Path, rev: str) -> Path | None:
+    """非 git 项目的基线快照：`.trustee/.snapshots/<rev>/` 是当时的文本副本。
+
+    拷到临时目录再返回：调用方可能合并/清理返回的目录（与 git 快照同一约定）。
+    """
+    src = workspace / ".trustee" / ".snapshots" / rev
+    if not src.is_dir():
+        return None
+    tmp = Path(tempfile.mkdtemp(prefix="trustee-snap-"))
+    try:
+        shutil.copytree(src, tmp, dirs_exist_ok=True)
+    except Exception:
+        shutil.rmtree(tmp, ignore_errors=True)
+        return None
+    return tmp
+
+
 def snapshot_root(root: Path, rev: str, limit: int = 6000) -> Path | None:
     """把 rev 时刻的树铺到临时目录，让核对读到当时的字节。
 
-    只铺普通文件（blob），并且一次 `cat-file --batch` 拉完——逐个 `git show`
-    在几千个文件的仓库上会把门禁拖成分钟级。取不到副本时返回 None，
-    调用方退回当前工作区（宁可沿用旧行为，也不要因为没有快照就静默判通过）。
+    git 仓：只铺普通文件（blob），并且一次 `cat-file --batch` 拉完——逐个
+    `git show` 在几千个文件的仓库上会把门禁拖成分钟级。
+    非 git 项目：`--at snap-…` 直接读 loopctl 存下的文本快照副本。
+    取不到副本时返回 None，调用方退回当前工作区（宁可沿用旧行为，也不要
+    因为没有快照就静默判通过）。
     """
+    if rev.startswith("snap-"):
+        return local_snapshot(root, rev)
     try:
         ls = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only", rev],
                             capture_output=True, text=True, timeout=60)
@@ -334,9 +357,10 @@ def snapshot_multi(root: Path, at_vals: list[str]) -> tuple[Path | None, str]:
     if len(pairs) == 1 and pairs[0][0] == ".":
         repo, rev = pairs[0]
         snap = snapshot_root(root, rev) if rev else None
+        label = rev if rev.startswith("snap-") else rev[:7]
         if snap:
-            return snap, f"（按 {rev[:7]} 的源码核对）"
-        return None, f"（{rev[:7] or '指定版本'} 的快照取不到，按当前源码核对）"
+            return snap, f"（按 {label} 的源码核对）"
+        return None, f"（{label or '指定版本'} 的快照取不到，按当前源码核对）"
     combined = Path(tempfile.mkdtemp(prefix="trustee-snap-root-"))
     ok = True
     labels: list[str] = []
@@ -345,7 +369,9 @@ def snapshot_multi(root: Path, at_vals: list[str]) -> tuple[Path | None, str]:
             ok = False
             break
         base = root if repo == "." else root / repo
-        snap = snapshot_root(base, rev)
+        # 非 git 快照存在需求根（.trustee/.snapshots）；git 仓在端仓目录里取对象。
+        snap = (local_snapshot(root, rev) if rev.startswith("snap-")
+                else snapshot_root(base, rev))
         if not snap:
             ok = False
             break

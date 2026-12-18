@@ -24,7 +24,7 @@
 | Designer | 只读产出 L2 实施设计（结构/组织）与 L3 验收契约，引用 C-xx | 写 workorders.md / gwt.md | 独立，只看 spec + reality-audit + 代码 |
 | Unit Auditor | 独立自检 L2/L3：设计单元 parent/规模/依赖、GWT 完整性、失败样例 | 只读，写审计报告 | 全新上下文 |
 | Coder | 按单个设计单元实现 | 写业务代码 + 测试 | 单设计单元上下文，用完即弃 |
-| 改动对账（自主 diff） | ① 自主 diff：`gate IMPLEMENT` 现算 `changed.txt` 核对改动范围，`check_evidence.py` 在 VERIFY 把边界表与 `changed.txt` 双向对账；范围/夹带/约定/测试同步自检 | 实现者写 evidence 边界表，对账结论由脚本判 | 确定性 git diff 清单 + 独立脚本，不看作者推理 |
+| 改动对账（自主 diff） | ① 自主 diff：`gate IMPLEMENT` 现算 `changed.txt` 核对改动范围，`check_evidence.py` 在 VERIFY 把边界表与 `changed.txt` 双向对账；范围/夹带/约定/测试同步自检 | 实现者写 evidence 边界表，对账结论由脚本判 | 确定性改动清单（git diff / 文件快照）+ 独立脚本，不看作者推理 |
 | Reviewer | ② 独立审查：换上下文看契约与 diff，每条发现落到 `文件:行` | 只读，写 review.md | 与实现者不共享上下文，看不到作者推理与 evidence 自评 |
 | Verifier | 执行验收、组装证据包 | 写 evidence.md | 全新上下文，只看规格与产物 |
 | 闸门（Gatekeeper：`loopctl gate` 调脚本） | **持批准权**：重放基线/当前测试日志，任何受保护行为回归即否决回写转正 | 只读日志，写裁决 | 确定性脚本 `replay_gate.py`，不看 AI 自述、不评路径只看结果 |

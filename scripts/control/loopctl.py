@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -330,6 +331,8 @@ def stray_files(root: Path | None = None) -> list[str]:
         rel = p.relative_to(base).as_posix()
         if rel.split("/")[0] == paths.ARCHIVE_DIR:
             continue
+        if rel.split("/")[0] == SNAP_DIRNAME:
+            continue                      # 非 git 项目基线快照：机器缓存不是工件
         if rel in legal:
             continue
         out.append(rel)
@@ -628,6 +631,7 @@ def save(state: dict) -> None:
     seal(state)
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    prune_snapshots(state)
     # 人轨那一页跟着状态走。挂在 save 上而不是各个子命令里，是因为「忘了刷新」
     # 这种事只要留一个入口就会发生——此前的 README 就停在 kickoff 那一刻。
     write_view(state)
@@ -788,16 +792,213 @@ def merge_provenance(per: dict[str, dict]) -> dict:
 # 既不该被算成改动，也不该被要求写进设计声明。
 AGENT_HOME_DIRS = {".workbuddy", ".claude", ".codex", ".cursor", ".agents"}
 
+# ── 版本管理无关的基线：git 是加速器，快照是保底 ───────────────────────
+# 使用者用什么版本管理工具（git / hg / jj / svn）或什么都不用，都不该成为
+# 跑流程的前提。改动清单、基线标识、回看「当时那一版」这三件事统一成
+# 「基线标识」：git 仓里是 commit sha；其他项目是 `snap-<12位>` 文件快照
+# （清单 + 文本副本，存 `.trustee/.snapshots/`）。git 专属能力（暂存区检查、
+# 已推送历史改写检测、历史热点/同期改动）只在 git 仓里生效，其余自动跳过。
+SNAP_PREFIX = "snap-"
+SNAP_DIRNAME = ".snapshots"
+# 快照只复制回译核验会扫的文件后缀（与 verify_evidence.EXTS 同一口径）。
+SNAP_TEXT_EXTS = {".swift", ".m", ".h", ".mm", ".py", ".ts", ".tsx", ".js", ".jsx",
+                  ".java", ".kt", ".rb", ".go", ".rs", ".md", ".mdx", ".rst", ".json",
+                  ".yml", ".yaml", ".toml", ".sh", ".sql"}
+# 不参与快照与改动比对的目录：VCS 元数据、缓存、构建产物、依赖目录。
+VCS_SKIP_DIRS = {".git", ".hg", ".svn", "__pycache__", "node_modules", ".venv", "venv",
+                 ".mypy_cache", ".pytest_cache", ".tox", "dist", "build", ".build",
+                 "DerivedData", ".next", ".nuxt", ".cache", ".gradle", "Pods", "target"}
+
+
+_ROOT_ARTIFACT_NAMES = set(paths.STAGE_OF) | {paths.FEEDBACK_NAME}
+
+
+def _walk_files(directory: Path) -> list[str]:
+    """目录下普通文件的相对路径（跳过 VCS 元数据、缓存/构建/依赖目录、`.trustee/`
+    与技能自己的家目录）。快照、改动比对、非 git 搜索共用这一份口径。"""
+    d = Path(directory)
+    out: list[str] = []
+    for cur, dirs, files in os.walk(d):
+        rel = Path(cur).relative_to(d)
+        parts = rel.parts
+        dirs[:] = sorted(
+            x for x in dirs if x not in VCS_SKIP_DIRS
+            and not (not parts and (x == paths.TRUSTEE_DIR or x in AGENT_HOME_DIRS))
+        )
+        for name in sorted(files):
+            if name in (".git", ".hg", ".DS_Store"):
+                continue
+            if not parts:
+                # 老布局（v1）的工件直接落在项目根：它们不是"本轮改动"，与 `.trustee/`
+                # 下的工件同口径排除（否则 `changed.txt` / 测试日志会被算成源码改动）。
+                base_name = name[:-len(".meta.json")] if name.endswith(".meta.json") else name
+                if base_name in _ROOT_ARTIFACT_NAMES:
+                    continue
+            p = Path(cur) / name
+            if p.is_symlink() or not p.is_file():
+                continue
+            out.append((rel / name).as_posix())
+    return out
+
+
+def vcs_manifest(directory: Path) -> dict[str, str]:
+    """目录下普通文件 → sha256 清单（改动比对的分母）。"""
+    d = Path(directory)
+    out: dict[str, str] = {}
+    for rel in _walk_files(d):
+        try:
+            out[rel] = sha256_file(d / rel)
+        except OSError:
+            continue
+    return out
+
+
+def _snapshot_root_dir() -> Path:
+    return run_root() / paths.TRUSTEE_DIR / SNAP_DIRNAME
+
+
+def snapshot_manifest(base: str) -> dict[str, str] | None:
+    if not str(base).startswith(SNAP_PREFIX):
+        return None
+    p = _snapshot_root_dir() / f"{base}.manifest.json"
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    files = data.get("files") if isinstance(data, dict) else None
+    return files if isinstance(files, dict) else None
+
+
+def snapshot_text(base: str, rel: str) -> str | None:
+    if not str(base).startswith(SNAP_PREFIX):
+        return None
+    try:
+        return (_snapshot_root_dir() / base / rel).read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None
+
+
+def snapshot_ensure(repo: str, directory: Path | None = None,
+                    root: Path | None = None) -> str:
+    """给非 git 的交付仓拍一份基线快照，返回 `snap-<12位>` 标识（幂等）。
+
+    清单用于改动清单（新增 / 修改 / 删除与 git diff 同口径）；文本副本让
+    `verify_evidence --at <snap-id>` 能回到基线那一刻的源码。快照住
+    `.trustee/.snapshots/`，不进改动清单、不算散落文件、不参与门禁工件表。
+    """
+    root = root or run_root()
+    repo = paths.norm_repo(repo)
+    d = directory or paths.repo_dir(root, repo)
+    manifest = vcs_manifest(d)
+    digest = hashlib.sha256(
+        (repo + "\n" + json.dumps(manifest, ensure_ascii=False, sort_keys=True)).encode("utf-8")
+    ).hexdigest()[:12]
+    sid = SNAP_PREFIX + digest
+    base = root / paths.TRUSTEE_DIR / SNAP_DIRNAME
+    base.mkdir(parents=True, exist_ok=True)
+    mf = base / f"{sid}.manifest.json"
+    content = base / sid
+    if not mf.exists():
+        mf.write_text(json.dumps({"repo": repo, "files": manifest}, ensure_ascii=False,
+                                 sort_keys=True), encoding="utf-8")
+    if not content.is_dir():
+        tmp = base / f".{sid}.tmp"
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True, exist_ok=True)
+        for rel in manifest:
+            if Path(rel).suffix.lower() not in SNAP_TEXT_EXTS:
+                continue
+            try:
+                dst = tmp / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes((d / rel).read_bytes())
+            except OSError:
+                continue
+        try:
+            tmp.rename(content)
+        except OSError:
+            shutil.rmtree(tmp, ignore_errors=True)
+    return sid
+
+
+def _legacy_root_layout() -> bool:
+    """老布局（v1）把工件直接放在项目根。这类项目不建快照，保持旧的「无基线」口径：
+    根下的 `changed.txt` 等是手写夹具/历史产物，不能被快照比对改写成另一份。"""
+    root = run_root()
+    for name in ("spec.md", "reality-audit.md", "workorders.md"):
+        p = paths.resolve(name, root)
+        if p.exists() and p.parent == root:
+            return True
+    return False
+
+
+def vcs_base(repo: str, directory: Path | None = None) -> str:
+    """交付仓的基线标识：git 仓取 HEAD；其他项目取文件快照号。
+
+    老布局（工件在项目根）不做快照：它沿用「清单不可用需声明」的旧口径。
+    """
+    if paths.norm_repo(repo) == "." and _legacy_root_layout():
+        return ""
+    d = directory or paths.repo_dir(Path.cwd(), repo)
+    head = git_head(d)
+    if head:
+        return head
+    return snapshot_ensure(repo, d)
+
+
+def prune_snapshots(state: dict) -> None:
+    """删掉不再被 state 引用的快照，只保留 survey_base / implement_base 指向的。"""
+    keep: set[str] = set()
+    for field in ("survey_base", "implement_base"):
+        keep |= {v for v in repo_bases(state, field).values() if str(v).startswith(SNAP_PREFIX)}
+    base = _snapshot_root_dir()
+    if not base.is_dir():
+        return
+    for p in list(base.iterdir()):
+        name = p.name
+        sid = name[:-len(".manifest.json")] if name.endswith(".manifest.json") else name
+        if sid.startswith(SNAP_PREFIX) and sid not in keep:
+            try:
+                if p.is_dir():
+                    shutil.rmtree(p)
+                else:
+                    p.unlink()
+            except OSError:
+                pass
+
+
+def _base_label(base: str) -> str:
+    """基线标识的短标签：git sha 取 7 位，快照号保留全串以便肉眼区分。"""
+    s = str(base)
+    return s if s.startswith(SNAP_PREFIX) else s[:7]
+
+
+def _is_git_repo(directory: Path) -> bool:
+    try:
+        p = subprocess.run(["git", "-C", str(directory), "rev-parse", "--show-toplevel"],
+                           capture_output=True, text=True, timeout=10)
+    except Exception:
+        return False
+    return p.returncode == 0
+
 
 def changed_files(base: str, directory: Path | None = None, prefix: str = "") -> list[str]:
-    """从 base 到现在改过的文件（含未跟踪），路径相对需求根。
+    """从 base 到现在改过的文件（含未跟踪/新增/删除），路径相对需求根。
 
-    directory 是执行 git 的端仓目录（默认 cwd）；路径相对该目录，多仓时前面加
-    \"<repo>/\" 前缀。项目只是仓库的一个子目录时按目录归一双向过滤。
+    directory 是端仓目录（默认 cwd）；路径相对该目录，多仓时前面加 \"<repo>/\"
+    前缀。基线有两种：git 仓里 base 是 commit sha（`git diff` + 未跟踪文件）；
+    其他项目 base 是快照号（比对文件清单：新增 / 修改 / 删除都算）。
     """
     if not base:
         return []
     cwd = directory or Path.cwd()
+    if str(base).startswith(SNAP_PREFIX):
+        manifest = snapshot_manifest(base)
+        if manifest is None:
+            return []
+        cur = vcs_manifest(cwd)
+        return [prefix + rel for rel in sorted(set(manifest) | set(cur))
+                if manifest.get(rel) != cur.get(rel)]
     try:
         top = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--show-toplevel"],
                              capture_output=True, text=True)
@@ -864,31 +1065,40 @@ def write_changed_list(state: dict) -> None:
     """IMPLEMENT 出口把「这一轮到底改了哪些文件」算成一份带来源戳的清单。
 
     evidence 的「改动边界」是作者写的表，它只能证明"他说改了这些"。覆盖度的分母
-    一旦由被审者提供，就恒等于 100%——所以这里用 git 给另立一本账，两本对不上，
-    差集就是夹带或谎报。不在 git 仓库里就什么都不写：加一个「必须是 git 仓库」的
-    前置条件，比不做这项对账更贵。
+    一旦由被审者提供，就恒等于 100%——所以这里另立一本账（git 仓用 `git diff`，
+    非 git 项目用文件快照比对），两本对不上，差集就是夹带或谎报。
     """
     repos = repos_now()
     bases = repo_bases(state, "implement_base")
     if not any(bases.values()):
-        bases = {r: git_head(paths.repo_dir(Path.cwd(), r)) for r in repos}
+        bases = {r: vcs_base(r) for r in repos}
         bases = {r: v for r, v in bases.items() if v}
+        if bases:
+            store_bases(state, "implement_base", bases)
     files = changed_files_all(bases)
     if not bases:
-        print("[WARN] 这一段不在 git 仓库里，改动清单没有生成 — 边界表无法对账"
-              "（不是失败，但覆盖率只能靠自述）")
+        print("[WARN] 这一段没有可用基线（既不在 git 仓库里，也无法建立文件快照），"
+              "改动清单没有生成 — 边界表无法对账（不是失败，但覆盖率只能靠自述）")
         return
     out = paths.resolve("changed.txt")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(files) + ("\n" if files else ""), encoding="utf-8")
     first = next(iter(bases.values()), "")
-    meta = {"cmd": "逐仓 git diff --name-only <base> --（另含未跟踪文件）",
+    snap_based = [r for r, b in bases.items() if str(b).startswith(SNAP_PREFIX)]
+    git_based = [r for r, b in bases.items() if not str(b).startswith(SNAP_PREFIX)]
+    if snap_based and not git_based:
+        method, cmd_text = "snapshot", "逐仓文件快照比对（新增 / 修改 / 删除）"
+    elif snap_based and git_based:
+        method, cmd_text = "mixed", "逐仓 git diff / 文件快照比对"
+    else:
+        method, cmd_text = "git", "逐仓 git diff --name-only <base> --（另含未跟踪文件）"
+    meta = {"cmd": cmd_text, "method": method,
             "exit": 0, "base": first, "bases": bases, "count": len(files),
             "log_sha": sha256_file(out), "finished_at": now()}
     Path(str(out) + META_SUFFIX).write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[OK] 改动清单 {len(files)} 个文件 → {paths.display('changed.txt')}"
-          f"（base {first[:7]}" + (f" 等 {len(bases)} 个仓" if len(bases) > 1 else "") + "）")
+          f"（base {_base_label(first)}" + (f" 等 {len(bases)} 个仓" if len(bases) > 1 else "") + "）")
     for name in files[:5]:
         print(f"       {name}")
     if len(files) > 5:
@@ -1056,10 +1266,12 @@ def _repo_for_path(path: str) -> tuple[str, str]:
 
 
 def staged_files() -> list[str]:
-    """所有交付仓暂存区里待提交的文件（需求根相对，多仓带前缀）。空 = 还没 add。"""
+    """所有 git 交付仓暂存区里待提交的文件（需求根相对，多仓带前缀）。空 = 还没 add。"""
     out: list[str] = []
     for r in repos_now():
         d = paths.repo_dir(Path.cwd(), r)
+        if not _is_git_repo(d):
+            continue
         prefix = "" if r == "." else r.rstrip("/") + "/"
         for line in _git(["diff", "--cached", "--name-only"], d).splitlines():
             name = line.strip().replace("\\", "/")
@@ -1091,6 +1303,10 @@ def _git_ignored(path: str) -> bool:
 
 def check_commit_scope(state: dict | None = None) -> tuple[list[str], list[str]]:
     """返回 (必须拦下的问题, 提示)。看的是暂存区，不是工作区。"""
+    # 暂存区是 git 的概念：不用 git 的项目（hg / jj / svn / 普通目录）没有这一层，
+    # 整道检查不适用，也不该拿「暂存区为空」去警告一个根本没有暂存区的项目。
+    if not any(_is_git_repo(paths.repo_dir(Path.cwd(), r)) for r in repos_now()):
+        return [], []
     staged = staged_files()
     if not staged:
         # 空暂存区放行是对的（还没到提交那一步），但**不能说成"查过了"**。实测现场：
@@ -1144,12 +1360,12 @@ def check_commit_scope(state: dict | None = None) -> tuple[list[str], list[str]]
 
 
 def _bases_for_scope(state: dict | None = None) -> dict[str, str]:
-    """这一轮改动清单的起点：IMPLEMENT 记过的按仓 base，没有就用各仓 HEAD。"""
+    """这一轮改动清单的起点：IMPLEMENT 记过的按仓 base，没有就用各仓当前基线。"""
     try:
         bases = repo_bases(state or load(), "implement_base")
         if any(bases.values()):
             return bases
-        return {r: git_head(paths.repo_dir(Path.cwd(), r)) or "" for r in repos_now()}
+        return {r: vcs_base(r) or "" for r in repos_now()}
     except Exception:
         return {}
 
@@ -1208,10 +1424,24 @@ def _is_source(name: str) -> bool:
                 or ENGINEERING_RE.search(name) or GENERATED_RE.search(name))
 
 
-def source_churn(base, src: list[str]) -> tuple[int, int]:
-    """(增, 删) 行数，只算源码。已跟踪的走 numstat，未跟踪的整份算新增。
+def _text_diff_counts(old: str, new: str) -> tuple[int, int]:
+    """(增, 删) 行数：两次文本的逐行差分（非 git 项目的 churn 用近似）。"""
+    import difflib                                          # noqa: PLC0415
+    a, b = old.splitlines(), new.splitlines()
+    added = removed = 0
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b).get_opcodes():
+        if tag in ("insert", "replace"):
+            added += j2 - j1
+        if tag in ("delete", "replace"):
+            removed += i2 - i1
+    return added, removed
 
-    base 可以是单个 sha（单仓）或 {repo: sha}（state 里的按仓基线）。
+
+def source_churn(base, src: list[str]) -> tuple[int, int]:
+    """(增, 删) 行数，只算源码。git 仓走 numstat；快照基线走文本差分；
+    都没有（未跟踪/无基线文本）的整份算新增。
+
+    base 可以是单个 sha / 快照号（单仓）或 {repo: base}（state 里的按仓基线）。
     """
     bases = base if isinstance(base, dict) else ({".": base} if base else {})
     repos = sorted(bases) or ["."]
@@ -1222,7 +1452,21 @@ def source_churn(base, src: list[str]) -> tuple[int, int]:
         b = bases.get(repo) or (bases.get(".") if len(bases) == 1 else "") or ""
         d = paths.repo_dir(Path.cwd(), repo)
         relset = set(rels)
-        if b:
+        if str(b).startswith(SNAP_PREFIX):
+            for rel in rels:
+                p = d / rel
+                try:
+                    new = p.read_text(encoding="utf-8", errors="ignore") if p.exists() else None
+                except OSError:
+                    new = None
+                old = snapshot_text(b, rel)
+                if old is None and new is None:
+                    continue
+                a, r = _text_diff_counts(old or "", new or "")
+                seen.add((repo, rel))
+                added += a
+                removed += r
+        elif b:
             for line in _git(["diff", "--numstat", b, "--"], d).splitlines():
                 parts = line.split("\t")
                 if len(parts) != 3:
@@ -1262,19 +1506,35 @@ def _definition_hits(ident: str) -> list[tuple[str, str]]:
     """全仓（含未跟踪的新文件）该标识符的定义式出现，返回 (文件, 行号)。
 
     `--untracked` 不能省：本轮新增的文件还没进索引，少了它，「同一次改动里造了
-    两份」就查不到——而那正是最常见的一种。
+    两份」就查不到——而那正是最常见的一种。非 git 项目遍历文件做同样的正则匹配。
     """
     hits: list[tuple[str, str]] = []
+    py_rx = re.compile(r"(^|[^A-Za-z0-9_])(" + _DEF_KINDS + r")\s+"
+                       + re.escape(ident) + r"([^A-Za-z0-9_]|$)")
     for repo in repos_now():
         d = paths.repo_dir(Path.cwd(), repo)
         prefix = "" if repo == "." else repo.rstrip("/") + "/"
-        for ln in _git(["grep", "-n", "-I", "--untracked", "-E", _def_pattern(ident)], d).splitlines():
-            parts = ln.split(":", 2)
-            if len(parts) < 2:
-                continue
-            f, n = prefix + parts[0], parts[1]
-            if _is_source(f) and n.isdigit():
-                hits.append((f, n))
+        if _is_git_repo(d):
+            for ln in _git(["grep", "-n", "-I", "--untracked", "-E",
+                            _def_pattern(ident)], d).splitlines():
+                parts = ln.split(":", 2)
+                if len(parts) < 2:
+                    continue
+                f, n = prefix + parts[0], parts[1]
+                if _is_source(f) and n.isdigit():
+                    hits.append((f, n))
+        else:
+            for rel in _walk_files(d):
+                f = prefix + rel
+                if not _is_source(f):
+                    continue
+                try:
+                    text = (d / rel).read_text(encoding="utf-8", errors="ignore")
+                except OSError:
+                    continue
+                for i, line in enumerate(text.splitlines(), 1):
+                    if py_rx.search(line):
+                        hits.append((f, str(i)))
     return hits
 
 
@@ -1468,13 +1728,51 @@ def _symbol_probe(sym: str) -> tuple[list[str], str]:
     return hits, how
 
 
+def _fs_grep(directory: Path, patterns: list[str], fixed: bool) -> list[str]:
+    """非 git 项目的 `grep -l`：遍历文件找包含任一模式的文本文件。"""
+    rxs = [re.compile(re.escape(p) if fixed else p) for p in patterns if p]
+    if not rxs:
+        return []
+    hits: list[str] = []
+    d = Path(directory)
+    for rel in _walk_files(d):
+        try:
+            text = (d / rel).read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if any(rx.search(text) for rx in rxs):
+            hits.append(rel)
+    return hits
+
+
 def _grep_l_args(extra: list[str]) -> list[str]:
-    """全仓 grep -l（多仓逐仓跑，命中路径以需求根为基准）。"""
+    """全仓 grep -l（多仓逐仓跑，命中路径以需求根为基准）。
+
+    git 仓走 `git grep`；非 git 项目没有索引，退化成本地遍历文件（口径相同：
+    只报命中的文件路径）。
+    """
+    fixed = "-F" in extra
+    patterns: list[str] = []
+    i = 0
+    while i < len(extra):
+        a = extra[i]
+        if a == "-e" and i + 1 < len(extra):
+            patterns.append(extra[i + 1])
+            i += 2
+        elif a.startswith("-"):
+            i += 1
+        else:
+            patterns.append(a)
+            i += 1
     out: list[str] = []
     for repo in repos_now():
         d = paths.repo_dir(Path.cwd(), repo)
         prefix = "" if repo == "." else repo.rstrip("/") + "/"
-        out += [prefix + h for h in _git(["grep", "-l", *extra], d).splitlines() if h.strip()]
+        if _is_git_repo(d):
+            hits = [h for h in _git(["grep", "-l", *extra], d).splitlines() if h.strip()]
+        else:
+            hits = _fs_grep(d, patterns, fixed)
+        out += [prefix + h for h in hits]
     return out
 
 
@@ -1594,9 +1892,7 @@ def inbound_counts(files: list[str]) -> dict[str, int]:
         if len(stem) < 3:
             counts[f] = -1
             continue
-        repo, _rel = _repo_for_path(f)
-        hits = [ln for ln in _git(["grep", "-l", "-F", stem],
-                                  paths.repo_dir(Path.cwd(), repo)).splitlines() if ln.strip()]
+        hits = _grep_l_args(["-F", stem])
         counts[f] = max(len(set(hits)) - 1, 0)
     return counts
 
@@ -1631,12 +1927,49 @@ def test_changes(base, files: list[str]) -> list[dict]:
         d = paths.repo_dir(Path.cwd(), repo)
         prefix = "" if repo == "." else repo.rstrip("/") + "/"
         b = bases.get(repo) or (bases.get(".") if len(bases) == 1 else "") or ""
-        tracked = {ln.strip() for ln in _git(["ls-files"], d).splitlines() if ln.strip()}
+        snap_mode = str(b).startswith(SNAP_PREFIX)
+        tracked = ({ln.strip() for ln in _git(["ls-files"], d).splitlines() if ln.strip()}
+                   if _is_git_repo(d) else set(_walk_files(d)))
+        base_manifest = (snapshot_manifest(b) or {}) if snap_mode else {}
         for rel in rels:
             f = prefix + rel
             adds = dels = 0
             removed_asserts = removed_defs = added_skips = 0
-            if not (d / rel).exists():
+            if snap_mode:
+                # 非 git 项目：基线是快照副本，逐行差分得到增删与断言/skip 信号。
+                old = snapshot_text(b, rel)
+                p_cur = d / rel
+                new = None
+                if p_cur.exists():
+                    try:
+                        new = p_cur.read_text(encoding="utf-8", errors="ignore")
+                    except OSError:
+                        new = None
+                if not p_cur.exists():
+                    status = "删除"
+                    dels = len(old.splitlines()) if old else 0
+                elif rel not in base_manifest:
+                    status = "新增"
+                    adds = len(new.splitlines()) if new is not None else 0
+                else:
+                    status = "修改"
+                    import difflib                              # noqa: PLC0415
+                    a_lines, b_lines = (old or "").splitlines(), (new or "").splitlines()
+                    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(
+                            None, a_lines, b_lines).get_opcodes():
+                        if tag in ("insert", "replace"):
+                            adds += j2 - j1
+                            for ln in b_lines[j1:j2]:
+                                if SKIP_MARK_RE.search(ln):
+                                    added_skips += 1
+                        if tag in ("delete", "replace"):
+                            dels += i2 - i1
+                            for ln in a_lines[i1:i2]:
+                                if ASSERT_LINE_RE.search(ln):
+                                    removed_asserts += 1
+                                if TEST_DEF_RE.search(ln):
+                                    removed_defs += 1
+            elif not (d / rel).exists():
                 status = "删除"
                 ns = _git(["diff", "--numstat", b, "--", rel], d).split() if b else []
                 if len(ns) >= 2 and ns[1].isdigit():
@@ -1696,7 +2029,10 @@ def write_review_input(state: dict) -> None:
     for r in sorted(set(bases) | set(repos_now())):
         d = paths.repo_dir(Path.cwd(), r)
         prefix = "" if r == "." else r.rstrip("/") + "/"
-        tracked += [prefix + t for t in _git(["ls-files"], d).splitlines() if t.strip()]
+        if _is_git_repo(d):
+            tracked += [prefix + t for t in _git(["ls-files"], d).splitlines() if t.strip()]
+        else:
+            tracked += [prefix + t for t in _walk_files(d)]
     test_files = {Path(t).as_posix() for t in tracked if TEST_PATH_RE.search(t)}
     test_stems = [Path(t).stem for t in test_files]
     gaps = [f for f in src if not _has_test(f, test_stems, test_files)]
@@ -1736,8 +2072,9 @@ def write_review_input(state: dict) -> None:
             biz_lines.append(f"| `{f}` | {ds or '—'} | {ac or '—'} | {rs or '—'} "
                              f"| {js or '—'} | {flag} |")
 
-    base_note = (f"base `{base[:7]}`" if not multi else
-                 "base " + " / ".join(f"`{r}:{s[:7]}`" for r, s in sorted(bases.items())))
+    snap_mode = any(str(b).startswith(SNAP_PREFIX) for b in bases.values())
+    base_note = (f"base `{_base_label(base)}`" if not multi else
+                 "base " + " / ".join(f"`{r}:{_base_label(s)}`" for r, s in sorted(bases.items())))
     lines = ["# 审查外部输入", "",
              f"> 脚本现算，不经实现者之手。{base_note}，改动 {len(src)} 个源码文件。",
              "> 读它不改变结论，但结论里要能看出读过了——`review.md` 的「外部输入」小节逐条处置。",
@@ -1776,12 +2113,19 @@ def write_review_input(state: dict) -> None:
         lines.append("| （无） | — | — | 本轮 diff 不含测试文件 |")
     lines += ["", "## 历史返工", "",
               "| 文件 | 提交次数 | 其中 fix | 判定 |", "|---|---|---|---|"]
+    if snap_mode:
+        lines += ["> 项目没有 git 历史（或使用其他版本管理工具）：提交次数与 fix 次数"
+                  "不可得，热点列为 —，不据此判定。"]
     for f, n, fx in hot:
+        if snap_mode:
+            lines.append(f"| `{f}` | — | — | 无版本历史，不判 |")
+            continue
         flag = "⚠ 热点：改动频繁，值得逐行读" if n >= 20 or fx >= 3 else "—"
         lines.append(f"| `{f}` | {n} | {fx} | {flag} |")
     if declared:
         lines += ["", "## 声明符号的实际出现", "",
-                  "> 口径：按标识符文本 `git grep`（只数源码，文档、配置与 `.trustee/` 不算），"
+                  "> 口径：按标识符文本全仓搜索（git 仓用 `git grep`，非 git 仓遍历文件；"
+                  "只数源码，文档、配置与 `.trustee/` 不算），"
                   "跨语言不保证全覆盖；只用来发现数量级差异。",
                   "> 点号符号（`Class.method`）在源码里通常不连写，按字面量 grep 恒为 0；"
                   "这类退到末段成员名再数一次；`Class.__init__`/`__new__` 退到归属类名"
@@ -1816,7 +2160,7 @@ def write_review_input(state: dict) -> None:
             lines.append(f"| `{sym}` | {where} | `{hit}` | ⚠ 别处已有同名实现：确认不是第二份 |")
         if len(dupes) > 8:
             lines += ["", f"> 另有 {len(dupes) - 8} 个同类命中未逐条列出，"
-                          "需要时按上表口径自行 `git grep` 核。"]
+                          "需要时按上表口径自行全仓搜索核。"]
     spread = structural_spread(src)
     grouped: dict[str, list[tuple[str, str, str]]] = {}
     for concern, f, ln in spread:
@@ -1844,7 +2188,8 @@ def write_review_input(state: dict) -> None:
     par = parallel_changes(src)
     lines += ["", "## 全局现状", "",
               "> 只看 diff 会漏两件事：这段代码在整仓里被谁用，以及同期别人动过同一批文件没有。",
-              "> 入度按文件名主干 `git grep` 计数，口径粗糙，只用来看数量级。",
+              "> 入度按文件名主干全仓搜索计数（git 仓用 `git grep`，非 git 仓遍历文件），"
+              "口径粗糙，只用来看数量级。",
               "", "| 文件 | 被引用 | 判定 |", "|---|---|---|"]
     for f in src:
         n = inbound.get(f, -1)
@@ -2197,7 +2542,7 @@ def cmd_enter(args) -> int:
         bases = repo_bases(state, "survey_base")
         for r in repos_now():
             if not bases.get(r):
-                h = git_head(paths.repo_dir(Path.cwd(), r))
+                h = vcs_base(r)
                 if h:
                     bases[r] = h
         store_bases(state, "implement_base", bases)
@@ -2950,7 +3295,7 @@ def cmd_gate(args) -> int:
         store_log_records(state, "baseline_log", recs)
         filled: dict[str, str] = {}
         for repo in sorted(set(bases) | set(repos)):
-            sha = bases.get(repo) or git_head(paths.repo_dir(Path.cwd(), repo))
+            sha = bases.get(repo) or vcs_base(repo)
             if sha:
                 filled[repo] = sha
         store_bases(state, "survey_base", filled)

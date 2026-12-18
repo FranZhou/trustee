@@ -54,7 +54,7 @@
 | ai | L1 | SPEC | `requirements-checklist.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
 | ai | 横切 | CHARTER | `charter.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
 | ai | 横切 | CHARTER | `constraints.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| — | — | IMPLEMENT | （无独立工件：代码在项目里） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查` + `git 红线` + `生成 review-input.md` |
+| — | — | IMPLEMENT | （无独立工件：代码在项目里） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查（git 仓）` + `git 红线（git 仓）` + `生成 review-input.md` |
 
 <!-- table:end -->
 

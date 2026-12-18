@@ -102,7 +102,7 @@ STAGE_OF = {
     # DESIGN：一个阶段产两层工件——L2 实施设计 + L3 验收契约
     "workorders.md": "DESIGN",
     "gwt.md": "DESIGN",
-    # 改动清单：IMPLEMENT 出口由 loopctl 用 git 现算，落在 VERIFY 与证据同目录——
+    # 改动清单：IMPLEMENT 出口由 loopctl 现算（git 仓 git diff，非 git 项目文件快照），落在 VERIFY 与证据同目录——
     # 读它的是 check_evidence（与 evidence 的边界表对账）。它存在的理由只有一个：
     # 边界表是作者自述，只能证明"他说改了这些"，证明不了"改的就这些"。
     # 原来那份 diff-audit.md 没有任何脚本读过；这次不是再加一份文档，是加一本对账的账。
@@ -226,7 +226,7 @@ PURPOSE_OF = {
     "build-baseline.txt": "动手前的 build 基线（带来源戳）：编译器告警是未来的错误，没有它「本轮新增 0 条」就没有分母",
     "lint.txt": "本轮 lint 的输出与来源戳：与基线比的是新增了几条告警，不是总数",
     "lint-baseline.txt": "动手前的 lint 基线（带来源戳）：没有它，「新增 0 条」就没有分母",
-    "changed.txt": "IMPLEMENT 出口由 git 现算的改动文件清单（带来源戳）：与 evidence 的边界表对账，差集就是夹带或谎报",
+    "changed.txt": "IMPLEMENT 出口现算的改动文件清单（git 仓 git diff / 非 git 项目文件快照，带来源戳）：与 evidence 的边界表对账，差集就是夹带或谎报",
     "review-input.md": "审查外部输入：测试缺口 / 返工热点 / 声明符号的实际出现次数，脚本现算，供 review 逐条处置",
     "workorders.md": "实施设计：模块、接口、状态机、设计单元 DS、实施顺序",
     "gwt.md": "验收契约：每个设计单元的可观测行为与失败样例，验收照它执行",
@@ -270,7 +270,7 @@ GATE_OF = {
 STATE_GATE_EXTRA = {
     "CHARTER": ["check_l0_anchor（原文指纹）"],
     "SPEC": ["check_l0_anchor（原文指纹）"],
-    "IMPLEMENT": ["设计申报对账", "暂存区检查", "git 红线", "生成 review-input.md"],
+    "IMPLEMENT": ["设计申报对账", "暂存区检查（git 仓）", "git 红线（git 仓）", "生成 review-input.md"],
 }
 
 # ── 阶段 → 必须被裁决的工件（enter 的准入条件） ───────────────────

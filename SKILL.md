@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 2.0.0
+version: 2.1.0
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现一个完整功能、一次交付别来回返工、要能证明真的做完了。规定五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，L1–L4 每层答完 7 项必答、下游零残留决策；以代码现状为第二只读锚（基线快照、影响半径、回归不变式）；脚本门禁裁决覆盖率、证据强度、层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论必须能被机器回译、重放、反证。状态外置 .trustee/state.json，门禁 pass 才推进，同层连败到上限强制升级。一句话启动：给需求文档 + 范围/验收/禁区，AI 自动填表、逐层跑门禁、只在意图冲突/不可逆取舍/连败超限/越红线时回来问。也用于需求漂移、自证式验证、幻觉复用、返工反复。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 user-invocable: true
@@ -121,7 +121,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 ## 门禁自身的可靠性
 
-**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**509 条检查 / 142 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿）；发布前跑 `python3 scripts/meta/check_release.py --root .`。
+**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**510 条检查 / 143 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿）；发布前跑 `python3 scripts/meta/check_release.py --root .`。
 
 ## 自动收敛与异常升级
 
@@ -133,9 +133,11 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 `loopctl.py` 子命令：`init` / `next` / `status` / `view` / `gate` / `enter` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule` / `archive`。日常只用四个：`init <feature>` → `next` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`。`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`），**不要写成 `scripts/control/loopctl.py`**（cwd 是你的项目）。`escalate` 必须表态 `--reversible` 或 `--one-way`。完整语义、失败预算（同层连续 fail 3 次 / 记 pass 被拦 5 次）、状态封印与命令表见 `references/control/loop-controller.md`。
 
-## git 红线
+## 版本管理红线
 
-写历史是本流程唯一回滚不了的动作。三档默认与门禁检查见 `references/control/loop-controller.md`「git 红线」：`add`/`commit`/`status`/`diff`/`log` 可自行做；`push`、`reset --hard`、`checkout --`、删分支、装 hook 要问；`push --force`、rebase / amend 已推送提交一律不做。要越线只能由用户明确同意后写下 `loopctl.py rule "允许改写已推送历史：<原因>" --scope git`。
+**技能不绑定 git**：项目用 hg / jj / svn 或完全不用版本管理工具都能走完整流程——基线标识与改动清单自动改用 `.trustee/.snapshots/` 文件快照（`snap-…`），暂存区检查、上游祖先检查、历史热点只在 git 仓生效。
+
+写历史是本流程唯一回滚不了的动作（对任何 VCS 都成立）。项目用 git 时三档默认与门禁检查见 `references/control/loop-controller.md`「版本管理红线」：`add`/`commit`/`status`/`diff`/`log` 可自行做；`push`、`reset --hard`、`checkout --`、删分支、装 hook 要问；`push --force`、rebase / amend 已推送提交一律不做。要越线只能由用户明确同意后写下 `loopctl.py rule "允许改写已推送历史：<原因>" --scope git`。
 
 ## 变更维度与命令契约
 

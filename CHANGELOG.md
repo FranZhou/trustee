@@ -6,6 +6,69 @@
 `references/` 是规格正文。这里只写变化与代价。版本号随合并提交递增：一次合并涨一个 minor。
 没做的事不进本文件：未采纳的方案、放弃的选项只留在 commit message 里。
 
+## [2.1.0] — 2026-12-18
+
+不把 skill 绑在 git 上：基线标识与改动清单在非 git 项目里自动改用文件快照（`snap-…`），
+暂存区与可改写历史这类 git 专属检查只在 git 仓生效；同时把 README 的两张流程示意图换成
+Mermaid，给读文档的人看。
+
+### 为什么改
+
+- 使用方用什么版本管理工具是使用方的事：项目可能用 hg / jj / svn，也可能根本不带版本管理
+  （普通目录）。原先基线直接取 `git rev-parse HEAD`、改动清单直接取 `git diff`，非 git 项目
+  整条 SURVEY / IMPLEMENT / VERIFY 链路要么走不动，要么「改动边界 ↔ 改动清单」这条最贵的
+  判据静默蒸发——git 应当是加速器，不是前提。
+- README 是给人读的入口，原先的五层工件用 ASCII 流程图表达，扫读成本高且不好维护；Mermaid
+  在 GitHub 上直接渲染，改一行图和文字一起走。
+
+### 改了什么
+
+- **快照基线（`loopctl.py`）**：非 git 项目在 `enter SURVEY` / `enter IMPLEMENT` 时自动建
+  文件快照 `snap-<12位>`（由仓名与文件 sha256 清单哈希得出），落在
+  `.trustee/.snapshots/`（`<sid>.manifest.json` + 文本文件副本）；`survey_base` /
+  `implement_base` 在 git 仓里仍是 commit sha，在其他项目里是 `snap-…`。`changed_files()`
+  遇到 `snap-` 基线改为快照清单与当前文件清单比对（新增 / 修改 / 删除都算）；不再被引用的
+  快照随 `save()` 自动清理，`.snapshots/` 不算本轮改动也不算散落文件。旧布局项目（`spec.md`
+  等摊在项目根、没有 `.trustee/` 层目录）保持旧口径、不建快照。
+- **git 专属检查降级**：暂存区检查（`check_commit_scope` / `staged_files`）、已推送历史祖先
+  检查（`git_history_rewrite`）在没有 git 仓时直接跳过，不再打印「暂存区为空」这类误导提示；
+  `review-input.md` 的入度、定义探测、同名实现、调用点计数在非 git 项目改为本地遍历（正则 /
+  difflib），历史返工一行明确写「无版本历史，不判」，`test_changes` 用文本差分统计增删。
+- **`verify_evidence.py`**：`--at` 除 commit 外接受 `snap-…`，直接读
+  `.trustee/.snapshots/<snap-…>/` 的文本副本铺快照（单仓与多仓 `--at 仓=<snap-id>` 都支持）。
+- **`check_evidence.py`**：非 git 但走 `.trustee/` 分层布局的项目，缺 `changed.txt` 与 git 仓
+  同样拒（快照基线本该生成清单，说明 IMPLEMENT 出口没跑过）；只有旧布局才走
+  「`- 改动清单：不可用（<为什么>）`」的声明路径。
+- **文档同步**：README 增两张 Mermaid 图（五层工件 + 阶段与门禁），加「不绑定 git」说明并更新
+  目录树 `.snapshots/` 行；`SKILL.md` 的「git 红线」改为「版本管理红线」；
+  `references/control/loop-controller.md`（版本管理红线、多仓代码仓、按仓基线标识）、
+  `L1/spec.md`、`L4/verify.md`、`L2/design.md`、`control/state-machine.md`、
+  `crosscut/{document-architecture,execution-flows}.md`、`L0/command-contract.md`、
+  `AS-IS/codebase-reality.md`、`assets/L4/evidence.template.md` 去掉「必须有 `.git`」的措辞；
+  `scripts/paths.py` 的 `changed.txt` 描述与 IMPLEMENT 状态级文案同步，重生成
+  `DOC-MAP.md` / `ARTIFACT-MAP.md`。
+- **新用例 `vcs-agnostic`**：在没有 `git init` 的普通目录上从 kickoff 走到 DONE，钉住
+  `survey_base` / `implement_base` 为同一个 `snap-…`、`changed.txt` 由快照比对得出、`--at <snap>`
+  能回到基线源码、无 git 专属警告、review-input 仍生成且明确标注「无版本历史」。用例总数
+  143 个用例集 / 510 条检查；版本号 2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、
+  `install.sh` 同步）。
+
+### 升级要做什么
+
+- 什么都不用改：git 仓里的行为与 2.0.0 完全一致（基线仍是 commit sha、改动清单仍走
+  `git diff`）。非 git 项目会自动生成 `.trustee/.snapshots/`，若你把它纳入版本库请自行决定是否
+  忽略（默认不进任何清单）。
+- 文档里的「git 红线」小节改名为「版本管理红线」；`loopctl.py rule "…" --scope git` 的写法不变。
+- 外部脚本若读取 `state.json` 的 `survey_base` / `implement_base`，注意非 git 项目里它们是
+  `snap-…` 字符串而不是 40 位 sha，按字符串处理即可。
+
+### 验证
+
+- `selftest.py` → **510 checks / 143 个用例集 / 0 unexpected**（新增 `vcs-agnostic`）
+- `check_release.py --root .` → exit 0
+- 反向验证：`vcs-agnostic` 去掉快照或把 `--at` 换成当前源码时 `verify_evidence` 的核对立刻
+  转为「勘察失实」拒；非 git 项目全程无「暂存区 / git add」输出。
+
 ## [2.0.0] — 2026-12-18
 
 以方法论驱动 AI 自主完成整件事：把方法论从「散在各层方法文档里的立场」提成开工前必读的总纲，

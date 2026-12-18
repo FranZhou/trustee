@@ -73,7 +73,7 @@ SURVEY 产出 `reality-audit.md`，它与 `traceability.md` 平行维护——�
 
 **解析出 0 个用例不算基线。** 当 `test` 与 `test-log` 都拿不出逐 case 行时，CHARTER 判 `DEGRADED` 并拒绝放行（`toolchain-probe.py`）：基线为空时 `replay_gate.py` 没有任何受保护行为可比，它不会把「没有回归」当结论。先补一条能跑通的基线测试，再进 SURVEY。`test` 用 `pytest -q` 只打汇总、逐 case 日志由 `test-log` 产出的契约不受影响——基线以 `test-log` 为准。
 
-多仓（一个需求工作区下 `server/`、`app/` 各一个 git 仓）时每个端仓各一条基线日志、各记一个 commit：`gate SURVEY pass --run-checks` 会逐仓跑测试并写 `baseline_tests.<仓>.txt` 与来源戳；`reality-audit.md` 里逐个列出，`基线结果` 写各仓之和。只交一个仓的日志记不了 pass。
+多仓（一个需求工作区下 `server/`、`app/` 各一个代码仓）时每个端仓各一条基线日志、各记一个基线（git 仓是 commit，非 git 项目是 `snap-…` 文件快照）：`gate SURVEY pass --run-checks` 会逐仓跑测试并写 `baseline_tests.<仓>.txt` 与来源戳；`reality-audit.md` 里逐个列出，`基线结果` 写各仓之和。只交一个仓的日志记不了 pass。
 
 **基线还包含“能复现”和“能比较”的两类事实**：
 

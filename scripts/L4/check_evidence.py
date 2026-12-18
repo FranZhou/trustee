@@ -405,14 +405,17 @@ def check_diff_coverage(sections, changed_path: Path, problems: list[str],
     """边界表与改动清单对账——覆盖度的分母不能由被审者提供。
 
     「改动边界」是作者写的表，它只能证明"他说改了这些"。分母一旦由被审者提供，
-    覆盖度就恒等于 100%，所以 IMPLEMENT 出口用 git 另算了一份清单（带来源戳）。
+    覆盖度就恒等于 100%，所以 IMPLEMENT 出口另算了一份清单（git 仓用 git diff，
+    非 git 项目用 `.trustee/.snapshots/` 文件快照；都带来源戳）。
     两个方向都要报：
       · 改了没申报 —— 这些文件不会进任何一片的自检，夹带就藏在这里；
       · 申报了没改 —— 谎报比漏报更贵：它让"我核对过范围"这句话失去重量。
 
     清单不存在时分两种情况，过去一律 [WARN] 放过：
-      · 在 git 仓库里 —— 说明 IMPLEMENT 出口没跑过。git 在，清单就该在，这是异常。
-      · 不在 git 仓库里 —— 这门判据整轮不存在（「夹带」没有任何机械出口）。这时
+      · 在 git 仓里，或走 `.trustee/` 分层布局（非 git 项目此刻本该有文件快照）——
+        说明 IMPLEMENT 出口没跑过。基线在，清单就该在，这是异常。
+      · 旧布局（`evidence.md` 等摊在项目根、没有 `.trustee/`，loopctl 不建快照）——
+        这门判据整轮不存在（「夹带」没有任何机械出口）。这时
         要求在「改动边界」里写一句 `- 改动清单：不可用（<为什么>）`：不是走过场，
         而是把这个「判据不存在」的事实写成必须有人看见的一句话。与 build 的
         「未配置：<理由>」同一个口径——沉默等于没人想过这件事。
@@ -425,6 +428,11 @@ def check_diff_coverage(sections, changed_path: Path, problems: list[str],
             problems.append(
                 "改动清单不存在（项目在 git 仓库里，它本该由 IMPLEMENT 出口生成）— "
                 "「改了没申报」这条判据这轮没有分母。重记一次 IMPLEMENT 门禁即可生成")
+        elif (root / ".trustee").is_dir():
+            problems.append(
+                "改动清单不存在（项目不在 git 仓，但走 .trustee/ 分阶段布局，基线该由"
+                "文件快照 snap-… 承担，它本该由 IMPLEMENT 出口生成）— 「改了没申报」"
+                "这条判据这轮没有分母。重记一次 IMPLEMENT 门禁即可生成")
         elif not NOT_AVAILABLE_RE.search(body):
             problems.append(
                 "改动清单不存在，且「改动边界」里没有交代 — 这一轮「改了没申报」的判据"

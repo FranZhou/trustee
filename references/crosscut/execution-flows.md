@@ -41,7 +41,7 @@ IMPLEMENT 产代码
 
 - **触发**：IMPLEMENT 完成单个设计单元或全部设计单元后。
 - **执行角色**：实现者自检 + 确定性对账（`gate IMPLEMENT` 现算 `changed.txt` 与 workorders 声明对账；VERIFY 由 `check_evidence.py` 做边界表双向对账），不引入额外 AI 角色。
-- **输入**：git diff、workorders.md（声明的改动边界）、gwt.md（验收契约）、AGENTS.md（项目约定）与 `charter.md`（术语 / ADR / 通用边界清单）。
+- **输入**：改动清单（git diff / 文件快照）、workorders.md（声明的改动边界）、gwt.md（验收契约）、AGENTS.md（项目约定）与 `charter.md`（术语 / ADR / 通用边界清单）。
 
 **自检清单**（逐项判定，不满足即归桶）：
 

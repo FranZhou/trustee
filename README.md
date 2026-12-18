@@ -2,7 +2,7 @@
 
 **把整件事交给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-509%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-2.0.0-blue)
+![selftest](https://img.shields.io/badge/gates-510%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-2.1.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 
@@ -56,13 +56,23 @@ python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.m
 
 三件事最容易失效，对应三个机制：需求在传递中衰减（五层工件，每层消灭一类不确定性）、写与验是同一角色（门禁是脚本而非自述）、返工混成一锅（归桶回流，连败到上限停下问人）。
 
-```
-L0 原文条款   CL   原文切成句，每句一个去向    ← 分母在这里（脚本切句，AI 只填去向）
-L0 干系人需求 RQ   谁要什么、为什么          ← 只读锚（意图）
-L1 需求规格   RS   解释需求 + 边界 + 枝干     ← 可验证，不写方案
-L2 实施设计   DS   怎么拆、接口、改动边界      ← 不留"待定"
-L3 验收契约   AC   怎么证明做对了 + 失败样例   ← 不写"功能正常"
-L4 实现证据   EV   代码 + 测试 + 可复核记录    ← 不能改判据迁就实现
+```mermaid
+flowchart TB
+    subgraph SRC["L0 原文与干系人需求"]
+        CL["CL 原文条款<br/>原文切成句，每句一个去向（分母）"] --> RQ["RQ 干系人需求<br/>谁要什么、为什么（只读锚·意图）"]
+    end
+    subgraph ASIS["AS-IS 代码现状（第二只读锚）"]
+        C["C-xx 现状与影响半径"] --- REG["REG 回归不变式"]
+    end
+    subgraph DOWN["逐层下沉：每层消灭一类不确定性"]
+        RS["L1 RS 需求规格<br/>解释需求 + 边界 + 枝干；可验证，不写方案"]
+        DS["L2 DS 实施设计<br/>怎么拆、接口、改动边界；不留待定"]
+        AC["L3 AC 验收契约<br/>怎么证明做对了 + 失败样例；不写功能正常"]
+        EV["L4 EV 实现证据<br/>代码 + 测试 + 可复核记录；不改判据迁就实现"]
+    end
+    RQ --> RS --> DS --> AC --> EV
+    C --> DS
+    REG --> DS
 ```
 
 第二只读锚是代码现状（AS-IS）：SURVEY 勘察基线、影响半径、回归不变式 REG。
@@ -93,16 +103,33 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 
 模板在 `assets/`（13 个），填好的完整样例在 `selftest/cases/golden/`。
 
+```mermaid
+flowchart LR
+    CHARTER["CHARTER<br/>边界与契约"] --> SPEC["SPEC<br/>需求与链路"]
+    SPEC --> SURVEY["SURVEY<br/>代码现状与基线"]
+    SURVEY --> DESIGN["DESIGN<br/>实施设计与验收契约"]
+    DESIGN --> IMPLEMENT["IMPLEMENT<br/>实现与测试"]
+    IMPLEMENT --> VERIFY["VERIFY<br/>证据 · 审查 · 收敛"]
+    VERIFY --> DONE(["DONE<br/>交付"])
+    VERIFY -. "返工：按归桶表回到对应层" .-> SPEC
+    VERIFY -.-> DESIGN
+    VERIFY -.-> IMPLEMENT
+    VERIFY -. "连败超限 / 意图冲突 / 不可逆取舍 / 越红线" .-> BLOCKED["BLOCKED<br/>停下，给人选择题"]
+    BLOCKED -. "人的回答（沉淀成规则）" .-> VERIFY
+```
+
 | 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
 | **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约）+ `sources.md`（外部能力清点与取用记录；没有可用能力也要显式写一行） | `check_l0_anchor`（原文指纹）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛）+ `check_sources.py`（能力登记、取用落点、冲突裁决） |
 | **SPEC** | `spec.md`（链路分片 SL（端/仓库列标端仓：单仓 `.`，多仓 `端 @ 仓路径`） + 契约边 CT + 端到端验收 E2E + 用户旅程 J + 主路径 F + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款同样承接成 RQ） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（链路三表 + RS 归属 + 端到端覆盖）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0） |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `check_reality.py` + `verify_evidence.py`（要基线日志） |
 | **DESIGN** | `workorders.md`（每个 DS 带一张**新增符号表**：调用方数 / 不做的话谁会疼）+ `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒；走完时打一行「新增对外符号 N 个，其中只有 1 个调用方的 M 个」 |
-| **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 出口现算 `changed.txt`（`git` 改动清单） | 失败测试先行 + 每片 build/test 全绿 + 改动范围内 + `replay_gate.py` |
+| **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 出口现算 `changed.txt`（改动清单） | 失败测试先行 + 每片 build/test 全绿 + 改动范围内 + `replay_gate.py` |
 | **VERIFY** | `evidence.md`（改动边界=逐片表，**工程/锁文件与生成物单列**，与 `changed.txt` 双向对账；生不出清单须声明「不可用 + 为什么」）+ `review.md`（含需求侧发现；质量维度每条标 `OK(tool:)`/`OK(code:)`）+ `convergence.md` + `backcheck.md` | `check_evidence.py` + `check_review.py` + `check_convergence.py`（信息增量与五项计数对账）+ `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
 
 `gate pass` **自己执行**右列的脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`，超 200 行只警告），`workorders.md` 末尾的「实施顺序」给出会话分组。
+
+**不绑定 git**：基线标识与改动清单在 git 仓里用 commit sha / `git diff`；项目用其他版本管理工具（hg / jj / svn …）或完全不使用版本管理时，自动改用 `.trustee/.snapshots/` 的文件快照（`snap-…`，含改动清单与 `verify_evidence --at` 回看源码用的文本副本）。暂存区检查、已推送历史改写检测、历史热点只在 git 仓生效；流程本身不以任何版本管理工具为前提。
 
 产物全在你的项目内，只有这一个目录（各阶段文件即上表「产出」列；IMPLEMENT 只写代码，不落工件）。本 skill 不改你的 `.gitignore`——`.trustee/` 进不进版本库由你决定：
 
@@ -117,6 +144,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
   L2/DESIGN/     # 实施设计              L3/DESIGN/     # 验收契约
   L4/VERIFY/     # 证据、审查、收敛
   crosscut/CHARTER/  # 章程、约束、命令契约
+  .snapshots/    # 非 git 项目的基线快照（清单 + 源码副本；不算工件、不进改动清单）
   archive/       # 上一轮整套产物
 ```
 
@@ -166,7 +194,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-509 checks, 0 unexpected
+510 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -215,7 +243,7 @@ scripts/                  # 23 个脚本（含仓库根的 install.sh）：根�
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（142 个用例集 / 509 条检查）
+selftest/                 # 门禁自身的回归矩阵（143 个用例集 / 510 条检查）
 ```
 
 ## 贡献
