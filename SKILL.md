@@ -262,7 +262,7 @@ SDD 工具的通病是**状态留在对话里**：换会话、上下文压缩、
 
 **升级请求必须是选择题，不是开放题**：失败的验收条目 + 已尝试的修复 + 根因假设 + 2–3 个选项及各自代价 + 推荐项。人 10 秒能答，而不是从头读一遍文档。三振出局是硬停止条件：连败到上限即停止自我修复。
 
-**每次人工回答后必须沉淀**（否则升级次数不会下降，无人值守是空话）：澄清的词 → CHARTER 术语表；选定的方案 → 架构决策记录；指出的边界 → 通用边界清单；代码风格纠正 → `loopctl.py rule`。
+**每次人工回答后必须沉淀**（否则升级次数不会下降，无人值守是空话）：澄清的词 → `charter.md`「术语表」节；选定的方案 → `charter.md`「架构决策（ADR）」节；指出的边界 → `charter.md`「通用边界清单」节；代码风格纠正 → `loopctl.py rule`。格式见 `references/L0/agents-contract.md`。
 
 ## 命令契约：问人，不猜平台
 
@@ -307,7 +307,7 @@ RS 的维度标签由 `check_spec.py` 强制，GWT 的维度×证据兼容由 `c
 - `reality-audit.template.md`：基线快照 + C-xx 差距矩阵 + 三分法 + 六层影响半径 + REG 索引。
 - `convergence.template.md`：三视角比对、回写四要素、Loop 轮次与收敛签字。
 - `backcheck.template.md`：拿 `raw.md` 原文回看交付物——逐句核对、旅程回放、`assumed` 枝干收敛。
-- `requirements-checklist.template.md`：**需求的单元测试**，26 条问句，每条都对应一个脚本判据；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
+- `requirements-checklist.template.md`：**需求的单元测试**，30 条问句（含 4 条需人工判断的质量属性/风险条目），能脚本化的都绑定脚本判据；`[x]` 只代表需求质量达标，不代表功能实现。禁止写成"验证某功能是否工作"。
 - `sources.template.md`：外部能力清点（当前会话可用的 skill / MCP / 工具）与取用记录、冲突裁决；没有可用能力也要显式写一行——沉默无法区分「没清点」和「没有」。外部信息是输入不是证据。
 - `commands.template.md`：命令契约五槽位；`toolchain-probe.py --root . --write` 只在契约不存在时落成待填的 `.trustee/crosscut/CHARTER/commands.md`（不代替实测），填完再 `toolchain-probe.py --root .` 逐条实测。
 - `vale/`：Vale 配置与中文规则集（`.vale.ini` + `styles/DomainSpec/`），把 INCOSE R7–R10 做成声明式规则。用法：`vale --config assets/vale/.vale.ini spec.md`。

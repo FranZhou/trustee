@@ -40,7 +40,7 @@
 - `check_evidence.py`：必需小节新增「契约边验证」「端到端验收」，按 spec 的 CT / E2E 表逐条对账——被触及的 CT 按侧给结果（`| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |`），两侧结果与结论都必须合法、证据非空、**结论不能盖过 FAIL/BLOCKED 的一侧**、任一侧 BLOCKED 必须在「残余风险」里点名登记，表头缺列或旧单结果格式直接拒；本轮 E2E 必须有结果；依赖「另一轮 / 不做」链片的 E2E 不得写 PASS / PARTIAL 且必须在「残余风险」里登记。`BLOCKED` 语义改为 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`：目标须在 SL / CT 表内、不得是本轮「改动/沿用」片或两侧都在本轮交付面内的契约边、须逐条登记进残余风险、整包不能只有 `BLOCKED`。
 - 派生集合收进一处：`check_spec.chain_model` 直接输出 `changed_slices` / `touched_cts` / `in_scope_e2es`（外加「本轮改动」片的交付仓 `repos`），`check_units` 与 `check_evidence` 共用，不再各算一遍「被触及的边」「范围内的 E2E」。
 - `kickoff.py` / `intake.template.md`：移除「本仓库是哪一端」问询与 `--surface`，也不再设「链路范围」与 `--chain-scope`——本轮改哪些端/仓由 SPEC 的链路分片「端/仓库」+「本轮状态」标出，条件表不重复记一份。
-- 模板与夹具：`spec.template.md` / `gwt.template.md` / `evidence.template.md` / `traceability.template.md` / `requirements-checklist.template.md`（22 → 26 条，新增 4 条链路侧）；新增 `spec-chain`、`spec-chain-contracts`、`kickoff-chain`、`l0-no-other-end` 用例，重写 `evidence-blocked` 与 `e2e-real`、`golden` 等夹具，删除 `end-name-consistency`（端名一致性已由 RS / CT 归属检查代替）。
+- 模板与夹具：`spec.template.md` / `gwt.template.md` / `evidence.template.md` / `traceability.template.md` / `requirements-checklist.template.md`（22 → 26 条，新增 4 条链路侧；本轮方法审计再补 4 条质量属性/风险条目，共 30）；新增 `spec-chain`、`spec-chain-contracts`、`kickoff-chain`、`l0-no-other-end` 用例，重写 `evidence-blocked` 与 `e2e-real`、`golden` 等夹具，删除 `end-name-consistency`（端名一致性已由 RS / CT 归属检查代替）。
 
 **多端多仓：`.trustee` 属于需求工作区根，端仓是它下面的子目录**
 
@@ -122,12 +122,25 @@
   （build / test-log / lint 及来源戳）说明；`verify.md` 同步理由判定口径与 `implement_base` 口径；
   `agents-contract.md` 精简命令契约重复段，`commands.template.md` 补充 `--write` 边界。
 
+**方法论逐层梳理：风险优先、质量属性场景与测试强度**
+
+逐层核对 L0–L4 / AS-IS / crosscut / control / meta 的方法论，补上知名方法论的落点与原先隐藏在反面里的反模式限制（只补方法层与模板提示，不新增门禁维度——脚本是近似检查，方法论优先）：
+
+- 总纲 `crosscut/methodology.md`：新增「先处理最不确定、最不可逆的部分（风险优先）」——风险排序（不确定性×影响面×不可逆性）、最薄端到端切片先走通（walking skeleton / tracer bullet）、调研时间盒（spike 结论落点、探针不是交付证据）、设计定稿前与交付前各做一次 pre-mortem、风险须有验证或残余风险登记；反模式追加重试到过/长期 quarantine 掩盖 flaky、质量属性简化成一个数字、只测主路径与最终态、按实现顺手程度排期、图/ADR/术语表当一次性材料、覆盖率或绿灯等同验证强度、先写抽象或为假想需求扩张。
+- L0 CHARTER：`charter.md` 明确三节**长期沉淀区**（append-only，带日期与来源）——`## 术语表`（定义+来源，DDD ubiquitous language）、`## 架构决策（ADR）`（`ADR-xx`：背景/约束→备选→决定→代价→何时复看，Nygard ADR）、`## 通用边界清单`（边界/失效模式→触发条件→来源），`kickoff.py` 生成空节占位；此前多处文档说沉淀到这里却无实际落点，现补齐并统一所有引用（含 `L4/understanding-fidelity.md`、`execution-flows.md`、`autonomous-loop.md`、`metrics.md`、`rework-routing.md`、`SKILL.md`）。
+- L1 SPEC：四条不做补充（图只能由表派生、不新增并行文件）；情态动词分级（RFC 2119）；用户故事自检（INVEST）；枚举遗漏的风险扫描表（SFDIPOT + 安全/可观测性，启发式非门禁，命中须落 RS/BR/非目标）；`X-NFR` 改写为可验证的**质量属性场景**（ATAM 六要素：来源/刺激/工件/环境/响应/响应度量，ISO/IEC 25010 类别自查；响应度量三形态：带条件的阈值数字、标准符合项、可观察比值/事件数；安全/隐私/无障碍靠可执行场景+负向用例）；`requirements-checklist.template.md` 26 → 30 条（新增 4 条质量属性/风险人工判断条目）。
+- AS-IS：勘察补环境指纹（语言/运行时/工具版本/锁文件）、非功能基线（有 `X-NFR` 时必填：当前值/测量命令/负载与规模）、已知 flaky 清单（不能当受保护基线、不靠重试）；第 2 步拆分「跨进程与运行时耦合」五类（配置与开关、跨进程契约与序列化、任务与调度、权限与安全边界、可观测性与运维资产）补齐符号搜索漏掉的一半；改存量前先写特征测试（Feathers characterization tests）钉现状。
+- L2 DESIGN：状态流转与并发语义、异常与恢复、测试分层含契约测试/变异/断言强度（Pact 思想）、ADR 五段式选型取舍、按风险触发的设计补充（安全用 STRIDE/ASVS、可观测性、兼容迁移、FMEA-lite、架构适应度函数）；切片按风险不按顺手（walking skeleton / tracer bullet、限时 spike），风险触发项做 pre-mortem；`workorders.template.md` 同步（并发/幂等语义、测试分层扩展、ADR 格式、风险触发补充）。
+- L3 IMPLEMENT 与 L4 VERIFY：新增测试设计工具箱（等价类/边界值、判定表/组合覆盖、状态迁移、属性测试、契约测试、滥用用例、故障注入、变异测试、兼容矩阵）；测试确定性（hermetic、不靠重试、flaky 有出口登记、pass^k）；改存量代码先钉住现状（特征测试为 `REG-xx` 证据来源）；证据包补四项环境事实与发布就绪（回滚/迁移回退、兼容窗口、开关灰度止损、黄金信号与告警阈值、runbook）；`P3` 处理明确（能写出触发条件与代价写 `P2` 并注复看条件）；审查与证据模板补「按风险加查」六项（安全 STRIDE/OWASP ASVS、界面 WCAG 2.2 AA、迁移兼容、运行时发布、并发幂等、核心逻辑变异/断言强度，命中写进对应维度、未命中写理由）；返工归桶补 5 Whys / blameless 根因与从返工到长期记忆（澄清→术语表、拍板→ADR、边界→通用边界清单）。
+- `meta/methodology-map.md` 逐层对照补齐对标来源与借鉴（29148、INCOSE、INVEST、ATAM、RFC 2119、EARS、SFDIPOT、Feathers、STRIDE、FMEA、C4、arc42、适应度函数、SRE、ISTQB、Pact、属性测试、OWASP ASVS、WCAG 2.2 AA、ODC、5 Whys 等）。
+
 ### 升级要做什么
 
 - `spec.md` 新增三张表并取代旧的「交付边界 / 链路步骤」：**链路分片（SL）**、**契约边（CT）**、**端到端验收（E2E）**；每条 RS 加 `- 链片：SL-xx`（只能挂「本轮改动」片）。单端项目写一行 `SL-01` + 一行 `- 无契约边：{理由}` + 一条覆盖 `J-01` 的 `E2E-01`；多端项目把整条链的片列全，未改的片标 `本轮沿用 / 另一轮 / 不做` 并写依据。
 - 条款账本 `traceability.md` 的 `他端: <端名>` 去向被删除：别端条款同样承接成 `RQ-xx`（或 `本轮不做 / 另一轮`），哪片本轮改由 SL 表的状态列标出；写成「他端」G1 会拒。
 - `gwt.md`：被本轮改动触及的每条契约边两侧都要有 AC——每条 AC 写 `- 契约边：CT-xx` + `- 验证侧：生产侧` 或 `- 验证侧：消费侧`（单值，不接受「双侧」；两侧都要验就写两条 AC、各自有可复现证据），验证侧与 RS 所在链片无关；本轮交付面内的每条 E2E 至少一条 AC（`- 端到端：E2E-xx`）；`evidence.md` 必须补「契约边验证」（按侧表头 `| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |`）「端到端验收」两节；`BLOCKED` 写法改为 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`。
 - CHARTER 新增必填产物 `.trustee/crosscut/CHARTER/sources.md`（模板 `assets/L0/sources.template.md`）：清点当前会话可用的 skill / MCP / 工具与取用记录；没有可用能力也要写一行「- 无可用外部能力…」，否则 `gate CHARTER pass` 不通过。
+- `charter.md` 新增三个长期沉淀小节（`kickoff.py` 生成空节占位，旧项目可手工补在「约束登记」之后）：`## 术语表`、`## 架构决策（ADR）`、`## 通用边界清单`；格式与追加纪律见 `references/L0/agents-contract.md`「CHARTER 的长期沉淀区」，没有就保留「暂无」。
 - `kickoff.py` 的 `--surface` 与 `--chain-scope` 均移除：不再问「本仓库是哪一端」，条件表不再有「链路范围」字段——本轮改哪些端/仓由 SPEC 链路分片的「端/仓库」与「本轮状态」标出。
 - 多端多仓是可选布局，单端单仓项目不用动：SL 表「端/仓库」写 `.`（或概念端名）即可，命令契约不分节、日志沿用 `build.txt` / `baseline_tests.txt` / `current_tests.txt`。要拆成多仓时：把 `.trustee/` 放在需求工作区根、各端仓放在下面子目录（各自 `.git`），SL 的端仓库写 `端名 @ 仓路径`；`commands.md` 按 `## 仓库：<仓>` 分节；`gate` 可带 `--repo` / 多份 `--test-log`，`--run-checks` 逐仓跑并生成 `baseline_tests.<仓>.txt` / `current_tests.<仓>.txt` / `build.<仓>.txt`；`evidence.md` 的「必要检查」按端仓各写一行 `build@<仓>`，契约边验证用按侧表头；`workorders.md` 文件列与 `evidence.md` 改动边界都写需求根相对路径（带仓前缀）。
 - 无目录布局与状态文件变更；`.trustee/` 产物沿用现有结构。
