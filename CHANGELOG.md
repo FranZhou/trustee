@@ -71,7 +71,7 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `scripts/paths.py` 的 `changed.txt` 描述与 IMPLEMENT 状态级文案同步，重生成
   `DOC-MAP.md` / `ARTIFACT-MAP.md`。
 - **文档按读者分三套：人 / AI / 机器**：
-  - 人：README 作为对外门面重排为「快速开始三步 → 它解决什么问题 → 五层工件 → 一条需求怎么走完 → 什么时候会来找你 → 产物与目录 → 三类读者三套文档 → 验证 → 常见问题 → 资料地图 → 仓库结构」：居中头部 + 可点击徽章 + 锚点导航；三张 Mermaid 图（主循环、五层工件、阶段与门禁）；GitHub alert 提示块；折叠的完整门禁表与 `.trustee/README.md` 示意节选；新增「什么时候该用 / 别用」对照表与五条 FAQ；`.trustee/README.md` 仍是唯一随状态重写的人页。
+  - 人：README 作为对外门面按「为什么值得用 → 一张图看全貌 → 五层工件 → 一条需求怎么走完 → 快速开始 → 运行中补充与外部能力 → 什么时候会来找你 → 产物与目录 → 三类读者三套文档 → 验证 → 常见问题 → 资料地图 → 仓库结构」重排（最终版见本版末「README 对外门面重构」条）：居中头部 + 可点击徽章 + 锚点导航；Mermaid 图（主循环、总览、五层工件、阶段与门禁）；GitHub alert 提示块；折叠的完整门禁表与 `.trustee/README.md` 示意节选；「什么样算适合 / 不适合」对照表与 FAQ；`.trustee/README.md` 仍是唯一随状态重写的人页。
   - AI：`SKILL.md` 顶部加「速查」表（要做什么 → 看哪节 → 唯一权威）；`references/control/one-shot.md` 加流程示意图；`references/crosscut/document-architecture.md` 新增「这套 skill 自己的文档也按三套分」并补记 `.snapshots/`。
   - 机器：`references/DOC-MAP.md` / `ARTIFACT-MAP.md` 头部标注读者与生成方式（表块仍由 `paths.py` 生成、自检逐行比对），明确「不是给人从头读的散文」。
 - **安装路径修复**：`evidence-changed-missing` 自检改为在临时目录自己 `git init`，
@@ -134,7 +134,7 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   围栏块与行内反引号里的每条示例命令，核对脚本存在、子命令存在、`--flag` 属于当前子命令
   （区分「属于别的子命令」与「完全未知」）。Python 脚本用真实 `argparse` 探针 dump 子命令与
   选项（子进程 patch `parse_args` 捕获 parser，不要求脚本支持 `--help` 语义），shell 脚本按
-  `case` 分支正则提取选项；实测覆盖 121 条真实文档命令、19 个脚本（后续方法文档补充后现为 125 条）。`paths.SCRIPT_LAYER`
+  `case` 分支正则提取选项；实测覆盖 121 条真实文档命令、19 个脚本（后续方法文档补充后现为 134 条）。`paths.SCRIPT_LAYER`
   登记并重生成 `DOC-MAP.md`；脚本总数 23 → 24（含 `install.sh`）。新用例 `doc-command-guard`
   四向回归：干净副本放行、README 未知参数被拦、references 未知子命令被拦、SKILL 跨子命令
   参数错位被拦。
@@ -200,7 +200,7 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `loop-controller.md`、`state-machine.md`、`L3/implement.md`、`AS-IS/codebase-reality.md`、
   `control/autonomous-loop.md`、`crosscut/execution-flows.md`、`crosscut/granularity-ladder.md`、
   `L4/verify-card.md` 的已知失败与零回归口径；`scripts/paths.py` 的需求清单说明按实际
-  `30 条` 问句更正（原写 22 条）。用例总数 153 个用例集 / 523 条检查；版本号
+  `30 条` 问句更正（原写 22 条）。用例总数 155 个用例集 / 525 条检查；版本号
   2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
 - **缺陷修复/排查方法（新文档 `references/L3/debug-fix.md`）**：新功能之外的常见任务不再只有
   「照 AC 写失败测试」一种起手式。先按根因分层分流（L3 缺陷 / SPEC 漏需求 / DESIGN 漏验收 /
@@ -223,6 +223,40 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   结论的可选强化，普通轮次单次即可；做了的写进 `evidence.md` 证据行或 `convergence.md` 判定备注，
   不新增门禁字段。
 
+- **SURVEY 语义升级（位置事实 → 行为语义）**：`reality-audit.md` 每条 `C-xx` 新增必填字段——
+  `现状语义`（带 `→` 的行为链：触发 → 入口/调用方 → 可观察行为与副作用 + 失败分支）、
+  `行为证据`（测试名 / 运行日志 / 探针 / commit 等可回溯来源）、`意图判定`（`有意` / `遗留` / `不确定` / `缺失`，
+  其中 `有意` 须带可追溯依据、`不确定` 须写 `待确认：…`）；`调整` 项另必填 `活跃性`
+  （`活跃` / `开关（条件）` / `疑似死代码（理由）`），模板另提示涉及存量数据时写 `数据现实`。
+  `check_reality.py` 校验这些字段（只判「写了且可核」，语义正确性交给独立审查与回译证据）；
+  `AS-IS/survey-card.md` 与 `AS-IS/codebase-reality.md` 增加三条操作法——从旅程倒推执行路径、
+  限时的意图考古（commit / PR / ADR / issue / 测试断言；无版本管理如实写「意图不可考」）、
+  读码假设 + 动态验证（证据强度：运行结果/测试断言 > 历史引证 > 命名/注释 > 纯推断）、
+  以及语义结论回写（`charter.md` ADR / 通用边界 / `constraints.md` / 待确认）。
+  模板 `assets/AS-IS/reality-audit.template.md` 与 golden 样例、全部过 SURVEY 门禁的 reality-audit 夹具同步；
+  新用例 `reality-semantics`（正向放行 + 9 组负向变异：删语义/无箭头/删证据/只写已阅读源码/
+  有意无依据/依据不可追溯/不确定无待确认/调整缺活跃性/开关不写条件 全部被拦）。
+- **L0 多来源输入与规范条款抽取**：`L0/agents-contract.md` 新增「输入可能不止一份：来源清单与冲突裁决」
+  （`charter.md` 的 `## 来源清单` 登记 `IN-xx` 来源/版本/权威序；`raw.md` 仍是唯一原文锚；
+  OCR / 转录只作派生副本须注明原件与逐字复核句；冲突逐条写 `## 冲突裁决` 的 `CF-xx`，
+  按权威序能判的直接裁并留依据、影响方向或不可逆的升级为选择题）；`kickoff.py` 生成 `charter.md` 时即留出两节。
+  `L1/spec.md` 新增「每句还欠一遍规范成分（normative extraction）」：情态、量词与范围、触发与例外、
+  定义与引用、主体与角色五类；`check_l0.py` 新增提示性检查 `fidelity_drift`——原文的情态/量词
+  （必须/不得/应当/可以/所有/至少/仅…）在 RS 摘要中找不到显性承接时打 `[WARN]`（exit 0，不阻断，
+  不得为消警告改原文或硬塞词），数字/否定词漂移继续硬拦；新用例 `l0-norm-warn` 钉住
+  WARN 不阻断、数字漂移仍失败、显性承接无警告三种边界。
+- **L1 转译保真与澄清访谈**：`L1/spec.md` / `L1/spec-card.md` 新增「转译保真四条」——
+  主体/角色、触发条件与例外、量词与范围、情态与否定强度，落笔后逐条回原文核对；
+  新增「需求没想清时：澄清访谈」——先给可改草案（标 `assumed`、不回写 `raw.md`）、
+  Example Mapping（规则 / 具体例子 / 问题把「友好、流畅」翻成可观察场景）、一次最多 3–4 个选择题、
+  回答立即归位（`amend` / `constrain` / `charter.md`）；`hunting` 表补「转译失真」。
+  `crosscut/methodology.md` 反模式补三条（把位置盘点当现状勘察、转译时改掉限定词、多来源不登记权威序），
+  `meta/methodology-map.md` 的 CHARTER / SPEC / SURVEY 对标与借鉴列同步。
+- **README 对外门面重构**：保留全部发布检查锚点（版本/自检/脚本/模板/文档计数），重排为
+  「为什么值得用 → 一张图看全貌 → 五层工件 → 一条需求怎么走完 → 快速开始 → 运行中补充与外部能力 →
+  什么时候会来找你 → 产物与目录 → 三类读者三套文档 → 验证 → 常见问题 → 资料怎么找 → 仓库结构」，
+  新增第三张 Mermaid 总览图与「能力面 × 关键落点」总表，补齐零散补充归位表与外部能力清单说明。
+
 ### 升级要做什么
 
 - 什么都不用改：git 仓里的行为与 2.0.0 完全一致（基线仍是 commit sha、改动清单仍走
@@ -240,16 +274,19 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   就保留为证据，由 `replay_gate` 相对基线裁决；`--require-green` 现在表示「现有通过项零回归
   且不新增失败」，不要求顺手修完存量失败；证据里的结果数必须与日志一致（有失败就写
   `N passed, M failed`，写 `0 failed` 或漏写 `M failed` 会被 `verify_evidence.py` 判失实）。
+- 旧的 `reality-audit.md` 若要在 2.1.0 下过 SURVEY 门禁，每条 `C-xx` 需补
+  `现状语义`、`行为证据`、`意图判定`，`调整` 项补 `活跃性`（字段格式见
+  `assets/AS-IS/reality-audit.template.md`）；`check_l0.py` 新增的 `[WARN]` 不阻断旧流程。
 
 ### 验证
 
-- `selftest.py --strict-tools` → **523 checks / 153 个用例集 / 0 unexpected**（新增
+- `selftest.py --strict-tools` → **525 checks / 155 个用例集 / 0 unexpected**（新增
   `vcs-agnostic`、`gate-dry-run`、`judgment-mutations`、`e2e-node`、`large-repo-e2e`、
   `doc-command-guard`、`replay-known-fail`、`e2e-known-fail`、`help-guard`、`sources-hint`、
-  `source-capture`）
+  `source-capture`、`reality-semantics`、`l0-norm-warn`）
 - `check_release.py --root .` → exit 0
-- `check_doc_commands.py --root .` → **125 条**文档命令全部对得上（覆盖 19 个脚本；新增
-  `L3/debug-fix.md` 与走查段的 `loopctl.py source` 示例）
+- `check_doc_commands.py --root .` → **134 条**文档命令全部对得上（覆盖 19 个脚本；含
+  `L3/debug-fix.md`、走查段 `loopctl.py source`、重写后的 README 与新增方法示例）
 - 反向验证：`vcs-agnostic` 去掉快照或把 `--at` 换成当前源码时 `verify_evidence` 的核对立刻
   转为「勘察失实」拒；非 git 项目全程无「暂存区 / git add」输出；`judgment-mutations` 的
   13 处变异全部被拦且命中预期原因；`e2e-node` 把 `mergeIntervals` 的相接边界改错时

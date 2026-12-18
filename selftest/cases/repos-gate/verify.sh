@@ -104,6 +104,9 @@ cat > .trustee/AS-IS/SURVEY/reality-audit.md <<'EOF_MD'
 - 勘察证据：`grep -rn "needle" server` 命中 0 处；阅读实现确认入口位置
 - 变更分类：复用
 - 判定依据：入口语义一致
+- 现状语义：调用方请求合计 → 从现有入口 `add()` 进入 → 返回两数之和；无失败分支
+- 行为证据：基线测试 test_add 覆盖该入口；`grep -rn "needle" server` 命中 0 处确认无其他实现
+- 意图判定：有意（依据：test_add 锁定该入口语义，直接复用不改口径）
 - 复用位置：server/calc.py:1 — 语义吻合理由：同一入口
 EOF_MD
 

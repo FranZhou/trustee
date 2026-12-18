@@ -19,8 +19,8 @@
 | Perspective Writer ×3 | 从 L0 各生成一份独立理解（功能/场景/约束反例） | 写理解条目到 convergence.md | 三个互不可见的上下文，禁止看彼此产出 |
 | Spec Writer | 交叉比对三视角、歧义狩猎、产出 L1 可验证规格 | 写 spec.md + 消解记录 | 独立，只看 L0 与三份理解，不看作者推理 |
 | Spec Auditor | 独立自检 L1：歧义是否清空、覆盖是否完整 | 只读，写审计报告 | 全新上下文，不看 Spec Writer 推理 |
-| Surveyor | 只读盘点代码现状：基线快照、差距矩阵、变更三分法、影响半径 | 写 reality-audit.md | 独立，先看代码再看 L1，禁止假设 |
-| Reality Auditor | 独立复核现状勘察：证据可复现、ADD 有搜索记录、MODIFY 有 REG | 只读，写审计报告 | 全新上下文，不看 Surveyor 推理 |
+| Surveyor | 只读盘点代码现状：基线快照、语义字段（现状语义/行为证据/意图判定/活跃性）、差距矩阵、变更三分法、影响半径 | 写 reality-audit.md | 独立，先看代码再看 L1，禁止假设 |
+| Reality Auditor | 独立复核现状勘察：证据可复现、语义字段有行为链与依据、ADD 有搜索记录、MODIFY 有 REG | 只读，写审计报告 | 全新上下文，不看 Surveyor 推理 |
 | Designer | 只读产出 L2 实施设计（结构/组织）与 L3 验收契约，引用 C-xx | 写 workorders.md / gwt.md | 独立，只看 spec + reality-audit + 代码 |
 | Unit Auditor | 独立自检 L2/L3：设计单元 parent/规模/依赖、GWT 完整性、失败样例 | 只读，写审计报告 | 全新上下文 |
 | Coder | 按单个设计单元实现 | 写业务代码 + 测试 | 单设计单元上下文，用完即弃 |
@@ -77,12 +77,13 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### SURVEY（AS-IS 现状勘察，DESIGN 强制前置）
 进入：L1 自检通过。
-动作：Surveyor 只读盘点代码 → 记录基线快照（commit + 全量测试命令 + 结果）→ 针对每条 L1 搜索现状并留 `文件:行号` 与命令证据 → 差距归入 C-xx 并标复用/新增/调整 → 对每个调整项做 R1–R6 影响半径 → 导出 REG-xx 索引 → Reality Auditor 独立复核 → 归桶修复 → 重跑，至失败预算上限。
+动作：Surveyor 只读盘点代码 → 记录基线快照（commit + 全量测试命令 + 结果）→ 针对每条 L1 搜索现状并留 `文件:行号` 与命令证据，同时写清行为语义、行为证据、意图判定与调整项活跃性 → 差距归入 C-xx 并标复用/新增/调整 → 对每个调整项做 R1–R6 影响半径 → 导出 REG-xx 索引 → Reality Auditor 独立复核 → 归桶修复 → 重跑，至失败预算上限。
 退出条件（自检通过，默认自动放行）：
 - 基线快照可复现，命令来自 CHARTER（且已被 `toolchain-probe.py` 实测确认可用）
 - 每个 C-xx 有 parent（RS-xx）、对应设计单元（DS-xx）、需求侧、现状侧定位、勘察证据
+- 每个 C-xx 有现状语义（带 `→` 的行为链）、行为证据、意图判定（有意/遗留/不确定/缺失）；调整项有活跃性
 - 复用项有具体位置；新增项有搜索记录；调整项有六层影响半径与 REG
-- **格式门禁**：`check_reality.py reality-audit.md` 通过（传 `gwt.md` 时另做 REG 交叉校验，但 SURVEY 阶段还没有 gwt.md，`gate` 只传前者）
+- **格式门禁**：`check_reality.py reality-audit.md` 通过（格式 + 语义字段；传 `gwt.md` 时另做 REG 交叉校验，但 SURVEY 阶段还没有 gwt.md，`gate` 只传前者）
 - **事实门禁**：`verify_evidence.py reality-audit.md <项目根> --test-log <基线日志>` 通过——把文档声称的文件:行号、命中数、可见性、基线数字回译到真实代码库核对。实证中前者放行而后者抓出 5 项造假的案例，说明**两道门必须都过**。多仓时逐仓 `--test-log`（可重复，按各仓通过数之和核对基线总数）、`--at 仓库=<sha>` 逐仓绑勘察快照
 - 基线测试日志落盘（单仓 `baseline_tests.txt`，多仓按端仓 `baseline_tests.<仓>.txt`，都落在 `.trustee/AS-IS/SURVEY/`），供 VERIFY 的 `replay_gate` 使用
 升级条件：现状与需求严重不符（需要重新定义需求边界）、改动会触及安全/资金/不可逆数据且人需拍板。**"不知道现状"不是升级理由——去读代码；读不到才升级。****"grep 一下说没有"也不是证据——verify_evidence 会重跑你的搜索命令。**

@@ -6,9 +6,9 @@
 
 | 层 | 产出 | 对标方法论 | 借鉴了什么 | 演进方向 |
 |---|---|---|---|---|
-| **CHARTER** | `charter.md`（含长期沉淀：术语/ADR/通用边界）+ `constraints.md` + `commands.md` + `sources.md` | Kiro steering / `AGENTS.md` 约定；"只写无法从代码推断的事"研究；DDD 的 ubiquitous language；Nygard ADR；Amazon Working Backwards（目标/验收反向定义） | 上下文工程三原则（可推断不写、实测命令、渐进披露）；术语表 + 架构决策 + 边界清单作为 append-only 项目记忆 | 长期沉淀区的结构化检索；契约与决策的版本化 |
-| **SPEC** | 链路分片 SL / 契约边 CT / 端到端 E2E + 可验证规格 | **SDD（Spec Kit / Kiro）**；ISO/IEC/IEEE 29148 / INCOSE 需求质量（可验证、无歧义、可追溯）；INVEST；ATAM 质量属性场景；EARS；RFC 2119 情态分级 | 用户故事 + EARS AC；非目标与负空间；澄清回合；质量属性六要素与响应度量；情态动词分层；SFDIPOT 风险扫描 | 规格→测试骨架生成；质量属性场景可执行化（阈值/标准符合项） |
-| **SURVEY** | 现状勘察 + 差距矩阵 | 变更影响分析（变更分类 × 影响维度矩阵）；blast radius；**Feathers 特征测试/seam**；STRIDE 威胁建模；FMEA；风险优先测试 | 基线快照（含环境指纹/非功能基线/flaky 清单）、变更三分法、影响半径 R1–R6、跨进程/运行时耦合五类、REG 不变式、特征测试钉现状 | LSP/callgraph 自动生成 R1/R2；依赖/配置/告警资产的自动盘点 |
+| **CHARTER** | `charter.md`（含长期沉淀：术语/ADR/通用边界）+ `constraints.md` + `commands.md` + `sources.md` | Kiro steering / `AGENTS.md` 约定；"只写无法从代码推断的事"研究；DDD 的 ubiquitous language；Nygard ADR；Amazon Working Backwards（目标/验收反向定义）；多来源需求合并与冲突裁决 | 上下文工程三原则（可推断不写、实测命令、渐进披露）；术语表 + 架构决策 + 边界清单作为 append-only 项目记忆；来源清单（权威序）、冲突裁决表、OCR 派生副本留痕 | 长期沉淀区的结构化检索；契约与决策的版本化 |
+| **SPEC** | 链路分片 SL / 契约边 CT / 端到端 E2E + 可验证规格 | **SDD（Spec Kit / Kiro）**；ISO/IEC/IEEE 29148 / INCOSE 需求质量（可验证、无歧义、可追溯）；INVEST；ATAM 质量属性场景；EARS；RFC 2119 情态分级；Example Mapping | 用户故事 + EARS AC；非目标与负空间；澄清回合与澄清访谈（草案 + 具体例子 + 选择题）；条款规范成分抽取（情态/量词/触发例外/定义引用）；转译保真四条；质量属性六要素与响应度量；情态动词分层；SFDIPOT 风险扫描 | 规格→测试骨架生成；质量属性场景可执行化（阈值/标准符合项） |
+| **SURVEY** | 现状勘察 + 差距矩阵 | 变更影响分析（变更分类 × 影响维度矩阵）；blast radius；**Feathers 特征测试/seam**；STRIDE 威胁建模；FMEA；风险优先测试；语义化代码理解与意图考古（commit/PR/ADR/测试作为可执行规格） | 基线快照（含环境指纹/非功能基线/flaky 清单）、变更三分法、影响半径 R1–R6、跨进程/运行时耦合五类、REG 不变式、特征测试钉现状；现状语义/行为证据/意图判定/活跃性/数据现实；读码假设 + 动态验证；证据强度阶梯 | LSP/callgraph 自动生成 R1/R2；依赖/配置/告警资产的自动盘点 |
 | **DESIGN · L2** | 实施设计 + ADR | C4 model（上下文/容器/组件）；arc42；**ADR（Nygard）**；**Building Evolutionary Architectures**（适应度函数）；Google SRE 可观测性/发布就绪；Walking Skeleton / Tracer Bullet；FMEA-lite | 结构信息只归 L2；片内结构四行；风险触发的威胁建模/可观测性/兼容迁移/失效分析；把结构约束落成可执行适应度函数；ADR 五段式 | 结构可 diff（C4-DSL）；适应度函数进 CI；ADR 自动从设计提取 |
 | **L3** | 验收契约 | **BDD/ATDD**（Given-When-Then）；ISTQB 测试设计技术（等价类/边界值/判定表/状态迁移）；Pact 的 consumer-driven contract；属性测试；滥用用例（abuse case）；变异测试 | 主路径/边界/异常/回归四类；失败样例表；按维度选证据与测试设计方法；契约边按侧验证；E2E 验收 | AC→可执行测试骨架；契约测试自动化；变异门禁化 |
 | **IMPLEMENT** | 代码+测试 | TDD 红绿重构；Feathers《修改代码的艺术》（特征测试/seam/legacy discipline）；hermetic tests / flaky 治理；pass^k | 先红后绿、diff 范围纪律、确定性测试、flaky 不靠重试、先钉现状再重构 | 采样并行实现 + 判别器择优；可回放的小步提交 |

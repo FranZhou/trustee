@@ -18,6 +18,9 @@
 - 勘察证据：`grep -n "class Interval" src/intervals.js` 命中 1 处；3 条基线测试中 overlaps touching endpoints count 明确断言 [0,5] 与 [5,9] 重叠
 - 变更分类：复用
 - 判定依据：闭区间语义已在类型与测试中固化，合并逻辑必须对齐它，不需要重新定义
+- 现状语义：src/intervals.js:3 `class Interval`，构造时两端赋值且冻结；start > end 构造期抛错 → 经现有调用方触发 class Interval → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
+- 行为证据：`grep -n "class Interval" src/intervals.js` 命中 1 处；3 条基线测试中 overlaps touching endpoints co…；基线日志 baseline_tests.txt 逐 case 核对
+- 意图判定：有意（依据：现有实现与基线测试锁定该行为，复用位语义吻合见上）
 - 复用位置：src/intervals.js:3 — 语义吻合理由：同一份区间定义，避免合并层自造半开区间语义
 - 搜索记录：不适用（复用项）
 - 影响半径：不适用（复用项不改符号）
@@ -33,6 +36,9 @@
 - 勘察证据：`grep -rn "merge" src/ test/` 命中 0 处；`grep -rn "sort" src/` 命中 0 处；读 module.exports 确认公开面只有三项
 - 变更分类：新增
 - 判定依据：代码库不存在任何合并或排序逻辑，确为新增能力
+- 现状语义：src/intervals.js 只导出 Interval / contains / overlaps，合并函数不存在（src/ 与 tes… → 经现有调用方触发 现有入口 → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
+- 行为证据：`grep -rn "merge" src/ test/` 命中 0 处；`grep -rn "sort" src/` 命中 0 处；读 module.exports 确认公开面只…；基线日志 baseline_tests.txt 逐 case 核对
+- 意图判定：缺失（搜索记录已确认不存在现成实现）
 - 搜索记录：`grep -rn "merge|union|combine" src/ test/` — 命中 0；`ls src/ test/` 仅 `intervals.js` 与 `core.test.js`
 - 复用位置：不适用（新增项）
 - 影响半径：不适用（新增项）
@@ -48,6 +54,10 @@
 - 勘察证据：`grep -n "module.exports" src/intervals.js` 命中 1 处；源码只有单文件，无其它模块
 - 变更分类：调整
 - 判定依据：需要在公开面增加一个导出项；既有三项必须原样保留，属既有接口面的扩展
+- 现状语义：src/intervals.js:22 `module.exports = { Interval, contains, overlaps }… → 经现有调用方触发 module.exports = { Interval, contains, overlaps } → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
+- 行为证据：`grep -n "module.exports" src/intervals.js` 命中 1 处；源码只有单文件，无其它模块；基线日志 baseline_tests.txt 逐 case 核对
+- 意图判定：有意（依据：现有实现与基线测试锁定该行为，取舍见影响半径）
+- 活跃性：活跃 — 当前入口仍在调用链上（见现状语义与影响半径 R1）
 - 搜索记录：不适用（调整项）
 - 复用位置：不适用（调整项）
 - 影响半径：不适用

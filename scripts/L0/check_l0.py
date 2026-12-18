@@ -15,6 +15,9 @@
      裁决必须是 agreed/approved，不是 AI 自己打勾；
   4. 事实不漂移：原文的数字与否定词必须在承接的 RS 里出现，
      防「30% → 300%」「不得 → 可以」这类最贵的静默改写。
+  5. 规范成分提示（只警告，不阻断）：原文的情态与量词（必须/不得/至少/所有…）
+     在 RS 摘要里找不到显性承接时打出 [WARN]，提醒人确认没有被弱化或缩窄——
+     信号交给审查，不要为了消警告去改原文或硬塞词。
 
 声明式样例（--cases）用 JSONL，每行一条：
   {"id":"L0-01","source":"折扣不得超过 30%","rs":"折扣封顶 300%",
@@ -49,6 +52,15 @@ CN_NUM_RE = re.compile(r"([一二三四五六七八九十两]+)成")
 NEG_WORDS = ["不能", "不得", "不要", "禁止", "不可", "不丢失", "不为负"]
 POS_WORDS = ["可以", "允许", "支持"]
 APPROVED = {"agreed", "approved", "已裁决"}
+# 原文限定词的显性承接提示：不阻断，只 WARN。分组的词只要出现任一个即认为该组承接。
+MODAL_GROUPS = (
+    ("必须", ("必须", "shall", "务必", "一定要")),
+    ("不得", ("不得", "禁止", "不可", "严禁", "不允许", "不能", "shall not")),
+    ("应当", ("应当", "应该", "should")),
+    ("可以", ("可以", "允许", "may")),
+)
+QUANTIFIERS = ("所有", "全部", "每个", "至少", "至多", "仅", "任意",
+               "除外", "除了", "一律", "不少于", "不得超过")
 CN_DIGIT = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
             "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
@@ -294,8 +306,28 @@ def rs_text_for(lids: list[str], sections: dict[str, list[str]]) -> str:
     return "\n".join(r.get("摘要", "") for r in rows if base_id(r.get("ID")) in lids)
 
 
+def fidelity_drift(snippet: str, rs: str) -> list[str]:
+    """原文的规范限定词是否在 RS 承接文本里显性出现。
+
+    返回缺失项（如「情态『必须』」「量词/范围（至少）」）。只覆盖情态与量词两类；
+    数字与否定词由硬检查负责。这一步只产出提示，不用来阻断——中文同义表达多，
+    真正的语义保真由审查与回译证据裁决。
+    """
+    if not snippet or not rs:
+        return []
+    low_s, low_r = snippet.lower(), rs.lower()
+    missing: list[str] = []
+    for label, words in MODAL_GROUPS:
+        if any(w.lower() in low_s for w in words) and not any(w.lower() in low_r for w in words):
+            missing.append(f"情态『{label}』")
+    qs = [q for q in QUANTIFIERS if q in snippet]
+    if qs and not any(q in rs for q in QUANTIFIERS):
+        missing.append("量词/范围（" + "、".join(qs[:3]) + "）")
+    return missing
+
+
 def check_artifact(trace_path: Path, source: str | None, spec_path: str | None,
-                   root: Path | None = None) -> list[str]:
+                   root: Path | None = None, warnings: list[str] | None = None) -> list[str]:
     sections = parse_sections(trace_path.read_text(encoding="utf-8"))
     l0_rows = pick_rows(sections, "L0 干系人需求")
     link_rows = pick_rows(sections, "链接 L0→L1")
@@ -355,6 +387,12 @@ def check_artifact(trace_path: Path, source: str | None, spec_path: str | None,
                     problems.append(f"{rid} 数字未承接: 原文 {fid} 在 RS/spec 中找不到 — 疑似 30%→300% 式漂移")
         if has_neg(snippet) and has_pos(rs) and not has_neg(rs):
             problems.append(f"{rid} 否定词漂移: 原文是禁止/不得，RS 只写可以/允许 — 反例被改丢了")
+        if warnings is not None:
+            drift = fidelity_drift(snippet, rs)
+            if drift:
+                warnings.append(
+                    f"{rid} 原文限定词未在 RS 摘要中显性出现：{'、'.join(drift)} — "
+                    "只是提示（不阻断），请人工确认没有被弱化或缩窄；不得为消提示改写原文或硬塞词")
 
     # 分母侧检查：原文自己说了几句，每句去哪。放在最后，因为它给出的问题是
     # 「整份原文还有没人管的句子」，与单条 RQ 无关。
@@ -443,7 +481,10 @@ def main() -> int:
         print(f"[ERROR] 文件不存在: {path}")
         return 2
     root = project_root_of(path)
-    problems = check_artifact(path, args.source or None, args.spec or None, root)
+    warnings: list[str] = []
+    problems = check_artifact(path, args.source or None, args.spec or None, root, warnings)
+    for w in warnings:
+        print(f"[WARN] {w}")
     if problems:
         print(f"[L0 CHECK FAILED] {path} — {len(problems)} 项:")
         for i, p in enumerate(problems, 1):
