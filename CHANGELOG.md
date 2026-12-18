@@ -139,6 +139,7 @@
 - `SKILL.md` 从 324 行压缩到 152 行：只保留「两个义务 / 十条原则 / 何时用 / 命中与一句话启动 / 运行中追加 / 只写一个家 / 状态机骨架 / 收敛与升级 / 定位索引」；删掉与 `references/` 重复的完整门禁表、各层职责表、目录说明、资产/模板逐条清单与三轴论述，改为指向唯一权威（`loop-controller.md`「与门禁脚本的绑定」、`DOC-MAP.md`、`ARTIFACT-MAP.md`、各层方法文档）。`check_release` 的计数锚点与 loopctl 子命令清单保留。
 - 返工归桶表从 `SKILL.md` 移入 `references/L4/rework-routing.md`「判定表」并与原有口诀表合并为一张（11 类），`SKILL.md`/`execution-flows.md`/`autonomous-loop.md`/`metrics.md` 的引用同步；失败预算与「三档 git 红线」移入 `references/control/loop-controller.md`，各文档改指该处；修复 `loop-controller.md` 中重复的 IMPLEMENT 门禁行。
 - `references/control/one-shot.md` 精简为 55 行的首次上手指引（不再重复 SKILL 的步骤与四类升级表）；`autonomous-loop.md` 去掉与总纲重复的升级表；`README.md` 去重方法论三条立场；遗留的「CHARTER/L1 模板/Gotchas」旧沉淀措辞统一到 `charter.md` 三节与 `loopctl.py rule`。
+- CI 首次实跑（Linux，无 `PYTHONDONTWRITEBYTECODE`）暴露夹具跨环境不一致：多仓用例的样例仓没有 `.gitignore`，测试生成的 `__pycache__/*.pyc` 被改动清单算成本轮改动、进而判成「设计没声明」→ 两个样例仓补 `.gitignore`（`__pycache__/`、`*.pyc`）；CI 的 selftest 加 `--verbose`，失败时打印用例原始诊断。
 
 ### 升级要做什么
 

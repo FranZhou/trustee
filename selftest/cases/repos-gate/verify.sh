@@ -35,6 +35,7 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(render(1), "1")
 PY
 for r in server app; do
+  printf '__pycache__/\n*.pyc\n' > "$r/.gitignore"
   git init -q "$r"
   git -C "$r" config user.email t@t
   git -C "$r" config user.name t
