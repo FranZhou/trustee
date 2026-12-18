@@ -108,12 +108,15 @@ def slot(cmd: str, status: str, note: str = "") -> dict:
     return {"command": cmd, "status": status, "note": note}
 
 
-def read_contract(root: Path) -> dict[str, tuple[str, str]]:
+def read_contract(root: Path, repo: str = ".") -> dict[str, tuple[str, str]]:
     """取五槽位命令，连同来源级别（本轮 / 项目）。解析器与 runtests.py 共用。
 
     逐槽位合并而不是整份文件二选一：本轮往往只覆盖一两个槽位（临时加个
     `--run-tests`、换一次 scheme），其余仍是项目长期事实。整份覆盖会让「这次只改
     test」顺手抹掉项目级的 build/lint，而没人会注意到。
+
+    repo 是端仓路径（相对需求根）：`.` 单仓取顶层槽位；多仓取 `## 仓库：<repo>`
+    那一节的槽位与该仓 AGENTS.md。
     """
     try:
         from runtests import contract_command
@@ -121,10 +124,27 @@ def read_contract(root: Path) -> dict[str, tuple[str, str]]:
         return {}
     out: dict[str, tuple[str, str]] = {}
     for name in SLOT_ORDER:
-        cmd, level = contract_command(root, name)
+        cmd, level = contract_command(root, name, repo)
         if cmd:
             out[name] = (cmd, level)
     return out
+
+
+def repo_list(root: Path) -> list[str]:
+    """要实测哪些端仓：commands.md 里声明的仓节；有顶层槽位就含 "."。"""
+    try:
+        from runtests import _repo_sections, _parse_slot
+    except Exception:
+        return ["."]
+    doc = paths.target(paths.COMMANDS_NAME, root)
+    if not doc.is_file():
+        return ["."]
+    top, sections = _repo_sections(doc.read_text(encoding="utf-8", errors="ignore"))
+    repos = [r for r in sections if r != "."]
+    has_top = any(_parse_slot(top, slot) for slot in SLOT_ORDER)
+    if has_top or not repos:
+        repos.insert(0, ".")
+    return repos
 
 
 def evaluate(root: Path, contract: dict[str, tuple[str, str]], smoke: bool = True,
@@ -234,6 +254,9 @@ def emit_template(to: list[str] | None = None) -> list[str]:
     out.append("> 契约分两级：`PROJECT` 在 `AGENTS.md` 的「命令契约」段（项目自己维护，")
     out.append("> 本 skill 只读不写），`RUN` 在本文件（本次开发的取值）。读取逐槽位合并，")
     out.append("> `RUN` 优先——所以**只写这次要改的槽位**，把 `PROJECT` 的五槽位抄一遍就会漂。\n")
+    out.append("> 多仓工作区（一个需求根下有 server/、app/ 等端仓）：每个端仓起一节")
+    out.append("> `## 仓库：server/`，节内仍是同样的五槽位；顶层槽位只给需求根自身就是")
+    out.append("> 仓库的单仓情形（`.`）。命令在该端仓目录里执行。\n")
     for name in SLOT_ORDER:
         mark = "  ← 必须填" if name in REQUIRED else ""
         out.append(f"- {name}：未配置{mark}")
@@ -313,9 +336,9 @@ def main() -> int:
         print(f"[ERROR] 目录不存在: {root}")
         return 2
 
-    contract = read_contract(root)
-
-    if not contract:
+    repos = repo_list(root)
+    contracts = {repo: read_contract(root, repo) for repo in repos}
+    if not any(contracts.values()):
         # 没有契约 = 还没问过用户。绿地项目允许立项，但不许假装验证过。
         if write:
             return write_template(root)
@@ -343,62 +366,91 @@ def main() -> int:
             print("       建模板：python3 toolchain-probe.py --root . --write")
         return 2
 
-    slots = evaluate(root, contract, smoke, timeout)
+    results: dict[str, dict] = {}
+    for repo in repos:
+        slots = evaluate(paths.repo_dir(root, repo), contracts[repo], smoke, timeout)
+        results[repo] = {"slots": slots, "divergences": _divergences(root, repo)}
     caps = capabilities()
-    divs = _divergences(root)
+    multi = repos != ["."]
+
+    def test_states() -> tuple[list[str], list[str], list[tuple[str, str]]]:
+        unavail = [r for r in repos if results[r]["slots"]["test"]["status"] == "UNAVAILABLE"]
+        degraded = [r for r in repos if results[r]["slots"]["test"]["status"] == "DEGRADED"]
+        unreg = [(r, d["slot"]) for r in repos for d in results[r]["divergences"]
+                 if not d["registered"]]
+        return unavail, degraded, unreg
 
     if emit:
-        emit_contract(root, slots)
-        return 0 if slots["test"]["status"] == "AVAILABLE" else 1
+        for repo in repos:
+            if multi:
+                print(f"## 仓库：{repo}\n")
+            emit_contract(repo_dir(root, repo), results[repo]["slots"])
+        unavail, degraded, _ = test_states()
+        return 0 if not (unavail or degraded) else 1
 
     if as_json:
-        print(json.dumps({"root": str(root), "contract": contract, "slots": slots,
-                          "divergences": divs, "capabilities": caps},
-                         ensure_ascii=False, indent=2))
-        return 0 if slots["test"]["status"] == "AVAILABLE" else 1
+        if multi:
+            payload = {"root": str(root),
+                       "repos": {r: {"contract": contracts[r], **results[r]} for r in repos},
+                       "capabilities": caps}
+        else:
+            payload = {"root": str(root), "contract": contracts["."],
+                       "slots": results["."]["slots"],
+                       "divergences": results["."]["divergences"], "capabilities": caps}
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        unavail, degraded, _ = test_states()
+        return 0 if not (unavail or degraded) else 1
 
     mark = {"AVAILABLE": "OK ", "DEGRADED": "!! ", "UNAVAILABLE": "XX "}
-    print(f"=== 命令契约实测（{root}）===")
-    for name in SLOT_ORDER:
-        s = slots[name]
-        shown = s["command"] or "（未配置）"
-        # note 的第一段是来源级别，单独提到行尾——它是"这条命令归谁"的答案。
-        head, _, rest = s["note"].partition("｜")
-        level = head if rest else ""
-        print(f"[{mark[s['status']]}] {name:<10}: {shown}" + (f"   〔{level}〕" if level else ""))
-        if rest:
-            print(f"       {rest}")
+    for repo in repos:
+        if multi:
+            print(f"=== 仓库 {repo}（{paths.repo_dir(root, repo)}）===")
+        else:
+            print(f"=== 命令契约实测（{root}）===")
+        for name in SLOT_ORDER:
+            s_ = results[repo]["slots"][name]
+            shown = s_["command"] or "（未配置）"
+            head, _, rest = s_["note"].partition("｜")
+            level = head if rest else ""
+            print(f"[{mark[s_['status']]}] {name:<10}: {shown}" + (f"   〔{level}〕" if level else ""))
+            if rest:
+                print(f"       {rest}")
+        divs = results[repo]["divergences"]
+        if divs:
+            print()
+            print(f"=== RUN 覆盖 PROJECT 的槽位（偏离登记见 {paths.COMMANDS_NAME} 的「{DIVERGENCE_HEADER}」）===")
+            for d in divs:
+                flag = "已登记" if d["registered"] else "未登记"
+                print(f"[{'OK ' if d['registered'] else '!! '}] {d['slot']:<10}: {flag}")
+                print(f"       PROJECT：{d['project']}")
+                print(f"       RUN    ：{d['run']}")
+        if multi:
+            print()
 
-    if divs:
-        print()
-        print(f"=== RUN 覆盖 PROJECT 的槽位（偏离登记见 {paths.COMMANDS_NAME} 的「{DIVERGENCE_HEADER}」）===")
-        for d in divs:
-            flag = "已登记" if d["registered"] else "未登记"
-            print(f"[{'OK ' if d['registered'] else '!! '}] {d['slot']:<10}: {flag}")
-            print(f"       PROJECT：{d['project']}")
-            print(f"       RUN    ：{d['run']}")
+    unavail, degraded, unreg = test_states()
 
-    bad = slots["test"]["status"]
-    unregistered = [d["slot"] for d in divs if not d["registered"]]
-    print()
-    if bad == "UNAVAILABLE":
-        print("[BLOCKED] test 槽位跑不通：VERIFY 无法自动执行，整个 loop 会在最后一层退回问人。")
+    def repo_label(r: str) -> str:
+        return "" if r == "." else f"（端仓 {r}）"
+
+    if unavail:
+        print(f"[BLOCKED] test 槽位跑不通{repo_label(unavail[0])}：VERIFY 无法自动执行，"
+              "整个 loop 会在最后一层退回问人。")
         print("          修法只有两条：把命令改到能跑，或让用户给出他机器上的那条命令。")
         return 1
-    if bad == "DEGRADED":
-        print("[BLOCKED] test 槽位跑通但解析出 0 个用例：基线为空，replay_gate 没有可保护的")
-        print("          行为，SURVEY 建不出基线、IMPLEMENT/VERIFY 会被拒死。")
+    if degraded:
+        print(f"[BLOCKED] test 槽位跑通但解析出 0 个用例{repo_label(degraded[0])}：基线为空，"
+              "replay_gate 没有可保护的行为，SURVEY 建不出基线、IMPLEMENT/VERIFY 会被拒死。")
         print("          先让 test 命令真的执行到用例（补一条基线测试，或修 discovery 路径）。")
         return 1
-    if unregistered:
-        # 能跑不等于能验收：两处命令不一致又没登记，VERIFY 的结论就和项目历史对不上，
-        # 事后没人解释得了「这条用例当时用什么命令跑出来的」。
-        print(f"[BLOCKED] RUN 覆盖了 PROJECT 的 {'、'.join(unregistered)}，但没有登记偏离。")
+    if unreg:
+        names = "、".join(s_ if r == "." else f"{r} 的 {s_}" for r, s_ in unreg)
+        print(f"[BLOCKED] RUN 覆盖了 PROJECT 的 {names}，但没有登记偏离。")
         print(f"          在 {paths.target(paths.COMMANDS_NAME, root)} 的「{DIVERGENCE_HEADER}」")
         print("          表里写清：项目级是什么、本轮是什么、为什么改、影响面多大。")
+        print("          （多仓工作区按 | 仓库 | 槽位 | … 行登记；单仓沿用 | 槽位 | … ）")
         print("          不登记就等于悄悄换了验收基准——影响不可控，不能作为放行依据。")
         return 1
-    if not slots["build"]["command"]:
+    if all(not results[r]["slots"]["build"]["command"] for r in repos):
         print("[WARN] build 未配置。VERIFY 会要求证据包写「build：未配置：<理由>」——"
               "项目里若有 Package.swift / *.xcodeproj / go.mod 等构建描述文件，"
               "这句声明会被拒：能探测到的事实不能靠一句声明抹掉。")
@@ -406,12 +458,16 @@ def main() -> int:
     return 0
 
 
-def _divergences(root: Path) -> list[dict]:
+def repo_dir(root: Path, repo: str) -> Path:
+    return paths.repo_dir(root, repo)
+
+
+def _divergences(root: Path, repo: str = ".") -> list[dict]:
     try:
         from runtests import divergences
     except Exception:
         return []
-    return divergences(root)
+    return divergences(root, repo)
 
 
 if __name__ == "__main__":

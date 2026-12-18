@@ -165,6 +165,63 @@ def changelog_sections(text: str, version: str) -> list[str]:
             "读者只有从上一版升上来的人，四段各答一问；设计推导属于 references/"]
 
 
+def gate_table_parity(root: Path, paths_mod, script_stems: set[str]) -> list[str]:
+    """loop-controller.md 的「与门禁脚本的绑定」表 ↔ paths.GATE_OF / STATE_GATE_EXTRA。
+
+    这张表是 AI 判断「哪道门禁该跑哪些脚本」的入口；它比 paths.py 少一个脚本，
+    照表做的人就少跑一道检查，而表本身没有任何东西提醒它已经过期。两边的阶段
+    集合与脚本集合都要对上：缺一行、缺脚本、多脚本都拒。
+    """
+    doc = root / "references" / "control" / "loop-controller.md"
+    if not doc.exists() or paths_mod is None:
+        return ["references/control/loop-controller.md 缺失 — 门禁绑定表没有核对对象"]
+    lines = doc.read_text(encoding="utf-8").splitlines()
+    start = next((i for i, l in enumerate(lines) if l.startswith("## 与门禁脚本的绑定")), None)
+    if start is None:
+        return ["loop-controller.md 缺「与门禁脚本的绑定」一节 — 门禁表找不到，"
+                "表与 paths.GATE_OF 的对拍会静默跳过"]
+    rows: dict[str, str] = {}
+    for line in lines[start + 1:]:
+        if line.startswith("## "):
+            break
+        if not line.strip().startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 3 or cells[0] in ("状态", "") or set(cells[0]) <= set("-: "):
+            continue
+        rows[cells[0].strip("*` ")] = " ".join(cells[1:3])
+    problems: list[str] = []
+    extras_by_state = {}
+    extra_stems: set[str] = set()
+    for state, items in getattr(paths_mod, "STATE_GATE_EXTRA", {}).items():
+        stems = set()
+        for it in items:
+            m = re.match(r"([a-z][a-z0-9_-]+)", str(it).strip())
+            if m:
+                stems.add(m.group(1))
+        extras_by_state[state] = stems
+        extra_stems |= stems
+    known = set(script_stems) | extra_stems | {"check_l0_anchor"}
+    for state, gates in paths_mod.GATE_OF.items():
+        expected = {(g[:-3] if g.endswith(".py") else g) for g in gates} | extras_by_state.get(state, set())
+        if state not in rows:
+            problems.append(f"loop-controller.md 门禁表缺 {state} 一行 — paths.GATE_OF 里有它的门禁脚本")
+            continue
+        mentioned = set(re.findall(r"[a-z][a-z0-9_-]+", rows[state])) & known
+        missing = sorted(expected - mentioned)
+        extra = sorted(mentioned - expected)
+        if missing or extra:
+            bits = []
+            if missing:
+                bits.append("缺少 " + "、".join(missing))
+            if extra:
+                bits.append("多出 " + "、".join(extra))
+            problems.append(
+                f"loop-controller.md 的 {state} 门禁表与 paths.GATE_OF / STATE_GATE_EXTRA 不一致"
+                f"（{'；'.join(bits)}）— 照表做的人会漏跑或多跑检查，改一边必须改另一边")
+    return problems
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="发布自检")
     ap.add_argument("--root", default=str(Path(__file__).resolve().parents[2]))
@@ -829,6 +886,12 @@ def main() -> int:
         #     的人就永远读不到它——那篇文档等于没写。两个方向分开报，因为修法不同。
         # 索引与目录必须双向一致：漏登记、登记了却没文件、脚本躺错层、模板没主，
         # 一次全报。规则写在 paths.layer_dir_mismatch，这里只负责转成可修的句子。
+        # 13. loop-controller.md 的「与门禁脚本的绑定」表 ↔ paths.GATE_OF 对拍。
+        #     同一份门禁清单有两个读者：代码按 paths.GATE_OF 跑，AI 按文档表知道
+        #     每道门该跑什么。两边漂了，文档表就成了一本过期的操作手册。
+        script_stems = {n[:-3] for n in script_names if n.endswith(".py")}
+        problems.extend(gate_table_parity(root, paths_mod, script_stems))
+
         try:
             for msg in paths_mod.layer_dir_mismatch():
                 problems.append(f"{msg} — 目录即结构，图和实物对不上等于没图")

@@ -2,7 +2,7 @@
 
 **把整件事交给 AI，前提是它能交账。**
 
-![selftest](https://img.shields.io/badge/gates-474%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-2.0.0-blue)
+![selftest](https://img.shields.io/badge/gates-493%20checks-brightgreen) ![deps](https://img.shields.io/badge/deps-python%20stdlib%20only-blue) ![platform](https://img.shields.io/badge/platform-any-lightgrey) ![version](https://img.shields.io/badge/version-2.0.0-blue)
 
 `trustee` 是给 AI 编码代理用的**开发方法论 skill**：规定需求如何逐层下沉、每层凭什么算完成、谁来裁决。它不规定模型怎么写代码，只规定**把整件事交出去时，双方各欠对方什么**。
 
@@ -114,7 +114,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 | 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
 | **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约）+ `sources.md`（外部能力清点与取用记录；没有可用能力也要显式写一行） | `check_l0_anchor`（原文指纹）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛）+ `check_sources.py`（能力登记、取用落点、冲突裁决） |
-| **SPEC** | `spec.md`（链路分片 SL + 契约边 CT + 端到端验收 E2E + 用户旅程 J + 主路径 F + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款同样承接成 RQ） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（链路三表 + RS 归属 + 端到端覆盖）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0） |
+| **SPEC** | `spec.md`（链路分片 SL（端/仓库列标端仓：单仓 `.`，多仓 `端 @ 仓路径`） + 契约边 CT + 端到端验收 E2E + 用户旅程 J + 主路径 F + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款同样承接成 RQ） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（链路三表 + RS 归属 + 端到端覆盖）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0） |
 | **SURVEY** | `reality-audit.md`（基线 + C-xx + 影响半径 + REG） | `check_reality.py` + `verify_evidence.py`（要基线日志） |
 | **DESIGN** | `workorders.md`（每个 DS 带一张**新增符号表**：调用方数 / 不做的话谁会疼）+ `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒；走完时打一行「新增对外符号 N 个，其中只有 1 个调用方的 M 个」 |
 | **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 出口现算 `changed.txt`（`git` 改动清单） | 失败测试先行 + 每片 build/test 全绿 + 改动范围内 + `replay_gate.py` |
@@ -184,7 +184,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-474 checks, 0 unexpected
+493 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -233,7 +233,7 @@ scripts/                  # 23 个脚本（含仓库根的 install.sh）：根�
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（130 个用例集 / 474 条检查）
+selftest/                 # 门禁自身的回归矩阵（136 个用例集 / 493 条检查）
 ```
 
 ## 贡献

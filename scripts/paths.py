@@ -32,6 +32,7 @@ human 这一档只剩那份投影（见 artifact_rows 的首行），没有第�
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 TRUSTEE_DIR = ".trustee"
@@ -256,7 +257,8 @@ GATE_OF = {
     "DESIGN": ["check_units.py", "check_granularity.py"],
     "IMPLEMENT": ["replay_gate.py"],
     "VERIFY": ["check_evidence.py", "check_review.py", "rollup_coverage.py",
-               "check_convergence.py", "check_backcheck.py", "replay_gate.py"],
+               "check_convergence.py", "check_backcheck.py", "replay_gate.py",
+               "verify_evidence.py"],
 }
 
 # ── 阶段 → 状态级裁决（没有独立工件，只在 gate / enter 时刻执行） ──────
@@ -940,6 +942,118 @@ def doc_map_tables(doc: Path | None = None) -> tuple[str, str, str]:
     """读出 DOC-MAP 三张表现存内容，供自检比对（顺序：A、B、C）。"""
     doc = doc or SKILL_ROOT / "references" / "DOC-MAP.md"
     return _read_block(doc, "a"), _read_block(doc, "b"), _read_block(doc, "c")
+
+
+# ── 需求工作区与端仓 ────────────────────────────────────────────────
+# 一个需求一份 .trustee（放在需求工作区根），端仓是它下面的子目录：
+#   renewal/                 ← 需求根（.trustee 所在处）
+#   ├── .trustee/
+#   ├── server/              ← 端仓
+#   └── app/
+# 单仓项目里需求根就是仓库根，端仓写成 "." —— 同一套规则，不是另一种模式。
+# 端仓清单不另存一份：SPEC「链路分片（SL）」表里「本轮改动」片的端/仓库列
+# 就是本轮交付仓的唯一事实源；这里只提供解析与派生的共用函数。
+
+REPO_AT_RE = re.compile(r"^(?P<label>[^@]+?)\s*@\s*(?P<path>\S+)\s*$")
+
+
+def norm_repo(value: str | None) -> str:
+    """端仓路径归一：去反引号/空白、前导 ./ 与尾斜杠；空或 . 都表示需求根。"""
+    v = (value or "").strip().strip("`").strip()
+    while v.startswith("./"):
+        v = v[2:]
+    v = v.rstrip("/")
+    return v or "."
+
+
+def parse_repo_cell(value: str) -> tuple[str, str | None]:
+    """解析 SL 的「端/仓库」格 → (标签, 仓库路径或 None)。
+
+    三种写法：
+      服务端 @ server/   → ("服务端", "server")
+      server/ 或 .       → ("server/", "server") / (".", ".")
+      服务端             → ("服务端", None)   概念端：没有本工作区里的承载目录
+    """
+    v = (value or "").strip().strip("`").strip()
+    m = REPO_AT_RE.match(v)
+    if m:
+        return m.group("label").strip(), norm_repo(m.group("path"))
+    if v == "." or "/" in v:
+        return v, norm_repo(v)
+    return v, None
+
+
+def repo_dir(root: Path, repo: str) -> Path:
+    r = norm_repo(repo)
+    return root if r == "." else root / r
+
+
+def repo_key(repo: str) -> str:
+    """端仓短键：`.` → 空串（单仓文件名不变）；`services/api` → `services.api`。"""
+    r = norm_repo(repo)
+    return "" if r == "." else r.replace("/", ".")
+
+
+def repo_artifact_name(name: str, repo: str) -> str:
+    """按仓存的日志/清单文件名：单仓 "." 用原名；多仓在扩展名前插入仓键。
+
+    build.txt → build.server.txt；baseline_tests.txt → baseline_tests.server.txt
+    """
+    key = repo_key(repo)
+    if not key:
+        return name
+    stem, dot, ext = name.rpartition(".")
+    return f"{stem}.{key}.{ext}" if dot else f"{name}.{key}"
+
+
+def repo_target(name: str, repo: str = ".", root: Path | None = None) -> Path:
+    """按仓落点的日志/工件路径：name 是登记过的工件名（build.txt 等）。
+
+    单仓 "." 落原名；多仓在扩展名前加仓键，仍在同一个阶段目录里。
+    """
+    p = target(name, root)
+    if norm_repo(repo) == ".":
+        return p
+    return p.with_name(repo_artifact_name(p.name, repo))
+
+
+def repo_problem(root: Path, repo: str) -> str:
+    """端仓路径能不能用；能用返回空串。"""
+    r = norm_repo(repo)
+    if r == ".":
+        return "" if root.is_dir() else f"需求根目录不存在: {root}"
+    p = Path(r)
+    if p.is_absolute():
+        return f"端仓「{r}」不能是绝对路径 — 写相对需求根的路径（如 server/）"
+    if ".." in p.parts:
+        return f"端仓「{r}」不能用 .. 跳出需求工作区 — 端仓要放在需求根下"
+    target = (root / p).resolve()
+    try:
+        target.relative_to(root.resolve())
+    except ValueError:
+        return f"端仓「{r}」解析后落在需求工作区之外"
+    if not target.is_dir():
+        return f"端仓目录「{r}」不存在 — 端仓要作为子目录放在需求工作区里"
+    return ""
+
+
+def delivery_repos(root: Path | None = None) -> list[str]:
+    """本轮交付仓：SPEC 链路分片里「本轮改动」片的端仓，去重排序。
+
+    没有 spec（如 CHARTER）或旧格式读不出时退回 ["."]——单仓是默认退化情形。
+    """
+    root = root or Path.cwd()
+    spec = resolve("spec.md", root)
+    if not spec.exists():
+        return ["."]
+    try:
+        import check_spec
+        model = check_spec.chain_model(spec.read_text(encoding="utf-8", errors="ignore"))
+    except Exception:
+        return ["."]
+    repos = sorted({norm_repo(v.get("repo")) for v in (model.get("slices") or {}).values()
+                    if v.get("status") == "本轮改动" and v.get("repo")})
+    return repos or ["."]
 
 
 if __name__ == "__main__":

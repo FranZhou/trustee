@@ -36,10 +36,21 @@
 - `spec.template.md` 用三张表替换旧「交付边界（端）/ 链路步骤」：**链路分片（SL）**（ID / 链片 / 端·仓库 / 交付物 / 本轮状态 / 依据·代价，状态四选一：本轮改动 / 本轮沿用 / 另一轮 / 不做）、**契约边（CT）**（生产片 / 消费片 / 交互形态 / 契约源 / 兼容·版本 / 验证方式；没有就写 `- 无契约边：{理由}`）、**端到端验收（E2E）**（用户可观察结果 / 涉及片·边 / 验证方式 / 覆盖 J）。每条 RS 加 `- 链片：SL-xx`，只能挂到「本轮改动」片。单端是只有一个 SL 的退化情形，不再另设模式。
 - `check_spec.py`：`chain_model` + `check_chain` 校验链路三表——链片表缺节 / 缺列 / 占位 / 状态非法 / 没有本轮改动片 / 改动片没有 RS / RS 挂非改动片 / 悬空归属都拒；契约边表缺列、生产片=消费片、两侧片不在链片表、任一列空、契约源文件不存在都拒；E2E 缺表 / 空表 / 引用不存在的片边 / 未覆盖 J 都拒，且每个用户旅程 J 必须被至少一条 E2E 覆盖。
 - `check_l0.py`：条款去向删掉 `他端`（写「他端:」直接拒并提示应承接成 RQ、由 spec 的链路分片标状态）。
-- `check_units.py`：每条被本轮改动触及的 CT 两侧都要有 AC（`- 契约边：CT-xx` + `- 验证侧：生产侧 / 消费侧 / 双侧`，`验证侧` 与 RS 所在链片匹配）；本轮交付面内的 E2E 至少一条 AC（`- 端到端：E2E-xx`）；设计单元的 parent RS 必须挂在本轮改动链片上。
-- `check_evidence.py`：必需小节新增「契约边验证」「端到端验收」，按 spec 的 CT / E2E 表逐条对账——被触及的 CT 必须有结果与证据（双侧），本轮 E2E 必须有结果；依赖「另一轮 / 不做」链片的 E2E 不得写 PASS / PARTIAL 且必须在「残余风险」里登记。`BLOCKED` 语义改为 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`：目标须在 SL / CT 表内、不得是本轮「改动/沿用」片或两侧都在本轮交付面内的契约边、须逐条登记进残余风险、整包不能只有 `BLOCKED`。
-- `kickoff.py` / `intake.template.md`：移除「本仓库是哪一端」问询与 `--surface`；条件表改为「链路范围」（可留空，由 SPEC 的链路分片按本轮状态标出），多端原文不再停下来问端名。
+- `check_units.py`：每条被本轮改动触及的 CT 两侧都要有 AC（每条 AC 写 `- 契约边：CT-xx` + `- 验证侧：生产侧` 或 `- 验证侧：消费侧` 单值；两侧都要验就写两条 AC、各带一份证据，不接受「双侧」）；验证侧与 RS 所在链片**解耦**（AC 写的是自己验契约边的哪一侧）；本轮交付面内的 E2E 至少一条 AC（`- 端到端：E2E-xx`）；设计单元的 parent RS 必须挂在本轮改动链片上；被触及的 CT、在范围内的 E2E 取自 `check_spec.chain_model` 的派生集合，下游与上游同一份推导。
+- `check_evidence.py`：必需小节新增「契约边验证」「端到端验收」，按 spec 的 CT / E2E 表逐条对账——被触及的 CT 按侧给结果（`| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |`），两侧结果与结论都必须合法、证据非空、**结论不能盖过 FAIL/BLOCKED 的一侧**、任一侧 BLOCKED 必须在「残余风险」里点名登记，表头缺列或旧单结果格式直接拒；本轮 E2E 必须有结果；依赖「另一轮 / 不做」链片的 E2E 不得写 PASS / PARTIAL 且必须在「残余风险」里登记。`BLOCKED` 语义改为 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`：目标须在 SL / CT 表内、不得是本轮「改动/沿用」片或两侧都在本轮交付面内的契约边、须逐条登记进残余风险、整包不能只有 `BLOCKED`。
+- 派生集合收进一处：`check_spec.chain_model` 直接输出 `changed_slices` / `touched_cts` / `in_scope_e2es`（外加「本轮改动」片的交付仓 `repos`），`check_units` 与 `check_evidence` 共用，不再各算一遍「被触及的边」「范围内的 E2E」。
+- `kickoff.py` / `intake.template.md`：移除「本仓库是哪一端」问询与 `--surface`，也不再设「链路范围」与 `--chain-scope`——本轮改哪些端/仓由 SPEC 的链路分片「端/仓库」+「本轮状态」标出，条件表不重复记一份。
 - 模板与夹具：`spec.template.md` / `gwt.template.md` / `evidence.template.md` / `traceability.template.md` / `requirements-checklist.template.md`（22 → 26 条，新增 4 条链路侧）；新增 `spec-chain`、`spec-chain-contracts`、`kickoff-chain`、`l0-no-other-end` 用例，重写 `evidence-blocked` 与 `e2e-real`、`golden` 等夹具，删除 `end-name-consistency`（端名一致性已由 RS / CT 归属检查代替）。
+
+**多端多仓：`.trustee` 属于需求工作区根，端仓是它下面的子目录**
+
+- 布局约定：`.trustee/` 跟着**需求**走，不跟任何端仓走；单端单仓退化为需求根 == 代码仓库根（SL 的「端/仓库」写 `.`），多端多仓时需求根是工作区目录、各端仓（`server/`、`app/`…）是它下面的子目录、各自 `.git`。文档里的路径一律以需求根为基准（多仓带仓前缀，如 `server/src/a.py`）。
+- `scripts/paths.py` 新增端仓助手：`norm_repo` / `parse_repo_cell`（`服务端 @ server/`、路径本身、`.`、概念端名四种写法）/ `repo_dir` / `repo_key` / `repo_artifact_name`（`build.txt` → `build.server.txt`）/ `repo_target` / `repo_problem`（路径存在且是 git 仓）/ `delivery_repos`（从 SL 表「本轮改动」片的端仓去重排序，不另存清单）。`check_spec.py` 的链路分片校验接入：路径必须真实存在、`.` 不能与子目录混写。
+- **命令契约按端仓分节**：`commands.md` 里 `## 仓库：server/` 每仓一节，节内仍是五槽位；命令以该端仓目录为 cwd 执行（`runtests.py --repo <仓>`、`toolchain-probe.py` 逐仓实测），PROJECT 级读完 `<仓>/AGENTS.md`，**不跨仓回落**；偏离表多仓第一列为 `仓库`；单仓不写节标题，同一套解析器。`runtests.py` 的 `.meta.json` 多记 `repo`。
+- **`loopctl.py` 全流程多仓**：`gate --repo`（可重复）与 `--test-log`（可重复、可写 `<仓>=<路径>`，归属依次认显式写、来源戳 `repo`、按位对应）；`--run-checks` 逐仓跑并逐仓落日志；每个交付仓都要有当前日志（缺一个拒并点名「还缺端仓: …」）；`baseline_log` / `current_log` / `provenance` / `survey_base` / `implement_base` 按仓记、`status` 逐仓打印来源；replay 按仓分别裁决、失败原因带 `[仓]` 前缀；SURVEY/VERIFY 的 `verify_evidence` 用 `--at <仓>=<sha>` 逐仓钉快照；IMPLEMENT/VERIFY 的 `changed.txt` 带仓前缀；`review-input.md` 的文件分组、`git grep` 命中、定义式探测、历史热点、测试改动、入度统计逐仓执行；workorders 文件列按需求根相对对账，写成端仓内相对路径时仅当该路径在恰好一个端仓存在才归到该仓前缀（两仓同名不猜、照实报不一致）。
+- **证据包多仓**：`check_evidence.py` 的「必要检查」按端仓各写一行（`build@server` / `build@app`，多仓不写 `@` 的行不落任何仓），`build` 来源戳按仓（`build.server.txt.meta.json`）、断言失败信息带（端仓 x）；改动边界与 `changed.txt` 按仓前缀对账；证据里点名的日志按仓定位。契约边验证表改为**按侧给结果**（`| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |`），两侧都核、结论不许盖过 FAIL/BLOCKED、BLOCKED 侧须在残余风险登记。
+- **勘察与事实回译多仓**：`verify_evidence.py` 的 `--at` 支持逐仓 `仓库=<rev>`，各铺一份快照叠成需求根视图（任一仓取不到整份退回当前源码并说明基准），`--test-log` 可重复、按各仓通过数之和核对基线声称数；`check_reality.py` 的基线日志支持 `baseline_tests.server.txt（3 个 case）、baseline_tests.app.txt（2 个 case）` 多条解析（每条存在、可解析、条数对得上）。
+- 文档与模板同步：新增 `references/crosscut/document-architecture.md` 的「需求工作区根与端仓」一节；`L1/spec.md`、`L2/design.md`、`L4/verify.md`、`L0/command-contract.md`、`AS-IS/codebase-reality.md`、`control/{loop-controller,state-machine}.md` 补多仓口径；`commands.template.md` 增「多端 / 多仓需求」分节示例与偏离表仓库列；`workorders.template.md` 写明文件列口径；`check_release.py` 新增 `loop-controller.md` 门禁表 ↔ `paths.GATE_OF` / `STATE_GATE_EXTRA` 对拍（并补记 VERIFY 的 `verify_evidence.py`）。新增用例 `spec-repos`、`contract-repos`、`repos-gate`（多仓全流程：SURVEY 逐仓 `--run-checks` 与全仓日志门槛、state 按仓、IMPLEMENT 跨仓 `changed.txt`/`review-input`、设计声明归一、多仓证据包、缺端仓拒、按仓回归点名）、`gwt-chain-sides`（验证侧解耦与单值、被触及 CT 两侧、未触及 CT、E2E AC）、`evidence-chain-sides`（按侧表正反例、结论不许盖过 FAIL、BLOCKED 需残余风险、旧表头缺列、缺 CT 行）、`verify-at-repos`（多仓 `--at` 快照叠加、快照缺失退回说明、多日志求和）。
 
 **外部能力接入：sources.md 把其他 skill / MCP 变成可追溯的输入**
 
@@ -113,9 +124,10 @@
 
 - `spec.md` 新增三张表并取代旧的「交付边界 / 链路步骤」：**链路分片（SL）**、**契约边（CT）**、**端到端验收（E2E）**；每条 RS 加 `- 链片：SL-xx`（只能挂「本轮改动」片）。单端项目写一行 `SL-01` + 一行 `- 无契约边：{理由}` + 一条覆盖 `J-01` 的 `E2E-01`；多端项目把整条链的片列全，未改的片标 `本轮沿用 / 另一轮 / 不做` 并写依据。
 - 条款账本 `traceability.md` 的 `他端: <端名>` 去向被删除：别端条款同样承接成 `RQ-xx`（或 `本轮不做 / 另一轮`），哪片本轮改由 SL 表的状态列标出；写成「他端」G1 会拒。
-- `gwt.md`：被本轮改动触及的每条契约边两侧都要有 AC（`- 契约边：CT-xx` + `- 验证侧：生产侧 / 消费侧 / 双侧`），本轮交付面内的每条 E2E 至少一条 AC（`- 端到端：E2E-xx`）；`evidence.md` 必须补「契约边验证」「端到端验收」两节；`BLOCKED` 写法改为 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`。
+- `gwt.md`：被本轮改动触及的每条契约边两侧都要有 AC——每条 AC 写 `- 契约边：CT-xx` + `- 验证侧：生产侧` 或 `- 验证侧：消费侧`（单值，不接受「双侧」；两侧都要验就写两条 AC、各自有可复现证据），验证侧与 RS 所在链片无关；本轮交付面内的每条 E2E 至少一条 AC（`- 端到端：E2E-xx`）；`evidence.md` 必须补「契约边验证」（按侧表头 `| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |`）「端到端验收」两节；`BLOCKED` 写法改为 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`。
 - CHARTER 新增必填产物 `.trustee/crosscut/CHARTER/sources.md`（模板 `assets/L0/sources.template.md`）：清点当前会话可用的 skill / MCP / 工具与取用记录；没有可用能力也要写一行「- 无可用外部能力…」，否则 `gate CHARTER pass` 不通过。
-- `kickoff.py` 的 `--surface` 参数移除：不再问「本仓库是哪一端」；本轮范围用 `--chain-scope` 记进条件表。
+- `kickoff.py` 的 `--surface` 与 `--chain-scope` 均移除：不再问「本仓库是哪一端」，条件表不再有「链路范围」字段——本轮改哪些端/仓由 SPEC 链路分片的「端/仓库」与「本轮状态」标出。
+- 多端多仓是可选布局，单端单仓项目不用动：SL 表「端/仓库」写 `.`（或概念端名）即可，命令契约不分节、日志沿用 `build.txt` / `baseline_tests.txt` / `current_tests.txt`。要拆成多仓时：把 `.trustee/` 放在需求工作区根、各端仓放在下面子目录（各自 `.git`），SL 的端仓库写 `端名 @ 仓路径`；`commands.md` 按 `## 仓库：<仓>` 分节；`gate` 可带 `--repo` / 多份 `--test-log`，`--run-checks` 逐仓跑并生成 `baseline_tests.<仓>.txt` / `current_tests.<仓>.txt` / `build.<仓>.txt`；`evidence.md` 的「必要检查」按端仓各写一行 `build@<仓>`，契约边验证用按侧表头；`workorders.md` 文件列与 `evidence.md` 改动边界都写需求根相对路径（带仓前缀）。
 - 无目录布局与状态文件变更；`.trustee/` 产物沿用现有结构。
 - 团队若自定义过 `SKILL.md` 的加载顺序，把 `references/crosscut/methodology.md` 补进各阶段必读，
   并确认每次开工先读它再读本阶段方法。
@@ -124,7 +136,7 @@
 
 ### 验证
 
-- `selftest.py` → **474 checks / 130 个用例集 / 0 unexpected**（新增 `spec-chain`、`spec-chain-contracts`、`kickoff-chain`、`l0-no-other-end`、`sources-check`，删除 `end-name-consistency`）
+- `selftest.py` → **493 checks / 136 个用例集 / 0 unexpected**（新增 `spec-chain`、`spec-chain-contracts`、`spec-repos`、`contract-repos`、`kickoff-chain`、`l0-no-other-end`、`sources-check`、`repos-gate`、`gwt-chain-sides`、`evidence-chain-sides`、`verify-at-repos`，删除 `end-name-consistency`）
 - `check_release.py --root .` → exit 0
 - rich 验证目录 `/tmp/trustee-validate/rich-2.0`（分支 `trustee/status-transient`，需求原文
   `docs/requirements/status-transient.md`）：新流程七阶段全绿，交付提交 `d07e876a`；

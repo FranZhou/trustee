@@ -158,4 +158,18 @@ out=$(run "$d" || true)
 expect_hit "未登记桶被拦" "$out" "references/other/ 不在层目录与登记桶（DIR_GLOSS）里"
 rm -rf "$d"
 
+# 9) 门禁表与 paths.GATE_OF 对拍：文档表少写一个脚本，照表做的人就会漏跑那道检查。
+d=$(new_copy)
+python3 - "$d/references/control/loop-controller.md" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
+t = t.replace("`check_convergence`（convergence.md）、", "", 1)
+p.write_text(t, encoding="utf-8")
+PY
+out=$(run "$d" || true)
+expect_hit "门禁表少脚本被拦" "$out" "loop-controller.md 的 VERIFY 门禁表与 paths.GATE_OF"
+expect_hit "门禁表点名缺哪个脚本" "$out" "缺少 check_convergence"
+rm -rf "$d"
+
 exit $fail

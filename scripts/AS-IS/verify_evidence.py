@@ -298,6 +298,68 @@ def survived_for(report: dict[str, int], rel_path: str) -> int:
     return 0
 
 
+def _option_values(args: list[str], flag: str) -> list[str]:
+    vals: list[str] = []
+    i = 0
+    while i < len(args):
+        if args[i] == flag and i + 1 < len(args):
+            vals.append(args[i + 1])
+            i += 2
+        else:
+            i += 1
+    return vals
+
+
+def _norm_repo(repo: str) -> str:
+    r = repo.strip().strip("`").strip()
+    while r.startswith("./"):
+        r = r[2:]
+    return (r.rstrip("/") or ".")
+
+
+def snapshot_multi(root: Path, at_vals: list[str]) -> tuple[Path | None, str]:
+    """按 `--at [repo=]rev` 各铺一份快照，叠成需求根的同一视图。
+
+    单仓（无 repo 前缀或 repo 为 `.`）走原行为；多仓逐仓铺到 `<tmp>/<repo>/`，
+    文档里的路径仍按需求根写（`server/src/x.py`）。任一仓快照取不到就整份退回
+    当前工作区——宁可沿用旧行为，也不要静默拿半份旧码判通过。
+    """
+    pairs: list[tuple[str, str]] = []
+    for v in at_vals:
+        if "=" in v:
+            repo, rev = v.split("=", 1)
+            pairs.append((_norm_repo(repo), rev.strip()))
+        else:
+            pairs.append((".", v.strip()))
+    if len(pairs) == 1 and pairs[0][0] == ".":
+        repo, rev = pairs[0]
+        snap = snapshot_root(root, rev) if rev else None
+        if snap:
+            return snap, f"（按 {rev[:7]} 的源码核对）"
+        return None, f"（{rev[:7] or '指定版本'} 的快照取不到，按当前源码核对）"
+    combined = Path(tempfile.mkdtemp(prefix="trustee-snap-root-"))
+    ok = True
+    labels: list[str] = []
+    for repo, rev in pairs:
+        if not rev:
+            ok = False
+            break
+        base = root if repo == "." else root / repo
+        snap = snapshot_root(base, rev)
+        if not snap:
+            ok = False
+            break
+        dest = combined if repo == "." else combined / repo
+        dest.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(snap, dest, dirs_exist_ok=True)
+        shutil.rmtree(snap, ignore_errors=True)
+        labels.append(f"{repo}@{rev[:7]}" if repo != "." else rev[:7])
+    if not ok:
+        shutil.rmtree(combined, ignore_errors=True)
+        return None, "（按仓快照取不到，按当前源码核对）"
+    return combined, f"（按 {'、'.join(labels)} 的源码核对）"
+
+
 def main() -> int:
     args = sys.argv[1:]
     if len(args) < 2:
@@ -312,18 +374,12 @@ def main() -> int:
     # 核对基准：给了 --at 就按那一版的文件核对。勘察记录的是改动前的现状，
     # 到 VERIFY 用改完的代码重数命中数，诚实的「0 处」会变成几十处——那不是造假，
     # 是核对的时间点错了。快照取不到时退回工作区，并在失败信息里说明基准。
+    # 多仓：--at server=<sha> --at app=<sha> 逐仓铺快照，叠成需求根视图。
     snap = None
-    if "--at" in args:
-        ai = args.index("--at")
-        rev = args[ai + 1] if ai + 1 < len(args) else ""
-        if rev:
-            snap = snapshot_root(root, rev)
-        if snap:
-            basis = f"（按 {rev[:7]} 的源码核对）"
-        else:
-            basis = f"（{rev[:7] or '指定版本'} 的快照取不到，按当前源码核对）"
-    else:
-        basis = ""
+    basis = ""
+    at_vals = _option_values(args, "--at")
+    if at_vals:
+        snap, basis = snapshot_multi(root, at_vals)
     read_root = snap or root
 
     text = audit.read_text(encoding="utf-8")
@@ -407,17 +463,23 @@ def main() -> int:
                         "该文件相关的 auto 证据须降级为 review 并补断言")
 
     # ---- 4. 基线结果核对（可选）----
-    if "--test-log" in args:
-        idx = args.index("--test-log")
-        if idx + 1 < len(args):
-            actual_tests = parse_test_log(Path(args[idx + 1]))
-            base_sec = re.search(r"^##\s+基线快照[^\n]*\n(.*?)(?=^##|\Z)", text, re.M | re.S)
-            if actual_tests is not None and base_sec:
-                claimed = re.search(r"(\d+)\s*(?:passed|tests?\s*passed)", base_sec.group(1), re.I)
-                if claimed and int(claimed.group(1)) != actual_tests:
-                    problems.append(
-                        f"基线结果声称 {claimed.group(1)} passed，实际测试日志 {actual_tests} tests — 基线数字失实"
-                    )
+    # 多仓：--test-log 可重复，按各仓日志的通过数之和与文档声称的总数核对。
+    log_vals = _option_values(args, "--test-log")
+    if log_vals:
+        total = 0
+        parsed = 0
+        for lg in log_vals:
+            n = parse_test_log(Path(lg))
+            if n is not None:
+                total += n
+                parsed += 1
+        base_sec = re.search(r"^##\s+基线快照[^\n]*\n(.*?)(?=^##|\Z)", text, re.M | re.S)
+        if parsed and base_sec:
+            claimed = re.search(r"(\d+)\s*(?:passed|tests?\s*passed)", base_sec.group(1), re.I)
+            if claimed and int(claimed.group(1)) != total:
+                problems.append(
+                    f"基线结果声称 {claimed.group(1)} passed，实际测试日志 {total} tests — 基线数字失实"
+                )
 
     if not problems:
         return 0

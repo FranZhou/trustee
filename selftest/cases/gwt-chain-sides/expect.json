@@ -1,0 +1,34 @@
+{
+  "why": "验证侧与 RS 所在链片解耦：AC 写自己验契约边的哪一侧（AC-01b 挂在 SL-01 的 RS-01 下却验消费侧——旧断言要求两侧一致会把它误拒），但一侧不能写成「双侧」：一条 AC 只对应一份证据，两侧都要验就各写一条；被本轮改动触及的 CT 两侧都缺不得；未被触及的 CT 不该来挂本轮 AC；交付面内的 E2E 必须有 AC。",
+  "checks": [
+    {
+      "script": "check_units.py",
+      "args": ["gwt-ok.md"],
+      "exit": 0
+    },
+    {
+      "script": "check_units.py",
+      "args": ["gwt-both.md"],
+      "exit": 1,
+      "contains": ["只能是 生产侧 或 消费侧 单值", "没有消费侧验证"]
+    },
+    {
+      "script": "check_units.py",
+      "args": ["gwt-no-consumer.md"],
+      "exit": 1,
+      "contains": ["CT-01", "没有消费侧验证"]
+    },
+    {
+      "script": "check_units.py",
+      "args": ["gwt-untouched.md"],
+      "exit": 1,
+      "contains": ["CT-02", "两侧都不在本轮改动面内"]
+    },
+    {
+      "script": "check_units.py",
+      "args": ["gwt-no-e2e.md"],
+      "exit": 1,
+      "contains": ["E2E-01", "没有对应的 AC"]
+    }
+  ]
+}

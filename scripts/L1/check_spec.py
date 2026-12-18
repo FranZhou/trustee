@@ -31,6 +31,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import paths  # noqa: E402  （sys.path 在上面设好后才能裸名导入）
+
 SKILL_ROOT = Path(__file__).resolve().parents[2]
 VALE_INI = SKILL_ROOT / "assets" / "vale" / ".vale.ini"
 VALE_CANDIDATES = [
@@ -766,10 +768,13 @@ def chain_model(text: str) -> dict:
             sid = (cell_by(r, "ID") or "").strip().strip("`")
             if not sid:
                 continue
+            end_raw = cell_by(r, "端", "仓库")
             out["slices"][sid] = {
                 "id": sid,
                 "name": cell_by(r, "链片"),
-                "end": cell_by(r, "端", "仓库"),
+                "end": end_raw,
+                "label": paths.parse_repo_cell(end_raw)[0],
+                "repo": paths.parse_repo_cell(end_raw)[1],
                 "deliverable": cell_by(r, "交付物"),
                 "status": cell_by(r, "本轮状态", "状态"),
                 "basis": cell_by(r, "依据", "代价"),
@@ -809,6 +814,35 @@ def chain_model(text: str) -> dict:
         found = re.findall(r"^\s*[-*]\s*链片[：:]\s*(SL-\d+)\s*$", seg, re.M)
         if found:
             out["rs_to_slice"][rid] = found[0]
+    # 本轮交付仓：改动片的端仓路径（唯一事实源是 SL 表，不另存清单）
+    out["repos"] = sorted({v["repo"] for v in out["slices"].values()
+                           if v.get("status") == "本轮改动" and v.get("repo")})
+    # 派生集合只算一次，下游（check_units / check_evidence）共用同一份推导：
+    #   changed_slices  本轮改动的片
+    #   touched_cts     被本轮改动触及的契约边（任一侧是改动片）
+    #   in_scope_e2es   本轮交付面内应闭合的端到端验收（不依赖另一轮/不做的片）
+    changed = {sid for sid, v in out["slices"].items() if v.get("status") == "本轮改动"}
+    outside = {sid for sid, v in out["slices"].items()
+               if v.get("status") in ("另一轮", "不做")}
+    out["changed_slices"] = sorted(changed)
+    out["touched_cts"] = sorted(
+        cid for cid, e in out["edges"].items()
+        if {e.get("producer"), e.get("consumer")} & changed)
+
+    def _slices_of(einfo: dict) -> set[str]:
+        inv: set[str] = set()
+        for ref in re.findall(r"(?:SL|CT)-\d{2,}", einfo.get("refs") or ""):
+            if ref in out["slices"]:
+                inv.add(ref)
+            elif ref in out["edges"]:
+                inv.add(out["edges"][ref].get("producer") or "")
+                inv.add(out["edges"][ref].get("consumer") or "")
+        inv.discard("")
+        return inv
+
+    out["in_scope_e2es"] = sorted(
+        eid for eid, info in out["e2es"].items()
+        if not (_slices_of(info) & outside))
     return out
 
 
@@ -856,6 +890,7 @@ def check_chain(text: str, root: Path | None = None,
             problems.append("链路分片表是空的 — 至少列出一个链片，单端项目就是只有一个 SL-01")
         else:
             seen: set[str] = set()
+            path_rows: list[tuple[str, str]] = []
             for r in rows:
                 sid = (cell_by(r, "ID") or "").strip().strip("`")
                 if not SL_ID_RE.match(sid):
@@ -864,20 +899,42 @@ def check_chain(text: str, root: Path | None = None,
                 if sid in seen:
                     problems.append(f"链片 {sid} 重复 — 一片一行")
                 seen.add(sid)
+                end_raw = cell_by(r, "端", "仓库")
                 for label, val, mn in (("链片", cell_by(r, "链片"), 2),
-                                       ("端/仓库", cell_by(r, "端", "仓库"), 1),
                                        ("交付物", cell_by(r, "交付物"), 2),
                                        ("依据/代价", cell_by(r, "依据", "代价"), 6)):
                     if not _substantive(val, mn):
                         problems.append(f"{sid} 没写清「{label}」— 空着等于这片没被分析过")
+                if (not _substantive(end_raw, 1)
+                        and paths.parse_repo_cell(end_raw)[1] is None):
+                    problems.append(f"{sid} 没写清「端/仓库」— 空着等于这片没被分析过")
                 st = (cell_by(r, "本轮状态", "状态") or "").strip()
                 if st not in SL_STATUS:
                     problems.append(f"{sid} 的「本轮状态」是「{st or '空'}」— 只能是 "
                                     f"{' / '.join(SL_STATUS)}")
+                _, repo = paths.parse_repo_cell(end_raw)
+                if repo is not None:
+                    path_rows.append((sid, repo))
+                    if root is not None:
+                        bad = paths.repo_problem(root, repo)
+                        if bad:
+                            problems.append(f"{sid} 的端仓路径不可用：{bad}")
+                if st == "本轮改动" and repo is None:
+                    problems.append(
+                        f"{sid} 标了「本轮改动」但端/仓库只写了概念名「{end_raw or '空'}」— "
+                        "要改的片必须写出需求工作区里的仓库路径（server/ 或 服务端 @ server/；"
+                        "单仓写 .）：没有仓库路径，命令契约、改动清单与证据都不知道落在哪个仓")
             changed = {sid for sid, v in slices.items() if v.get("status") == "本轮改动"}
             if not changed:
                 problems.append("链路分片表里没有任何一片标「本轮改动」— 这一轮没有要改的"
                                 "交付面；要么把要改的片标出来，要么先确认这次要交付什么")
+            repos = sorted({repo for _, repo in path_rows})
+            if "." in repos and len(repos) > 1:
+                problems.append(
+                    "链片表里同时写了「.」和别的仓库路径（" +
+                    "、".join(r for r in repos if r != ".") +
+                    "）— 「.」只在需求根自身就是唯一仓库时用；多仓工作区把每个端仓写成"
+                    "相对子目录（如 server/）")
 
             # RS → SL：每条 RS 只属于一片，且该片必须是本轮改动
             for rid in rs_ids:

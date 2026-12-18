@@ -1,0 +1,38 @@
+{
+  "why": "多仓工作区里命令按端仓分节（## 仓库：<路径>），每仓在自己的目录里跑自己的工具链；单仓仍是顶层槽位。探针逐仓实测、任一仓 test 跑不通都拦，runtests 按 --repo 进对应端仓执行。",
+  "isolate": true,
+  "keep_state": true,
+  "checks": [
+    {
+      "script": "toolchain-probe.py",
+      "args": [
+        "--root",
+        "."
+      ],
+      "exit": 0,
+      "contains": [
+        "仓库 server",
+        "仓库 app",
+        "1 个 case"
+      ]
+    },
+    {
+      "script": "runtests.py",
+      "args": [
+        "--root",
+        ".",
+        "--repo",
+        "app",
+        "--slot",
+        "test-log",
+        "--out",
+        "app_t.txt"
+      ],
+      "exit": 0,
+      "contains": [
+        "通过",
+        "1 个用例"
+      ]
+    }
+  ]
+}

@@ -61,7 +61,6 @@ REQUIRED = {
 
 # 可选项：有默认值，默认即接受。默认一律取"不扩大范围"的保守侧。
 OPTIONAL_DEFAULTS = {
-    "链路范围": "整条需求链路都分析；本轮改哪些链片由 SPEC 的链路分片（SL）按「本轮状态」标出",
     "范围边界": "SURVEY 勘察后提案，交付 H2 方案决策卡待批（不预先承诺改动范围）",
     "约束": "无显式约束；兼容性以现有测试基线为准",
     "已知现状": "SURVEY 全量勘察",
@@ -75,7 +74,6 @@ FIELD_ALIASES = {
     "需求原文": ("需求原文", "原文", "需求文档", "需求来源", "requirement", "source"),
     "目标": ("目标", "goal", "objective"),
     "不做清单": ("不做清单", "非目标", "不做什么", "non-goals", "out-of-scope"),
-    "链路范围": ("链路范围", "本轮范围", "本轮链路", "交付范围", "scope-of-chain"),
     "验收口径": ("验收口径", "验收标准", "验收", "acceptance", "done-when"),
     "范围边界": ("范围边界", "范围", "scope"),
     "约束": ("约束", "constraints"),
@@ -332,7 +330,6 @@ def render_intake(feature: str, doc_ref: str, values: dict) -> str:
         one("需求原文", f"路径：{doc_ref}"),
         one("目标", values.get("目标", "")),
         many("不做清单", values.get("不做清单", [])),
-        one("链路范围", values.get("链路范围", "")),
         one("验收口径", values.get("验收口径", "")),
         one("范围边界", values.get("范围边界", "")),
         many("约束", values.get("约束", [])),
@@ -351,8 +348,6 @@ def main() -> int:
     ap.add_argument("--goal", default="", help="--from 用：目标，一句话含主语")
     ap.add_argument("--not-do", action="append", default=[], help="--from 用：不做清单，可重复")
     ap.add_argument("--accept", default="", help="--from 用：验收口径，命令 + 阈值")
-    ap.add_argument("--chain-scope", default="",
-                    help="--from 用：本轮要改哪些链片 / 涉及哪些仓库（可留空，SPEC 阶段拆链片后标出）")
     ap.add_argument("--scope", default="", help="--from 用：范围边界（可留空，由 SURVEY 提案）")
     ap.add_argument("--constraint", action="append", default=[], help="--from 用：约束，可重复")
     ap.add_argument("--current", default="", help="--from 用：已知现状（可留空）")
@@ -397,7 +392,7 @@ def main() -> int:
         feature = args.feature or (h1.group(1).strip() if h1 else Path(args.from_doc).stem)
         text = render_intake(feature, rel_doc, {
             "目标": args.goal, "不做清单": args.not_do, "验收口径": args.accept,
-            "链路范围": args.chain_scope, "范围边界": args.scope, "约束": args.constraint,
+            "范围边界": args.scope, "约束": args.constraint,
             "已知现状": args.current, "授权红线": args.redline,
             "命令约束": args.command_policy,
         })

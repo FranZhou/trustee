@@ -22,13 +22,16 @@
 
 ## 契约边验证
 
-> 本轮改动触及的每条契约边 `CT-xx` 都要有结果：只测生产侧或只写「契约已对齐」不算数。
-> 生产/消费双侧的验证分别落在 L3 的 AC 上，这里汇总实际结果与可复现证据。
+> 本轮改动触及的每条契约边 `CT-xx` 都要按侧给结果：生产侧、消费侧各一格（PASS / PARTIAL /
+> FAIL / BLOCKED），再加总结论与可复现证据；只测一侧、只写「契约已对齐」都不算数。
+> 生产侧与消费侧的验证分别落在 L3 的两条 AC 上，这里汇总实际结果与证据。
+> 任一侧是 BLOCKED 时结论不得写 PASS/PARTIAL，且该 CT 编号必须在「残余风险」里逐条登记。
+> 多仓时在证据列写清是哪一端仓的命令/产物（如 `server` 单测、`app` 单测）。
 > 没有契约边就写一行 `- 无契约边：{理由}`（与 spec 的契约边表一致）。
 
-| 契约边 | 生产侧验证 | 消费侧验证 | 结果 | 证据 |
+| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
 |---|---|---|---|---|
-| CT-01 | {生产侧 AC 与命令/产物} | {消费侧 AC 与命令/产物} | PASS | {契约测试输出摘录 / 产物路径} |
+| CT-01 | PASS | PASS | {生产侧命令/输出摘录；消费侧命令/输出摘录} | PASS |
 
 ## 端到端验收
 
@@ -74,6 +77,8 @@
 > 测试 target 不含出错模块）。所以 build 写 PASS 就必须有 `build.txt` + 来源戳，
 > 由 `loopctl.py gate VERIFY pass --run-checks` 一起产出；没有可跑的 build 也要
 > 写「未配置：<理由>」——沉默等于没人想过这件事。
+> **多仓需求**：每个交付仓各写一行，槽位后加 `@端仓路径`，如 `- [x] build@server：PASS`、
+> `- [x] test@server：...`、`- [x] lint@app：...`；日志按仓落点 `build.server.txt` 等。
 
 - [ ] build：PASS（`{命令}`），证据 `build.txt` + `build.txt.meta.json`；相对 `build-baseline.txt` 新增告警 0 条（总数 {N} 条）
   - 没有编译步骤的项目写：未配置：{为什么没有可跑的 build，如「纯 Python 脚本，无编译」}
@@ -103,6 +108,6 @@
 
 - [ ] `check_evidence.py` 通过
 - [ ] 每条验收有对应证据（或 `BLOCKED` 且已登记进「残余风险」），证据强度与维度匹配
-- [ ] 被本轮触及的契约边双侧验证齐全；端到端验收逐条有结果与证据
+- [ ] 被本轮触及的契约边生产侧、消费侧结果与证据齐全；端到端验收逐条有结果与证据
 - [ ] 无 P0/P1 未解决
 - [ ] G3 放行：`loopctl.py gate VERIFY pass --artifact evidence.md --artifact review.md --artifact convergence.md --artifact backcheck.md`

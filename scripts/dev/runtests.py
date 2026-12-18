@@ -69,51 +69,99 @@ LEVEL_RUN = "RUN"
 DIVERGENCE_HEADER = "与 PROJECT 的偏离"
 
 
-def contract_sources(root: Path) -> list[tuple[str, Path]]:
-    """(级别, 文件)，按覆盖优先级排。"""
-    return [(LEVEL_RUN, paths.target(paths.COMMANDS_NAME, root)),
-            (LEVEL_PROJECT, root / "AGENTS.md")]
+# 多仓工作区：一个需求根下若干端仓（server/、app/…）。commands.md 里每个端仓
+# 一节 `## 仓库：server/`，节内仍是同样的五槽位；顶层槽位只属于需求根自身
+# 就是仓库的单仓情形（`repo="."`）。单仓与多仓共用下面一套解析，不另设模式。
+REPO_HEAD_RE = re.compile(r"^##\s*仓库\s*[：:]\s*(.+?)\s*$")
 
 
-def contract_command(root: Path, slot: str) -> tuple[str | None, str]:
-    """取一个槽位的命令，连同它来自哪一级（`RUN` / `PROJECT` / 空串）。"""
-    for level, doc in contract_sources(root):
-        if not doc.is_file():
+def _repo_sections(text: str) -> tuple[str, dict[str, str]]:
+    """把 commands.md 拆成（顶层正文, {端仓路径: 仓节正文}）。"""
+    top: list[str] = []
+    sections: dict[str, list[str]] = {}
+    cur: str | None = None
+    for line in text.splitlines():
+        m = REPO_HEAD_RE.match(line.strip())
+        if m:
+            cur = paths.norm_repo(m.group(1))
+            sections.setdefault(cur, [])
             continue
-        cmd = _parse_slot(doc.read_text(encoding="utf-8", errors="ignore"), slot)
+        if cur is None:
+            top.append(line)
+        else:
+            sections[cur].append(line)
+    return "\n".join(top), {k: "\n".join(v) for k, v in sections.items()}
+
+
+def _run_chunk(root: Path, repo: str) -> str:
+    """本轮契约里属于这个仓的正文：单仓取顶层，多仓取对应的仓节。"""
+    doc = paths.target(paths.COMMANDS_NAME, root)
+    if not doc.is_file():
+        return ""
+    top, sections = _repo_sections(doc.read_text(encoding="utf-8", errors="ignore"))
+    r = paths.norm_repo(repo)
+    return top if r == "." else sections.get(r, "")
+
+
+def contract_command(root: Path, slot: str, repo: str = ".") -> tuple[str | None, str]:
+    """取一个槽位的命令，连同来源（RUN / PROJECT / 空串）。
+
+    RUN：commands.md 里该仓的那一节（单仓是顶层）；PROJECT：该仓自己的
+    AGENTS.md（单仓是需求根 AGENTS.md）。不跨仓回落——命令的 cwd 是端仓，
+    拿另一仓的命令来跑，跑的就不是这件东西。
+    """
+    chunk = _run_chunk(root, repo)
+    if chunk:
+        cmd = _parse_slot(chunk, slot)
         if cmd:
-            return cmd, level
+            return cmd, LEVEL_RUN
+    proj_doc = paths.repo_dir(root, paths.norm_repo(repo)) / "AGENTS.md"
+    if proj_doc.is_file():
+        cmd = _parse_slot(proj_doc.read_text(encoding="utf-8", errors="ignore"), slot)
+        if cmd:
+            return cmd, LEVEL_PROJECT
     return None, ""
 
 
-def contract_path_command(root: Path, slot: str) -> str | None:
+def contract_path_command(root: Path, slot: str, repo: str = ".") -> str | None:
     """只要命令，不要来源。逐槽位合并：RUN 覆盖 PROJECT，RUN 没配落回 PROJECT。"""
-    return contract_command(root, slot)[0]
+    return contract_command(root, slot, repo)[0]
 
 
-def divergences(root: Path) -> list[dict]:
+def _divergence_registered(table: str, repo: str, slot: str) -> bool:
+    """偏离表登记判定：单仓兼容老的 `| 槽位 |` 行；多仓按 `| 仓库 | 槽位 |` 行。"""
+    r = paths.norm_repo(repo)
+    legacy = bool(re.search(rf"^\|\s*{re.escape(slot)}\s*\|", table, re.M))
+    if r == ".":
+        return legacy or bool(re.search(
+            rf"^\|\s*\.\s*\|\s*{re.escape(slot)}\s*\|", table, re.M))
+    return bool(re.search(
+        rf"^\|\s*{re.escape(r)}/?\s*\|\s*{re.escape(slot)}\s*\|", table, re.M))
+
+
+def divergences(root: Path, repo: str = ".") -> list[dict]:
     """RUN 覆盖了 PROJECT 且取值不同的槽位，连同是否已在偏离表里登记。
 
     只比「两边都配了且不一样」的情况：RUN 独有某个槽位不算偏离（那是本次新增的
     事实），PROJECT 独有也不算（本轮没动它）。
     """
+    r = paths.norm_repo(repo)
     run_doc = paths.target(paths.COMMANDS_NAME, root)
-    proj_doc = root / "AGENTS.md"
+    proj_doc = paths.repo_dir(root, r) / "AGENTS.md"
     if not (run_doc.is_file() and proj_doc.is_file()):
         return []
     run_text = run_doc.read_text(encoding="utf-8", errors="ignore")
     proj_text = proj_doc.read_text(encoding="utf-8", errors="ignore")
+    chunk = _run_chunk(root, r)
     table = _divergence_section(run_text)
     out: list[dict] = []
     for slot in ("build", "test", "test-log", "lint", "coverage"):
-        run_cmd = _parse_slot(run_text, slot)
+        run_cmd = _parse_slot(chunk, slot)
         proj_cmd = _parse_slot(proj_text, slot)
         if not (run_cmd and proj_cmd) or run_cmd == proj_cmd:
             continue
-        # 按表格首格精确匹配：`test` 是 `test-log` 的前缀，`in` 会把后者当成前者。
-        registered = bool(re.search(rf"\|\s*{re.escape(slot)}\s*\|", table))
         out.append({"slot": slot, "project": proj_cmd, "run": run_cmd,
-                    "registered": registered})
+                    "repo": r, "registered": _divergence_registered(table, r, slot)})
     return out
 
 
@@ -194,6 +242,8 @@ def count_warnings(slot: str, text: str) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description="执行测试命令并写入带来源戳的日志")
     ap.add_argument("--root", default=".")
+    ap.add_argument("--repo", default=".",
+                    help="端仓路径（相对需求根）；多仓工作区按仓执行，单仓留空即 .")
     ap.add_argument("--slot", default="test-log", choices=SLOTS)
     ap.add_argument("--out", default="", help="日志路径；默认按槽位与阶段落 .trustee/ 下")
     ap.add_argument("--cmd", default="", help="直接给命令，跳过命令契约")
@@ -201,22 +251,29 @@ def main() -> int:
     args = ap.parse_args()
 
     root = Path(args.root).expanduser().resolve()
-    command = args.cmd.strip() or contract_path_command(root, args.slot)
+    repo = paths.norm_repo(args.repo)
+    repo_root = paths.repo_dir(root, repo)
+    if repo != "." and not repo_root.is_dir():
+        print(f"[ERROR] 端仓目录不存在: {repo_root}")
+        return 2
+    command = args.cmd.strip() or contract_path_command(root, args.slot, repo)
     # test-log 没单独配置时退到 test：多数框架的默认输出本来就含逐条用例行，
     # 逼用户额外维护一个「导出日志」的槽位，是把 skill 的方便成本转嫁给他。
     if not command and args.slot == "test-log":
-        command = contract_path_command(root, "test")
+        command = contract_path_command(root, "test", repo)
     if not command:
-        print(f"[ERROR] 两级契约里都没有可用的 `{args.slot}` 命令 — 不猜命令")
-        print(f"        本轮：{paths.target(paths.COMMANDS_NAME, root)}")
-        print(f"        项目：{root / 'AGENTS.md'} 的「命令契约」段")
+        where = "" if repo == "." else f"（端仓 {repo}）"
+        print(f"[ERROR] 两级契约里都没有可用的 `{args.slot}` 命令 — 不猜命令{where}")
+        print(f"        本轮：{paths.target(paths.COMMANDS_NAME, root)}"
+              + (f" 的「## 仓库：{repo}」节" if repo != "." else ""))
+        print(f"        项目：{repo_root / 'AGENTS.md'} 的「命令契约」段")
         print("        CHARTER 阶段先生成本轮契约：")
         print("          python3 <技能根>/scripts/L0/toolchain-probe.py --root . --write")
         print("        或本次显式指定：runtests.py --cmd \"<你的测试命令>\"")
         return 2
 
     command = _strip_tee(command)
-    out = Path(args.out) if args.out else paths.target("current_tests.txt", root)
+    out = Path(args.out) if args.out else paths.repo_target("current_tests.txt", repo, root)
     if not out.is_absolute():
         # 相对路径按**项目根**展开，不从 cwd 算：cwd 可能不是项目根（`kickoff --root`
         # 允许在别处启动），那时 log 会写到另一个目录，而门禁按 root 去找同一份文件，
@@ -230,7 +287,7 @@ def main() -> int:
     started = datetime.now().astimezone()
     t0 = time.monotonic()
     try:
-        proc = subprocess.run(command, shell=True, cwd=str(root),
+        proc = subprocess.run(command, shell=True, cwd=str(repo_root),
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True, timeout=args.timeout)
         body, code, timed_out = proc.stdout or "", proc.returncode, False
@@ -241,14 +298,15 @@ def main() -> int:
         body, code, timed_out = f"[runtests] 无法执行: {ex}\n", 127, False
 
     out.write_text(body, encoding="utf-8")
-    head, dirty = git_head(root)
+    head, dirty = git_head(repo_root)
     n, fmt = count_cases(body)
     meta = {
         "tool": "runtests.py",
         "tool_version": 1,
         "slot": args.slot,
         "cmd": command,
-        "cwd": str(root),
+        "cwd": str(repo_root),
+        "repo": repo,
         "exit": code,
         "timed_out": timed_out,
         "log": str(out),
