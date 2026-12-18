@@ -12,12 +12,14 @@
 暂存区与可改写历史这类 git 专属检查只在 git 仓生效；同时把 README 的两张流程示意图换成
 Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pass --dry-run` 预检（不计连败）、
 阶段方法拆成「操作卡（必读）+ 完整版（按需）」，并在 README 明确这是重型 skill、没有降级
-模式，简单需求建议直接交给 agent。
+模式，简单需求建议直接交给 agent。回归矩阵也补上了语言无关与大仓的全链路验证（Node.js
+`node --test` 工程、1500 文件非 git 大仓、锁定 commit 重放与负向变异），并把自检并行化、
+给非 git 大仓加缓存。
 
 全部相对 2.0.0；相对 2.1 分支上早先的提交（`13cf417` 及之前）看，新增的是：预检模式、
 四篇操作卡（`spec-card` / `survey-card` / `design-card` / `verify-card`）、`GUIDE_OF` 必读
 瘦身、README 重型 skill 提示、`gate-dry-run` 用例；以及自检并行、非 git 大仓缓存、判据变异
-用例。
+用例、非 Python / 大仓端到端与 selftest 的依赖工具 SKIP 语义。
 
 ### 为什么改
 
@@ -125,8 +127,8 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
 - **新用例 `judgment-mutations`**：从两份合规基线（`spec-ok.md` + 证据夹具）出发做 13 处
   定点变异——规格 7 处（删链路分片 / 删 E2E / 删 AC / AC 改模糊 / 删 RS-02 / 改坏 RS-01 编号 /
   删设计约束表），证据 6 处（删失败样例 / 删改动边界 / 删必要检查 / 全改未勾选 / 清空结果列 /
-  删残余风险）；基线必须先放行，每处变异必须被拒且报出对的原因。用例总数 145 个用例集 /
-  512 条检查；版本号 2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
+  删残余风险）；基线必须先放行，每处变异必须被拒且报出对的原因。用例总数 147 个用例集 /
+  514 条检查；版本号 2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
 
 ### 升级要做什么
 
@@ -139,15 +141,20 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
 - AI 侧若之前直接读 `L1/spec.md` / `L4/verify.md` / `L2/design.md` / `AS-IS/codebase-reality.md`
   开工，改为先读同层的 `*-card.md` 操作卡，完整版按需查；旧路径都还在，不需要改脚本。
 - 旧的 `gate` 调用不用改：`--dry-run` 是可选参数，不带时行为与原来一致。
+- 自检里 `e2e-node` 需要 Node ≥ 18；没装 Node 的机器跑 `selftest.py` 会把这条标 SKIP 并继续，
+  不阻断使用与安装；CI 或维护机加 `--strict-tools` 让 SKIP 算失败，防止覆盖静默消失。
 
 ### 验证
 
-- `selftest.py` → **512 checks / 145 个用例集 / 0 unexpected**（新增 `vcs-agnostic`、
-  `gate-dry-run`、`judgment-mutations`）
+- `selftest.py --strict-tools` → **514 checks / 147 个用例集 / 0 unexpected**（新增
+  `vcs-agnostic`、`gate-dry-run`、`judgment-mutations`、`e2e-node`、`large-repo-e2e`）
 - `check_release.py --root .` → exit 0
 - 反向验证：`vcs-agnostic` 去掉快照或把 `--at` 换成当前源码时 `verify_evidence` 的核对立刻
   转为「勘察失实」拒；非 git 项目全程无「暂存区 / git add」输出；`judgment-mutations` 的
-  13 处变异全部被拦且命中预期原因。
+  13 处变异全部被拦且命中预期原因；`e2e-node` 把 `mergeIntervals` 的相接边界改错时
+  `runtests` / `replay_gate` 立刻判红；缺 Node 时自检标 SKIP、`--strict-tools` 判失败；
+  `large-repo-e2e` 在 1500 个填充文件的非 git 项目上全流程约 17s（预算 60s），
+  `changed.txt` 只含 3 个真实改动。
 
 ## [2.0.0] — 2026-12-18
 

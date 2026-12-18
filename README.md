@@ -305,7 +305,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 4. toolchain-probe.py --root . --write   # 契约不存在时建待填模板；填完再 --root . 实测一遍（--write 不代替实测）
 ```
 
-`test-log` 可留空，退回 `test` 槽位。`replay_gate.py` 认九种日志格式，认不出时明确报错，不静默放行。
+`test-log` 可留空，退回 `test` 槽位。`replay_gate.py` 认九种日志格式（含 Node.js `node --test` 的 TAP / spec 报告），认不出时明确报错，不静默放行。
 
 ---
 
@@ -341,6 +341,11 @@ gate-formats      replay_gate.py ...           1     PASS(拦截)
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
+
+回归矩阵本身覆盖 Python / Node.js 工程、非 git 项目与 1500 文件大仓的完整 `kickoff → DONE`，
+并做锁定 commit 重跑、日志重放与负向变异。依赖外部工具链的用例（如 `e2e-node` 需要 Node ≥ 18）
+在缺工具时标 SKIP，安装目标不必额外装 Node；CI 与维护机用 `--strict-tools` 把 SKIP 当失败，
+避免覆盖被静默跳过。
 
 ---
 
