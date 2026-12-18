@@ -162,6 +162,11 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   豁免/降级必须留痕带理由、不得静默跳过（误报同样有害，且更会训练人绕过门禁）。
   `L4/verify.md`、`L4/verify-card.md`、`control/loop-controller.md` 的 `--require-green` /
   来源戳失败表同步为新语义。
+- **帮助守卫缺口（`cli.py` 的 `guard_help`）**：扫描发现 28 个脚本共用的 `--help` 守卫只有
+  1 个用例碰过，且 `paths.py` 是唯一漏调的：`paths.py --help` 会打印整张索引表而不是用法。
+  给它补 `guard_help(__doc__, usage=…)`；新用例 `help-guard` 正向跑全部 14 个相关脚本的
+  `--help` / `-h`（exit 0、输出含用法、空目录不落文件），反向用静态扫描 + 变异副本证明漏调
+  会被抓住（`check_evidence.py` 变非零、`paths.py` 只剩索引表）。
 - **文档整体梳理**：`SKILL.md` 重排为十节（定位与速查 → 核心原则 → 何时使用与入口 →
   一句话启动 → 状态机与门禁 → 运行中追加的话 → 自动收敛与异常升级 → 持久化 loop →
   产物与边界 → 文档与脚本导航；165 → 150 行），合并碎片小节与重复说明，修正「29 篇」等
@@ -171,7 +176,7 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `loop-controller.md`、`state-machine.md`、`L3/implement.md`、`AS-IS/codebase-reality.md`、
   `control/autonomous-loop.md`、`crosscut/execution-flows.md`、`crosscut/granularity-ladder.md`、
   `L4/verify-card.md` 的已知失败与零回归口径；`scripts/paths.py` 的需求清单说明按实际
-  `30 条` 问句更正（原写 22 条）。用例总数 150 个用例集 / 520 条检查；版本号
+  `30 条` 问句更正（原写 22 条）。用例总数 151 个用例集 / 521 条检查；版本号
   2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
 
 ### 升级要做什么
@@ -194,9 +199,9 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
 
 ### 验证
 
-- `selftest.py --strict-tools` → **520 checks / 150 个用例集 / 0 unexpected**（新增
+- `selftest.py --strict-tools` → **521 checks / 151 个用例集 / 0 unexpected**（新增
   `vcs-agnostic`、`gate-dry-run`、`judgment-mutations`、`e2e-node`、`large-repo-e2e`、
-  `doc-command-guard`、`replay-known-fail`、`e2e-known-fail`）
+  `doc-command-guard`、`replay-known-fail`、`e2e-known-fail`、`help-guard`）
 - `check_release.py --root .` → exit 0
 - 反向验证：`vcs-agnostic` 去掉快照或把 `--at` 换成当前源码时 `verify_evidence` 的核对立刻
   转为「勘察失实」拒；非 git 项目全程无「暂存区 / git add」输出；`judgment-mutations` 的
@@ -205,7 +210,8 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `large-repo-e2e` 在 1500 个填充文件的非 git 项目上全流程约 17s（预算 60s），
   `changed.txt` 只含 3 个真实改动；`doc-command-guard` 对 `--artifcat` / `gte` / 跨子命令
   `--artifact` 的合成错误全部命中；`e2e-known-fail` 的 4 个反证（谎报 `3 passed, 0 failed`、
-  弄坏基线通过用例、新增失败、删掉既有失败用例）全部被拦。
+  弄坏基线通过用例、新增失败、删掉既有失败用例）全部被拦；`help-guard` 对漏调 `guard_help`
+  的变异副本同时报出静态缺失与 `--help` 行为退化。
 
 ## [2.0.0] — 2026-12-18
 

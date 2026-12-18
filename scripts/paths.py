@@ -1064,6 +1064,13 @@ def delivery_repos(root: Path | None = None) -> list[str]:
 
 if __name__ == "__main__":
     import sys
+    from cli import guard_help  # --help 不打印整张索引表（见 cli.py）
+    guard_help(__doc__, usage=(
+        "用法: python3 scripts/paths.py [--write-doc-map | --write-artifact-map]\n"
+        "  不带参数：打印工件索引表（阶段 → 工件 → 门禁脚本）。\n"
+        "  --write-doc-map / --write-artifact-map：重生成 references/ 下对应的索引表，"
+        "生成后由 check_release.py 核对。"
+    ))
     writers = {
         "--write-artifact-map": write_artifact_map,
         "--write-doc-map": write_doc_map,

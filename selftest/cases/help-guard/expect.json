@@ -1,0 +1,18 @@
+{
+  "why": "guard_help 是 28 个脚本共用的 --help 守卫，但先前只有 1 个用例碰过 --help：某个手写 argv 脚本漏调或挪错位置，--help 会被当成输入文件真跑一遍门禁裁决并 exit 1（AI 只想查参数，却收到「你的文档不合格」）。这里正向盯所有手写 argv 脚本 --help / -h 都 exit 0、给用法、不落文件；反向用静态扫描 + 变异副本证明漏调会被抓住（check_evidence 变非零、paths 打印索引表而非用法）。",
+  "checks": [
+    {
+      "script": "selftest/cases/help-guard/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 手写 argv 脚本都调 guard_help",
+        "个脚本 --help / -h 均 exit 0、给用法、不落文件",
+        "[OK] 漏调 guard_help 被静态扫出",
+        "[OK] 漏调副本的 --help 不再给用法"
+      ],
+      "timeout": 120
+    }
+  ]
+}
