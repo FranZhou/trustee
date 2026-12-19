@@ -1257,13 +1257,7 @@ def check_design_scope(state: dict) -> tuple[list[str], list[str]]:
             return [], ["workorders 没有声明任何文件（两张符号表都是「无」），"
                         "设计侧对账跳过 — 只有 evidence 边界表一本账"]
         return [], []
-    try:
-        from check_evidence import ENGINEERING_RE, GENERATED_RE
-    except Exception:
-        ENGINEERING_RE = GENERATED_RE = re.compile(r"$^")
-    src = [f for f in changed
-           if not (TEST_PATH_RE.search(f) or DOC_PATH_RE.search(f)
-                   or ENGINEERING_RE.search(f) or GENERATED_RE.search(f))]
+    src = [f for f in changed if _is_source(f)]
     smuggled = sorted(set(src) - declared)
     idle = sorted(declared - set(src))
     reasons, notes = [], []
@@ -1486,13 +1480,28 @@ def _git(args: list[str], directory: Path | None = None) -> str:
     return p.stdout if p.returncode == 0 else ""
 
 
+# 证据产物（截图/录屏/快照/PDF）不是源码：它们出现在改动清单里是为了让审查者知道
+# 有哪些证据，但不能算「源码文件」去判测试缺口/调用方/规模行数——那全是噪音。
+ARTIFACT_RE = re.compile(
+    r"\.(?:png|jpe?g|gif|webp|bmp|ico|pdf|mov|mp4|webm|m4v|snap)$", re.I)
+# 表现层（标记/样式）文件：通常由端到端/界面验收覆盖，不按单元测试缺口判。
+PRESENTATION_RE = re.compile(r"\.(?:html?|css|scss|sass|less|styl)$", re.I)
+# 文件路径/文件名当成「符号」写进符号表时（如 `index.html`、`empty-state.png`）不按
+# 调用方计数：它不是代码符号。
+FILE_SYM_RE = re.compile(
+    r"\.(?:png|jpe?g|gif|webp|svg|pdf|html?|css|scss|sass|less|"
+    r"js|jsx|mjs|cjs|ts|tsx|py|swift|m|mm|kt|java|go|rs|rb|cs|cpp|c|h|"
+    r"md|json|ya?ml|toml|sh|sql|txt)$", re.I)
+
+
 def _is_source(name: str) -> bool:
     try:
         from check_evidence import ENGINEERING_RE, GENERATED_RE
     except Exception:
         ENGINEERING_RE = GENERATED_RE = re.compile(r"$^")
     return not (TEST_PATH_RE.search(name) or DOC_PATH_RE.search(name)
-                or ENGINEERING_RE.search(name) or GENERATED_RE.search(name))
+                or ENGINEERING_RE.search(name) or GENERATED_RE.search(name)
+                or ARTIFACT_RE.search(name))
 
 
 def _text_diff_counts(old: str, new: str) -> tuple[int, int]:
@@ -2129,7 +2138,9 @@ def write_review_input(state: dict, write: bool = True) -> None:
             tracked += [prefix + t for t in _walk_files(d)]
     test_files = {Path(t).as_posix() for t in tracked if TEST_PATH_RE.search(t)}
     test_stems = [Path(t).stem for t in test_files]
-    gaps = [f for f in src if not _has_test(f, test_stems, test_files)]
+    gaps = [f for f in src if not PRESENTATION_RE.search(f)
+            and not _has_test(f, test_stems, test_files)]
+    presentation = [f for f in src if PRESENTATION_RE.search(f)]
     hot = []
     for f in src:
         repo, rel = _repo_for_path(f)
@@ -2192,7 +2203,12 @@ def write_review_input(state: dict, write: bool = True) -> None:
         for f in gaps:
             lines.append(f"| `{f}` | 未找到 | ⚠ 改动没有测试兜底，回归只能靠人眼 |")
     else:
-        lines.append("| （无） | — | 每个改动文件都能找到对应测试 |")
+        lines.append("| （无） | — | 可测代码文件都能找到对应测试 |")
+    if presentation:
+        lines.append("")
+        lines.append("> 表现层文件（" + "、".join(f"`{f}`" for f in presentation[:6]) +
+                     (" 等" if len(presentation) > 6 else "") +
+                     "）不按单元测试兜底判缺口：它们通常由端到端/界面验收覆盖，按项目实际验证方式核。")
     tc = test_changes(base, files)
     lines += ["", "## 测试改动", "",
               "> 测试文件不进「改动规模」与符号表，但它也在这一轮 diff 里。replay_gate 只看得见",
@@ -2224,11 +2240,14 @@ def write_review_input(state: dict, write: bool = True) -> None:
                   "> 点号符号（`Class.method`）在源码里通常不连写，按字面量 grep 恒为 0；"
                   "这类退到末段成员名再数一次；`Class.__init__`/`__new__` 退到归属类名"
                   "（构造处写的是类名）；其余 dunder 是协议钩子，grep 数到的是定义不是"
-                  "调用点，标 `—` 不判。`口径` 列写明数的是哪个词。",
+                  "调用点，标 `—` 不判。文件路径或证据产物（`index.html`、`*.png`）本身"
+                  "不是代码符号，不按调用方计数，标 `—`。`口径` 列写明数的是哪个词。",
                   "", "| 符号 | 设计申报 | 实际文件数 | 口径 | 判定 |", "|---|---|---|---|---|"]
         for row in declared[:12]:
             sym = row["sym"]
-            hits, how = _symbol_probe(sym)
+            declared_file = (row.get("file") or "").strip()
+            is_file_sym = bool(FILE_SYM_RE.search(sym)) or bool(ARTIFACT_RE.search(declared_file))
+            hits, how = ([], "—") if is_file_sym else _symbol_probe(sym)
             real, want = len(hits), row.get("callers", -1)
             if how == "—":
                 how, flag = "—", "—"

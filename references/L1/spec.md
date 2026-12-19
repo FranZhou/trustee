@@ -99,7 +99,7 @@
 ```
 | ID | 用户可观察结果 | 涉及片/边 | 验证方式 | 覆盖 J |
 |---|---|---|---|---|
-| E2E-01 | 用户续费后 App 显示新到期日且重试不重复延长 | SL-01、CT-01、SL-02 | 端到端走查 + 自动化测试 | J-01 |
+| E2E-01 | 用户续费后 App 显示新到期日且重试不重复延长 | SL-01、CT-01、SL-02 | 端到端验证（脚本 / 走查 / 可复核步骤） | J-01 |
 ```
 
 每条 E2E 写**跨片合成后用户可观察的结果**，并挂回用户旅程 `J-xx`：
@@ -324,7 +324,7 @@ SPEC 里想到了的状态，L3 必须有人去验。验收契约（`gwt.md`）�
 - 故事：作为{角色}，我想要{能力}，以便{价值}
 - AC：When {触发条件}，the system shall {可观测行为}
 - 边界：If {异常条件}，then the system shall {失败行为}
-- 证据：{测试函数名 / 走查方式}
+- 证据：{测试名 / 验证方式（按项目）}
 ```
 
 **交互维度（`D-INTERACTION`，旧名 `D-UI` 脚本仍双读）还必须有一张交互闭环表**，一行一个控件：
@@ -455,16 +455,16 @@ L1 是「对原始需求的理解与转译」，写厚一点没问题，**前提
 
 ## 变更维度标签（进 SPEC 必打）
 
-每条 RS-xx 必须标维度：`D-VISUAL` / `D-DATA` / `D-DOMAIN` / `D-INTERFACE` / `D-INTERACTION`（可多选）。**五个维度的验收条件形态完全不同**——数据要迁移 AC，视觉要标注对照走查，领域要失败样例，接口要退出码/状态码断言，交互要四态覆盖。写法模板、组合拆条规则（多维拆不了按最高风险 D-DATA > D-INTERFACE > D-DOMAIN > D-INTERACTION > D-VISUAL 验收）见 `references/L1/change-dimensions.md`。**碰了存量数据却标 D-DOMAIN/"新增"，是最危险的伪装**——SURVEY 会交叉印证。契约变更加 `X-INTERFACE`（必须有兼容 AC + REG），质量属性加 `X-NFR`（必须有质量属性场景与可验证的响应度量——阈值+条件，或标准符合项/可观察判据；见 `references/L1/change-dimensions.md`）。
+每条 RS-xx 必须标维度：`D-VISUAL` / `D-DATA` / `D-DOMAIN` / `D-INTERFACE` / `D-INTERACTION`（可多选）。**五个维度的验收条件形态完全不同**——数据要迁移 AC，视觉要能观察到渲染结果并与标注对上，领域要失败样例，接口要退出码/状态码断言，交互要覆盖各状态与交互结果（验证方式随项目，不限定技术）。写法模板、组合拆条规则（多维拆不了按最高风险 D-DATA > D-INTERFACE > D-DOMAIN > D-INTERACTION > D-VISUAL 验收）见 `references/L1/change-dimensions.md`。**碰了存量数据却标 D-DOMAIN/"新增"，是最危险的伪装**——SURVEY 会交叉印证。契约变更加 `X-INTERFACE`（必须有兼容 AC + REG），质量属性加 `X-NFR`（必须有质量属性场景与可验证的响应度量——阈值+条件，或标准符合项/可观察判据；见 `references/L1/change-dimensions.md`）。
 
 ## 验收映射表（spec 末尾必须有）
 
 这是 VERIFY 阶段的输入契约：
 
-| 需求 ID | 维度 | AC 摘要 | 证据类型 | 自动化 / 手工 |
+| 需求 ID | 维度 | AC 摘要 | 证据类型（按项目） | 自动化 / 人工 |
 |---|---|---|---|---|
 | RS-01 | D-DOMAIN | 续费延长 30 天 | 单元测试 | 自动 |
-| RS-02 | D-VISUAL | 续费页间距 16pt 对照设计稿 | 设计走查 | 手工 |
+| RS-02 | D-VISUAL | 续费页间距 16pt 对照设计稿 | 渲染结果核对（走查 / 截图比对 / 样式断言等） | 人工或自动 |
 
 ## 验收口径承接（CHARTER 有 ACC 时必填）
 

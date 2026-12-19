@@ -17,7 +17,8 @@
 
 核对项（确定性优先，避免口径误伤）:
   1. 现状侧/复用位置的『文件:行号』——文件存在、行号有效、附近含声称的符号
-  2. 勘察证据的搜索命中数——重跑等价搜索，声称数与实际数差异过大才报警
+  2. 勘察证据的搜索命中数——仅对能回译的命令型检索（rg/grep/find-references）
+     重跑等价搜索，声称数与实际数差异过大才报警；其他方法只核事实不猜口径
   3. 可见性自洽——声称 internal/private 但代码实际 public（越界风险评估失真）
   4. 基线结果——若传 --test-log，解析实际测试数与文档基线核对
   5. 变异存活——若传 --mutation-report，涉及文件存在存活变异体则『无回归』结论不可信
@@ -188,11 +189,11 @@ def first_pattern(evidence: str) -> tuple[str, list[str] | None, set[str] | None
         tail = re.split(r"[`；;]|命中", evidence[cmd.end():])[0]
     else:
         lsp = re.search(r"find-references\s+[\"'`]([^\"'`]+)[\"'`]", evidence)
-        quoted = re.findall(r"[\"'`]([^\"'`]+)[\"'`]", evidence)
-        skip = {"rg", "grep", "find", "LSP", "find-references"}
-        pattern = (lsp.group(1) if lsp else "") or next(
-            (q for q in quoted if q.strip() and q.strip() not in skip and len(q.strip()) > 1), ""
-        )
+        if not lsp:
+            # 非命令型检索（IDE / codegraph / MCP / 自然语言描述）：口径与范围
+            # 无法回译，不做命中数核对——不能拿自己猜的一套口径判文档失实。
+            return "", [], None
+        pattern = lsp.group(1)
     # `--include=*.py` → 只数 .py；先取出来，再把整个 flag 从路径串里抹掉
     exts = {m.group(1) for m in re.finditer(r"--include[= ]\*(\.[\w]+)", tail)}
     tail = re.sub(r"--?[A-Za-z][\w-]*(?:=[^\s`]+)?", "", tail)

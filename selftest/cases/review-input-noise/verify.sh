@@ -30,8 +30,10 @@ step() {
 step 0 "建仓库" git init -q -b main .
 git config user.email t@t
 git config user.name t
-mkdir -p calcure tests .trustee/L2/DESIGN
+mkdir -p calcure tests .trustee/L2/DESIGN docs/evidence
 printf 'VERSION = "1"\n' > calcure/__init__.py
+printf '<html>v1</html>\n' > index.html
+printf 'body {}\n' > styles.css
 mkdir -p src test
 printf 'function core() { return 1; }\nmodule.exports = { core };\n' > src/intervals.js
 printf "const { core } = require('../src/intervals.js');\nconst t = require('node:test');\nt('core', () => { if (core() !== 1) throw new Error('x'); });\n" > test/merge.test.js
@@ -85,6 +87,9 @@ step 0 "首个提交" git commit -qm base
 
 step 0 "切分支" git checkout -q -b feat
 printf 'VERSION = "2"\n' > calcure/__init__.py
+printf 'x' > docs/evidence/shot.png
+printf '<html>v2</html>\n' > index.html
+printf 'body { color: red; }\n' > styles.css
 printf 'function core() { return 2; }\nmodule.exports = { core };\n' > src/intervals.js
 printf 'function stray() { return 0; }\nmodule.exports = { stray };\n' > src/stray.js
 cat > calcure/__main__.py <<'PY'
@@ -123,6 +128,8 @@ cat > .trustee/L2/DESIGN/workorders.md <<'MD'
 | `OtherThing.__init__` | 构造 | `calcure/data.py` | internal | 0 | 设计低估了调用方，写完才会发现还有别处在构造 |
 | `Status.__init__` | 构造 | `calcure/status.py` | internal | 1 | 泛用类名的归属名探针不该把配置里的同名词算成调用点 |
 | `UserRepeatedEvent.__rich_console__` | 协议方法 | `calcure/data.py` | internal | 1 | 协议钩子由框架隐式调用，grep 数不到调用点 |
+| `shot.png` | file | `docs/evidence/shot.png` | artifact | 1 | 空态需要截图佐证 |
+| `index.html` | file | `index.html` | internal | 1 | 页面挂载点需要调整 |
 
 ### 既有符号（本片改动）
 
@@ -183,6 +190,26 @@ if grep -q 'src/intervals.js` | 未找到' "$OUT"; then
 fi
 if ! grep -q 'src/stray.js` | 未找到' "$OUT"; then
   echo "[FAIL] 真正没测试的非 Python 源码没被标出来"; fail=1
+fi
+
+# 4. 证据产物（png）与表现层（html/css）不进「测试缺口」「业务坐标」；文件型符号不按调用方计数
+if grep -q 'docs/evidence/shot.png` | 未找到' "$OUT" || grep -q 'docs/evidence/shot.png` | DS-' "$OUT"; then
+  echo "[FAIL] 证据产物 png 仍被当成源码文件列进缺口/业务坐标"; fail=1
+fi
+if grep -q 'index.html` | 未找到' "$OUT" || grep -q 'styles.css` | 未找到' "$OUT"; then
+  echo "[FAIL] 表现层文件仍被判测试缺口"; fail=1
+fi
+if ! grep -q '表现层文件' "$OUT"; then
+  echo "[FAIL] 表现层文件没有给出不按单元测试判缺口的说明"; fail=1
+fi
+if ! grep -q '| `shot.png` | 1 | — | — | — |' "$OUT"; then
+  echo "[FAIL] 证据产物符号仍按调用方计数"; fail=1
+fi
+if ! grep -q '| `index.html` | 1 | — | — | — |' "$OUT"; then
+  echo "[FAIL] 文件型符号 index.html 仍按调用方计数"; fail=1
+fi
+if ! grep -q '改动 9 个源码文件' "$OUT"; then
+  echo "[FAIL] 证据产物被算进源码文件数"; fail=1
 fi
 
 if [ "$fail" = 0 ]; then

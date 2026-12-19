@@ -508,13 +508,16 @@ def declared_symbols(text: str) -> list[dict]:
                 idx[c] = i
             if len(idx) < len(cols):
                 continue
+            i_shape = next((k for k, h in enumerate(header) if "形态" in h), None)
             for cells in rows[1:]:
                 sym = cell_of(cells, idx, "符号").strip().strip("`").strip()
                 if sym in BLANK:
                     continue
                 where = cell_of(cells, idx, "文件").strip().strip("`").strip()
                 raw = cell_of(cells, idx, "调用方").strip().strip("`")
-                out.append({"uid": uid, "sym": sym, "kind": kind,
+                shape = (cells[i_shape].strip().strip("`").strip()
+                         if i_shape is not None and i_shape < len(cells) else "")
+                out.append({"uid": uid, "sym": sym, "kind": kind, "shape": shape,
                             "file": where, "callers": int(raw) if raw.isdigit() else -1})
     return out
 
@@ -807,12 +810,21 @@ def main() -> int:
                         f"{uid} 维度标签非法: {', '.join(bad)} — "
                         "必须是 D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION/D-INTERFACE")
             if dims & {"VISUAL", "INTERACTION"}:
+                # 判据是「证据能不能观察到渲染/交互结果」，不是「必须写走查」。
+                # 词表只是近似：走查/截图/快照、UI 自动化、浏览器/模拟器端到端、
+                # 样式或 DOM 断言都算；具体方式由项目决定。
                 visual_evidence = any(k in body for k in
-                                      ["走查", "snapshot", "快照", "截图", "UI 测试", "XCUITest", "review"])
+                                      ["走查", "人工", "snapshot", "快照", "截图", "截屏",
+                                       "录屏", "UI 测试", "UI 自动化", "XCUITest",
+                                       "Espresso", "Playwright", "Cypress", "Selenium",
+                                       "Appium", "Detox", "浏览器", "模拟器", "渲染",
+                                       "样式", "DOM", "计算样式", "可访问性", "对比度",
+                                       "端到端", "E2E", "e2e", "review"])
                 if not visual_evidence:
                     problems.append(
-                        f"{uid} 标了视觉/交互维度但证据钩子只有 auto 类 — "
-                        "视觉/交互还原必须有走查/snapshot/review 类证据")
+                        f"{uid} 标了视觉/交互维度但证据钩子只有普通逻辑测试 — "
+                        "证据必须能观察到渲染或交互结果（走查/截图/快照/UI 自动化/"
+                        "样式或 DOM 断言/端到端等，方式随项目）")
             if "DATA" in dims:
                 if not any(k in body for k in ["存量", "迁移", "兼容", "旧数据", "旧版本"]):
                     problems.append(f"{uid} 标了 D-DATA 但无存量/迁移样例 — 只测新数据不测存量是数据改动最大风险")

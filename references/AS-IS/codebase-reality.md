@@ -134,7 +134,7 @@ SURVEY 产出 `reality-audit.md`，它与 `traceability.md` 平行维护——�
 > 具体形态（语言/框架/平台）由项目的 `AGENTS.md` 或调查时读到的构建/部署文件决定；
 > 本 skill 只保留平台无关的问题。搜不到不代表没有——在依据里写清搜了什么、为什么判定无。
 
-工具纪律：符号级用 LSP 的 find-references（比 grep 准，能处理重载与协议分派）；字符串资源、偏好与配置 key（UserDefaults / SharedPreferences / localStorage）、通知或事件名这类用全文搜索。**两种都要留命中清单**，不写"我搜过了"。超大仓先看 `sources.md` 有没有登记的 codegraph / 符号索引 / MCP：能用就用它缩小范围，但搜索记录与命中清单照留（`verify_evidence` 会回译）；文件快照只用于基线对账，不作理解源码的依据。
+工具纪律：用项目/环境里可用且合适的检索方式——符号级检索可用 LSP/IDE 的 find-references（能处理重载与协议分派），字符串资源、偏好与配置 key（UserDefaults / SharedPreferences / localStorage）、通知或事件名这类用全文搜索（grep/rg 等）；超大仓优先看 `sources.md` 有没有登记的 codegraph / 符号索引 / MCP 来缩小范围。**留可复核的检索记录与命中清单**，不写"我搜过了"；不要求每种工具都用，也不因用了哪种工具扣分，只看事实是否成立（`verify_evidence` 能回译的命中数会核对）。命令必须实测可跑，写了跑不了的命令等于伪造证据；文件快照只用于基线对账，不作理解源码的依据。
 
 **位置事实不等于行为语义。** 搜索只回答「符号在哪、命中几处」，回答不了「现在实际怎么工作、为什么这么写、哪些怪癖是有意的、动了会坏什么」。同一条 `C-xx` 除了位置与搜索，还要写清四类语义信息：
 
@@ -177,7 +177,7 @@ SURVEY 产出 `reality-audit.md`，它与 `traceability.md` 平行维护——�
 
 | 半径层 | 要回答 | 各平台形态示例 |
 |---|---|---|
-| R1 直接调用方 | 谁直接调了这个符号 | find-references 全部命中（LSP / IDE / `grep -rn` 兜底） |
+| R1 直接调用方 | 谁直接调了这个符号 | 符号引用检索的命中（LSP / IDE find-references / `grep -rn` / codegraph 等任一可复核方式） |
 | R2 协议·继承 | 谁实现了被改的接口、谁重写了被改的方法 | `implements` / `: Interface` / conformances / 嵌入结构体 / 子类 `override` / ABC 实现 |
 | R3 状态·事件 | 谁订阅了这个状态变化 | 响应式流（Combine / RxSwift / Kotlin Flow / 前端事件总线）、UI 数据绑定、可观察属性（`@Published` / `@Observable` / observable）、delegate·callback·listener |
 | R4 数据 | 谁读写这份数据、老数据怎么办 | schema 迁移（CoreData / Room / Alembic / Flyway / Prisma）、持久化与配置 key（UserDefaults / SharedPreferences / localStorage / 环境变量）、缓存失效 |

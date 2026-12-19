@@ -39,8 +39,30 @@ BLANK = {"", "-", "—", "无", "N/A", "n/a", "tbd", "不适用"}
 NOT_APPLICABLE_RE = re.compile(r"^不适用\s*[—\-:：（(]\s*(.{6,})")
 CLASSIFICATIONS = {"复用": "REUSE", "新增": "ADD", "调整": "MODIFY"}
 RADIUS_LAYERS = ["R1", "R2", "R3", "R4", "R5", "R6"]
-CMD_HINTS = ["rg ", "grep ", "find ", "LSP", "find-references", "xcodebuild",
-             "swift test", "sed ", "python3 ", "python ", "ls ", "pytest"]
+# 勘察证据要「可复现」：写清用了什么可复核的检索方式（命令或工具/方法）与结果。
+# 具体工具随项目/环境：LSP、IDE find-references、grep/rg、codegraph、MCP、测试命令都算。
+CMD_HINTS = ["rg ", "grep ", "git grep", "find ", "ag ", "ack ", "LSP", "find-references",
+             "IDE", "codegraph", "符号索引", "MCP", "xcodebuild", "swift test",
+             "swift build", "sed ", "awk ", "python3 ", "python ", "ls ", "pytest",
+             "npm ", "npx ", "pnpm ", "yarn ", "node ", "deno ", "cargo ", "go test",
+             "go build", "mvn ", "gradle", "dotnet ", "jest", "vitest",
+             "搜索", "检索", "调用点", "引用"]
+
+
+def command_like(text: str) -> bool:
+    """是不是一条真实的全量测试命令，而不是泛词（`跑测试`）或占位符（`{...}`）。
+
+    不按长度卡：`npm test`、`pytest` 都是合法命令。
+    """
+    s = text.strip().strip("`").strip()
+    if len(s) < 3 or "{" in s or "}" in s:
+        return False
+    if re.fullmatch(
+            r"(?:跑|运行|执行|做)?(?:一下|一次|全部|全量|所有)?(?:全部|全量|所有)?"
+            r"(?:测试|单测|集成测试|单元测试|tests?|unit\s+tests?|test\s+suite)",
+            s, re.I):
+        return False
+    return bool(re.search(r"[A-Za-z0-9_./-]", s))
 # 语义字段：位置事实不等于行为语义。「在哪个文件、命中几处」只证明符号存在，
 # 证明不了「现在实际怎么工作、为什么这么写、动它会不会是故意的」。这组字段
 # 把现状勘察从位置盘点推进到行为链、可回溯证据与意图判断。
@@ -96,8 +118,8 @@ def main() -> int:
         if is_blank(commit):
             problems.append("基线快照缺 commit — 基线必须可复现")
         command = field(base, "全量测试命令")
-        if is_blank(command) or len(command) < 12 or "{" in command:
-            problems.append("基线快照缺真实的全量测试命令 — 不能只写『跑测试』")
+        if is_blank(command) or not command_like(command):
+            problems.append("基线快照缺真实的全量测试命令 — 写可复制的命令，不能只写『跑测试』或占位符")
         result = field(base, "基线结果")
         if not re.search(r"\d+\s*(passed|tests?\s*passed|成功)", result, re.I):
             problems.append("基线快照缺基线结果数字（如 128 passed, 0 failed）")
@@ -179,7 +201,7 @@ def main() -> int:
         location = field(body, "现状侧")
         evidence = field(body, "勘察证据")
         if is_blank(evidence) or len(evidence) < 15 or not any(h in evidence for h in CMD_HINTS):
-            problems.append(f"{cid} 勘察证据不可复现 — 须写搜索/LSP 命令与命中摘要")
+            problems.append(f"{cid} 勘察证据不可复现 — 须写检索方式（搜索/LSP/IDE 等命令或方法）与命中摘要")
 
         classification = field(body, "变更分类")
         kind = next((v for k, v in CLASSIFICATIONS.items() if k in classification), None)

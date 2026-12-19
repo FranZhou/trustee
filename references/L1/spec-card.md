@@ -90,7 +90,7 @@
 - 故事：作为{角色}，我想要{能力}，以便{价值}
 - AC：When {触发}，the system shall {可观测行为}
 - 边界：If {异常}，then the system shall {失败行为}
-- 证据：{测试函数名 / 走查方式}
+- 证据：{测试名 / 验证方式（按项目：自动化测试、人工观察、独立审查等，只要能观察到 AC 的结果）}
 ```
 
 - 维度值：`D-VISUAL` / `D-DATA` / `D-DOMAIN` / `D-INTERFACE` / `D-INTERACTION`（可多选）；

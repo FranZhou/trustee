@@ -39,7 +39,7 @@
 | 代码风格/约定 | CHARTER | `loopctl.py rule "..."` 沉淀一条硬约定（进 state + 视图，不写项目文件） | 仅重跑受影响的设计单元 | "不该这么写" |
 | 代码质量/缺陷（含外部报来的故障） | IMPLEMENT | 按 `L3/debug-fix.md`：复现 → 根因 → 先写失败测试 → 最小修 → 同类扫描 | IMPLEMENT → VERIFY | "写错了" |
 | 隐性设计约束 | CHARTER + SPEC | 沉淀为约束条目并标注来源 | CHARTER + SPEC | "一直如此但没人说" |
-| 维度混装（视觉改动想用逻辑测试验收、碰存量数据却标新增） | SPEC | 拆条并按维度重写 AC（DATA 要迁移 AC，VISUAL/INTERACTION 要走查类证据） | SPEC → SURVEY 交叉印证 → DESIGN | "验收方式不对口" |
+| 维度混装（视觉改动想用逻辑测试验收、碰存量数据却标新增） | SPEC | 拆条并按维度重写 AC（DATA 要迁移 AC，VISUAL/INTERACTION 的证据要观察到渲染/交互结果） | SPEC → SURVEY 交叉印证 → DESIGN | "验收方式不对口" |
 
 归桶结论写进 `rework <目标> --reason`；同一类问题在两层之间反复转移，说明归桶判断本身有问题——停下来核对这张表，而不是继续回流。
 
