@@ -18,6 +18,9 @@
 - 勘察证据：`grep -n "class Interval" server/src/intervals/core.py` 命中 1 处；3 条基线测试中 test_overlaps_touching_endpoints_count 明确断言 [0,5] 与 [5,9] 重叠
 - 变更分类：复用
 - 判定依据：闭区间语义已在类型与测试中固化，合并逻辑必须对齐它，不需要重新定义
+- 现状语义：server/src/intervals/core.py:5 `Interval` dataclass，start/end 两端包含；`__… → 经现有调用方触发 Interval → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
+- 行为证据：`grep -n "class Interval" server/src/intervals/core.py` 命中 1 处；3 条基线测试中 test_overlaps_touc…；基线日志 baseline_tests.txt 逐 case 核对
+- 意图判定：有意（依据：现有实现与基线测试锁定该行为，复用位语义吻合见上）
 - 复用位置：server/src/intervals/core.py:5 — 语义吻合理由：同一份区间定义，避免合并层自造半开区间语义
 - 搜索记录：不适用（复用项）
 - 影响半径：不适用（复用项不改符号）
@@ -33,6 +36,9 @@
 - 勘察证据：`grep -rn "merge" server/` 命中 0 处；`grep -rn "sort" server/src/` 命中 0 处；读 __init__.py 的 `__all__` 确认公开面只有三项
 - 变更分类：新增
 - 判定依据：代码库不存在任何合并或排序逻辑，确为新增能力
+- 现状语义：server/src/intervals/__init__.py 只导出 contains / overlaps，合并函数不存在（src/ … → 经现有调用方触发 现有入口 → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
+- 行为证据：`grep -rn "merge" server/` 命中 0 处；`grep -rn "sort" server/src/` 命中 0 处；读 __init__.py 的 `__…；基线日志 baseline_tests.txt 逐 case 核对
+- 意图判定：缺失（搜索记录已确认不存在现成实现）
 - 搜索记录：`grep -rn "merge" server/` — 命中 0；`ls server/src/intervals/` 仅 `__init__.py` 与 `core.py`
 - 复用位置：不适用（新增项）
 - 影响半径：不适用（新增项）
@@ -48,6 +54,10 @@
 - 勘察证据：`grep -n "__all__" server/src/intervals/__init__.py` 命中 1 处；包内无其它模块
 - 变更分类：调整
 - 判定依据：需要在公开面增加一个导出项；既有三项必须原样保留，属既有接口面的扩展
+- 现状语义：server/src/intervals/__init__.py:4 `__all__ = ["Interval", "contains",… → 经现有调用方触发 __all__ = ["Interval", "contains", "overlaps"] → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
+- 行为证据：`grep -n "__all__" server/src/intervals/__init__.py` 命中 1 处；包内无其它模块；基线日志 baseline_tests.txt 逐 case 核对
+- 意图判定：有意（依据：现有实现与基线测试锁定该行为，取舍见影响半径）
+- 活跃性：活跃 — 当前入口仍在调用链上（见现状语义与影响半径 R1）
 - 搜索记录：不适用（调整项）
 - 复用位置：不适用（调整项）
 - 回归契约：REG-01（既有 contains / overlaps 判定语义与导出不变）
@@ -71,6 +81,9 @@
 - 勘察证据：`grep -rn "render_schedule" app/` 命中 0 处；`grep -rn "join" app/` 命中 0 处；阅读 render.py 确认只有单段格式化
 - 变更分类：新增
 - 判定依据：代码库不存在任何多区间渲染或连接逻辑，确为新增能力
+- 现状语义：app/src/render.py 只有 format_span，把多个区间渲染成展示文本的入口不存在（app/ 内无 render_sch… → 经现有调用方触发 现有入口 → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
+- 行为证据：`grep -rn "render_schedule" app/` 命中 0 处；`grep -rn "join" app/` 命中 0 处；阅读 render.py 确认只有单段…；基线日志 baseline_tests.txt 逐 case 核对
+- 意图判定：缺失（搜索记录已确认不存在现成实现）
 - 搜索记录：`grep -rn "render" app/` — 命中 3 处，全部是既有 format_span 与其测试；`ls app/src/` 仅 `render.py`
 - 复用位置：不适用（新增项）
 - 影响半径：不适用（新增项）
@@ -86,6 +99,10 @@
 - 勘察证据：`grep -n "__all__" app/src/render.py` 命中 1 处；app/src/ 下仅有 render.py 一个模块
 - 变更分类：调整
 - 判定依据：需要在公开面增加一个导出项；既有 format_span 的签名与输出格式必须原样保留
+- 现状语义：app/src/render.py:3 `__all__ = ["format_span"]`，公开面无渲染入口 → 经现有调用方触发 __all__ = ["format_span"] → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
+- 行为证据：`grep -n "__all__" app/src/render.py` 命中 1 处；app/src/ 下仅有 render.py 一个模块；基线日志 baseline_tests.txt 逐 case 核对
+- 意图判定：有意（依据：现有实现与基线测试锁定该行为，取舍见影响半径）
+- 活跃性：活跃 — 当前入口仍在调用链上（见现状语义与影响半径 R1）
 - 搜索记录：不适用（调整项）
 - 复用位置：不适用（调整项）
 - 回归契约：REG-02（既有 format_span 的 start-end 输出格式与导出不变）

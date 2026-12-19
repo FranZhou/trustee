@@ -1,0 +1,15 @@
+{
+  "why": "用户补充的外部能力（codegraph、其他 skill、MCP）只写进 sources.md 还不够：跨会话的 AI 只会读 next 的输出。这里钉住：sources.md 登记的可用项必须在 next 里被点名（名称、能提供什么、取用边界），标「不可用」的不能列，没有登记或写「无可用外部能力」时不打扰；且提醒取用后写 U-xx、输入不是证据。",
+  "checks": [
+    {
+      "script": "selftest/cases/sources-hint/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 登记可用即点名 / 不可用不列 / 无登记不输出 / 输入不是证据"
+      ],
+      "timeout": 120
+    }
+  ]
+}

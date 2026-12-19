@@ -9,6 +9,7 @@
 > 而没看就下的结论是猜。审查者必须与写代码的人（或上下文）不同——同一段推理里
 > 自己查自己，结论永远是「符合预期」。
 
+- 输入指纹：{review-input.md 的 sha256 前 16 位；本目录没有 review-input.md 时可省}
 - 看了：{raw.md、spec.md、gwt.md、constraints.md（有的话）、src/billing.py 的 diff，共 N 行}
 - 没看：{作者的实现推理、evidence.md 的自评、上一轮 review 结论}
 

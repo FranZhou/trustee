@@ -6,6 +6,330 @@
 `references/` 是规格正文。这里只写变化与代价。版本号随合并提交递增：一次合并涨一个 minor。
 没做的事不进本文件：未采纳的方案、放弃的选项只留在 commit message 里。
 
+## [2.1.0] — 2026-12-20
+
+不把 skill 绑在 git 上：基线标识与改动清单在非 git 项目里自动改用文件快照（`snap-…`），
+暂存区与可改写历史这类 git 专属检查只在 git 仓生效；同时把 README 的两张流程示意图换成
+Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pass --dry-run` 预检（不计连败）、
+阶段方法拆成「操作卡（必读）+ 完整版（按需）」，并在 README 明确这是重型 skill、没有降级
+模式，简单需求建议直接交给 agent。回归矩阵也补上了语言无关与大仓的全链路验证（Node.js
+`node --test` 工程、1500 文件非 git 大仓、锁定 commit 重放与负向变异），并把自检并行化、
+给非 git 大仓加缓存。另修掉门禁自身的一处反模式：基线允许带既有失败（known-red），既有失败
+不算本轮回归、也不能靠删除/改名/跳过藏成「全绿」，必须如实登记；文档里每条示例命令也纳入
+自检（真实 argparse 解析核对，不靠自述）；selftest 并发提交改为最长超时用例优先。
+
+全部相对 2.0.0；相对 2.1 分支上早先的提交（`13cf417` 及之前）看，新增的是：预检模式、
+四篇操作卡（`spec-card` / `survey-card` / `design-card` / `verify-card`）、`GUIDE_OF` 必读
+瘦身、README 重型 skill 提示、`gate-dry-run` 用例；以及自检并行、非 git 大仓缓存、判据变异
+用例、非 Python / 大仓端到端与 selftest 的依赖工具 SKIP 语义。
+
+### 为什么改
+
+- 使用方用什么版本管理工具是使用方的事：项目可能用 hg / jj / svn，也可能根本不带版本管理
+  （普通目录）。原先基线直接取 `git rev-parse HEAD`、改动清单直接取 `git diff`，非 git 项目
+  整条 SURVEY / IMPLEMENT / VERIFY 链路要么走不动，要么「改动边界 ↔ 改动清单」这条最贵的
+  判据静默蒸发——git 应当是加速器，不是前提。
+- README 是给人读的入口，原先的五层工件用 ASCII 流程图表达，扫读成本高且不好维护；Mermaid
+  在 GitHub 上直接渲染，改一行图和文字一起走。
+- 文档原先按「文件放哪」组织，没有按读者分开：README 里混着只有维护者才需要的门禁细节，
+  AI 执行协议里夹着给人看的说明，机器索引与手写散文混排。同一份内容想同时服务人、AI、机器，
+  结果三种读者都要在别人的段落里找自己的那一句。
+- AI 只能盲写产物后赌一次 `gate`：失败一次就计一次连败，3 次直接 `BLOCKED` 转人工，
+  于是倾向「少跑、赌一次过」，返工与升级反而更多。
+- 每阶段必读文档太大（SPEC 56 KB、VERIFY 50 KB），真正的操作规则与原理、反例、出处混在
+  一起；上下文越长越稀释指令，关键字段反而容易被漏。
+- README 没有说清这是**重型** skill：它把边界、验收、证据的成本一次性付清，没有降级模式——
+  简单需求按「一句话启动」走整套流程，成本比直接让 agent 做高得多。
+- 自检矩阵串行跑约 153s，改一行脚本要等三分多钟才能看到全量结论；非 git 项目每轮出口反复
+  全量 sha256 上千文件、审查输入又逐文件重读重搜，大仓一次门禁被拖慢到秒级甚至十秒级；
+  判据漏报只靠手写负例，覆盖不到「字段在、值不对」的细处。
+
+### 改了什么
+
+- **快照基线（`loopctl.py`）**：非 git 项目在 `enter SURVEY` / `enter IMPLEMENT` 时自动建
+  文件快照 `snap-<12位>`（由仓名与文件 sha256 清单哈希得出），落在
+  `.trustee/.snapshots/`（`<sid>.manifest.json` + 文本文件副本）；`survey_base` /
+  `implement_base` 在 git 仓里仍是 commit sha，在其他项目里是 `snap-…`。`changed_files()`
+  遇到 `snap-` 基线改为快照清单与当前文件清单比对（新增 / 修改 / 删除都算）；不再被引用的
+  快照随 `save()` 自动清理，`.snapshots/` 不算本轮改动也不算散落文件。旧布局项目（`spec.md`
+  等摊在项目根、没有 `.trustee/` 层目录）保持旧口径、不建快照。
+- **git 专属检查降级**：暂存区检查（`check_commit_scope` / `staged_files`）、已推送历史祖先
+  检查（`git_history_rewrite`）在没有 git 仓时直接跳过，不再打印「暂存区为空」这类误导提示；
+  `review-input.md` 的入度、定义探测、同名实现、调用点计数在非 git 项目改为本地遍历（正则 /
+  difflib），历史返工一行明确写「无版本历史，不判」，`test_changes` 用文本差分统计增删。
+- **`verify_evidence.py`**：`--at` 除 commit 外接受 `snap-…`，直接读
+  `.trustee/.snapshots/<snap-…>/` 的文本副本铺快照（单仓与多仓 `--at 仓=<snap-id>` 都支持）。
+- **`check_evidence.py`**：非 git 但走 `.trustee/` 分层布局的项目，缺 `changed.txt` 与 git 仓
+  同样拒（快照基线本该生成清单，说明 IMPLEMENT 出口没跑过）；只有旧布局才走
+  「`- 改动清单：不可用（<为什么>）`」的声明路径。
+- **文档同步**：README 增两张 Mermaid 图（五层工件 + 阶段与门禁），加「不绑定 git」说明并更新
+  目录树 `.snapshots/` 行；`SKILL.md` 的「git 红线」改为「版本管理红线」；
+  `references/control/loop-controller.md`（版本管理红线、多仓代码仓、按仓基线标识）、
+  `L1/spec.md`、`L4/verify.md`、`L2/design.md`、`control/state-machine.md`、
+  `crosscut/{document-architecture,execution-flows}.md`、`L0/command-contract.md`、
+  `AS-IS/codebase-reality.md`、`assets/L4/evidence.template.md` 去掉「必须有 `.git`」的措辞；
+  `scripts/paths.py` 的 `changed.txt` 描述与 IMPLEMENT 状态级文案同步，重生成
+  `DOC-MAP.md` / `ARTIFACT-MAP.md`。
+- **文档按读者分三套：人 / AI / 机器**：
+  - 人：README 作为对外门面按「为什么值得用 → 一张图看全貌 → 五层工件 → 一条需求怎么走完 → 快速开始 → 运行中补充与外部能力 → 什么时候会来找你 → 产物与目录 → 三类读者三套文档 → 验证 → 常见问题 → 资料地图 → 仓库结构」重排（最终版见本版末「README 对外门面重构」条）：居中头部 + 可点击徽章 + 锚点导航；Mermaid 图（主循环、总览、五层工件、阶段与门禁）；GitHub alert 提示块；折叠的完整门禁表与 `.trustee/README.md` 示意节选；「什么样算适合 / 不适合」对照表与 FAQ；`.trustee/README.md` 仍是唯一随状态重写的人页。
+  - AI：`SKILL.md` 顶部加「速查」表（要做什么 → 看哪节 → 唯一权威）；`references/control/one-shot.md` 加流程示意图；`references/crosscut/document-architecture.md` 新增「这套 skill 自己的文档也按三套分」并补记 `.snapshots/`。
+  - 机器：`references/DOC-MAP.md` / `ARTIFACT-MAP.md` 头部标注读者与生成方式（表块仍由 `paths.py` 生成、自检逐行比对），明确「不是给人从头读的散文」。
+- **安装路径修复**：`evidence-changed-missing` 自检改为在临时目录自己 `git init`，
+  不再要求测试目录本身被 git 托管——安装器 staging 故意排除 `.git`，真实安装时该用例
+  曾因此失败；`vcs-agnostic` 自检的 heredoc 补 `from __future__ import annotations`，
+  Python 3.9 下 `str | None` 注解不再在函数定义时求值报 `TypeError`。CI 的安装步骤由
+  `--dry-run` 改为真实安装到临时目录，并断言目标不含 `.git`。
+- **新用例 `vcs-agnostic`**：在没有 `git init` 的普通目录上从 kickoff 走到 DONE，钉住
+  `survey_base` / `implement_base` 为同一个 `snap-…`、`changed.txt` 由快照比对得出、`--at <snap>`
+  能回到基线源码、无 git 专属警告、review-input 仍生成且明确标注「无版本历史」。
+- **兑现「语言无关」：非 Python 工程端到端（`e2e-node`）**：用零依赖 Node.js 工程
+  （`node --test`）从 kickoff 真走到 DONE，再 clone 到锁定 commit 重跑 15 项产物裁决、
+  测试命令语义重放与负向变异。顺带修出两处只会在非 Python 工程暴露的问题，并给 selftest 加依赖工具 SKIP 语义：
+  - `replay_gate.parse_jest` 原先不认 spec 报告里带小数的毫秒时长（`(4.999125ms)` 并把
+    `✖ name` 与 `✖ failing tests:` 汇总标题误收进 case 名），现在按符号与边界解析，同时
+    支持 TAP 默认输出。
+  - `loopctl._has_test` 对非 Python 源码只按 Python 点分模块名判测试覆盖，`src/intervals.js`
+    这种单段模块名被标成「测试缺口」并卡住 `check_review`；现在非 `.py` 文件按文件名/主干名
+    在测试文件中的带边界字面引用判定（`review-input-noise` 增加 JS 正反例钉住）。
+  - selftest 用例支持 `requires` 声明依赖工具：缺工具时标 SKIP 而非 FAIL（安装目标可能没装
+    Node），CI 用 `--strict-tools` 把 SKIP 当失败禁止静默跳过；`gates.yml` 的 selftest
+    与 e2e job 安装 Node 20 并运行 `e2e-node`。
+- **大仓端到端（`large-repo-e2e`）**：生成 1500 个填充文件的非 git 仓库（无索引的最坏路径：
+  每轮出口都要走全量遍历、快照哈希与搜索回译），从 kickoff 真走到 DONE，钉住时间预算、
+  `changed.txt` 只含 3 个真实改动、快照能回放基线源码、review-input 不列填充文件、status
+  无散落文件；`repos-gate` 的超时从默认 30s 放宽到 120s，避免并行矩阵下偶发超时。
+- **门禁预检 `gate <STATE> pass --dry-run`**：跑与正式 `gate` 相同的一套裁决（产物校验、
+  状态级裁决、来源戳、`--run-checks` 照跑），但不写 `state.json`、不计 `attempts` / `deny`、
+  不落 `changed.txt` / `review-input.md`；通过 exit 0，会被拦 exit 1 并逐条列原因。`next`
+  的输出与 `loop-controller.md` / `SKILL.md` 同步说明。修到预检通过再正式记，连败预算留给
+  真试过还不过的情形。
+- **阶段方法拆「操作卡 + 完整版」**：新增 `references/L1/spec-card.md`、
+  `references/AS-IS/survey-card.md`、`references/L2/design-card.md`、
+  `references/L4/verify-card.md` 四篇操作卡（产出骨架、必填字段、判据、常见被拒→修法、按需
+  再读指针）；完整版 `L1/spec.md`、`AS-IS/codebase-reality.md`、`L2/design.md`、`L4/verify.md`
+  降为按需读（顶部加指引）。`paths.GUIDE_OF` 同步：各阶段 `must` 只留 `methodology.md` +
+  操作卡（CHARTER 留 `agents-contract.md`，`one-shot.md` 移到 maybe），每阶段必读从
+  18–56 KB 降到约 15–18 KB；`change-dimensions.md` 也改为按需。`DOC-MAP.md` 重生成，
+  references 文档数 29 → 33。
+- **README 定位补充**：首屏加 `[!WARNING]`「重型 skill，无轻量/降级模式」；适用/不适用表
+  改为「直接交给 agent 就好」并加「先估难度再决定」；FAQ「每个小改动都要走五层吗」改成
+  明确说明没有降级路径、先预估工作难度、简单需求直接交给 agent；补充 `--dry-run` 预检用法；
+  三类读者表注明「每阶段一页操作卡必读，完整方法按需」。
+- **新用例 `gate-dry-run`**：钉住预检通过 exit 0 且 `state.json` 一字节不变、预检失败 exit 1
+  且 `attempts`/`deny` 不增、IMPLEMENT 出口预检不落 `changed.txt` / `review-input.md`、
+  预检通过后去掉 `--dry-run` 正式记 pass 能成功并落盘。
+- **自检并行**：`selftest.py` 按用例并发（`--jobs N`，默认 `min(8, CPU)`；一个用例内部 check
+  仍按序跑，会写的用例各自隔离在临时目录），子进程强制 `PYTHONDONTWRITEBYTECODE=1`；
+  `--verbose` 重放失败时带与首跑相同的环境与超时。本机 10 核 8 并发下全量 153s → 55s。
+- **非 git 大仓性能**：`loopctl.py` 给 `vcs_manifest` 加逐文件 `(size, mtime_ns)` sha256
+  缓存与整份清单缓存（文件变了只重算它）、给非 git 搜索/定义探测加文本缓存、固定串 `grep -l`
+  改子串匹配、快照复制只在目录首次出现时 `mkdir`。3000 文件非 git 项目实测：重复
+  `changed_files` 约 1.7s → 0.09s，二次 `snapshot_ensure` 约 7s → 0.09s，3000 文件全量读取
+  后二次 `_grep_l_args` 0.17s。
+- **新用例 `judgment-mutations`**：从两份合规基线（`spec-ok.md` + 证据夹具）出发做 13 处
+  定点变异——规格 7 处（删链路分片 / 删 E2E / 删 AC / AC 改模糊 / 删 RS-02 / 改坏 RS-01 编号 /
+  删设计约束表），证据 6 处（删失败样例 / 删改动边界 / 删必要检查 / 全改未勾选 / 清空结果列 /
+  删残余风险）；基线必须先放行，每处变异必须被拒且报出对的原因。
+- **文档命令即测试（`check_doc_commands.py`）**：解析 README / SKILL / `references/**/*.md`
+  围栏块与行内反引号里的每条示例命令，核对脚本存在、子命令存在、`--flag` 属于当前子命令
+  （区分「属于别的子命令」与「完全未知」）。Python 脚本用真实 `argparse` 探针 dump 子命令与
+  选项（子进程 patch `parse_args` 捕获 parser，不要求脚本支持 `--help` 语义），shell 脚本按
+  `case` 分支正则提取选项；实测覆盖 121 条真实文档命令、19 个脚本（后续方法文档补充后现为 134 条）。`paths.SCRIPT_LAYER`
+  登记并重生成 `DOC-MAP.md`；脚本总数 23 → 24（含 `install.sh`）。新用例 `doc-command-guard`
+  四向回归：干净副本放行、README 未知参数被拦、references 未知子命令被拦、SKILL 跨子命令
+  参数错位被拦。
+- **既有失败（known-red）工程的门禁语义**：旧门禁把「基线本来就有失败」的合法工程卡死——
+  `runtests.py` 对 test-log 非零退出不保留日志、`loopctl.provenance_problems` 一律拒 `exit≠0`、
+  `gate --run-checks` 对 test-log 非零直接 DENY。如今：
+  - `runtests.py` / `loopctl.py`：test-log 非零退出照样保留日志、写来源戳并登记，打 WARN 交给
+    `replay_gate` 裁决；来源戳只拦「`exit≠0` 但日志里解析不到任何失败用例」的假日志（命令没跑对）。
+  - `replay_gate.py`：区分基线既有失败与新增失败；基线 FAIL 当前仍 FAIL 不算回归但逐条列出
+    且不算全绿；`--require-green` 只否决「不在基线既有失败中的失败」；既有失败消失（被删/改名/
+    未执行）或标 SKIP 一律否决（跳过不算修复，修好只能是 FAIL→PASS）。
+  - `verify_evidence.py`：新增 `parse_test_failures`，把基线/当前结果里声称的 `N failed` 与
+    日志失败数回译核对——日志有失败却写 0 failed 或漏写失败数判失实（`3 passed, 1 failed`
+    合规，`3 passed, 0 failed` 被拦）。
+  - 新用例 `replay-known-fail`（4 条：无回归放行但登记既有失败、新增失败否决、删除既有失败
+    否决、跳过既有失败否决）与 `e2e-known-fail`（带 1 条存量红的 Python 工程从 kickoff 真走到
+    DONE，再 clone 做四次反证：基线数字说谎 / 弄坏基线通过用例 / 本轮新增失败 / 删掉既有失败
+    让日志变绿）。
+- **自检调度优化**：`selftest.py` 并发提交顺序按每条用例声明的最大 `timeout` 降序（长任务先跑，
+  缩短拖尾），结果按原用例顺序还原，输出表不乱。
+- **方法论吸收外部实践**（不照搬工具，只取判据）：`references/crosscut/methodology.md`
+  「与门禁的关系」补四条——完整性校验≠人工审批（门禁只判齐不齐、对不对得上，取舍与不可逆
+  决策归人）；门禁不能把合法流程卡死（互相等待只会逼出绕过，判据要写清「修好之后是什么样」）；
+  存量债务与本轮缺陷分开（不算本轮回归，也不能删/跳过藏成全绿，修好只能是 FAIL→PASS）；
+  豁免/降级必须留痕带理由、不得静默跳过（误报同样有害，且更会训练人绕过门禁）。
+  `L4/verify.md`、`L4/verify-card.md`、`control/loop-controller.md` 的 `--require-green` /
+  来源戳失败表同步为新语义。
+- **帮助守卫缺口（`cli.py` 的 `guard_help`）**：扫描发现 28 个脚本共用的 `--help` 守卫只有
+  1 个用例碰过，且 `paths.py` 是唯一漏调的：`paths.py --help` 会打印整张索引表而不是用法。
+  给它补 `guard_help(__doc__, usage=…)`；新用例 `help-guard` 正向跑全部 14 个相关脚本的
+  `--help` / `-h`（exit 0、输出含用法、空目录不落文件），反向用静态扫描 + 变异副本证明漏调
+  会被抓住（`check_evidence.py` 变非零、`paths.py` 只剩索引表）。
+- **外部能力补充闭环（用户补充 → 识别记录 → 对应时机调用）**：不做大仓文件快照拷贝成本优化
+  （超大仓靠 codegraph / 符号索引等上下文能力）。入口提示用户可补充其他 skill / MCP / codegraph：
+  `kickoff.py` 成功输出、`SKILL.md`、`references/control/one-shot.md` 各加一句可选提示（不变成
+  必答项）。「运行中追加的话」新增第 5 类「外部能力补充」：登记进 `sources.md` 的 `SRC-xx`
+  （标「用户补充」），改完跑 `check_sources.py`；长期约定另走 `rule --scope tools`，不当需求变更
+  或约束。`next` 读取 `sources.md` 的「可用外部能力」表，在每阶段点名可用项（不可用项不列）
+  并提醒取用后写 `U-xx`、用不上写理由、输入不是证据；SURVEY 操作卡与工具纪律写明大仓优先用
+  codegraph / LSP 缩小范围，快照只做基线对账；`agents-contract.md`、`sources.template.md`、
+  `loop-controller.md`、`paths.py` 的 sources 说明同步。新用例 `sources-hint` 钉住可用 / 不可用 /
+  未登记三种状态下 `next` 的行为。
+- **随机补充的捕获与归位（`loopctl.py source`）**：用户的补充是逐句、随机来的（一开始也不知道有什么工具）：
+  任何一句先识别归类再当场落盘，不靠对话记忆。
+  - 新子命令 `source "原话" --name X [--type skill|mcp|tool|cli] [--provides ...] [--boundary ...] [--availability 可用|不可用] [--id SRC-xx]`：
+    增量登记 `sources.md` 的 `SRC-xx`（自动编号、标「用户补充」+ 原话留痕；新增缺省 `tool`、`--provides` 取原话、
+    边界默认只读；写盘前过 `check_sources`，不合法不写）；`--id` 在原项补细节 / 改可用性，不新增编号、不回退状态；
+    原「无可用外部能力」占位行会被清单替换，两者不会并存；`state.json` history 记 `source` 事件。
+  - 「运行中追加的话」改为「运行中补充的话（先识别归类，再当场归位）」：按「改变了什么」判定
+    需求→`amend` / 约束→`constrain` / 项目规范→`rule` / 外部能力或信息源→`source` / 执行建议→`advice` /
+    术语·取舍·边界依据→`charter.md` 对应节；一句跨多类拆开分别落位、拿不准用选择题问、不静默丢弃。
+  - `next` 每次打印归位入口（需求→amend｜约束→constrain｜规范→rule｜外部能力/信息源→source｜建议→advice｜
+    术语·取舍·边界→charter.md）；`kickoff.py`、`SKILL.md`、`one-shot.md`、`agents_hook.py` 注入文本、
+    `agents-contract.md`、`sources.template.md`、`loop-controller.md`、`methodology.md` 反模式同步。
+  - 新用例 `source-capture`：未建 `sources.md` 直接登记、缺省字段、`--id` 增量更新、标不可用后 `next` 不点名、
+    占位行替换、未知编号拒绝且不动文件、`next` 含归位提醒。
+- **文档整体梳理**：`SKILL.md` 重排为十节（定位与速查 → 核心原则 → 何时使用与入口 →
+  一句话启动 → 状态机与门禁 → 运行中补充的话 → 自动收敛与异常升级 → 持久化 loop →
+  产物与边界 → 文档与脚本导航；165 → 150 行），合并碎片小节与重复说明，修正「29 篇」等
+  过期数字和旧节名引用（`one-shot.md`、`methodology.md`）。`README.md` 去重（重型 skill
+  提示、适不适合表与 FAQ 各留一处权威表述），IMPLEMENT 口径改为「build 通过、test 相对
+  基线无新增失败」，五层表补齐 `backcheck.md`，改正命令契约与目录说明。统一
+  `loop-controller.md`、`state-machine.md`、`L3/implement.md`、`AS-IS/codebase-reality.md`、
+  `control/autonomous-loop.md`、`crosscut/execution-flows.md`、`crosscut/granularity-ladder.md`、
+  `L4/verify-card.md` 的已知失败与零回归口径；`scripts/paths.py` 的需求清单说明按实际
+  `30 条` 问句更正（原写 22 条）。用例总数 156 个用例集 / 528 条检查；版本号
+  2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
+- **缺陷修复/排查方法（新文档 `references/L3/debug-fix.md`）**：新功能之外的常见任务不再只有
+  「照 AC 写失败测试」一种起手式。先按根因分层分流（L3 缺陷 / SPEC 漏需求 / DESIGN 漏验收 /
+  SURVEY 现状误判 / L0 矛盾升级 / 非代码缺陷）；修复链为复现 → 最小化 → 假设与证伪定位根因
+  （区分根因与症状）→ 先写复现失败测试（红）→ 最小修复 → 全量零回归 → 同类扫描 → 证据与回写；
+  并给出重构（特征测试钉现状）、依赖升级（兼容矩阵与工程/锁文件单列）、性能优化（同条件基线数字）、
+  数据迁移（旧数据/幂等/回滚）各自的起手式与完成口径。`L3/implement.md` 加任务类型分叉；
+  `L4/rework-routing.md` 缺陷行、`crosscut/methodology.md` 反模式（把「现象没了」当修好了）、
+  `paths.py` 的 `GUIDE_OF["IMPLEMENT"]["maybe"]`、`SKILL.md` 文档导航同步（references 文档 33 → 34 篇）。
+- **界面与交互验收操作法（`L4/verify.md` / `L4/verify-card.md`）**：把「留可复核产物」的判据补成可执行步骤——
+  验收记录按 AC × 状态矩阵逐行列出（操作步骤 / 预期引 AC / 可复核产物 / 结论）；单端、多端、全链路按交付面取全；
+  数据、账号、构建号与环境写清；产物路径写进 `evidence.md` 证据列（注明不要自造 `.trustee/` 子目录，会被判散落文件）；
+  跨进程/重启/权限切换必须覆盖；界面验收由独立上下文的 Verifier 执行。**OCR 回读渲染文本只列为可选辅助**
+  （辅助发现文案错字/截断/未渲染，看不到几何/动效/读屏且有误识，不单独作门禁、不替代验收与独立审查；
+  要用按 `loopctl.py source` 登记外部能力）——本 skill 覆盖单端/多端/全链路全情况，OCR 不是核心。
+  `assets/L4/evidence.template.md` 同步证据路径示例。
+- **审查输入指纹（`check_review.py` / `review.template.md`）**：`review.md` 的「审查输入」须写一行
+  `- 输入指纹：<review-input.md 的 sha256 前 16 位>`，`check_review` 核对；缺指纹或指纹与本轮重算后的
+  `review-input.md` 不一致即拒（返工重算输入后旧审查不能替新实现背书，必须重审）。
+  `judgment-mutations` 扩到 `check_convergence` / `check_backcheck`（共 24 处定点变异），
+  新增用例 `review-input-fingerprint`。
+- **方法论收口：验收判据与验证方式分离**：维度、门禁与检查脚本只说「证据必须观察到什么、要留什么可复核结果」，
+  验证方式、工具、产物形态、命名与目录由项目决定。
+  - UI 验收：`change-dimensions.md` 证据列改判据式（D-VISUAL / D-INTERACTION 要求能观察到渲染/交互结果，方式随项目）；
+    `verify.md` / `verify-card.md` 改为「界面与交互验收：从判据到操作法」（观察对象、状态覆盖、可复核产物、辅助回读可选）；
+    `spec` / `traceability` / `gwt` / `evidence` / `backcheck` 模板与 `state-machine` / `crosscut` / README 同步。
+  - L2：`design-card.md` / `design.md` 写明 `gate IMPLEMENT` 对账只读两张符号表「文件」列，`改动边界` / `测试分层`
+    在 `enter DONE` 暂存区范围检查才参与；测试分层与属性测试改为按项目选用。
+  - L3：`implement.md` 的 TDD 改为「先红后绿的默认工作方式」（项目可用复现脚本 / CI / 界面证据达到同一目的，
+    不能省的是证明验证先失败且失败原因对得上），工具箱标明按项目 / 框架选用；`debug-fix.md` 复现方式随项目。
+  - AS-IS：`survey-card.md` / `codebase-reality.md` / `reality-audit.template.md` 去掉「LSP find-references 与 grep 两种都要」，
+    改为使用项目可用且合适的检索方式 + 可复核命中清单。
+  - 脚本同口径：`check_units.py` 视觉 / 交互证据词表扩展（渲染 / 样式 / DOM / 对比度 / UI 自动化 / 端到端等），
+    `declared_symbols` 读「形态」列；`check_spec.py` 维度必含词表放宽、E2E 文案改「写明怎么验」、
+    修复 `不可用` 被 `可用` 弱断言误判；`check_reality.py` 检索方式词表放宽、全量测试命令不按长度卡
+    （`npm test` / `pytest` 合法，仍拒「跑测试」与占位符）；`verify_evidence.py` 命中数回译只对可回译命令
+    （`rg` / `grep` / `find-references`），其他检索方式不猜口径；`loopctl.py` 的 `review-input` 不再把证据产物
+    （png / 录屏 / pdf 等）当源码，表现层 html / css 不判单元测试缺口并给说明，文件型 / 产物符号不按调用方计数，
+    `check_design_scope` 同步排除产物。
+  - 自测：`gate-noise` 补「不可用」/ `npm test` / `跑测试` / 占位符断言；`review-input-noise` 补 png / html / css
+    与文件型符号断言。
+- **pass^k 口径收口（去掉悬空硬要求）**：`AS-IS/harness-discipline.md`、`control/state-machine.md`、
+  `L4/verify.md`、`L3/implement.md` 原先要求独立审查/三视角理解重复采样并在 `convergence.md` 记录，
+  但模板与 `check_convergence.py` 没有对应字段。统一改为：pass^k（k=3 起）是高风险/争议/疑似 flaky
+  结论的可选强化，普通轮次单次即可；做了的写进 `evidence.md` 证据行或 `convergence.md` 判定备注，
+  不新增门禁字段。
+
+- **SURVEY 语义升级（位置事实 → 行为语义）**：`reality-audit.md` 每条 `C-xx` 新增必填字段——
+  `现状语义`（带 `→` 的行为链：触发 → 入口/调用方 → 可观察行为与副作用 + 失败分支）、
+  `行为证据`（测试名 / 运行日志 / 探针 / commit 等可回溯来源）、`意图判定`（`有意` / `遗留` / `不确定` / `缺失`，
+  其中 `有意` 须带可追溯依据、`不确定` 须写 `待确认：…`）；`调整` 项另必填 `活跃性`
+  （`活跃` / `开关（条件）` / `疑似死代码（理由）`），模板另提示涉及存量数据时写 `数据现实`。
+  `check_reality.py` 校验这些字段（只判「写了且可核」，语义正确性交给独立审查与回译证据）；
+  `AS-IS/survey-card.md` 与 `AS-IS/codebase-reality.md` 增加三条操作法——从旅程倒推执行路径、
+  限时的意图考古（commit / PR / ADR / issue / 测试断言；无版本管理如实写「意图不可考」）、
+  读码假设 + 动态验证（证据强度：运行结果/测试断言 > 历史引证 > 命名/注释 > 纯推断）、
+  以及语义结论回写（`charter.md` ADR / 通用边界 / `constraints.md` / 待确认）。
+  模板 `assets/AS-IS/reality-audit.template.md` 与 golden 样例、全部过 SURVEY 门禁的 reality-audit 夹具同步；
+  新用例 `reality-semantics`（正向放行 + 9 组负向变异：删语义/无箭头/删证据/只写已阅读源码/
+  有意无依据/依据不可追溯/不确定无待确认/调整缺活跃性/开关不写条件 全部被拦）。
+- **L0 多来源输入与规范条款抽取**：`L0/agents-contract.md` 新增「输入可能不止一份：来源清单与冲突裁决」
+  （`charter.md` 的 `## 来源清单` 登记 `IN-xx` 来源/版本/权威序；`raw.md` 仍是唯一原文锚；
+  OCR / 转录只作派生副本须注明原件与逐字复核句；冲突逐条写 `## 冲突裁决` 的 `CF-xx`，
+  按权威序能判的直接裁并留依据、影响方向或不可逆的升级为选择题）；`kickoff.py` 生成 `charter.md` 时即留出两节。
+  `L1/spec.md` 新增「每句还欠一遍规范成分（normative extraction）」：情态、量词与范围、触发与例外、
+  定义与引用、主体与角色五类；`check_l0.py` 新增提示性检查 `fidelity_drift`——原文的情态/量词
+  （必须/不得/应当/可以/所有/至少/仅…）在 RS 摘要中找不到显性承接时打 `[WARN]`（exit 0，不阻断，
+  不得为消警告改原文或硬塞词），数字/否定词漂移继续硬拦；新用例 `l0-norm-warn` 钉住
+  WARN 不阻断、数字漂移仍失败、显性承接无警告三种边界。
+- **L1 转译保真与澄清访谈**：`L1/spec.md` / `L1/spec-card.md` 新增「转译保真四条」——
+  主体/角色、触发条件与例外、量词与范围、情态与否定强度，落笔后逐条回原文核对；
+  新增「需求没想清时：澄清访谈」——先给可改草案（标 `assumed`、不回写 `raw.md`）、
+  Example Mapping（规则 / 具体例子 / 问题把「友好、流畅」翻成可观察场景）、一次最多 3–4 个选择题、
+  回答立即归位（`amend` / `constrain` / `charter.md`）；`hunting` 表补「转译失真」。
+  `crosscut/methodology.md` 反模式补三条（把位置盘点当现状勘察、转译时改掉限定词、多来源不登记权威序），
+  `meta/methodology-map.md` 的 CHARTER / SPEC / SURVEY 对标与借鉴列同步。
+- **README 对外门面重构**：保留全部发布检查锚点（版本/自检/脚本/模板/文档计数），重排为
+  「为什么值得用 → 一张图看全貌 → 五层工件 → 一条需求怎么走完 → 快速开始 → 运行中补充与外部能力 →
+  什么时候会来找你 → 产物与目录 → 三类读者三套文档 → 验证 → 常见问题 → 资料怎么找 → 仓库结构」，
+  新增第三张 Mermaid 总览图与「能力面 × 关键落点」总表，补齐零散补充归位表与外部能力清单说明。
+
+### 升级要做什么
+
+- 什么都不用改：git 仓里的行为与 2.0.0 完全一致（基线仍是 commit sha、改动清单仍走
+  `git diff`）。非 git 项目会自动生成 `.trustee/.snapshots/`，若你把它纳入版本库请自行决定是否
+  忽略（默认不进任何清单）。
+- 文档里的「git 红线」小节改名为「版本管理红线」；`loopctl.py rule "…" --scope git` 的写法不变。
+- 外部脚本若读取 `state.json` 的 `survey_base` / `implement_base`，注意非 git 项目里它们是
+  `snap-…` 字符串而不是 40 位 sha，按字符串处理即可。
+- AI 侧若之前直接读 `L1/spec.md` / `L4/verify.md` / `L2/design.md` / `AS-IS/codebase-reality.md`
+  开工，改为先读同层的 `*-card.md` 操作卡，完整版按需查；旧路径都还在，不需要改脚本。
+- 审查产物 `review.md` 的「审查输入」新增必填 `- 输入指纹：<review-input.md 的 sha256 前 16 位>`
+  （`check_review` 报缺时会给出当前值）；旧审查补一行指纹或按新输入重审。
+- 验证方式不再写死：界面/交互验收不限定走查、截图命名或证据目录，按项目实际验证方式留可复核产物即可；
+  `implement` 的「先红后绿」默认闭环允许等价复现方式；`check_units` / `check_spec` 的词表只是可观察内容的近似，
+  不是必须凑的关键词清单。
+- 旧的 `gate` 调用不用改：`--dry-run` 是可选参数，不带时行为与原来一致。
+- 自检里 `e2e-node` 需要 Node ≥ 18；没装 Node 的机器跑 `selftest.py` 会把这条标 SKIP 并继续，
+  不阻断使用与安装；CI 或维护机加 `--strict-tools` 让 SKIP 算失败，防止覆盖静默消失。
+- 行为口径变化（不升级就无感）：测试命令非零退出不再一律拒绝，只要日志里有可解析的失败用例
+  就保留为证据，由 `replay_gate` 相对基线裁决；`--require-green` 现在表示「现有通过项零回归
+  且不新增失败」，不要求顺手修完存量失败；证据里的结果数必须与日志一致（有失败就写
+  `N passed, M failed`，写 `0 failed` 或漏写 `M failed` 会被 `verify_evidence.py` 判失实）。
+- 旧的 `reality-audit.md` 若要在 2.1.0 下过 SURVEY 门禁，每条 `C-xx` 需补
+  `现状语义`、`行为证据`、`意图判定`，`调整` 项补 `活跃性`（字段格式见
+  `assets/AS-IS/reality-audit.template.md`）；`check_l0.py` 新增的 `[WARN]` 不阻断旧流程。
+
+### 验证
+
+- `selftest.py --strict-tools` → **528 checks / 156 个用例集 / 0 unexpected**（新增
+  `vcs-agnostic`、`gate-dry-run`、`judgment-mutations`、`e2e-node`、`large-repo-e2e`、
+  `doc-command-guard`、`replay-known-fail`、`e2e-known-fail`、`help-guard`、`sources-hint`、
+  `source-capture`、`reality-semantics`、`l0-norm-warn`、`review-input-fingerprint`）
+- `check_release.py --root .` → exit 0
+- `check_doc_commands.py --root .` → **134 条**文档命令全部对得上（覆盖 19 个脚本；含
+  `L3/debug-fix.md`、走查段 `loopctl.py source`、重写后的 README 与新增方法示例）
+- 反向验证：`vcs-agnostic` 去掉快照或把 `--at` 换成当前源码时 `verify_evidence` 的核对立刻
+  转为「勘察失实」拒；非 git 项目全程无「暂存区 / git add」输出；`judgment-mutations` 的
+  13 处变异全部被拦且命中预期原因；`e2e-node` 把 `mergeIntervals` 的相接边界改错时
+  `runtests` / `replay_gate` 立刻判红；缺 Node 时自检标 SKIP、`--strict-tools` 判失败；
+  `large-repo-e2e` 在 1500 个填充文件的非 git 项目上全流程约 17s（预算 60s），
+  `changed.txt` 只含 3 个真实改动；`doc-command-guard` 对 `--artifcat` / `gte` / 跨子命令
+  `--artifact` 的合成错误全部命中；`e2e-known-fail` 的 4 个反证（谎报 `3 passed, 0 failed`、
+  弄坏基线通过用例、新增失败、删掉既有失败用例）全部被拦；`help-guard` 对漏调 `guard_help`
+  的变异副本同时报出静态缺失与 `--help` 行为退化；`sources-hint` 对可用 / 不可用 / 未登记
+  三种状态下 `next` 是否点名外部能力分别断言；`review-input-fingerprint` 钉住合规审查放行、
+  缺指纹被拒、旧指纹（输入重算前）被拒三条路；`gate-noise` 与 `review-input-noise` 补齐去写死后的
+  弱断言 / 短命令 / 证据产物 / 表现层文件边界断言。
+
 ## [2.0.0] — 2026-12-18
 
 以方法论驱动 AI 自主完成整件事：把方法论从「散在各层方法文档里的立场」提成开工前必读的总纲，

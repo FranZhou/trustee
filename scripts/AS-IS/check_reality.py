@@ -9,7 +9,9 @@
   - 基线日志必须真实存在、逐 case 可解析、case 数与声称数字一致
     （它是 VERIFY 阶段 replay_gate.py 的唯一输入，缺了就无回归裁决可言）
   - 每个 C-xx：parent、需求侧、现状侧（文件:行号）、勘察证据、变更分类
-  - REUSE：必须有具体复用位置；ADD：必须有搜索记录；MODIFY：必须有影响半径六层 + 回归契约
+  - 语义字段：现状语义（触发 → 入口/调用方 → 行为与副作用）、行为证据（测试/日志/探针）、
+    意图判定（有意/遗留/不确定/缺失，其中有意/遗留须给依据，有意还须可追溯）
+  - REUSE：必须有具体复用位置；ADD：必须有搜索记录；MODIFY：必须有影响半径六层 + 回归契约 + 活跃性
   - 传 gwt.md 时交叉校验：每个 REG 在 GWT 中存在，且强度要求非 self
 """
 
@@ -37,8 +39,40 @@ BLANK = {"", "-", "—", "无", "N/A", "n/a", "tbd", "不适用"}
 NOT_APPLICABLE_RE = re.compile(r"^不适用\s*[—\-:：（(]\s*(.{6,})")
 CLASSIFICATIONS = {"复用": "REUSE", "新增": "ADD", "调整": "MODIFY"}
 RADIUS_LAYERS = ["R1", "R2", "R3", "R4", "R5", "R6"]
-CMD_HINTS = ["rg ", "grep ", "find ", "LSP", "find-references", "xcodebuild",
-             "swift test", "sed ", "python3 ", "python ", "ls ", "pytest"]
+# 勘察证据要「可复现」：写清用了什么可复核的检索方式（命令或工具/方法）与结果。
+# 具体工具随项目/环境：LSP、IDE find-references、grep/rg、codegraph、MCP、测试命令都算。
+CMD_HINTS = ["rg ", "grep ", "git grep", "find ", "ag ", "ack ", "LSP", "find-references",
+             "IDE", "codegraph", "符号索引", "MCP", "xcodebuild", "swift test",
+             "swift build", "sed ", "awk ", "python3 ", "python ", "ls ", "pytest",
+             "npm ", "npx ", "pnpm ", "yarn ", "node ", "deno ", "cargo ", "go test",
+             "go build", "mvn ", "gradle", "dotnet ", "jest", "vitest",
+             "搜索", "检索", "调用点", "引用"]
+
+
+def command_like(text: str) -> bool:
+    """是不是一条真实的全量测试命令，而不是泛词（`跑测试`）或占位符（`{...}`）。
+
+    不按长度卡：`npm test`、`pytest` 都是合法命令。
+    """
+    s = text.strip().strip("`").strip()
+    if len(s) < 3 or "{" in s or "}" in s:
+        return False
+    if re.fullmatch(
+            r"(?:跑|运行|执行|做)?(?:一下|一次|全部|全量|所有)?(?:全部|全量|所有)?"
+            r"(?:测试|单测|集成测试|单元测试|tests?|unit\s+tests?|test\s+suite)",
+            s, re.I):
+        return False
+    return bool(re.search(r"[A-Za-z0-9_./-]", s))
+# 语义字段：位置事实不等于行为语义。「在哪个文件、命中几处」只证明符号存在，
+# 证明不了「现在实际怎么工作、为什么这么写、动它会不会是故意的」。这组字段
+# 把现状勘察从位置盘点推进到行为链、可回溯证据与意图判断。
+SEMANTIC_ARROW = ("→", "->")
+BEHAVIOR_HINTS = ("测试", "test", "日志", "log", "探针", "probe", "commit",
+                  "运行", "复现", "PR", "ADR", "issue", "评审", "记录")
+INTENT_KINDS = ("有意", "遗留", "不确定", "缺失")
+INTENT_TRACE_HINTS = ("commit", "PR", "ADR", "issue", "测试", "test",
+                      "文档", "设计", "评审", "记录")
+LIVENESS_KINDS = ("活跃", "开关", "疑似死代码")
 # 可定位的"源文件"：代码与文档同等对待——方法论/配置仓库的变更对象就是 md 与 py
 LOC_RE = re.compile(r"[\w/.-]+\.(?:swift|m|mm|h|py|ts|tsx|js|jsx|java|kt|rb|go|rs|"
                     r"md|mdx|rst|json|ya?ml|toml|sh|sql|cs|cpp|c|hpp):\d+")
@@ -84,8 +118,8 @@ def main() -> int:
         if is_blank(commit):
             problems.append("基线快照缺 commit — 基线必须可复现")
         command = field(base, "全量测试命令")
-        if is_blank(command) or len(command) < 12 or "{" in command:
-            problems.append("基线快照缺真实的全量测试命令 — 不能只写『跑测试』")
+        if is_blank(command) or not command_like(command):
+            problems.append("基线快照缺真实的全量测试命令 — 写可复制的命令，不能只写『跑测试』或占位符")
         result = field(base, "基线结果")
         if not re.search(r"\d+\s*(passed|tests?\s*passed|成功)", result, re.I):
             problems.append("基线快照缺基线结果数字（如 128 passed, 0 failed）")
@@ -167,7 +201,7 @@ def main() -> int:
         location = field(body, "现状侧")
         evidence = field(body, "勘察证据")
         if is_blank(evidence) or len(evidence) < 15 or not any(h in evidence for h in CMD_HINTS):
-            problems.append(f"{cid} 勘察证据不可复现 — 须写搜索/LSP 命令与命中摘要")
+            problems.append(f"{cid} 勘察证据不可复现 — 须写检索方式（搜索/LSP/IDE 等命令或方法）与命中摘要")
 
         classification = field(body, "变更分类")
         kind = next((v for k, v in CLASSIFICATIONS.items() if k in classification), None)
@@ -176,6 +210,39 @@ def main() -> int:
             continue
         if is_blank(field(body, "判定依据")):
             problems.append(f"{cid} 缺判定依据 — 分类不能只凭直觉")
+
+        # ---- 语义字段（位置事实之外） ----
+        semantic = field(body, "现状语义")
+        if is_blank(semantic) or len(semantic) < 12 or not any(a in semantic for a in SEMANTIC_ARROW):
+            problems.append(
+                f"{cid} 缺『现状语义』— 写清 触发条件 → 入口/调用方 → 可观察行为与副作用（含失败分支）；"
+                "写成带箭头的链，而不是再抄一遍位置")
+        behavior = field(body, "行为证据")
+        if is_blank(behavior) or not any(h.lower() in behavior.lower() for h in BEHAVIOR_HINTS):
+            problems.append(
+                f"{cid} 缺『行为证据』— 写测试名 / 运行日志 / 探针输出 / commit 等可回溯证据；"
+                "只有命名或注释只算线索，不算事实")
+        intent = field(body, "意图判定")
+        kind_intent = next((k for k in INTENT_KINDS if intent.startswith(k)), None)
+        if is_blank(intent) or kind_intent is None:
+            problems.append(
+                f"{cid} 『意图判定』必须以 有意 / 遗留 / 不确定 / 缺失 之一开头 — "
+                "写清这段现状是刻意设计还是历史遗留")
+        elif kind_intent == "不确定":
+            if not re.search(r"待确认\s*[：:]\s*\S{4,}", intent):
+                problems.append(
+                    f"{cid} 意图判定『不确定』必须写『待确认：具体问题』— 影响大就升级给人")
+        elif kind_intent in ("有意", "遗留"):
+            if not re.search(r"依据\s*[：:]\s*\S{2,}", intent):
+                problems.append(
+                    f"{cid} 意图判定『{kind_intent}』必须写『依据：…』— 不能凭感觉断言")
+            elif kind_intent == "有意" and not any(h.lower() in intent.lower()
+                                                   for h in INTENT_TRACE_HINTS):
+                problems.append(
+                    f"{cid} 意图判定『有意』的依据需可追溯（commit / PR / ADR / issue / 测试 / 设计记录）"
+                    "— 只是猜测就写『不确定（待确认：…）』")
+        elif kind_intent == "缺失" and "新增" not in field(body, "变更分类"):
+            problems.append(f"{cid} 意图判定『缺失』只用于新增项 — 现状已有却标缺失会掩盖真实行为")
 
         # 定位要求按分类区分：新增项的现状就是"不存在"，硬要行号只会逼出编造。
         # 但"不存在"必须写成可核对的断言，并靠『搜索记录』自证。
@@ -226,6 +293,16 @@ def main() -> int:
             reg_verify = field(body, "回归验证")
             if is_blank(reg_verify) and not NOT_APPLICABLE_RE.match(reg_verify.strip()):
                 problems.append(f"{cid} 缺回归验证说明 — 需写基线测试或新增回归测试")
+            # 改之前先确认这段代码现在真的在跑：开关/环境/死代码决定回归面大小。
+            # 只凭 grep 说「无引用=死代码」不可靠（反射、字符串、动态派发、配置驱动）。
+            liveness = field(body, "活跃性")
+            live_kind = next((k for k in LIVENESS_KINDS if liveness.startswith(k)), None)
+            if is_blank(liveness) or live_kind is None:
+                problems.append(
+                    f"{cid} 调整项缺『活跃性』— 写 活跃 / 开关（条件）/ 疑似死代码（为何不能仅凭 grep 断言）")
+            elif live_kind in ("开关", "疑似死代码") and len(liveness) < len(live_kind) + 4:
+                problems.append(
+                    f"{cid} 活跃性『{live_kind}』需补条件或判断理由 — 不能只贴标签")
 
     # ---- 与验收契约交叉校验 REG ----
     if len(sys.argv) >= 3:

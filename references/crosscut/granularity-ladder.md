@@ -139,7 +139,7 @@
 | L1 → L2 | 7 项意图必答全填；每条 `RS` 有 AC、非目标、约束；每条约束登记为 `CON-xx` 且被引用；无实现级符号 | `check_spec.py` + `check_granularity.py L1` + `requirements-checklist.md` |
 | L2 → L3 | 7 项结构必答全填；无"待定"占位符；每个 `DS` 有接口签名与改动禁区 | `check_units.py` + `check_granularity.py L2` |
 | L3 → L4 | 7 项判据必答全填；有反例表；无断言代码；维度×证据兼容 | `check_units.py` + `check_granularity.py L3` |
-| L4 → DONE | 7 项实现必答全填；证据可重放；`REG` 全绿 | `check_evidence.py` + `replay_gate.py` |
+| L4 → DONE | 7 项实现必答全填；证据可重放；每个 `REG` 有 auto/review 证据 | `check_evidence.py` + `replay_gate.py` |
 
 ### 一个可自检的近似指标
 

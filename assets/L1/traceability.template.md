@@ -71,7 +71,7 @@
 | AC-01b | DS-01 | 边界 | Given 重复... When 再次... Then 不叠加 | test_idempotent() |
 | AC-01c | DS-01 | 异常 | Given 支付超时 When 回调重试 Then 不重复发放 | test_timeout() |
 | AC-02a | DS-02 | 异常 | Given 权益更新失败... Then 待补偿 | test_compensation() |
-| AC-02b | DS-02 | 主路径 | Given {页面} When 四态 Then 状态呈现+设计稿标注一致 | {UI 测试}+设计走查(manual) |
+| AC-02b | DS-02 | 主路径 | Given {页面} When 四态 Then 状态呈现+设计稿标注一致 | {界面/交互证据：UI 自动化 / 走查 / 快照比对等} |
 | REG-01 | DS-01 | 回归不变式 | Given 旧版缓存v1 When 升级后读取 Then 与升级前一致 | test_legacy_cache_read() |
 
 ## L4 实现证据
@@ -79,7 +79,7 @@
 | ID | 关联AC | 结果 | 强度 | 说明 |
 |---|---|---|---|---|
 | EV-01 | AC-01a | PASS | auto | `{test 槽位} --filter renewal` |
-| EV-02 | AC-01b | PARTIAL | manual | 模拟器走查，边界未覆盖 |
+| EV-02 | AC-01b | PARTIAL | manual | {人工观察/走查产物，边界未覆盖} |
 
 结果: PASS / PARTIAL / FAIL / BLOCKED　强度: auto / manual / review / self
 BLOCKED 只用于「依赖未就绪、这一轮证明不了」（`BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`，目标必须是「另一轮/不做」链片或不在本轮交付面内的契约边，同时要在 evidence.md 的「残余风险」里逐条登记）；0 分，与 FAIL 区分开是因为处置方向不同。
@@ -118,7 +118,7 @@ BLOCKED 只用于「依赖未就绪、这一轮证明不了」（`BLOCKED: 依�
 | DS-01 | AC-01b | 边界 | {补幂等边界，来自验收发现} |
 | DS-01 | AC-01c | 异常 | {失败路径验收} |
 | DS-02 | AC-02a | 异常 | {失败补偿路径} |
-| DS-02 | AC-02b | 主路径 | {D-VISUAL+D-INTERACTION 四态与视觉验收，走查类证据} |
+| DS-02 | AC-02b | 主路径 | {D-VISUAL+D-INTERACTION 四态与视觉验收，能观察渲染/交互结果的证据} |
 | DS-01 | REG-01 | 回归不变式 | {保护老行为，来自 C-01 影响半径} |
 
 ## 门禁记录

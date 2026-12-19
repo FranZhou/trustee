@@ -1,0 +1,20 @@
+{
+  "why": "前面的 E2E 基线都是全绿，而真实仓库常带既有失败测试。旧门禁对 --run-checks 的 test-log 非零直接 DENY、provenance 见到 exit≠0 就拒、replay_gate --require-green 见任一失败就否决——带存量红的工程永远过不了门，agent 只能删用例或改判据（门禁反模式）。这条用例用基线 3 passed + 1 failed 的小工程从 kickoff 真走到 DONE，并反证：基线数字说谎被拦、弄坏基线通过项被拦、新增失败被拦、删掉既有失败让日志变绿被拦。",
+  "checks": [
+    {
+      "script": "selftest/cases/e2e-known-fail/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 红色基线语义",
+        "[NEG] 基线数字说谎被拦",
+        "[NEG] 弄坏基线通过用例被拦",
+        "[NEG] 本轮新增失败被拦",
+        "[NEG] 删掉既有失败用例让日志变绿被拦",
+        "[E2E] 已知失败工程全流程通过"
+      ],
+      "timeout": 180
+    }
+  ]
+}

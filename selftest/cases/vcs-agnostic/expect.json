@@ -1,0 +1,16 @@
+{
+  "why": "skill 使用方不该被绑定到 git：项目用 hg / jj / svn 或根本不使用版本管理工具，也要能走完整条流程。这条用例在没有 .git 的临时工程上从 kickoff 走到 DONE，钉住：基线自动落到文件快照号 snap-…；changed.txt 由快照比对生成；verify_evidence 的 --at <snap-id> 能回到基线源码；非 git 项目不出现「暂存区为空 / git add」这类 git 专属提示；review-input 仍生成（无版本历史明确标注）；.trustee/.snapshots 不被算成散落文件。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/vcs-agnostic/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 非 git 项目全流程走通：快照基线 / changed.txt / --at 快照 / 无 git 专属警告"
+      ],
+      "timeout": 180
+    }
+  ]
+}

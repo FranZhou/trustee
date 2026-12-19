@@ -1,0 +1,8 @@
+{
+  "why": "外部输入逐条处置挡得住「没写」，挡不住「拿上一轮的审查替这一轮的实现作保」：review-input.md 的 ⚠ 条目名逐轮稳定时，旧 review.md 原样就能过。指纹把审查绑到这一版输入上：合规审查放行；没写指纹被拒；指纹是本轮 review-input.md 重算前的旧值被拒（输入变过必须重审）。",
+  "checks": [
+    {"script": "check_review.py", "args": ["review-ok.md"], "exit": 0, "contains": []},
+    {"script": "check_review.py", "args": ["review-nofp.md"], "exit": 1, "contains": ["没写输入指纹", "绑定本轮 review-input.md"]},
+    {"script": "check_review.py", "args": ["review-stale.md"], "exit": 1, "contains": ["输入指纹 0123456789abcdef 与本轮 review-input.md", "写的是上一版输入", "旧结论不能替新实现背书"]}
+  ]
+}

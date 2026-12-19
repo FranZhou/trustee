@@ -216,6 +216,24 @@ def build_charter(feature: str, fields: dict, source: str, source_text: str,
 
 L0 一经确认即只读。后续任何一层发现需求本身要改，都必须先回到这里并把变更记入下方「变更记录」。
 
+## 来源清单
+
+> 输入不止一份时登记来源、版本与权威序（以人明确指定的为准；保守默认：确认的最新版原文 > 正式评审稿 > 会议记录/聊天 > 口头转述 > OCR 派生副本）。
+> OCR / 转录只作派生副本：注明原件路径、工具/时间与逐字复核过的句子；`CL-xx` 的原文片段仍须逐字出自 `raw.md`。
+> 见 `references/L0/agents-contract.md`「输入可能不止一份」。
+
+| ID | 来源 | 版本/日期 | 性质 | 权威序 | 落点 |
+|---|---|---|---|---|---|
+| IN-01 | `{source}` | {datetime.now().strftime('%Y-%m-%d')} | 权威原文 | 1 | `.trustee/L0/CHARTER/raw.md` |
+
+## 冲突裁决
+
+> 多份来源冲突逐条写：按权威序能判的直接裁并留依据；影响方向 / 不可逆取舍升级为选择题。
+
+| ID | 冲突点 | 来源 A | 来源 B | 裁决 | 依据/谁拍板 |
+|---|---|---|---|---|---|
+| — | 暂无冲突 | — | — | — | — |
+
 ## 目标
 
 {fields.get('目标', '').strip()}
@@ -564,6 +582,8 @@ def main() -> int:
     scripts_dir = Path(__file__).resolve().parent
     print(f"\n下一步：python3 {scripts_dir / 'loopctl.py'} next")
     print(f"启动门禁：{loopctl.gate_hint('CHARTER')}（gate 会自己跑工具链探针）")
+    print("可选补充：一开始想不起来也没关系——途中想起其他 skill / MCP / codegraph 等上下文工具，"
+          "随时说一句「可以用 X 查 Y」，AI 当场用 loopctl.py source 记进 sources.md，next 每阶段点名。")
     return 0
 
 

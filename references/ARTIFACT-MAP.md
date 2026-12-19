@@ -1,6 +1,8 @@
 # 工件索引：读者 → 层 → 阶段
 
-> 表格由 `python3 scripts/paths.py --write-artifact-map` 生成，**不要手改**——
+<!-- 读者：机器 / 维护者；生成器：python3 scripts/paths.py --write-artifact-map；不要手改 -->
+
+> **读者：机器 + 维护者**（脚本按它核对，人只在查「这份文件谁读、归哪道门禁」时翻）。表格由 `python3 scripts/paths.py --write-artifact-map` 生成，**不要手改**——
 > `check_release.py` 会逐行比对，改了下一次自检就红。
 > 判断依据在 `scripts/paths.py` 的表里：`STAGE_OF`（目录命名）、`LAYER_OF`（写入属性）、
 > `READER_OF`（读者）、`GATE_OF` + `STATE_GATE_EXTRA`（门禁归属）。
@@ -54,7 +56,7 @@
 | ai | L1 | SPEC | `requirements-checklist.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
 | ai | 横切 | CHARTER | `charter.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
 | ai | 横切 | CHARTER | `constraints.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| — | — | IMPLEMENT | （无独立工件：代码在项目里） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查` + `git 红线` + `生成 review-input.md` |
+| — | — | IMPLEMENT | （无独立工件：代码在项目里） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查（git 仓）` + `git 红线（git 仓）` + `生成 review-input.md` |
 
 <!-- table:end -->
 

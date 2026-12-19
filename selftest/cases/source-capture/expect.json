@@ -1,0 +1,15 @@
+{
+  "why": "用户补充很随机：一开始不知道有什么工具，loop 途中才一句一句想起。这里钉住「捕获—识别—归位」：loopctl source 当场把原话写成 sources.md 的 SRC-xx（标用户补充、记原话、缺省填类型与边界），同项能用 --id 增量补细节而不新增编号，标不可用就不在 next 点名，原本写「无可用外部能力」也能被替换成清单；未知编号拒绝且不动文件；next 每次都要提醒「中途补充先分类再落盘」的各类入口。",
+  "checks": [
+    {
+      "script": "selftest/cases/source-capture/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] source 原话登记 / 默认字段 / --id 增量更新 / 不可用不点名 / 占位替换 / 拒绝未知编号"
+      ],
+      "timeout": 120
+    }
+  ]
+}

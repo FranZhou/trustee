@@ -29,7 +29,15 @@ expect() {                                  # $1 目录 $2 期望 exit $3 期望
 }
 
 # 1) 在 git 仓库里却没有清单：git 在，清单就该在，这是 IMPLEMENT 出口没跑过
-expect "$HERE" 1 "项目在 git 仓库里" "in-git"
+#    临时建一个自己的 git 仓，而不是赌测试目录被 git 托管：安装器 staging 会排除 .git，
+#    装后目录不带 .git 时这条自检也必须成立。
+T=$(mktemp -d)
+G="$T/repo"
+mkdir -p "$G"
+cp "$HERE/evidence.md" "$HERE/spec.md" "$HERE/build.txt" "$HERE/build.txt.meta.json" "$G/"
+(cd "$G" && git init -q .)
+expect "$G" 1 "项目在 git 仓库里" "in-git"
+rm -rf "$T"
 
 # 2) 不在 git 仓库、也不交代：判据整轮不存在，而这句缺口没人看得见
 W=$(mktemp -d)/proj

@@ -27,7 +27,7 @@
 | L1 需求规格 | 歧义狩猎、需求可验证性、L0 覆盖完整性 | `check_spec.py` + `check_l0.py` + `check_granularity.py` |
 | L2 实施设计 | 每个 DS 有 AC、L1 覆盖完整性、切片规模、依赖无环 | `check_units.py` + `check_granularity.py` |
 | L3 验收契约 | 失败样例存在、维度×证据兼容、REG 承接调整项 | `check_units.py gwt.md` |
-| L4 实现证据 | 失败测试先行、build/test 全绿、证据强度、独立审查 | `check_evidence.py` + 独立 Reviewer + `replay_gate.py` |
+| L4 实现证据 | 失败测试先行、build 通过、test 相对基线无新增失败、证据强度、独立审查 | `check_evidence.py` + 独立 Reviewer + `replay_gate.py` |
 
 关键：自检必须由**不同于产出者的角色**执行。L1 的产出者不能自己判歧义是否清空；L2 的拆解者不能自己判覆盖是否完整。无需独立 Agent 时，至少用新开会话执行。
 

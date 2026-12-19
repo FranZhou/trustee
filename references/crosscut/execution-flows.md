@@ -41,7 +41,7 @@ IMPLEMENT 产代码
 
 - **触发**：IMPLEMENT 完成单个设计单元或全部设计单元后。
 - **执行角色**：实现者自检 + 确定性对账（`gate IMPLEMENT` 现算 `changed.txt` 与 workorders 声明对账；VERIFY 由 `check_evidence.py` 做边界表双向对账），不引入额外 AI 角色。
-- **输入**：git diff、workorders.md（声明的改动边界）、gwt.md（验收契约）、AGENTS.md（项目约定）与 `charter.md`（术语 / ADR / 通用边界清单）。
+- **输入**：改动清单（git diff / 文件快照）、workorders.md（声明的改动边界）、gwt.md（验收契约）、AGENTS.md（项目约定）与 `charter.md`（术语 / ADR / 通用边界清单）。
 
 **自检清单**（逐项判定，不满足即归桶）：
 
@@ -98,11 +98,11 @@ IMPLEMENT 产代码
 
 **动作**：
 1. 逐条执行验收：每条 GWT 有 `auto` 强度证据，无 `self` 自报。
-2. 必要检查：build / test / lint 全绿，含显式失败样例。
+2. 必要检查：build 通过、test 相对基线无新增失败、lint 相对基线无新增告警，含显式失败样例。
 3. 证据包完整性（`check_evidence.py`）：每条验收有证据、失败样例存在、测试日志引用。
 4. 完成度反推（`rollup_coverage.py`）：覆盖缺口与兑现缺口分开列，分母用上层总数。
 5. 收敛判定（`check_convergence.py`）：代码侧 / 理解侧 / loop 侧三组条件同时满足。
-6. 界面/交互走查（形态由项目自定，写进 `AGENTS.md` 契约或人工走查清单）：UI 变更必须有**可复核的走查产物**（截图/录屏/日志）；Agent 声称"我在预览里看过"但没有产物，一律判 `self` 不计分。涉及持久化的流程，证据要跨一次进程重启。
+6. 界面/交互验收（形态由项目自定，写进 `AGENTS.md` 契约或设计约定）：UI 变更必须留下**能被独立复核的证据**，且看得出验收项对应的状态（形式随项目：截图/录屏/日志、UI 自动化测试报告、样式/DOM 断言输出、快照比对等）；Agent 声称"我在预览里看过"但没有证据，一律判 `self` 不计分。涉及持久化的流程，证据要跨一次进程重启。
 7. 原文回看（`check_backcheck.py`）：拿 `raw.md` 和能跑的交付物，逐条 RQ 判断「这句话现在真的成立吗」。**不看 spec.md**——这是全流程唯一回到原文的检查，前面每一条都建立在「spec 已经把原文说全了」这个前提上。
 
 - **输出**：`evidence.md` + `review.md` + `backcheck.md` + 完成度报告。

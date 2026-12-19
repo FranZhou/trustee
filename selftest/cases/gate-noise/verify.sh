@@ -67,6 +67,20 @@ print(check_spec.weak_assert_in('- AC：超出可用宽度时报错'))")"
 chk "「验收：可用。」该判弱断言" "可用" "$(python3 -c "
 import check_spec
 print(check_spec.weak_assert_in('- AC：功能可用。'))")"
+chk "「不可用」是另一个词，不该判弱断言" "" "$(python3 -c "
+import check_spec
+print(check_spec.weak_assert_in('- AC：配置错误时不可用，then 保留旧列表'))")"
+
+# 2b) 全量测试命令不按长度卡：`npm test` 合法，「跑测试」/占位符才拒
+chk "短命令 npm test 应认" True "$(python3 -c "
+import check_reality
+print(check_reality.command_like('npm test'))")"
+chk "泛词「跑测试」应拒" False "$(python3 -c "
+import check_reality
+print(check_reality.command_like('跑测试'))")"
+chk "占位符应拒" False "$(python3 -c "
+import check_reality
+print(check_reality.command_like('{测试命令}'))")"
 
 # 3) 符号表带行号：比对的单位是文件
 chk "符号表的文件列带行号应剥掉" "src/pkg/mod.py" "$(python3 -c "

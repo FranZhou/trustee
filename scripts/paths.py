@@ -102,7 +102,7 @@ STAGE_OF = {
     # DESIGN：一个阶段产两层工件——L2 实施设计 + L3 验收契约
     "workorders.md": "DESIGN",
     "gwt.md": "DESIGN",
-    # 改动清单：IMPLEMENT 出口由 loopctl 用 git 现算，落在 VERIFY 与证据同目录——
+    # 改动清单：IMPLEMENT 出口由 loopctl 现算（git 仓 git diff，非 git 项目文件快照），落在 VERIFY 与证据同目录——
     # 读它的是 check_evidence（与 evidence 的边界表对账）。它存在的理由只有一个：
     # 边界表是作者自述，只能证明"他说改了这些"，证明不了"改的就这些"。
     # 原来那份 diff-audit.md 没有任何脚本读过；这次不是再加一份文档，是加一本对账的账。
@@ -214,10 +214,10 @@ PURPOSE_OF = {
     "charter.md": "这次运行的边界：目标、验收口径、不做清单、已知现状、授权红线",
     "constraints.md": "不可协商的约束（权限、合规、数据规则），每条带 C-xx；SPEC 必须转成 CON 挂到 RS，审查逐条表态",
     "commands.md": "本次开发的 build / test / lint 取值。与项目级（AGENTS.md）不一致的槽位必须登记偏离，否则 CHARTER 不放行",
-    "sources.md": "外部能力接入：当前会话可用的其他 skill / MCP 清单 + 取用记录（落点、采用/拒绝与理由）+ 冲突裁决",
+    "sources.md": "外部能力接入：可用的 skill / MCP / 工具清单（含 loopctl source 增量登记的用户补充与原话）+ 取用记录（落点、采用/拒绝与理由）+ 冲突裁决",
     "spec.md": "需求怎么被理解 + 这一趟怎么走完（含从哪几种合法起点出发） + 设计约束。写「必须做成什么」，不写「怎么实现」",
     "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
-    "requirements-checklist.md": "需求的单元测试：22 条问句逐条自查，打勾不等于功能做完",
+    "requirements-checklist.md": "需求的单元测试：30 条问句逐条自查，打勾不等于功能做完",
     "impact.md": "需求追加后的影响清单：哪些已有工件可能已经不成立，逐项写处置——amend 只保证原文与追溯链，不保证仓库里的文档跟着改",
     "reality-audit.md": "代码现状的快照与差距矩阵（C-xx）：动手前先说清哪里已经不一样",
     "baseline_tests.txt": "动手前的基线测试日志（带执行来源戳），用于证明旧行为没被弄坏",
@@ -226,7 +226,7 @@ PURPOSE_OF = {
     "build-baseline.txt": "动手前的 build 基线（带来源戳）：编译器告警是未来的错误，没有它「本轮新增 0 条」就没有分母",
     "lint.txt": "本轮 lint 的输出与来源戳：与基线比的是新增了几条告警，不是总数",
     "lint-baseline.txt": "动手前的 lint 基线（带来源戳）：没有它，「新增 0 条」就没有分母",
-    "changed.txt": "IMPLEMENT 出口由 git 现算的改动文件清单（带来源戳）：与 evidence 的边界表对账，差集就是夹带或谎报",
+    "changed.txt": "IMPLEMENT 出口现算的改动文件清单（git 仓 git diff / 非 git 项目文件快照，带来源戳）：与 evidence 的边界表对账，差集就是夹带或谎报",
     "review-input.md": "审查外部输入：测试缺口 / 返工热点 / 声明符号的实际出现次数，脚本现算，供 review 逐条处置",
     "workorders.md": "实施设计：模块、接口、状态机、设计单元 DS、实施顺序",
     "gwt.md": "验收契约：每个设计单元的可观测行为与失败样例，验收照它执行",
@@ -270,7 +270,7 @@ GATE_OF = {
 STATE_GATE_EXTRA = {
     "CHARTER": ["check_l0_anchor（原文指纹）"],
     "SPEC": ["check_l0_anchor（原文指纹）"],
-    "IMPLEMENT": ["设计申报对账", "暂存区检查", "git 红线", "生成 review-input.md"],
+    "IMPLEMENT": ["设计申报对账", "暂存区检查（git 仓）", "git 红线（git 仓）", "生成 review-input.md"],
 }
 
 # ── 阶段 → 必须被裁决的工件（enter 的准入条件） ───────────────────
@@ -292,30 +292,35 @@ GATE_REQUIRED_ARTIFACTS = {
 # 把 5 篇都写成必读，等于没有必读。
 # 路径相对 references/，第一段就是层目录；不服务任何单一层的进 crosscut / control / meta
 # 三个桶，见 CROSS_DOCS。
+# 每阶段必读控制在「操作卡」量级：must 只放产出够过门的操作卡（+ 全层共用的方法论），
+# 完整方法文档（为什么、反例、边界）全部降到 maybe——触发才读，而不是开工先读。
 GUIDE_OF = {
     "CHARTER": {
-        "must": ["crosscut/methodology.md", "control/one-shot.md", "L0/agents-contract.md"],
-        "maybe": ["L0/command-contract.md"],
+        "must": ["crosscut/methodology.md", "L0/agents-contract.md"],
+        "maybe": ["control/one-shot.md", "L0/command-contract.md"],
     },
     "SPEC": {
-        "must": ["crosscut/methodology.md", "L1/spec.md", "L1/change-dimensions.md"],
-        "maybe": ["crosscut/layer-model.md", "crosscut/granularity-ladder.md"],
+        "must": ["crosscut/methodology.md", "L1/spec-card.md"],
+        "maybe": ["L1/spec.md", "L1/change-dimensions.md",
+                  "crosscut/layer-model.md", "crosscut/granularity-ladder.md"],
     },
     "SURVEY": {
-        "must": ["crosscut/methodology.md", "AS-IS/codebase-reality.md"],
-        "maybe": ["crosscut/layered-traceability.md", "AS-IS/harness-discipline.md"],
+        "must": ["crosscut/methodology.md", "AS-IS/survey-card.md"],
+        "maybe": ["AS-IS/codebase-reality.md", "crosscut/layered-traceability.md",
+                  "AS-IS/harness-discipline.md"],
     },
     "DESIGN": {
-        "must": ["crosscut/methodology.md", "L2/design.md"],
-        "maybe": ["crosscut/granularity-ladder.md", "crosscut/document-architecture.md"],
+        "must": ["crosscut/methodology.md", "L2/design-card.md"],
+        "maybe": ["L2/design.md", "crosscut/granularity-ladder.md",
+                  "crosscut/document-architecture.md"],
     },
     "IMPLEMENT": {
         "must": ["crosscut/methodology.md", "L3/implement.md"],
-        "maybe": ["crosscut/execution-flows.md"],
+        "maybe": ["crosscut/execution-flows.md", "L3/debug-fix.md"],
     },
     "VERIFY": {
-        "must": ["crosscut/methodology.md", "L4/verify.md"],
-        "maybe": ["L4/rework-routing.md",
+        "must": ["crosscut/methodology.md", "L4/verify-card.md"],
+        "maybe": ["L4/verify.md", "L4/rework-routing.md",
                   "L4/understanding-fidelity.md", "control/metrics.md"],
     },
 }
@@ -414,6 +419,7 @@ SCRIPT_LAYER = {
     "runtests.py": "dev",
     # 元：检查 skill 自身
     "check_release.py": "meta",
+    "check_doc_commands.py": "meta",
 }
 
 # 被所有层共用的两个模块，留在 scripts/ 根：它们不判任何东西，只提供路径与 --help。
@@ -1058,6 +1064,13 @@ def delivery_repos(root: Path | None = None) -> list[str]:
 
 if __name__ == "__main__":
     import sys
+    from cli import guard_help  # --help 不打印整张索引表（见 cli.py）
+    guard_help(__doc__, usage=(
+        "用法: python3 scripts/paths.py [--write-doc-map | --write-artifact-map]\n"
+        "  不带参数：打印工件索引表（阶段 → 工件 → 门禁脚本）。\n"
+        "  --write-doc-map / --write-artifact-map：重生成 references/ 下对应的索引表，"
+        "生成后由 check_release.py 核对。"
+    ))
     writers = {
         "--write-artifact-map": write_artifact_map,
         "--write-doc-map": write_doc_map,

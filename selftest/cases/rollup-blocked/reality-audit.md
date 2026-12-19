@@ -21,6 +21,9 @@
 - 勘察证据：`grep -rn "func checkout" Sources/` 命中 1 处；阅读实现确认已含状态与签名校验
 - 变更分类：复用
 - 判定依据：支付校验逻辑与本次需求完全一致，直接调用即可；延长逻辑另立 C-02
+- 现状语义：Sources/BillingCore/CheckoutFlow.swift:24 `checkout()` 已完成支付状态校验 → 经现有调用方触发 checkout() → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
+- 行为证据：`grep -rn "func checkout" Sources/` 命中 1 处；阅读实现确认已含状态与签名校验；基线日志 baseline_tests.txt 逐 case 核对
+- 意图判定：有意（依据：现有实现与基线测试锁定该行为，复用位语义吻合见上）
 - 复用位置：Sources/BillingCore/CheckoutFlow.swift:24（校验段），语义吻合理由：同样校验订阅状态与回调签名
 
 ## C-02 — 有效期延长方法
@@ -32,6 +35,9 @@
 - 勘察证据：`grep -rn "expiresAt\|extend" Sources/` 命中 3 处，均为只读读取；无写入点
 - 变更分类：新增
 - 判定依据：代码库无延长方法，expiresAt 也无外部写入路径，确为新增能力
+- 现状语义：不存在 — Sources/BillingCore/Subscription.swift 只有只读 expiresAt 计算属性，无延长入口 → 经现有调用方触发 现有入口 → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
+- 行为证据：`grep -rn "expiresAt\|extend" Sources/` 命中 3 处，均为只读读取；无写入点；基线日志 baseline_tests.txt 逐 case 核对
+- 意图判定：缺失（搜索记录已确认不存在现成实现）
 - 搜索记录：`grep -rn "extend\|renew" Sources/ Tests/` 命中均为展示逻辑；`find . -iname "*renew*"` 仅命中测试文件
 
 ## C-03 — 到期时间存储字段类型调整
@@ -43,6 +49,10 @@
 - 勘察证据：`grep -rn "expiry" Sources/` 命中 4 处；`sed -n '1,40p' Sources/BillingCore/LegacyAdapter.swift` 确认解码分支只有一个
 - 变更分类：调整
 - 判定依据：既有字段可用但读取口径不同，属既有行为改变，必须证明老数据仍可读
+- 现状语义：Sources/BillingCore/LegacyAdapter.swift:18 以秒级时间戳存 expiry，新代码需按 Date 读 → 经现有调用方触发 现有入口 → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
+- 行为证据：`grep -rn "expiry" Sources/` 命中 4 处；`sed -n '1,40p' Sources/BillingCore/LegacyAdapter.swif…；基线日志 baseline_tests.txt 逐 case 核对
+- 意图判定：有意（依据：现有实现与基线测试锁定该行为，取舍见影响半径）
+- 活跃性：活跃 — 当前入口仍在调用链上（见现状语义与影响半径 R1）
 - 回归契约：REG-01
 - 回归验证：新增 test_legacy_expiry_read + 基线测试 test_legacy_adapter 须仍 PASS
 

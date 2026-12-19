@@ -1,0 +1,16 @@
+{
+  "why": "AI 只能盲写产物后赌一次 gate，失败一次就耗掉一次连败预算（3 次 BLOCKED 转人工）。gate ... pass --dry-run 预检要跑相同裁决但不写 state、不计连败、不落 changed.txt / review-input.md：通过时 exit 0 且 state 一字节不变，失败时 exit 1 并说明会拦在哪、同样不改 state / attempts / deny；预检通过后去掉 --dry-run 正式记 pass 必须能放行并真的落盘。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/gate-dry-run/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 门禁预检 --dry-run：不改 state / 不计连败 / 不落产物；通过后可正式记 pass"
+      ],
+      "timeout": 180
+    }
+  ]
+}

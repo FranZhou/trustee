@@ -7,15 +7,18 @@
 用法:
   python3 verify_evidence.py <reality-audit.md> <项目根目录> [--test-log <测试输出文件>]
                              [--mutation-report <muter 的 mutation.json>]
-                             [--at <git rev>]
+                             [--at <版本标识>]
 
 `--at`：按**当时那一版**核对，而不是按现在的源码。勘察写的是改动前的事实，
 到 VERIFY 拿改完的代码重跑，「命中 0 处」自然变成几十处，诚实的勘察被判失实
 （实测 0 → 24）。所以 VERIFY 复核 SURVEY 的数字时必须绑快照。
+版本标识可以是 git commit，也可以是非 git 项目的基线快照号 `snap-…`
+（loopctl 存在 `.trustee/.snapshots/`；两种都取不到时退回当前源码并说明基准）。
 
 核对项（确定性优先，避免口径误伤）:
   1. 现状侧/复用位置的『文件:行号』——文件存在、行号有效、附近含声称的符号
-  2. 勘察证据的搜索命中数——重跑等价搜索，声称数与实际数差异过大才报警
+  2. 勘察证据的搜索命中数——仅对能回译的命令型检索（rg/grep/find-references）
+     重跑等价搜索，声称数与实际数差异过大才报警；其他方法只核事实不猜口径
   3. 可见性自洽——声称 internal/private 但代码实际 public（越界风险评估失真）
   4. 基线结果——若传 --test-log，解析实际测试数与文档基线核对
   5. 变异存活——若传 --mutation-report，涉及文件存在存活变异体则『无回归』结论不可信
@@ -60,13 +63,34 @@ LOC_RE = re.compile(r"([\w/.\-]+\.(?:swift|m|h|mm|py|ts|tsx|js|jsx|java|kt|rb|go
                     r"md|mdx|rst|json|ya?ml|toml|sh|sql)):(\d+)")
 
 
+def local_snapshot(workspace: Path, rev: str) -> Path | None:
+    """非 git 项目的基线快照：`.trustee/.snapshots/<rev>/` 是当时的文本副本。
+
+    拷到临时目录再返回：调用方可能合并/清理返回的目录（与 git 快照同一约定）。
+    """
+    src = workspace / ".trustee" / ".snapshots" / rev
+    if not src.is_dir():
+        return None
+    tmp = Path(tempfile.mkdtemp(prefix="trustee-snap-"))
+    try:
+        shutil.copytree(src, tmp, dirs_exist_ok=True)
+    except Exception:
+        shutil.rmtree(tmp, ignore_errors=True)
+        return None
+    return tmp
+
+
 def snapshot_root(root: Path, rev: str, limit: int = 6000) -> Path | None:
     """把 rev 时刻的树铺到临时目录，让核对读到当时的字节。
 
-    只铺普通文件（blob），并且一次 `cat-file --batch` 拉完——逐个 `git show`
-    在几千个文件的仓库上会把门禁拖成分钟级。取不到副本时返回 None，
-    调用方退回当前工作区（宁可沿用旧行为，也不要因为没有快照就静默判通过）。
+    git 仓：只铺普通文件（blob），并且一次 `cat-file --batch` 拉完——逐个
+    `git show` 在几千个文件的仓库上会把门禁拖成分钟级。
+    非 git 项目：`--at snap-…` 直接读 loopctl 存下的文本快照副本。
+    取不到副本时返回 None，调用方退回当前工作区（宁可沿用旧行为，也不要
+    因为没有快照就静默判通过）。
     """
+    if rev.startswith("snap-"):
+        return local_snapshot(root, rev)
     try:
         ls = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only", rev],
                             capture_output=True, text=True, timeout=60)
@@ -165,11 +189,11 @@ def first_pattern(evidence: str) -> tuple[str, list[str] | None, set[str] | None
         tail = re.split(r"[`；;]|命中", evidence[cmd.end():])[0]
     else:
         lsp = re.search(r"find-references\s+[\"'`]([^\"'`]+)[\"'`]", evidence)
-        quoted = re.findall(r"[\"'`]([^\"'`]+)[\"'`]", evidence)
-        skip = {"rg", "grep", "find", "LSP", "find-references"}
-        pattern = (lsp.group(1) if lsp else "") or next(
-            (q for q in quoted if q.strip() and q.strip() not in skip and len(q.strip()) > 1), ""
-        )
+        if not lsp:
+            # 非命令型检索（IDE / codegraph / MCP / 自然语言描述）：口径与范围
+            # 无法回译，不做命中数核对——不能拿自己猜的一套口径判文档失实。
+            return "", [], None
+        pattern = lsp.group(1)
     # `--include=*.py` → 只数 .py；先取出来，再把整个 flag 从路径串里抹掉
     exts = {m.group(1) for m in re.finditer(r"--include[= ]\*(\.[\w]+)", tail)}
     tail = re.sub(r"--?[A-Za-z][\w-]*(?:=[^\s`]+)?", "", tail)
@@ -231,6 +255,28 @@ def parse_test_log(log_path: Path) -> int | None:
         return int(m.group(1))
     nums = [int(n) for n in re.findall(r"(\d+)\s+passed", text, re.I)]
     return max(nums) if nums else None
+
+
+def parse_test_failures(log_path: Path) -> int | None:
+    """返回日志里的失败 case 数（口径同 replay_gate：只数 FAIL，SKIP 不算失败）。
+
+    基线允许带既有失败，所以「失败数」和「通过数」一样要被回译核对：
+    日志里明明有 1 条 FAIL，文档却只写「3 passed, 0 failed」是假陈述；写个
+    「1 failed」才能让读者知道交付时还有一笔没还的债。
+    """
+    try:
+        text = log_path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None
+    try:
+        from replay_gate import detect_cases
+        cases, _ = detect_cases(text, "auto", None)
+        if cases:
+            return sum(1 for status in cases.values() if status == "FAIL")
+    except Exception:
+        pass
+    m = re.search(r"(\d+)\s+failed", text, re.I)
+    return int(m.group(1)) if m else None
 
 
 # ---------------- 变异测试报告（Muter） ----------------
@@ -334,9 +380,10 @@ def snapshot_multi(root: Path, at_vals: list[str]) -> tuple[Path | None, str]:
     if len(pairs) == 1 and pairs[0][0] == ".":
         repo, rev = pairs[0]
         snap = snapshot_root(root, rev) if rev else None
+        label = rev if rev.startswith("snap-") else rev[:7]
         if snap:
-            return snap, f"（按 {rev[:7]} 的源码核对）"
-        return None, f"（{rev[:7] or '指定版本'} 的快照取不到，按当前源码核对）"
+            return snap, f"（按 {label} 的源码核对）"
+        return None, f"（{label or '指定版本'} 的快照取不到，按当前源码核对）"
     combined = Path(tempfile.mkdtemp(prefix="trustee-snap-root-"))
     ok = True
     labels: list[str] = []
@@ -345,7 +392,9 @@ def snapshot_multi(root: Path, at_vals: list[str]) -> tuple[Path | None, str]:
             ok = False
             break
         base = root if repo == "." else root / repo
-        snap = snapshot_root(base, rev)
+        # 非 git 快照存在需求根（.trustee/.snapshots）；git 仓在端仓目录里取对象。
+        snap = (local_snapshot(root, rev) if rev.startswith("snap-")
+                else snapshot_root(base, rev))
         if not snap:
             ok = False
             break
@@ -468,11 +517,17 @@ def main() -> int:
     if log_vals:
         total = 0
         parsed = 0
+        failed_total = 0
+        failed_parsed = 0
         for lg in log_vals:
             n = parse_test_log(Path(lg))
             if n is not None:
                 total += n
                 parsed += 1
+            nf = parse_test_failures(Path(lg))
+            if nf is not None:
+                failed_total += nf
+                failed_parsed += 1
         base_sec = re.search(r"^##\s+基线快照[^\n]*\n(.*?)(?=^##|\Z)", text, re.M | re.S)
         if parsed and base_sec:
             claimed = re.search(r"(\d+)\s*(?:passed|tests?\s*passed)", base_sec.group(1), re.I)
@@ -480,6 +535,23 @@ def main() -> int:
                 problems.append(
                     f"基线结果声称 {claimed.group(1)} passed，实际测试日志 {total} tests — 基线数字失实"
                 )
+            # 既有失败允许留在基线里，但必须如实写出失败数：写成「全绿」是假陈述，
+            # 删掉失败数则让下游以为没有这笔债——两者都比多写一行更危险。
+            if failed_parsed:
+                claimed_f = re.search(r"(\d+)\s*failed", base_sec.group(1), re.I)
+                if failed_total > 0:
+                    if not claimed_f:
+                        problems.append(
+                            f"基线日志里有 {failed_total} 条失败用例，但基线结果没写失败数 — "
+                            f"既有失败可以保留，但必须写成「{total} passed, {failed_total} failed」，"
+                            "不能写成全绿")
+                    elif int(claimed_f.group(1)) != failed_total:
+                        problems.append(
+                            f"基线结果声称 {claimed_f.group(1)} failed，实际测试日志 "
+                            f"{failed_total} 条失败 — 基线数字失实")
+                elif claimed_f and int(claimed_f.group(1)) != 0:
+                    problems.append(
+                        f"基线结果声称 {claimed_f.group(1)} failed，实际测试日志 0 条失败 — 基线数字失实")
 
     if not problems:
         return 0
