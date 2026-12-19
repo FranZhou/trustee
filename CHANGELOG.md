@@ -6,7 +6,7 @@
 `references/` 是规格正文。这里只写变化与代价。版本号随合并提交递增：一次合并涨一个 minor。
 没做的事不进本文件：未采纳的方案、放弃的选项只留在 commit message 里。
 
-## [2.1.0] — 2026-12-18
+## [2.1.0] — 2026-12-20
 
 不把 skill 绑在 git 上：基线标识与改动清单在非 git 项目里自动改用文件快照（`snap-…`），
 暂存区与可改写历史这类 git 专属检查只在 git 仓生效；同时把 README 的两张流程示意图换成
@@ -200,7 +200,7 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `loop-controller.md`、`state-machine.md`、`L3/implement.md`、`AS-IS/codebase-reality.md`、
   `control/autonomous-loop.md`、`crosscut/execution-flows.md`、`crosscut/granularity-ladder.md`、
   `L4/verify-card.md` 的已知失败与零回归口径；`scripts/paths.py` 的需求清单说明按实际
-  `30 条` 问句更正（原写 22 条）。用例总数 155 个用例集 / 525 条检查；版本号
+  `30 条` 问句更正（原写 22 条）。用例总数 156 个用例集 / 528 条检查；版本号
   2.0.0 → 2.1.0（README 徽章、SKILL frontmatter、`install.sh` 同步）。
 - **缺陷修复/排查方法（新文档 `references/L3/debug-fix.md`）**：新功能之外的常见任务不再只有
   「照 AC 写失败测试」一种起手式。先按根因分层分流（L3 缺陷 / SPEC 漏需求 / DESIGN 漏验收 /
@@ -210,13 +210,38 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   数据迁移（旧数据/幂等/回滚）各自的起手式与完成口径。`L3/implement.md` 加任务类型分叉；
   `L4/rework-routing.md` 缺陷行、`crosscut/methodology.md` 反模式（把「现象没了」当修好了）、
   `paths.py` 的 `GUIDE_OF["IMPLEMENT"]["maybe"]`、`SKILL.md` 文档导航同步（references 文档 33 → 34 篇）。
-- **人工走查操作法（`L4/verify.md` / `L4/verify-card.md`）**：把「留可复核产物」的判据补成可执行步骤——
-  走查脚本按 AC × 状态矩阵逐行列出（操作步骤 / 预期引 AC / 产物 / 结论）；单端、多端、全链路按交付面取全；
-  数据、账号、构建号与环境写清；产物按 `<AC>-<状态>-<序号>.png` 命名并放项目约定证据目录，路径写进
-  `evidence.md` 证据列（注明不要自造 `.trustee/` 子目录，会被判散落文件）；跨进程/重启/权限切换必须覆盖；
-  走查由独立上下文的 Verifier 执行。**OCR 回读渲染文本只列为可选辅助**（辅助发现文案错字/截断/未渲染，
-  看不到几何/动效/读屏且有误识，不单独作门禁、不替代走查与独立审查；要用按 `loopctl.py source` 登记外部能力）
-  ——本 skill 覆盖单端/多端/全链路全情况，OCR 不是核心。`assets/L4/evidence.template.md` 同步走查路径示例。
+- **界面与交互验收操作法（`L4/verify.md` / `L4/verify-card.md`）**：把「留可复核产物」的判据补成可执行步骤——
+  验收记录按 AC × 状态矩阵逐行列出（操作步骤 / 预期引 AC / 可复核产物 / 结论）；单端、多端、全链路按交付面取全；
+  数据、账号、构建号与环境写清；产物路径写进 `evidence.md` 证据列（注明不要自造 `.trustee/` 子目录，会被判散落文件）；
+  跨进程/重启/权限切换必须覆盖；界面验收由独立上下文的 Verifier 执行。**OCR 回读渲染文本只列为可选辅助**
+  （辅助发现文案错字/截断/未渲染，看不到几何/动效/读屏且有误识，不单独作门禁、不替代验收与独立审查；
+  要用按 `loopctl.py source` 登记外部能力）——本 skill 覆盖单端/多端/全链路全情况，OCR 不是核心。
+  `assets/L4/evidence.template.md` 同步证据路径示例。
+- **审查输入指纹（`check_review.py` / `review.template.md`）**：`review.md` 的「审查输入」须写一行
+  `- 输入指纹：<review-input.md 的 sha256 前 16 位>`，`check_review` 核对；缺指纹或指纹与本轮重算后的
+  `review-input.md` 不一致即拒（返工重算输入后旧审查不能替新实现背书，必须重审）。
+  `judgment-mutations` 扩到 `check_convergence` / `check_backcheck`（共 24 处定点变异），
+  新增用例 `review-input-fingerprint`。
+- **方法论收口：验收判据与验证方式分离**：维度、门禁与检查脚本只说「证据必须观察到什么、要留什么可复核结果」，
+  验证方式、工具、产物形态、命名与目录由项目决定。
+  - UI 验收：`change-dimensions.md` 证据列改判据式（D-VISUAL / D-INTERACTION 要求能观察到渲染/交互结果，方式随项目）；
+    `verify.md` / `verify-card.md` 改为「界面与交互验收：从判据到操作法」（观察对象、状态覆盖、可复核产物、辅助回读可选）；
+    `spec` / `traceability` / `gwt` / `evidence` / `backcheck` 模板与 `state-machine` / `crosscut` / README 同步。
+  - L2：`design-card.md` / `design.md` 写明 `gate IMPLEMENT` 对账只读两张符号表「文件」列，`改动边界` / `测试分层`
+    在 `enter DONE` 暂存区范围检查才参与；测试分层与属性测试改为按项目选用。
+  - L3：`implement.md` 的 TDD 改为「先红后绿的默认工作方式」（项目可用复现脚本 / CI / 界面证据达到同一目的，
+    不能省的是证明验证先失败且失败原因对得上），工具箱标明按项目 / 框架选用；`debug-fix.md` 复现方式随项目。
+  - AS-IS：`survey-card.md` / `codebase-reality.md` / `reality-audit.template.md` 去掉「LSP find-references 与 grep 两种都要」，
+    改为使用项目可用且合适的检索方式 + 可复核命中清单。
+  - 脚本同口径：`check_units.py` 视觉 / 交互证据词表扩展（渲染 / 样式 / DOM / 对比度 / UI 自动化 / 端到端等），
+    `declared_symbols` 读「形态」列；`check_spec.py` 维度必含词表放宽、E2E 文案改「写明怎么验」、
+    修复 `不可用` 被 `可用` 弱断言误判；`check_reality.py` 检索方式词表放宽、全量测试命令不按长度卡
+    （`npm test` / `pytest` 合法，仍拒「跑测试」与占位符）；`verify_evidence.py` 命中数回译只对可回译命令
+    （`rg` / `grep` / `find-references`），其他检索方式不猜口径；`loopctl.py` 的 `review-input` 不再把证据产物
+    （png / 录屏 / pdf 等）当源码，表现层 html / css 不判单元测试缺口并给说明，文件型 / 产物符号不按调用方计数，
+    `check_design_scope` 同步排除产物。
+  - 自测：`gate-noise` 补「不可用」/ `npm test` / `跑测试` / 占位符断言；`review-input-noise` 补 png / html / css
+    与文件型符号断言。
 - **pass^k 口径收口（去掉悬空硬要求）**：`AS-IS/harness-discipline.md`、`control/state-machine.md`、
   `L4/verify.md`、`L3/implement.md` 原先要求独立审查/三视角理解重复采样并在 `convergence.md` 记录，
   但模板与 `check_convergence.py` 没有对应字段。统一改为：pass^k（k=3 起）是高风险/争议/疑似 flaky
@@ -267,6 +292,11 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `snap-…` 字符串而不是 40 位 sha，按字符串处理即可。
 - AI 侧若之前直接读 `L1/spec.md` / `L4/verify.md` / `L2/design.md` / `AS-IS/codebase-reality.md`
   开工，改为先读同层的 `*-card.md` 操作卡，完整版按需查；旧路径都还在，不需要改脚本。
+- 审查产物 `review.md` 的「审查输入」新增必填 `- 输入指纹：<review-input.md 的 sha256 前 16 位>`
+  （`check_review` 报缺时会给出当前值）；旧审查补一行指纹或按新输入重审。
+- 验证方式不再写死：界面/交互验收不限定走查、截图命名或证据目录，按项目实际验证方式留可复核产物即可；
+  `implement` 的「先红后绿」默认闭环允许等价复现方式；`check_units` / `check_spec` 的词表只是可观察内容的近似，
+  不是必须凑的关键词清单。
 - 旧的 `gate` 调用不用改：`--dry-run` 是可选参数，不带时行为与原来一致。
 - 自检里 `e2e-node` 需要 Node ≥ 18；没装 Node 的机器跑 `selftest.py` 会把这条标 SKIP 并继续，
   不阻断使用与安装；CI 或维护机加 `--strict-tools` 让 SKIP 算失败，防止覆盖静默消失。
@@ -280,10 +310,10 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
 
 ### 验证
 
-- `selftest.py --strict-tools` → **525 checks / 155 个用例集 / 0 unexpected**（新增
+- `selftest.py --strict-tools` → **528 checks / 156 个用例集 / 0 unexpected**（新增
   `vcs-agnostic`、`gate-dry-run`、`judgment-mutations`、`e2e-node`、`large-repo-e2e`、
   `doc-command-guard`、`replay-known-fail`、`e2e-known-fail`、`help-guard`、`sources-hint`、
-  `source-capture`、`reality-semantics`、`l0-norm-warn`）
+  `source-capture`、`reality-semantics`、`l0-norm-warn`、`review-input-fingerprint`）
 - `check_release.py --root .` → exit 0
 - `check_doc_commands.py --root .` → **134 条**文档命令全部对得上（覆盖 19 个脚本；含
   `L3/debug-fix.md`、走查段 `loopctl.py source`、重写后的 README 与新增方法示例）
@@ -296,7 +326,9 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `--artifact` 的合成错误全部命中；`e2e-known-fail` 的 4 个反证（谎报 `3 passed, 0 failed`、
   弄坏基线通过用例、新增失败、删掉既有失败用例）全部被拦；`help-guard` 对漏调 `guard_help`
   的变异副本同时报出静态缺失与 `--help` 行为退化；`sources-hint` 对可用 / 不可用 / 未登记
-  三种状态下 `next` 是否点名外部能力分别断言。
+  三种状态下 `next` 是否点名外部能力分别断言；`review-input-fingerprint` 钉住合规审查放行、
+  缺指纹被拒、旧指纹（输入重算前）被拒三条路；`gate-noise` 与 `review-input-noise` 补齐去写死后的
+  弱断言 / 短命令 / 证据产物 / 表现层文件边界断言。
 
 ## [2.0.0] — 2026-12-18
 
