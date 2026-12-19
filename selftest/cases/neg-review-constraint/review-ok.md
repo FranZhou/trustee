@@ -5,6 +5,7 @@
 
 ## 审查输入
 
+- 输入指纹：27faff05b4bc8864
 - 看了：`raw.md` 原文、`spec.md` 的 RS-01/RS-02 与 BR-01、`gwt.md` 的 AC-01a/AC-01b/AC-02a、`docs/` 下实现的 diff（约 90 行）
 - 没看：作者的实现推理、`evidence.md` 的自评
 

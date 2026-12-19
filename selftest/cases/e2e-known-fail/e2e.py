@@ -20,6 +20,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -93,6 +94,19 @@ def rel(case_dir: Path, name: str) -> str:
     return paths.resolve(name, case_dir).relative_to(case_dir).as_posix()
 
 
+def stamp_review_input(proj: Path) -> None:
+    """review.md 记下本轮 review-input.md 的指纹——旧审查不能替新实现背书。"""
+    ri = paths.resolve("review-input.md", proj)
+    rv = paths.resolve("review.md", proj)
+    fp = hashlib.sha256(ri.read_bytes()).hexdigest()[:16]
+    text = rv.read_text(encoding="utf-8")
+    stamped = text.replace("## 审查输入\n", f"## 审查输入\n\n- 输入指纹：{fp}\n", 1)
+    if stamped == text:
+        print("[FAIL] review.md 夹具缺「## 审查输入」小节")
+        raise SystemExit(1)
+    rv.write_text(stamped, encoding="utf-8")
+
+
 def walk_to_done(proj: Path) -> str:
     """真跑一遍：kickoff → 六道门 → DONE。返回锁定 commit。"""
     copy_fixture(FIXTURE / "before", proj)
@@ -163,6 +177,7 @@ def walk_to_done(proj: Path) -> str:
         print("[FAIL] IMPLEMENT 重放输出没有列出基线既有失败")
         print(impl.stdout[-2000:])
         raise SystemExit(1)
+    stamp_review_input(proj)
     loop("enter", "VERIFY")
     loop("gate", "VERIFY", "pass",
          "--artifact", str(paths.target("evidence.md", proj).relative_to(proj)),

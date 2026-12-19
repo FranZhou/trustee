@@ -36,6 +36,7 @@ sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
                 for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
                           "crosscut", "control", "dev", "meta")]
 
+import hashlib
 import json
 import re
 import sys
@@ -360,6 +361,36 @@ def parse_dispositions(lines: list[str]) -> dict[str, tuple[str, str]]:
 
 EXT_ALIASES = ("外部输入", "脚本输入", "机器输入")
 
+# `- 输入指纹：a1b2c3d4e5f60718`。记任何 ≥8 位的十六进制前缀都认（sha256sum 会给全 64 位）。
+INPUT_FP_RE = re.compile(r"输入指纹\s*[:：]\s*`?([0-9a-fA-F]{8,64})`?")
+
+
+def check_input_fingerprint(path: Path, sections, problems: list[str]) -> None:
+    """review.md 记的输入指纹必须等于本轮 review-input.md 的指纹。
+
+    为什么需要：check_external_input 只要求 review-input 里的 ⚠ 条目名在「外部输入」
+    里被提到——条目名逐轮稳定时，上一轮写的 review.md 能原样替这一轮的实现背书。
+    指纹把审查绑到**这一版**输入上：返工后重新 IMPLEMENT，review-input.md 被重算，
+    旧 review 的指纹对不上，必须重审。它挡不住「复制一个新指纹但没重看」的蓄意
+    绕行——那和「写了假话」一样在脚本能力之外；它挡的是静默的旧审替新实现作保。
+    """
+    ext = path.parent / "review-input.md"
+    if not ext.exists():
+        return
+    full = hashlib.sha256(ext.read_bytes()).hexdigest()
+    hit = find_section(sections, ("审查输入", "输入"))
+    m = INPUT_FP_RE.search("\n".join(hit[1]) if hit else "")
+    if not m:
+        problems.append(
+            "『审查输入』没写输入指纹 — 审查必须绑定本轮 review-input.md，"
+            f"在「审查输入」下写一行 `- 输入指纹：{full[:16]}`（当前值）")
+        return
+    got = m.group(1).lower()
+    if not full.startswith(got):
+        problems.append(
+            f"『审查输入』的输入指纹 {got} 与本轮 review-input.md（{full[:16]}）不一致 — "
+            "这份审查写的是上一版输入；输入重算过就必须重审，旧结论不能替新实现背书")
+
 
 def check_external_input(path: Path, sections, problems: list[str]) -> None:
     """review-input.md 在同目录时必须被逐条处置。
@@ -510,6 +541,8 @@ def check(path: Path) -> tuple[list[str], list[str]]:
         if "raw.md" not in saw and "原文" not in saw:
             problems.append("『审查输入』没列需求原文（`raw.md`）— 只看契约的审查，"
                             "查不出「契约本身漏了一条需求」。这条只有对着原话才看得见")
+        # 列了输入还不够：得是**这一版**输入。指纹对不上就是上一轮的审查。
+        check_input_fingerprint(path, sections, problems)
 
     # ---- 2.5 需求侧发现：必须回答「spec 少写了什么」 ----
     if "需求侧发现" in found:

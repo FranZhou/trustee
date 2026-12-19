@@ -110,6 +110,21 @@ def copy_fixture(src: Path, dst: Path) -> None:
     shutil.copytree(src, dst, dirs_exist_ok=True)
 
 
+def stamp_review_input(proj: Path) -> None:
+    """review.md 记下本轮 review-input.md 的指纹——旧审查不能替新实现背书。"""
+    import hashlib  # noqa: PLC0415
+    sys.path.insert(0, str(SCRIPTS))
+    import paths  # noqa: PLC0415
+    ri = paths.resolve("review-input.md", proj)
+    rv = paths.resolve("review.md", proj)
+    fp = hashlib.sha256(ri.read_bytes()).hexdigest()[:16]
+    text = rv.read_text(encoding="utf-8")
+    stamped = text.replace("## 审查输入\n", f"## 审查输入\n\n- 输入指纹：{fp}\n", 1)
+    if stamped == text:
+        fail("review.md 夹具缺「## 审查输入」小节")
+    rv.write_text(stamped, encoding="utf-8")
+
+
 def repo_rel(repo: str, name: str, root: Path) -> str:
     sys.path.insert(0, str(SCRIPTS))
     import paths  # noqa: PLC0415
@@ -246,6 +261,7 @@ def walk_to_done(proj: Path) -> tuple[dict[str, str], dict[str, str]]:
         fail(f"current_log 应记两个端仓，实得 {cur}")
 
     loop("enter", "VERIFY")
+    stamp_review_input(proj)
     out = loop("gate", "VERIFY", "pass",
                "--artifact", rel("evidence.md"),
                "--artifact", rel("review.md"),

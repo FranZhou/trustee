@@ -123,6 +123,91 @@ with tempfile.TemporaryDirectory() as td:
         else:
             print(f"[OK] 证据变异被拦：{name}")
 
+    # ── 3) 收敛：check_convergence.py ───────────────────────────────────
+    conv_base = (ROOT / "selftest/cases/convergence-self-proof/ok.md").read_text(encoding="utf-8")
+    conv_dir = tmp / "conv"
+    conv_dir.mkdir()
+    conv_target = conv_dir / "convergence.md"
+    conv_script = ROOT / "scripts/L4/check_convergence.py"
+
+    conv_target.write_text(conv_base, encoding="utf-8")
+    rc, out = run(conv_script, ["convergence.md"], conv_dir)
+    if rc != 0:
+        fail(f"check_convergence 合规基线未能放行（夹具问题）: {out[:200]}")
+    else:
+        print("[OK] 收敛基线放行")
+
+    conv_mutations = [
+        ("三视角写成同一句话", lambda s: s.replace(
+            "| P-02 | 重复回调不再延长 | 支付平台重发同一回调 | 同一 paymentId 第二次到达不得写入 |",
+            "| P-02 | 重复回调不再延长 | 重复回调不再延长 | 重复回调不再延长 |"),
+         "三个视角逐字相同"),
+        ("一致=no 却删掉消解依据", lambda s: s.replace(
+            "| 查 RQ-02 原文与 11-28 会议记录：字段单位为秒，旧代码注释亦标注 seconds since epoch |",
+            "| - |"), "分叉未消解"),
+        ("回写缺影响面", lambda s: s.replace(
+            "| 首轮验收发现幂等条件未写进 AC | EV-02 待重验 | yes |",
+            "| 首轮验收发现幂等条件未写进 AC | - | yes |"), "缺少影响面"),
+        ("五项计数全 0 却写 yes", lambda s: s.replace(
+            "| 2 | 1 | 1 | 0 | 1 | 1 | yes |", "| 2 | 0 | 0 | 0 | 0 | 0 | yes |"),
+         "五项计数全是 0"),
+        ("收敛签字没勾", lambda s: s.replace(
+            "- [x] 代码侧：", "- [ ] 代码侧："), "没勾"),
+    ]
+    for name, fn, want in conv_mutations:
+        TOTAL += 1
+        conv_target.write_text(mutate(conv_base, fn), encoding="utf-8")
+        rc, out = run(conv_script, ["convergence.md"], conv_dir)
+        if rc == 0:
+            fail(f"收敛变异「{name}」漏报（检查器放行了）")
+        elif want not in out:
+            fail(f"收敛变异「{name}」被拦但不是因为「{want}」: {out[:160]}")
+        else:
+            print(f"[OK] 收敛变异被拦：{name}")
+
+    # ── 4) 回看：check_backcheck.py ─────────────────────────────────────
+    bc_fix = ROOT / "selftest/cases/backcheck-ok"
+    bc_dir = tmp / "backcheck"
+    shutil.copytree(bc_fix, bc_dir)
+    bc_base = (bc_fix / "backcheck.md").read_text(encoding="utf-8")
+    bc_target = bc_dir / "backcheck.md"
+    bc_script = ROOT / "scripts/L0/check_backcheck.py"
+
+    bc_target.write_text(bc_base, encoding="utf-8")
+    rc, out = run(bc_script, ["backcheck.md", "traceability.md", "spec.md"], bc_dir)
+    if rc != 0:
+        fail(f"check_backcheck 合规基线未能放行（夹具问题）: {out[:200]}")
+    else:
+        print("[OK] 回看基线放行")
+
+    bc_mutations = [
+        ("原文锚点改成转述", lambda s: s.replace(
+            "`新增 groupIds 字段，用于标识客户所属的分组`",
+            "`新增分组字段，用于标识客户所属的分组`"), "没有逐字出现在 raw.md"),
+        ("成立却记了缺口", lambda s: s.replace(
+            "- 缺口：无\n- 回写：无", "- 缺口：历史数据未迁移\n- 回写：无"), "却记了缺口"),
+        ("部分却没写缺口", lambda s: s.replace(
+            "- 缺口：无分组的历史数据走的是同一个过滤分支，会被判为不可见",
+            "- 缺口：无"), "却没写缺口"),
+        ("部分回写不指向具体位置", lambda s: s.replace(
+            "- 回写：RS-02@2 已补「无分组视为公共」；change-log 第 2 条", "- 回写：已回写"),
+         "没有指向具体位置"),
+        ("删掉旅程回放整节", lambda s: re.sub(
+            r"## 旅程回放.*?(?=\n## )", "", s, flags=re.S), "缺少「旅程回放」小节"),
+        ("删掉 assumed 枝干核对", lambda s: re.sub(
+            r"\| BR-02 \|.*?\n", "", s), "BR-02 是 assumed 枝干但没有核对结论"),
+    ]
+    for name, fn, want in bc_mutations:
+        TOTAL += 1
+        bc_target.write_text(mutate(bc_base, fn), encoding="utf-8")
+        rc, out = run(bc_script, ["backcheck.md", "traceability.md", "spec.md"], bc_dir)
+        if rc == 0:
+            fail(f"回看变异「{name}」漏报（检查器放行了）")
+        elif want not in out:
+            fail(f"回看变异「{name}」被拦但不是因为「{want}」: {out[:160]}")
+        else:
+            print(f"[OK] 回看变异被拦：{name}")
+
 if FAILS:
     print(f"变异测试：{len(FAILS)}/{TOTAL} 处漏报")
     raise SystemExit(1)

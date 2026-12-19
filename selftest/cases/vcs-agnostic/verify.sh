@@ -152,6 +152,16 @@ with tempfile.TemporaryDirectory(prefix="trustee-nogit-") as tmp:
     if at.returncode != 0:
         fail(f"按快照号 --at {survey_base} 应放行：exit={at.returncode}\n{at.stdout}{at.stderr}")
 
+    # review.md 记下本轮 review-input.md 的指纹——旧审查不能替新实现背书
+    import hashlib
+    _ri = paths.resolve("review-input.md", proj)
+    _rv = paths.resolve("review.md", proj)
+    _fp = hashlib.sha256(_ri.read_bytes()).hexdigest()[:16]
+    _text = _rv.read_text(encoding="utf-8")
+    _stamped = _text.replace("## 审查输入\n", f"## 审查输入\n\n- 输入指纹：{_fp}\n", 1)
+    assert _stamped != _text, "review.md 夹具缺「## 审查输入」小节"
+    _rv.write_text(_stamped, encoding="utf-8")
+
     loop("enter", "VERIFY")
     loop("gate", "VERIFY", "pass", "--artifact",
          str(paths.target("evidence.md", proj).relative_to(proj)), "--artifact",
