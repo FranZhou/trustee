@@ -30,16 +30,7 @@
 > [!WARNING]
 > **重型 skill，没有轻量 / 降级模式。** 它把「想清边界与验收、留可复核证据」的成本一次性付清，只在大任务上划算。动手前先**预估工作难度**：改文案、调按钮、写个小脚本、解释一段代码这类简单需求，**直接交给 agent** 就行。
 
-```mermaid
-flowchart LR
-    U(["你<br/>原文 · 范围 · 验收 · 禁区"]) --> AI["AI<br/>按方法论与五层工件推进"]
-    AI --> G{"脚本门禁<br/>逐层裁决"}
-    G -- 通过 --> D(["交付<br/>一页证据 + 可复核记录"])
-    G -- 不过 --> R["归桶返工<br/>回到对应层"]
-    R --> AI
-    G -. "不可逆 / 意图冲突 / 连败超限 / 越红线" .-> H["停下<br/>给人选择题"]
-    H -. "人的回答（沉淀成规则）" .-> AI
-```
+![trustee 主循环：你给原文、范围、验收、禁区，AI 按方法论与五层工件推进，脚本门禁逐层裁决；通过则交付，不过则归桶返工，不可逆 / 意图冲突 / 连败超限 / 越红线时停下问人](assets/images/diagram-loop.png)
 
 ---
 
@@ -81,30 +72,7 @@ flowchart LR
 
 ## 一张图看全貌
 
-```mermaid
-flowchart TB
-    subgraph INPUT["输入与约定"]
-      RQ0["原文锚（L0 只读）<br/>多来源·权威序·OCR 派生副本留痕"]
-      CTX["项目契约<br/>AGENTS.md · 命令契约 · 外部能力 sources.md"]
-      ASIS["代码现状（只读事实锚）<br/>基线快照 · 语义字段 · 影响半径 · REG"]
-    end
-    subgraph LOOP["六阶段状态机（持久化在 .trustee/state.json）"]
-      direction LR
-      C["CHARTER"] --> S["SPEC"] --> SU["SURVEY"] --> DE["DESIGN"] --> IM["IMPLEMENT"] --> VE["VERIFY"] --> DN["DONE"]
-    end
-    subgraph ART["五层工件 + 证据"]
-      A1["L0 原文与需求"] --> A2["L1 规格"] --> A3["L2 实施设计"] --> A4["L3 验收契约"] --> A5["L4 实现证据"]
-    end
-    subgraph GATE["脚本门禁（harness 裁决）"]
-      G1["逐层 gate<br/>格式 · 双向对账 · 事实回译"] --> G2["独立审查 · 原文回看<br/>重放测试 · 覆盖反推"]
-    end
-    INPUT --> LOOP
-    LOOP --> ART
-    ART --> GATE
-    GATE -- 不通过 --> LOOP
-    GATE -- 通过 --> DN
-    DN --> OUT["交付：.trustee/README.md 一页视图<br/>证据包 + 可复核记录 + 未做到清单"]
-```
+![trustee 全貌：输入与约定（原文锚、项目契约、代码现状）→ 六阶段状态机（CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE）→ 五层工件与证据 → 脚本门禁；不通过回到状态机，通过进入交付](assets/images/diagram-overview.png)
 
 | 能力面 | 它做什么 | 关键落点 |
 |---|---|---|
@@ -124,24 +92,7 @@ flowchart TB
 
 ## 五层工件：每层消灭一类不确定性
 
-```mermaid
-flowchart TB
-    subgraph SRC["L0 原文与干系人需求（意图锚）"]
-        CL["CL 原文条款<br/>原文切成句，每句一个去向（分母）"] --> RQ["RQ 干系人需求<br/>谁要什么、为什么"]
-    end
-    subgraph ASIS["AS-IS 代码现状（事实锚）"]
-        C["C-xx 现状语义与影响半径"] --- REG["REG 回归不变式"]
-    end
-    subgraph DOWN["逐层下沉：每层消灭一类不确定性"]
-        RS["L1 RS 需求规格<br/>解释需求 + 边界 + 枝干；可验证，不写方案"]
-        DS["L2 DS 实施设计<br/>怎么拆、接口、改动边界；不留待定"]
-        AC["L3 AC 验收契约<br/>怎么证明做对了 + 失败样例；不写功能正常"]
-        EV["L4 EV 实现证据<br/>代码 + 测试 + 可复核记录；不改判据迁就实现"]
-    end
-    RQ --> RS --> DS --> AC --> EV
-    C --> DS
-    REG --> DS
-```
+![五层工件：L0 原文与干系人需求、AS-IS 代码现状下沉为 L1 需求规格 → L2 实施设计 → L3 验收契约 → L4 实现证据](assets/images/diagram-layers.png)
 
 | 层 | 回答什么 | 落到哪 |
 |---|---|---|
@@ -160,20 +111,7 @@ flowchart TB
 
 ## 一条需求怎么走完
 
-```mermaid
-flowchart LR
-    CHARTER["CHARTER<br/>边界 · 原文锚 · 命令契约"] --> SPEC["SPEC<br/>需求转译 · 链路 · 条款账本"]
-    SPEC --> SURVEY["SURVEY<br/>代码现状语义 · 基线 · 影响半径"]
-    SURVEY --> DESIGN["DESIGN<br/>实施设计 · 验收契约"]
-    DESIGN --> IMPLEMENT["IMPLEMENT<br/>实现与测试 · 改动对账"]
-    IMPLEMENT --> VERIFY["VERIFY<br/>证据 · 独立审查 · 收敛 · 回看"]
-    VERIFY --> DONE(["DONE<br/>交付"])
-    VERIFY -. "返工：按归桶表回到对应层" .-> SPEC
-    VERIFY -.-> DESIGN
-    VERIFY -.-> IMPLEMENT
-    VERIFY -. "连败超限 / 意图冲突 / 不可逆取舍 / 越红线" .-> BLOCKED["BLOCKED<br/>停下，给人选择题"]
-    BLOCKED -. "人的回答（沉淀成规则）" .-> VERIFY
-```
+![一条需求怎么走完：CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE；不通过按归桶表回到 SPEC / DESIGN / IMPLEMENT，连败超限等异常进入 BLOCKED 等人做选择题](assets/images/diagram-stages.png)
 
 | 阶段 | 它做什么 | 你会看到 |
 |---|---|---|
@@ -504,7 +442,7 @@ references/               # 方法论正文（AI 读），按层分目录
   L0/ L1/ L2/ L3/ L4/     # 单层方法，目录名 = 工件层号
   AS-IS/                  # 代码现状（第二只读锚）
   crosscut/ control/ meta/  # 跨层规则 / 跑流程 / 维护方法
-assets/                   # 13 个可复制模板（按 L0–L4 / AS-IS 分目录）+ vale/ 词表规则
+assets/                   # 13 个可复制模板（按 L0–L4 / AS-IS 分目录）+ images/ 静态流程图 + vale/ 词表规则
 scripts/                  # 24 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
   L0/ L1/ L2/ L4/         # 每层门禁；L3 没有独立脚本，验收契约由 check_units 兼判
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
