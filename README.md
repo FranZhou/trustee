@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.1.0-blue?style=flat-square" alt="version"></a>
-  <a href="#验证"><img src="https://img.shields.io/badge/gates-529%20checks-brightgreen?style=flat-square" alt="gates"></a>
+  <a href="#验证"><img src="https://img.shields.io/badge/gates-530%20checks-brightgreen?style=flat-square" alt="gates"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square" alt="python"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/deps-stdlib%20only-lightgrey?style=flat-square" alt="deps"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="license"></a>
@@ -349,7 +349,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-529 checks, 0 unexpected
+530 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -443,12 +443,12 @@ references/               # 方法论正文（AI 读），按层分目录
   AS-IS/                  # 代码现状（第二只读锚）
   crosscut/ control/ meta/  # 跨层规则 / 跑流程 / 维护方法
 assets/                   # 13 个可复制模板（按 L0–L4 / AS-IS 分目录）+ images/ 静态流程图 + vale/ 词表规则
-scripts/                  # 24 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
+scripts/                  # 25 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
   L0/ L1/ L2/ L4/         # 每层门禁；L3 没有独立脚本，验收契约由 check_units 兼判
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（157 个用例集 / 529 条检查）
+selftest/                 # 门禁自身的回归矩阵（158 个用例集 / 530 条检查）
 ```
 
 ---

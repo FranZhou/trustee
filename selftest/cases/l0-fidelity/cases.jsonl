@@ -4,3 +4,5 @@
 {"id":"L0-04","source":"重复回调不得叠加","rs":"重复回调可以叠加","assertions":{"polarity":true},"expect":"fail"}
 {"id":"L0-05","source":"输出排序后的快照","rs":"输出排序后的快照","assertions":{"no_orphan":true},"linked":false,"expect":"fail"}
 {"id":"L0-06","source":"无数字的规则","rs":"另一段文字","assertions":{"number_match":true},"expect":"pass"}
+{"id":"L0-07","source":"Timeout must be at most 30 seconds","rs":"超时上限 30 秒","assertions":{"number_match":true},"expect":"pass"}
+{"id":"L0-08","source":"Data must not be lost after restart","rs":"Data may be lost after restart","assertions":{"polarity":true},"expect":"fail"}

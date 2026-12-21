@@ -105,12 +105,19 @@ LEVEL_RE = re.compile(r"级别依据[:：]\s*(.+)$")
 IRREVERSIBLE_RE = re.compile(
     r"数据(?:丢失|损坏|不一致|被覆盖)|丢失|损坏|覆盖写|越权|提权|权限绕过|"
     r"泄露|注入|崩溃|crash|死锁|卡死|anr|资损|扣款|重复扣|余额|金额错|"
-    r"不可逆|无法回滚|回滚不了|不可恢复|脏数据|误删|删除不可撤销",
+    r"不可逆|无法回滚|回滚不了|不可恢复|脏数据|误删|删除不可撤销|"
+    r"data loss|lost data|corruption|overwrite|privilege escalation|unauthorized access|"
+    r"leak|injection|deadlock|financial loss|double charge|irreversible|unrecoverable|"
+    r"cannot roll back|cannot be recovered|delete",
     re.I)
 
 # P1 的判据是「本迭代内产生可观测错误」——要能指到契约条款或一个阈值。
-CONTRACT_RE = re.compile(r"RS[-_ ]?\d|AC[-_ ]?[\w]+|GWT|BR[-_ ]?\d|条款|验收")
-THRESHOLD_RE = re.compile(r"[<>≤≥]\s*\d|\d+\s*(?:ms|毫秒|秒|s\b|%|MB|KB|GB|QPS|倍|条|次|行)")
+CONTRACT_RE = re.compile(
+    r"RS[-_ ]?\d|AC[-_ ]?[\w]+|GWT|BR[-_ ]?\d|条款|验收|clause|acceptance|requirement", re.I)
+THRESHOLD_RE = re.compile(
+    r"[<>≤≥]\s*\d|\d+\s*(?:ms\b|毫秒|milliseconds?\b|s\b|秒|seconds?\b|secs?\b|"
+    r"%|MB\b|KB\b|GB\b|bytes?\b|QPS\b|fps\b|times?\b|items?\b|requests?\b|"
+    r"倍|条|次|行)", re.I)
 
 # 维度结论里的 OK 必须标注证据类型。二者不是一回事，而这个区别正是"审查覆盖度"
 # 唯一能落到地面的地方：
@@ -121,7 +128,9 @@ THRESHOLD_RE = re.compile(r"[<>≤≥]\s*\d|\d+\s*(?:ms|毫秒|秒|s\b|%|MB|KB|G
 OK_RE = re.compile(r"^OK\s*[（(]\s*([A-Za-z\u4e00-\u9fff]+)\s*[:：]?\s*([^）)]*)[）)]",
                    re.S | re.I)
 OK_KINDS = {"tool": "tool", "命令": "tool", "测试": "tool", "跑过": "tool",
-            "code": "code", "读码": "code", "代码": "code", "读过": "code"}
+            "command": "tool", "test": "tool", "ran": "tool", "executed": "tool",
+            "code": "code", "读码": "code", "代码": "code", "读过": "code",
+            "read": "code", "source": "code"}
 
 
 def parse_ok(verdict: str) -> tuple[str, str] | None:
@@ -473,12 +482,12 @@ def check_defect_types(sections, findings: list[dict], problems: list[str],
                                 "「这一类在这一片不存在」本身是个判断，要说清凭什么")
         elif is_placeholder(verdict):
             problems.append(f"「{label}」的结论是占位符「{verdict}」— 空着的类型等于没查这一类")
-        elif re.match(r"见\s*P[012]-\d", verdict):
-            ref = re.match(r"见\s*(P[012]-\d+)", verdict).group(1)
+        elif re.match(r"(?:见|see)\s*P[012]-\d", verdict, re.I):
+            ref = re.match(r"(?:见|see)\s*(P[012]-\d+)", verdict, re.I).group(1)
             if ref not in ids:
                 problems.append(f"「{label}」指向 {ref}，但『发现』里没有这一条 — "
                                 "凭空的引用会让这一格看起来查过")
-        elif verdict.startswith("覆盖"):
+        elif verdict.startswith("覆盖") or verdict.lower().startswith("covered"):
             if len(_after_colon(verdict)) < 6:
                 problems.append(f"「{label}」只写了「覆盖」，没说覆盖的是什么 — "
                                 "核查点不写出来，这一格和 N/A 没有区别")
@@ -650,8 +659,8 @@ def check(path: Path) -> tuple[list[str], list[str]]:
                     if len(reason) < 8 and len(basis) < 8:
                         problems.append(f"「{label}」判了 N/A，但没给理由 — "
                                         "为什么这个维度在这份 diff 上不存在，本身要说清")
-                elif re.match(r"见\s*P[012]-\d+", verdict):
-                    ref = re.match(r"见\s*(P[012]-\d+)", verdict).group(1)
+                elif re.match(r"(?:见|see)\s*P[012]-\d+", verdict, re.I):
+                    ref = re.match(r"(?:见|see)\s*(P[012]-\d+)", verdict, re.I).group(1)
                     if ref not in ids:
                         problems.append(f"「{label}」指向 {ref}，但『发现』里没有这一条 — "
                                         "凭空的引用会让这一格看起来查过")
@@ -706,7 +715,8 @@ def check(path: Path) -> tuple[list[str], list[str]]:
             action, basis = got
             if is_placeholder(action):
                 problems.append(f"{f['id']} 的处置是空的 — 写「已改」或「关掉：理由」")
-            elif not action.startswith(("已改", "改掉", "关掉")):
+            elif not (action.startswith(("已改", "改掉", "关掉"))
+                      or action.lower().startswith(("fixed", "closed", "addressed", "resolved"))):
                 problems.append(f"{f['id']} 的处置「{action}」不成形 — "
                                 "只认「已改」或「关掉：理由」")
             if is_placeholder(basis):

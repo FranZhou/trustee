@@ -44,23 +44,56 @@ import argparse
 import json
 import re
 import paths
+import lexicon
 
 ID_RE = re.compile(r"^([A-Z]+-\d+[a-z]?)(?:@\d+)?$")
 ANCHOR_RE = re.compile(r"([\w./\-]+)\s*([#:：])\s*(.+)")
-NUM_RE = re.compile(r"(?<![\w])(\d+(?:\.\d+)?)\s*(%|天|元|分|ms|秒|次|个)?")
+# 数字与单位归一：单位写法中英通吃（`30 天` = `30 days` = `30day`），
+# 未知单位退回原样——语言识别靠模型，脚本只保证数字本身不漂移。
+NUM_RE = re.compile(
+    r"(?<![A-Za-z0-9_.])(\d+(?:\.\d+)?)\s*"
+    r"(%|percent|天|日|days?|d\b|元|块|yuan|rmb|cny|ms|毫秒|milliseconds?|"
+    r"秒|seconds?|secs?|s\b|分钟|minutes?|mins?|小时|hours?|hrs?|h\b|"
+    r"次|times?|个|items?|pcs?|MB|KB|GB|fps|px|行|lines?|台|人日|requests?|reqs?)?",
+    re.I)
+UNIT_ALIASES = {
+    "%": "%", "percent": "%",
+    "天": "day", "日": "day", "day": "day", "days": "day", "d": "day",
+    "元": "cny", "块": "cny", "yuan": "cny", "rmb": "cny", "cny": "cny",
+    "ms": "ms", "毫秒": "ms", "millisecond": "ms", "milliseconds": "ms",
+    "秒": "sec", "second": "sec", "seconds": "sec", "secs": "sec", "sec": "sec", "s": "sec",
+    "分钟": "min", "minute": "min", "minutes": "min", "mins": "min",
+    "小时": "hour", "hour": "hour", "hours": "hour", "hrs": "hour", "h": "hour",
+    "次": "time", "time": "time", "times": "time",
+    "个": "item", "item": "item", "items": "item", "pcs": "item",
+    "mb": "mb", "kb": "kb", "gb": "gb", "fps": "fps", "px": "px",
+    "行": "line", "line": "line", "lines": "line",
+    "台": "unit", "人日": "person-day",
+    "request": "request", "requests": "request", "reqs": "request",
+}
 CN_NUM_RE = re.compile(r"([一二三四五六七八九十两]+)成")
-NEG_WORDS = ["不能", "不得", "不要", "禁止", "不可", "不丢失", "不为负"]
-POS_WORDS = ["可以", "允许", "支持"]
-APPROVED = {"agreed", "approved", "已裁决"}
+NEG_WORDS = ["不能", "不得", "不要", "禁止", "不可", "不丢失", "不为负",
+             "must not", "shall not", "should not", "may not", "cannot", "can't",
+             "do not", "don't", "not allowed", "is not allowed", "prohibited",
+             "forbidden", "never", "without losing", "no data loss"]
+POS_WORDS = ["可以", "允许", "支持",
+             "can", "may", "allowed", "is allowed", "permit", "permits", "support", "supports"]
+APPROVED = {"agreed", "approved", "已裁决", "accepted", "confirmed", "sign-off"}
 # 原文限定词的显性承接提示：不阻断，只 WARN。分组的词只要出现任一个即认为该组承接。
+# 中文/英文常见情态词只是近似——语义保真由模型与审查裁决，不靠猜词。
 MODAL_GROUPS = (
-    ("必须", ("必须", "shall", "务必", "一定要")),
-    ("不得", ("不得", "禁止", "不可", "严禁", "不允许", "不能", "shall not")),
-    ("应当", ("应当", "应该", "should")),
-    ("可以", ("可以", "允许", "may")),
+    ("必须", ("必须", "shall", "务必", "一定要", "must", "required", "has to", "have to")),
+    ("不得", ("不得", "禁止", "不可", "严禁", "不允许", "不能", "shall not",
+              "must not", "should not", "may not", "cannot", "prohibited", "forbidden",
+              "not allowed", "never", "do not")),
+    ("应当", ("应当", "应该", "should", "ought to")),
+    ("可以", ("可以", "允许", "may", "can", "allowed", "permitted")),
 )
 QUANTIFIERS = ("所有", "全部", "每个", "至少", "至多", "仅", "任意",
-               "除外", "除了", "一律", "不少于", "不得超过")
+               "除外", "除了", "一律", "不少于", "不得超过",
+               "all", "every", "each", "at least", "at most", "only", "any",
+               "except", "excluding", "always", "no more than", "not more than",
+               "minimum", "maximum")
 CN_DIGIT = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
             "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
@@ -82,6 +115,32 @@ def _norm(text: str) -> str:
     return re.sub(r"[\s`*_>「」【】()（）]+", "", text or "")
 
 
+# 句子边界通吃中英标点：中文句号/叹号/问号/分号与 ASCII . ! ? ;
+# ASCII 句点只在空白或行尾前切（保留 3.5 / v1.2 / a.py 这类小数点），
+# 并放过常见缩写（e.g. / i.e. / etc. / vs.）——否则英文原文会被当成一整句。
+_ABBREV_BEFORE_DOT = re.compile(r"(?:\be\.g|\bi\.e|\betc|\bvs|\bno|\bfig|\bmr|\bms|\bdr)$", re.I)
+
+
+def split_sentences(line: str) -> list[str]:
+    out: list[str] = []
+    cur = ""
+    for i, ch in enumerate(line):
+        if ch in "。！？；;!?":
+            out.append(cur)
+            cur = ""
+            continue
+        if ch == ".":
+            nxt = line[i + 1] if i + 1 < len(line) else ""
+            prev = line[:i]
+            if (not nxt or nxt.isspace()) and not _ABBREV_BEFORE_DOT.search(prev.rstrip()):
+                out.append(cur)
+                cur = ""
+                continue
+        cur += ch
+    out.append(cur)
+    return out
+
+
 def split_clauses(text: str) -> list[str]:
     """把原文切成句子。跳过标题、引用、表格、代码块——它们是结构不是需求。"""
     out: list[str] = []
@@ -97,7 +156,7 @@ def split_clauses(text: str) -> list[str]:
             continue
         line = re.sub(r"^(?:[-*+]|\d+[.)])\s+", "", line)
         line = line.strip("*_ ")
-        for part in re.split(r"[。！？；;]+", line):
+        for part in split_sentences(line):
             part = part.strip()
             if len(_norm(part)) >= CLAUSE_MIN_CHARS:
                 out.append(part)
@@ -246,11 +305,16 @@ def pick_rows(sections: dict[str, list[str]], prefix: str) -> list[dict[str, str
     return []
 
 
+def _canon_unit(unit: str | None) -> str:
+    u = (unit or "").strip().lower()
+    return UNIT_ALIASES.get(u, u)
+
+
 def facts(text: str) -> set[str]:
     """数字与中文「X成」归一成同一组可比较的 token。"""
     out: set[str] = set()
     for num, unit in NUM_RE.findall(text or ""):
-        out.add(f"{num}{unit or ''}")
+        out.add(f"{num}{_canon_unit(unit)}")
     for word in CN_NUM_RE.findall(text or ""):
         if all(ch in CN_DIGIT for ch in word):
             out.add(f"{sum(CN_DIGIT[ch] for ch in word)}%")
@@ -258,11 +322,13 @@ def facts(text: str) -> set[str]:
 
 
 def has_neg(text: str) -> bool:
-    return any(w in (text or "") for w in NEG_WORDS)
+    text = text or ""
+    return any(lexicon.term_in(text, w) for w in NEG_WORDS)
 
 
 def has_pos(text: str) -> bool:
-    return any(w in (text or "") for w in POS_WORDS)
+    text = text or ""
+    return any(lexicon.term_in(text, w) for w in POS_WORDS)
 
 
 def anchor_snippet(anchor: str, root: Path, source: str | None) -> tuple[str, list[str]]:
@@ -315,13 +381,13 @@ def fidelity_drift(snippet: str, rs: str) -> list[str]:
     """
     if not snippet or not rs:
         return []
-    low_s, low_r = snippet.lower(), rs.lower()
     missing: list[str] = []
     for label, words in MODAL_GROUPS:
-        if any(w.lower() in low_s for w in words) and not any(w.lower() in low_r for w in words):
+        if any(lexicon.term_in(snippet, w) for w in words) \
+                and not any(lexicon.term_in(rs, w) for w in words):
             missing.append(f"情态『{label}』")
-    qs = [q for q in QUANTIFIERS if q in snippet]
-    if qs and not any(q in rs for q in QUANTIFIERS):
+    qs = [q for q in QUANTIFIERS if lexicon.term_in(snippet, q)]
+    if qs and not any(lexicon.term_in(rs, q) for q in QUANTIFIERS):
         missing.append("量词/范围（" + "、".join(qs[:3]) + "）")
     return missing
 

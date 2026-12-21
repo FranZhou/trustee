@@ -30,10 +30,27 @@ import re
 import sys
 from pathlib import Path
 
-BOUNDARY_WORDS = ["边界", "异常", "失败", "超时", "重复", "并发", "空", "权限", "重试", "回滚"]
+import lexicon  # noqa: E402
+
+BOUNDARY_WORDS = ["边界", "异常", "失败", "超时", "重复", "并发", "空", "权限", "重试", "回滚",
+                  "boundary", "error", "failure", "timeout", "duplicate", "concurrent",
+                  "empty", "permission", "retry", "rollback"]
 SCALE_LIMIT = 200
 RELATIONS = {"解释", "补充", "新增"}
 BLANK = {"", "-", "—", "无", "N/A", "tbd"}
+RELATION_ALIASES = {
+    "解释": ("解释", "explain", "explains", "explanation", "interpret", "clarify"),
+    "补充": ("补充", "supplement", "supplements", "append", "adds detail"),
+    "新增": ("新增", "add", "added", "adds", "new", "addition"),
+}
+
+
+def norm_relation(rel: str) -> str:
+    low = (rel or "").strip().strip("`").lower()
+    for canon, aliases in RELATION_ALIASES.items():
+        if any(low == a or low.startswith(a) for a in aliases):
+            return canon
+    return (rel or "").strip().strip("`")
 
 # 规模超限只警告：它是"该拆单"的建议，不是"不能跑"的事实。
 # 与 check_spec 的上限同一口径——上限判质量，下限判完整性；只有后者会把人叫来。
@@ -52,14 +69,18 @@ def warn(msg: str) -> None:
 #
 # 顺序也重要：这张表在 DESIGN 出口填。等到 IMPLEMENT 之后再发现多余，删一层要动测试、
 # 文档、证据——那时"要不要删"已经不是一个设计问题，而是一笔沉没成本。
-SYMBOL_SECTION = ("新增符号", "对外形态")
+SYMBOL_SECTION = ("新增符号", "对外形态", "new symbols", "new symbol", "public shape")
 SYMBOL_SHAPES = ("class", "struct", "enum", "protocol", "actor",
                  "extension", "func", "file", "type")
 SYMBOL_COLS = ("符号", "形态", "文件", "可见性", "调用方", "谁会疼")
 # 「不做的话谁会疼」的假答案：说的是"以后也许有用"，不是"现在谁在疼"。
 # 抽层时的标准借口就这几种，命中就要求换成具体场景。
 VAGUE_PAIN = ("扩展性", "可扩展", "复用", "解耦", "统一", "规范", "以后", "将来",
-              "后续", "可能", "方便", "预留", "架构", "分层", "职责单一", "扩展点")
+              "后续", "可能", "方便", "预留", "架构", "分层", "职责单一", "扩展点",
+              "extensibility", "scalable", "reusable", "reuse", "decoupling",
+              "decouple", "unify", "standardize", "future", "later", "possibly",
+              "convenient", "reserved", "architecture", "layering",
+              "separation of concerns", "extension point")
 # 维度旧名 → 正式名（迁移期双读）
 DIM_ALIAS = {"VISUAL": "VISUAL", "DESIGN": "VISUAL", "DATA": "DATA",
              "DOMAIN": "DOMAIN", "LOGIC": "DOMAIN",
@@ -123,7 +144,7 @@ def check_relations(tr: str, problems: list[str], link_section: str, src_col: st
         return
     for cells in rows[1:]:
         child = cells[1] if len(cells) > 1 else "?"
-        rel = cells[rel_idx] if rel_idx < len(cells) else ""
+        rel = norm_relation(cells[rel_idx] if rel_idx < len(cells) else "")
         if rel not in RELATIONS:
             problems.append(f"{child} 关系标记为『{rel or '空'}』— 必须是 解释/补充/新增 之一")
         elif rel == "新增":
@@ -233,8 +254,8 @@ def check_symbols(uid: str, body: str, problems: list[str]) -> None:
         if len(pain) < 8:
             problems.append(f"{sym} 的「不做的话谁会疼」太短（{pain or '空'}）— "
                             "回答『哪条需求/哪个调用点会因为少这一层变复杂』，而不是『重要』")
-        elif any(w in pain for w in VAGUE_PAIN):
-            bad = next(w for w in VAGUE_PAIN if w in pain)
+        elif lexicon.any_term(pain, VAGUE_PAIN):
+            bad = lexicon.any_term(pain, VAGUE_PAIN)
             problems.append(
                 f"{sym} 的「不做的话谁会疼」写的是『{bad}』— 这是『以后也许有用』，"
                 "不是『现在谁在疼』。换成具体场景：哪个调用方、哪条需求会因为少这一层"
@@ -247,9 +268,12 @@ def check_symbols(uid: str, body: str, problems: list[str]) -> None:
 # 多数发生在后者：签名一改调用方全错，职责一改旧测试还在按老语义断言。这里不加
 # 判断题（命名好不好，门禁判不了），只逼出判断的原料：**动的是谁、几个调用方、
 # 为什么非动不可**。调用方数一写出来，"顺手重命名一下"就自己显出成本。
-EXIST_SECTION = ("既有符号", "改动的既有")
+EXIST_SECTION = ("既有符号", "改动的既有", "existing symbols", "modified symbols")
 ACTION_KINDS = ("改签名", "改职责", "改命名", "改语义", "合并", "拆分",
-                "移动", "删除", "降级")
+                "移动", "删除", "降级",
+                "signature change", "change signature", "change responsibility",
+                "rename", "change name", "change semantics", "merge", "split",
+                "move", "delete", "remove", "downgrade")
 EXIST_COLS = ("符号", "动作", "文件", "调用方", "为什么改")
 
 # 「设计意见」表：落不到行的意见（命名、职责、过度封装）唯一合法的住处。
@@ -258,11 +282,12 @@ EXIST_COLS = ("符号", "动作", "文件", "调用方", "为什么改")
 # 不设上限，它必然长成免责声明——七条"建议关注"配七个"已记录"，看上去很负责。
 # 所以三条上限、必须钉到具体符号、处置只有"已改"与"不改+理由"两种：**意见要么
 # 变成 diff，要么变成一句能被下一个人否掉的话**，不允许停在"记录了"。
-OPINION_SECTION = ("设计意见", "落不到行")
+OPINION_SECTION = ("设计意见", "落不到行", "design opinions", "design comments")
 OPINION_COLS = ("意见", "符号", "处置", "owner")
 OPINION_LIMIT = 3
 # 不是符号的说法：钉在它们上面的意见等于没钉，因为它没有可以改的东西。
-NOT_A_SYMBOL = ("整体", "全局", "全部", "所有", "代码风格", "架构", "本文件")
+NOT_A_SYMBOL = ("整体", "全局", "全部", "所有", "代码风格", "架构", "本文件",
+                "overall", "global", "everything", "code style", "architecture", "this file")
 
 # 「片内结构」：文件内部怎么组织，以及**同一件事归谁做**。
 #
@@ -276,16 +301,22 @@ NOT_A_SYMBOL = ("整体", "全局", "全部", "所有", "代码风格", "架构"
 # `constraints.md` 的事：它是这个项目的约定，不是方法的判据。所以这里不判
 # "设计得好不好"（判不了），只逼出四件能让下一个人当场否掉的事：归属与触达、
 # 不在这一层做、函数与错误、依赖方向。
-INNER_SECTION = ("片内结构", "结构约束", "片内约定")
+INNER_SECTION = ("片内结构", "结构约束", "片内约定", "internal structure", "internal design")
 INNER_KEYS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("归属与触达", ("归属与触达", "归属与调用", "归属", "owner")),
-    ("不在这一层做", ("不在这一层做", "不在本层做", "不在这里做", "不做的事")),
-    ("函数与错误", ("函数与错误", "函数拆分与错误", "函数拆分", "错误处理")),
-    ("依赖方向", ("依赖方向", "调用方向", "谁调谁")),
+    ("归属与触达", ("归属与触达", "归属与调用", "归属", "owner", "ownership", "belongs to")),
+    ("不在这一层做", ("不在这一层做", "不在本层做", "不在这里做", "不做的事",
+                     "not in this layer", "not done here", "out of scope")),
+    ("函数与错误", ("函数与错误", "函数拆分与错误", "函数拆分", "错误处理",
+                   "functions and errors", "function split", "error handling")),
+    ("依赖方向", ("依赖方向", "调用方向", "谁调谁",
+                 "dependency direction", "call direction", "who calls whom")),
 )
 # 「片内结构」里最贵的空话：它们让一段话看起来像结论，实际什么都没定。
 INNER_VAGUE = ("按需", "视情况", "酌情", "合理", "适当", "灵活", "看情况",
-               "根据需要", "具体问题具体分析")
+               "根据需要", "具体问题具体分析",
+               "as needed", "as appropriate", "when needed", "when appropriate",
+               "reasonable", "appropriate", "flexible", "case by case",
+               "depending on", "it depends")
 # 跨片冲突只认这几类「同一件事」：并发、缓存、可变状态、事务、呈现、重试。
 # 不把任意名词都算进去——那会把「两个 DS 都在改同一个类型」这种正常情形
 # 也判成冲突；冲突的前提是**同一类资源**被两处各自声称唯一持有。
@@ -336,7 +367,7 @@ def check_existing(uid: str, body: str, problems: list[str]) -> None:
         if sym in BLANK:
             problems.append(f"{uid} 『既有符号』有一行没写符号名 — 空行不算表态，删掉它")
             continue
-        if not any(a in act for a in ACTION_KINDS):
+        if not lexicon.any_term(act, ACTION_KINDS):
             problems.append(f"{sym} 的动作『{act or '空'}』不在枚举里 — 写 "
                             "改签名/改职责/改命名/改语义/合并/拆分/移动/删除/降级 之一；"
                             "动作不清的改动，回归范围就无从确定")
@@ -349,8 +380,8 @@ def check_existing(uid: str, body: str, problems: list[str]) -> None:
         if len(why) < 10:
             problems.append(f"{sym} 的「为什么改」太短（{why or '空'}）— "
                             "回答『不改会怎样』，而不是『顺手优化』")
-        elif any(w in why for w in VAGUE_PAIN):
-            bad = next(w for w in VAGUE_PAIN if w in why)
+        elif lexicon.any_term(why, VAGUE_PAIN):
+            bad = lexicon.any_term(why, VAGUE_PAIN)
             problems.append(f"{sym} 的「为什么改」写的是『{bad}』— 这是「以后也许更好」，"
                             "不是「现在不改会坏」。换成具体后果：哪个调用方、哪条需求")
 
@@ -385,7 +416,7 @@ def check_opinions(uid: str, body: str, problems: list[str]) -> None:
         if len(idea) < 8:
             problems.append(f"{uid} 有一条设计意见没写清（{idea or '空'}）— "
                             "至少指出改哪里、改成什么")
-        if sym in BLANK or any(w in sym for w in NOT_A_SYMBOL):
+        if sym in BLANK or lexicon.any_term(sym, NOT_A_SYMBOL):
             problems.append(f"{uid} 的设计意见钉在『{sym or '空'}』上 — "
                             "必须落到具体符号名：钉在「整体」上的意见没有可改的东西，"
                             "下一个读到它的人只能照旧")
@@ -438,7 +469,7 @@ def check_inner_shape(uid: str, body: str, problems: list[str]) -> None:
             problems.append(f"{uid} 『片内结构』的「{label}」只有 "
                             f"『{value or '空'}』— 至少说清是什么，不是只写个标题")
             continue
-        bad = next((w for w in INNER_VAGUE if w in value), "")
+        bad = lexicon.any_term(value, INNER_VAGUE)
         if bad:
             problems.append(f"{uid} 『{label}』里写了『{bad}』— 这是「到时候再说」的写法："
                             "归属与触达必须点到具体的类型名与调用方式")
@@ -813,20 +844,24 @@ def main() -> int:
                 # 判据是「证据能不能观察到渲染/交互结果」，不是「必须写走查」。
                 # 词表只是近似：走查/截图/快照、UI 自动化、浏览器/模拟器端到端、
                 # 样式或 DOM 断言都算；具体方式由项目决定。
-                visual_evidence = any(k in body for k in
-                                      ["走查", "人工", "snapshot", "快照", "截图", "截屏",
-                                       "录屏", "UI 测试", "UI 自动化", "XCUITest",
-                                       "Espresso", "Playwright", "Cypress", "Selenium",
-                                       "Appium", "Detox", "浏览器", "模拟器", "渲染",
-                                       "样式", "DOM", "计算样式", "可访问性", "对比度",
-                                       "端到端", "E2E", "e2e", "review"])
+                visual_evidence = bool(lexicon.any_term(
+                    body,
+                    ["走查", "人工", "snapshot", "快照", "截图", "截屏", "录屏",
+                     "UI 测试", "UI 自动化", "XCUITest", "Espresso", "Playwright",
+                     "Cypress", "Selenium", "Appium", "Detox", "浏览器", "模拟器",
+                     "渲染", "样式", "DOM", "计算样式", "可访问性", "对比度",
+                     "端到端", "E2E", "e2e", "review", "walkthrough", "manual",
+                     "screenshot", "screen recording", "rendered", "computed style",
+                     "accessibility", "browser", "simulator", "emulator", "visual test"]))
                 if not visual_evidence:
                     problems.append(
                         f"{uid} 标了视觉/交互维度但证据钩子只有普通逻辑测试 — "
                         "证据必须能观察到渲染或交互结果（走查/截图/快照/UI 自动化/"
                         "样式或 DOM 断言/端到端等，方式随项目）")
             if "DATA" in dims:
-                if not any(k in body for k in ["存量", "迁移", "兼容", "旧数据", "旧版本"]):
+                if not lexicon.any_term(body, ["存量", "迁移", "兼容", "旧数据", "旧版本",
+                                               "existing data", "migration", "migrate",
+                                               "compatible", "legacy", "old version"]):
                     problems.append(f"{uid} 标了 D-DATA 但无存量/迁移样例 — 只测新数据不测存量是数据改动最大风险")
             if "回归不变式" in body:
                 if not re.search(r"变更项[：:]\s*C-\d+", body):

@@ -37,7 +37,7 @@ CONFLICT_TITLE = "冲突与裁决"
 SRC_COLS = ("ID", "类型", "名称 / 工具", "能提供什么", "可用性", "取用边界")
 USE_COLS = ("ID", "来源", "取到的信息", "落点", "采用/拒绝", "理由")
 SRC_TYPES = {"skill", "mcp", "tool", "cli"}
-AVAILABILITY = {"可用", "不可用"}
+AVAILABILITY = {"可用", "不可用", "available", "unavailable", "yes", "no"}
 PLACEHOLDER_RE = re.compile(r"^(\{.*\}|[.…\-—]+|n/?a|待定|待补|tbd|todo|无|未填)\s*$", re.I)
 
 

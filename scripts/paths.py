@@ -410,6 +410,7 @@ SCRIPT_LAYER = {
     "verify_evidence.py": "AS-IS",
     # 跨层：判的是层间关系，不属于任何单层
     "check_granularity.py": "crosscut",
+    "lexicon.py": "crosscut",
     # 流程控制：状态机与启动
     "kickoff.py": "control",
     "loopctl.py": "control",

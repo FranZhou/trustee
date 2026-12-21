@@ -39,11 +39,21 @@ sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
 import argparse
 import re
 import paths  # noqa: E402
+import lexicon  # noqa: E402
 
 FIELDS = ("原文锚点", "现在成立吗", "验证方式", "缺口", "回写")
 VERDICTS = {"成立", "部分", "不成立"}
-NONE_WORDS = {"", "-", "—", "–", "无", "none", "n/a", "na", "无缺口", "待补", "tbd", "…", "..."}
-PLACEHOLDERS = {"", "-", "—", "待补", "tbd", "todo", "…", "...", "无"}
+# 正文结论的中英写法 → 内部规范值；语义判断由模型做，脚本只认它落到哪一档。
+VERDICT_ALIASES = {
+    "成立": ("成立", "true", "holds", "holds true", "met", "passed", "yes"),
+    "部分": ("部分", "partial", "partially", "partly", "partially holds"),
+    "不成立": ("不成立", "false", "fails", "failed", "does not hold",
+               "doesn't hold", "not met", "no"),
+}
+NONE_WORDS = {"", "-", "—", "–", "无", "none", "n/a", "na", "无缺口",
+              "待补", "tbd", "…", "...", "no gap", "not applicable"}
+PLACEHOLDERS = {"", "-", "—", "待补", "tbd", "todo", "…", "...", "无",
+                "none", "n/a", "na"}
 
 # 回写必须落到 SPEC 的某个具体位置：条目升版、需求条目、或变更记录。
 # 只写「已回写」不行 —— 那和「已实现」是同一句空话。
@@ -137,6 +147,16 @@ def pointer_problems(uid: str, line: str) -> list[str]:
 
 
 ASSUME_VERDICTS = {"确认", "推翻"}
+ASSUME_ALIASES = {"确认": ("确认", "confirmed", "confirm", "verified"),
+                  "推翻": ("推翻", "overturned", "refuted", "rejected", "disproved")}
+
+
+def norm_verdict(value: str) -> str:
+    v = (value or "").strip().strip("`").lower()
+    for canon, aliases in VERDICT_ALIASES.items():
+        if any(v == a or v.startswith(a) for a in aliases):
+            return canon
+    return (value or "").strip().strip("`")
 
 
 def assumption_problems(spec_path: Path | None, text: str) -> list[str]:
@@ -184,9 +204,12 @@ def assumption_problems(spec_path: Path | None, text: str) -> list[str]:
         bid = (r.get("枝干") or "").strip("` ")
         verdict = (r.get("核对结论") or "").strip("` ")
         basis = (r.get("依据") or "").strip()
-        if bid in assumed and verdict not in ASSUME_VERDICTS:
-            problems.append(f"{bid} 的核对结论是『{verdict}』— 只接受 确认/推翻，"
-                            "不接受「大概」「应该」")
+        canon_verdict = next(
+            (k for k, aliases in ASSUME_ALIASES.items()
+             if any(verdict.strip().lower().startswith(a) for a in aliases)), None)
+        if bid in assumed and canon_verdict is None:
+            problems.append(f"{bid} 的核对结论是『{verdict}』— 只接受 确认/推翻"
+                            "（confirmed / overturned），不接受「大概」「应该」")
         if bid in assumed and (is_none(basis) or len(basis) < 6):
             problems.append(f"{bid} 的核对依据太短 — 写清用了什么数据/调用/谁的答复，"
                             "否则「确认」只是换个字再猜一次")
@@ -210,12 +233,17 @@ def check_impact(problems: list[str]) -> None:
         if len(cells) < 3 or not cells[0].startswith("`"):
             continue
         doc, todo = cells[0].strip("`"), cells[2]
-        if todo in ("", "待确认", "-", "—", "无"):
+        low_todo = (todo or "").strip().lower()
+        if todo in ("", "待确认", "-", "—", "无") or low_todo in (
+                "tbd", "pending", "none", "todo", "n/a"):
             bad.append(doc)
-        elif "无需同步" in todo:
+        elif "无需同步" in todo or re.search(r"\bno (?:update|sync|change)s? needed\b",
+                                              todo, re.I):
             # 理由按非空白字符数算：「无需同步：这次只动 L1」里有空格，
             # 用 \S{6,} 会把一条合格的理由判成没写。
-            reason = re.sub(r"\s", "", todo.split("无需同步", 1)[-1].lstrip("：: "))
+            reason = re.split(r"无需同步|\bno (?:update|sync|change)s? needed\b",
+                              todo, maxsplit=1, flags=re.I)[-1]
+            reason = re.sub(r"\s", "", reason.lstrip("：: "))
             if len(reason) < 6:
                 bad.append(doc)
     if bad:
@@ -272,13 +300,14 @@ def check(backcheck: Path, traceability: Path, source: Path | None,
             problems.append(f"{uid} 缺字段: {'、'.join(missing)}")
             continue
 
-        verdict = (field_of(body, "现在成立吗") or "").strip().strip("`")
+        verdict = norm_verdict(field_of(body, "现在成立吗") or "")
         gap = field_of(body, "缺口")
         writeback = field_of(body, "回写")
 
         if verdict not in VERDICTS:
             problems.append(f"{uid} 的『现在成立吗』是『{verdict}』— "
-                            f"只接受 {'/'.join(sorted(VERDICTS))}，不接受模糊判断")
+                            f"只接受 {'/'.join(sorted(VERDICTS))}"
+                            "（英文可用 holds / partial / fails），不接受模糊判断")
             continue
 
         problems += raw_anchor_problems(uid, field_of(body, "原文锚点") or "", raw_norm)
@@ -357,7 +386,9 @@ def journey_problems(blocks: list[tuple[str, list[str]]],
         if len(basis) < 4:
             problems.append(f"{jid} 的旅程结论没有依据 — 写清看了哪个文件:行、"
                             "跑了什么命令、或哪张截图；没有落点的「走通了」不算回过看")
-        if any(w in verdict for w in ("断", "不通", "失败", "没走通", "缺")):
+        if any(w in verdict for w in ("断", "不通", "失败", "没走通", "缺")) \
+                or lexicon.any_term(verdict, ("broken", "does not work", "doesn't work",
+                                              "failed", "fails", "missing", "not working")):
             broken.append(jid)
 
     if broken and conclusion is not None:

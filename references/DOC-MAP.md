@@ -138,6 +138,7 @@
 | crosscut | 文档 | `methodology.md` | `references/crosscut/methodology.md` |
 | crosscut | 文档 | `naming-system.md` | `references/crosscut/naming-system.md` |
 | crosscut | 脚本 | `check_granularity.py` | `scripts/crosscut/check_granularity.py` |
+| crosscut | 脚本 | `lexicon.py` | `scripts/crosscut/lexicon.py` |
 | control | 文档 | `autonomous-loop.md` | `references/control/autonomous-loop.md` |
 | control | 文档 | `loop-controller.md` | `references/control/loop-controller.md` |
 | control | 文档 | `metrics.md` | `references/control/metrics.md` |

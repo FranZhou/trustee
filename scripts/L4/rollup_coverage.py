@@ -43,7 +43,8 @@ from pathlib import Path
 # 如实登记的结论，拒掉它只会把人推回「写 self 或干脆编个 PASS」。
 # 它在这里的作用是让完成度掉下来、并在报告里单独列一行，而不是静默消失。
 RESULT_COEFF = {"PASS": 1.0, "PARTIAL": 0.5, "FAIL": 0.0, "BLOCKED": 0.0}
-NO_REG_RE = re.compile(r"回归契约[：:]\s*不适用\s*[—\-:：（(]\s*(.{6,})")
+NO_REG_RE = re.compile(
+    r"回归契约[：:]\s*(?:不适用|n/?a|not applicable)\s*[—\-:：（(]\s*(.{6,})", re.I)
 STRENGTH_WEIGHT = {"auto": 1.0, "manual": 0.8, "review": 0.7, "self": 0.0}
 # 达线下限：review 级证据（0.7）算达标——视觉/交互类验收的主证据本就是 review/manual，
 # 若要求 1.0，等于逼用户把 review 谎报成 auto。而 PARTIAL+auto（0.5）与 self（0）
@@ -164,7 +165,7 @@ def parse_reality(path: str) -> tuple[list[str], dict]:
     stats = {"reuse": 0, "add": 0, "modify": 0, "reg_gaps": [], "baseline": False}
 
     base_ok = bool(re.search(r"^##\s+基线快照", text, re.M)) and bool(
-        re.search(r"基线结果[：:]\s*\d+\s*passed", text, re.I))
+        re.search(r"基线结果[：:]\s*\d+\s*(?:passed|passing|ok|成功|通过)", text, re.I))
     stats["baseline"] = base_ok
     if not base_ok:
         problems.append("现状闭合：基线快照缺失或基线结果无数字 — 无法证明无回归")
@@ -172,11 +173,13 @@ def parse_reality(path: str) -> tuple[list[str], dict]:
     parts = re.split(r"^##\s+(C-\d+).*$", text, flags=re.M)
     for i in range(1, len(parts), 2):
         cid, body = parts[i], parts[i + 1]
-        m = re.search(r"变更分类[：:]\s*(复用|新增|调整)", body)
+        m = re.search(r"变更分类[：:]\s*(复用|新增|调整|reuse|reused|add|new|added|modify|modified|adjust)", body, re.I)
         if not m:
             problems.append(f"现状闭合：{cid} 无变更分类 — 无法判断复用/新增/调整")
             continue
-        kind = m.group(1)
+        kind_raw = m.group(1).lower()
+        kind = ("复用" if kind_raw in ("复用", "reuse", "reused") else
+                "新增" if kind_raw in ("新增", "add", "new", "added") else "调整")
         if kind == "复用":
             stats["reuse"] += 1
         elif kind == "新增":

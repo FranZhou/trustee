@@ -32,6 +32,7 @@ import sys
 from pathlib import Path
 
 import paths  # noqa: E402  （sys.path 在上面设好后才能裸名导入）
+import lexicon  # noqa: E402
 
 SKILL_ROOT = Path(__file__).resolve().parents[2]
 VALE_INI = SKILL_ROOT / "assets" / "vale" / ".vale.ini"
@@ -42,12 +43,17 @@ VALE_CANDIDATES = [
 ]
 
 
-# 中文 + 英文模糊词：这些词出现即要求人工确认是否可量化
+# 模糊词表：中英常见说法只是近似，语义是否模糊由模型/审查判断——
+# 词表用于确定性提示，覆盖不到其他语言时宁可漏检也不误杀。
 VAGUE_TERMS = [
     "尽快", "友好", "大概", "尽量", "适当", "合理", "若干", "常见",
-    "较好", "良好", "高效", "流畅", "少量", "大量", "尽快", "及时",
+    "较好", "良好", "高效", "流畅", "少量", "大量", "及时",
     "as soon as possible", "reasonable", "appropriate", "several",
     "user-friendly", "fast", "good enough", "etc.", "and so on",
+    "quickly", "robust", "efficient", "adequate", "sufficient", "minimal",
+    "intuitive", "seamless", "properly", "convenient", "easy to use",
+    "as needed", "when appropriate", "if possible", "where possible",
+    "nice", "smoothly",
 ]
 
 ACCEPTANCE_MARKERS = ["Given ", "When ", "While ", "The ", "- [RS-", "- [R-"]
@@ -74,7 +80,11 @@ EVIDENCE_MARKER = "证据"
 # D-DATA 的读侧必须表态到「查询范围」这一级：只写"能读到/接口返回"不够，
 # 那正是 groupIds 那次漏掉过滤逻辑时的措辞。
 READ_SCOPE_WORDS = ["过滤", "查询条件", "查询范围", "检索条件", "访问路径", "读取点",
-                    "命中范围", "排序依据", "分页口径", "不影响查询"]
+                    "命中范围", "排序依据", "分页口径", "不影响查询",
+                    "filter", "filtering", "query condition", "query scope",
+                    "query range", "search criteria", "access path", "read path",
+                    "read point", "hit range", "sort order", "pagination",
+                    "does not affect query", "doesn't affect query"]
 
 # ---- 枝干（BR）：原文没写的条件分支必须有来源，否则无法与幻觉区分 ----
 # 判别不看 AI 自述的把握，只看两件可外部核查的事：
@@ -86,13 +96,20 @@ BR_STATES = {"confirmed", "assumed", "rejected", "pending"}
 BR_COLS = ["ID", "适用 RS", "对象", "触发", "期望行为", "来源", "锚点", "可逆性", "状态"]
 BR_MAX_ROWS = 30
 TRIGGER_CLASSES = {
-    "空": ["为空", "空值", "null", "空列表", "不存在", "无值", "缺省", "没有值", "未填"],
-    "边界": ["边界", "极值", "上限", "下限", "最大", "最小", "超出", "超过", "刚好", "临界", "满"],
-    "重复": ["重复", "幂等", "再次", "二次", "重放", "多次"],
-    "并发": ["并发", "同时", "竞态", "并行"],
-    "超时": ["超时", "中断", "断网", "重试", "网络失败"],
-    "越权": ["越权", "权限", "无权", "跨组", "跨租户", "未授权", "其他用户", "他人", "别的账号"],
-    "失败": ["失败", "异常", "报错", "回滚", "降级", "错误码", "拒绝", "抛"],
+    "空": ["为空", "空值", "null", "空列表", "不存在", "无值", "缺省", "没有值", "未填",
+           "empty", "blank", "missing", "absent", "none"],
+    "边界": ["边界", "极值", "上限", "下限", "最大", "最小", "超出", "超过", "刚好", "临界", "满",
+             "boundary", "edge", "limit", "maximum", "minimum", "overflow", "exceed"],
+    "重复": ["重复", "幂等", "再次", "二次", "重放", "多次",
+             "duplicate", "idempotent", "repeat", "replay", "again"],
+    "并发": ["并发", "同时", "竞态", "并行",
+             "concurrent", "race", "parallel", "simultaneous"],
+    "超时": ["超时", "中断", "断网", "重试", "网络失败",
+             "timeout", "offline", "retry", "network failure"],
+    "越权": ["越权", "权限", "无权", "跨组", "跨租户", "未授权", "其他用户", "他人", "别的账号",
+             "unauthorized", "forbidden", "permission", "cross-tenant", "other user", "another account"],
+    "失败": ["失败", "异常", "报错", "回滚", "降级", "错误码", "拒绝", "抛",
+             "failure", "error", "exception", "rollback", "fallback", "reject", "throw"],
 }
 # 各维度的必答异常面。不是"所有格都要填"，而是"这几格不许空着"——
 # 触发类由维度机械决定，不要求 AI 自己判断"这条需求适不适用"，那会退回用词判词的老路。
@@ -108,7 +125,11 @@ MUST_TRIGGERS = {
 }
 # 空断言：只有「成功/正常」而没有可观测结果。它无法区分对错，UT 全绿也证明不了交付达标。
 EMPTY_ASSERT = ["返回成功", "正常返回", "不报错", "功能正常", "符合预期", "工作正常",
-                "一切正常", "可用", "没有问题"]
+                "一切正常", "可用", "没有问题",
+                "returns success", "return success", "works as expected",
+                "works normally", "functions correctly", "functions normally",
+                "no errors", "no error", "works fine", "everything works",
+                "passes", "is available", "without errors"]
 # 「可用」两栖：既是"只写了成功"的弱断言，也是「可用宽度 / 可用行数」这种正常量词的
 # 前半截。按子串判会把后者一律判成弱断言——实测「超出可用宽度」被迫补一截可观测结果
 # 才能过。中文没有词边界，用"后面不再跟汉字"近似：`可用。` / `可用$` 才算断言；
@@ -117,7 +138,12 @@ WEAK_TAIL_ONLY = {"可用"}
 OBSERVABLE_ASSERT = ["状态码", "退出码", "403", "400", "401", "409", "422", "500", "为空",
                      "不为空", "重试", "幂等", "降级", "回滚", "抛", "记录", "提示", "跳转",
                      "重定向", "等于", "大于", "小于", "不超过", "不写入", "不返回", "只延长",
-                     "条数", "计数", "耗时", "p95", "毫秒", "秒内", "字段值", "日志", "拒绝"]
+                     "条数", "计数", "耗时", "p95", "毫秒", "秒内", "字段值", "日志", "拒绝",
+                     "status code", "exit code", "non-empty", "idempotent", "fallback",
+                     "rollback", "throws", "error code", "redirect", "equals", "greater than",
+                     "less than", "no more than", "does not write", "does not return",
+                     "count", "latency", "field value", "reject", "visible", "highlight",
+                     "returns 200", "returns 4", "within", "toast", "prompt"]
 
 
 def weak_assert_in(line: str) -> str:
@@ -126,7 +152,7 @@ def weak_assert_in(line: str) -> str:
         if w in WEAK_TAIL_ONLY:
             if re.search(r"(?<![不无非未])" + re.escape(w) + r"(?![\u4e00-\u9fff])", line):
                 return w
-        elif w in line:
+        elif lexicon.term_in(line, w):
             return w
     return ""
 
@@ -138,7 +164,7 @@ def trigger_hit(cls: str, blob: str) -> bool:
     照模板写下类名的人，词表里找不到它，于是被判「没覆盖」。类名只在**当标签用**时
     才算（后面跟冒号、分隔符或到边界），否则「空白」「空转」会被误判成覆盖了空值面。
     """
-    if any(w in blob for w in TRIGGER_CLASSES.get(cls, [])):
+    if any(lexicon.term_in(blob, w) for w in TRIGGER_CLASSES.get(cls, [])):
         return True
     return bool(re.search(rf"(?<![\w]){re.escape(cls)}(?![\w\u4e00-\u9fff])", blob))
 
@@ -146,32 +172,50 @@ def trigger_hit(cls: str, blob: str) -> bool:
 # 各维度的强制关键词：AC 正文必须出现其一
 # 词表只是「可观察内容」的近似，不是验收方式的限定：项目可以用任何方式验证，
 # 但 AC 正文要说出这个维度里用户/调用方能看到什么。
-DIMENSION_REQUIRED = {
-    "D-DATA": ["迁移", "存量", "旧数据", "兼容", "回滚", "回填"],
-    "D-VISUAL": ["标注", "色值", "间距", "字号", "字体", "设计稿", "走查", "视觉",
-                 "布局", "对齐", "颜色", "图标", "圆角", "对比度", "渲染", "截图", "截屏"],
-    "D-DESIGN": ["标注", "色值", "间距", "字号", "字体", "设计稿", "走查", "视觉",
-                 "布局", "对齐", "颜色", "图标", "圆角", "对比度", "渲染", "截图", "截屏"],
-    "D-INTERACTION": ["加载", "空", "失败", "成功", "四态", "导航", "键盘", "点击",
+_VISUAL_WORDS = ["标注", "色值", "间距", "字号", "字体", "设计稿", "走查", "视觉",
+                "布局", "对齐", "颜色", "图标", "圆角", "对比度", "渲染", "截图", "截屏",
+                "annotation", "color", "colour", "spacing", "font", "font size", "mockup",
+                "design spec", "walkthrough", "visual", "layout", "alignment", "icon",
+                "corner radius", "contrast", "render", "screenshot"]
+_INTERACTION_WORDS = ["加载", "空", "失败", "成功", "四态", "导航", "键盘", "点击",
                       "输入", "提示", "状态", "呈现", "禁用", "启用", "反馈", "弹窗",
-                      "滚动", "手势", "焦点", "错误", "重试", "返回", "提交"],
-    "D-UI": ["加载", "空", "失败", "成功", "四态", "导航", "键盘", "点击",
-             "输入", "提示", "状态", "呈现", "禁用", "启用", "反馈", "弹窗",
-             "滚动", "手势", "焦点", "错误", "重试", "返回", "提交"],
+                      "滚动", "手势", "焦点", "错误", "重试", "返回", "提交",
+                      "loading", "empty", "failure", "error", "success", "navigation",
+                      "keyboard", "click", "tap", "input", "prompt", "state", "present",
+                      "disabled", "enabled", "feedback", "dialog", "modal", "scroll",
+                      "gesture", "focus", "retry", "back", "submit"]
+DIMENSION_REQUIRED = {
+    "D-DATA": ["迁移", "存量", "旧数据", "兼容", "回滚", "回填",
+               "migration", "migrate", "legacy", "existing data", "compatible", "rollback", "backfill"],
+    "D-VISUAL": _VISUAL_WORDS,
+    "D-DESIGN": _VISUAL_WORDS,
+    "D-INTERACTION": _INTERACTION_WORDS,
+    "D-UI": _INTERACTION_WORDS,
     # 程序化接口（CLI / HTTP / 库 API）：交互态同样是"加载/空/失败/成功"，
     # 但它的形态是退出码、stderr、状态码，不是页面。两种都需要可观察结果，
     # 验证方式（机器断言或人工核对）由项目决定。
     "D-INTERFACE": ["退出码", "stderr", "stdout", "状态码", "响应", "返回码",
-                    "返回", "错误", "超时", "重试", "参数"],
+                    "返回", "错误", "超时", "重试", "参数",
+                    "exit code", "status code", "response", "return code",
+                    "error", "timeout", "retry", "argument", "parameter", "flag"],
     "D-DOMAIN": [],   # 领域规则无强制关键词，失败路径由边界检查覆盖
     "D-LOGIC": [],
 }
 # 横切标签：X-NFR 必须量化，X-INTERFACE 必须有兼容性交代
 NFR_WORDS = ["性能", "耗时", "延迟", "响应时间", "冷启动", "内存", "包体积",
-             "功耗", "吞吐", "加密", "无障碍", "VoiceOver"]
-QUANTIFIED = re.compile(r"\d+(?:\.\d+)?\s*(?:ms|毫秒|s\b|秒|MB|KB|GB|%|次|个|fps)")
+             "功耗", "吞吐", "加密", "无障碍", "VoiceOver",
+             "performance", "latency", "response time", "cold start", "startup",
+             "memory", "bundle size", "power", "throughput", "encryption", "accessibility"]
+QUANTIFIED = re.compile(
+    r"\d+(?:\.\d+)?\s*(?:ms\b|毫秒|milliseconds?\b|s\b|秒|seconds?\b|secs?\b|"
+    r"min\b|minutes?\b|分钟|h\b|hours?\b|小时|MB\b|KB\b|GB\b|bytes?\b|"
+    r"%|fps\b|px\b|次|个|倍|条|行|times?\b|items?\b|requests?\b|rps\b|QPS\b)",
+    re.I)
 INTERFACE_WORDS = ["协议变更", "接口变更", "破坏性变更", "breaking", "字段兼容",
-                   "序列化格式", "跨端契约"]
+                   "序列化格式", "跨端契约",
+                   "protocol change", "interface change", "breaking change",
+                   "contract change", "backward compatible", "backwards compatible",
+                   "wire format", "serialization format", "field compatibility"]
 
 
 def find_vale() -> str | None:
@@ -348,11 +392,16 @@ SCOPE_LABELS = ("本次实现", "改动位置", "关联功能")
 # 改动位置必须指得着：文件:行 / 文件.扩展名 / 函数()。写"选择器模块"等于没写。
 LOCATOR_RE = re.compile(r"[\w/.-]+\.(?:py|ts|tsx|js|jsx|mjs|go|rs|java|kt|kts|swift|m|mm|"
                         r"sql|sh|json|ya?ml|toml|xml|vue|dart)(?::\d+)?|\w+\(\)")
-IMPACT_WORDS = ("影响", "不受影响", "沿用", "需改", "需同步", "复用", "不变")
+IMPACT_WORDS = ("影响", "不受影响", "沿用", "需改", "需同步", "复用", "不变",
+                "affects", "affected", "unaffected", "not affected", "reuse",
+                "reused", "unchanged", "needs change", "needs update",
+                "requires change", "requires update")
 # 目标写的是用户终态。出现系统视角的词，说明这一格被写成了验收标准，
 # 而验收标准在 RS 里已经有一份了——重复一遍等于这条旅程没写。
 SYSTEM_VIEW = ["the system shall", "接口返回", "写入数据库", "落库", "调用接口",
-               "返回 200", "返回200", "字段值"]
+               "返回 200", "返回200", "字段值",
+               "the api returns", "api returns", "writes to the database",
+               "writes to database", "persists to database", "calls the api"]
 DISPOSITION_RE = re.compile(
     r"→\s*(?:RS-\d+|(?:本轮)?不做[:：]\s*.{4,}|待确认[:：]\s*.{4,}|待问[:：]\s*.{4,})")
 
@@ -445,8 +494,7 @@ def check_journey(text: str) -> list[str]:
             problems.append(f"{jid} 没写「目标」— 不知道用户做完这件事之后什么变了，"
                             "就无法判断「选完」是哪一刻")
         else:
-            low = goal.lower()
-            hit = next((w for w in SYSTEM_VIEW if w.lower() in low), None)
+            hit = lexicon.any_term(goal, SYSTEM_VIEW) or None
             if hit:
                 problems.append(f"{jid} 的目标写成了系统动作（出现「{hit}」）— "
                                 "目标要写用户从什么状态到达什么状态；系统行为属于 RS 的 AC")
@@ -488,7 +536,7 @@ def check_journey(text: str) -> list[str]:
                 "文件.扩展名或函数()。写模块名等于说「我大概改了那儿」，"
                 "复核的人没法确认影响面对不对")
         rel = scope.get("关联功能", "")
-        if rel and not any(w in rel for w in IMPACT_WORDS):
+        if rel and not lexicon.any_term(rel, IMPACT_WORDS):
             problems.append(
                 f"{jid} 的「关联功能」只列了功能名，没说会不会受影响 — "
                 "每个关联项都要给一句结论（影响 / 不受影响 / 沿用 / 需改），"
@@ -549,10 +597,42 @@ FLOW_OBSERVABLE = (
     "出现", "显示", "消失", "关闭", "打开", "跳转", "置灰", "可见", "可点", "不可点",
     "变为", "弹出", "收起", "刷新", "提示", "加载", "恢复", "保留", "清空", "进入",
     "返回", "回到", "不再", "只剩", "置为", "高亮", "收到", "重绘", "移除", "响应",
+    "appear", "show", "shown", "display", "disappear", "hide", "hidden", "close",
+    "open", "navigate", "navigates", "grayed", "visible", "clickable", "disabled",
+    "become", "pop up", "collapse", "refresh", "prompt", "load", "loading",
+    "recover", "keep", "clear", "enter", "return", "no longer", "only", "highlight",
+    "receive", "redraw", "remove", "respond", "enabled", "selected", "checked",
 )
 # 感受词：写在这里就是把「状态」写成了主观评价，实现时做成什么样都算对。
 FLOW_FEELING = ("流畅", "顺滑", "友好", "清晰", "快速", "稳定", "自然", "合理",
-                "正常", "良好", "满意", "及时", "丝滑", "方便")
+                "正常", "良好", "满意", "及时", "丝滑", "方便",
+                "smooth", "smoothly", "fluent", "friendly", "clear", "fast",
+                "quick", "stable", "natural", "reasonable", "normal", "good",
+                "satisfied", "timely", "convenient")
+# 阶段列的中英写法归一；模型写的值可能是英文，列名与四段结构仍按模板。
+FLOW_PHASE_CANON = (
+    ("断", ("中断", "断")), ("终", ("终点", "终")),
+    ("起", ("起点", "起")), ("中", ("中段", "中")),
+)
+FLOW_PHASE_EN = {"interrupt": "断", "abort": "断", "cancel": "断", "end": "终",
+                 "finish": "终", "start": "起", "begin": "起",
+                 "mid": "中", "middle": "中"}
+
+
+def norm_flow_phase(raw: str) -> str:
+    p = (raw or "").strip()
+    if not p:
+        return ""
+    if p in FLOW_PHASES:
+        return p
+    low = p.lower()
+    for canon, words in FLOW_PHASE_CANON:
+        if any(w in p for w in words):
+            return canon
+    for word, canon in FLOW_PHASE_EN.items():
+        if word in low:
+            return canon
+    return p
 FLOW_DEST_RE = re.compile(r"^(?:(?:RS|BR)-\d+(?:\s*[、,，]\s*(?:RS|BR)-\d+)*|无[:：].{4,})$")
 FLOW_EXEMPT_RE = re.compile(r"^[-*]\s*主路径[^：:]*[：:]\s*无用户操作[：:]\s*(.{6,})$", re.M)
 FLOW_GAP_RE = re.compile(r"^[-*]\s*不落在步骤里[^：:]*[：:]\s*(.+)$", re.M)
@@ -628,12 +708,14 @@ def check_flow(text: str) -> list[str]:
                 f"{jid} 的主路径 {n} 步 > {FLOW_MAX_STEPS} — 流程过长通常是两趟"
                 "被塞进了一条 J：按用户目标拆开，而不是把每一步都写进来")
 
-        phases = [(r.get("阶段") or "").strip() for r in rows]
-        for p in phases:
-            if p and p not in FLOW_PHASES:
+        raw_phases = [(r.get("阶段") or "").strip() for r in rows]
+        phases = [norm_flow_phase(p) for p in raw_phases]
+        for raw_p, p in zip(raw_phases, phases):
+            if raw_p and p not in FLOW_PHASES:
                 problems.append(
-                    f"{jid} 的主路径阶段列写了「{p}」— 只认 起 / 中 / 终 / 断"
-                    "（可带「点」「段」后缀）。自造坐标没法与四段旅程对齐")
+                    f"{jid} 的主路径阶段列写了「{raw_p}」— 只认 起 / 中 / 终 / 断"
+                    "（可带「点」「段」后缀；英文写 start/mid/end/interrupt 亦可）。"
+                    "自造坐标没法与四段旅程对齐")
         for need, hint in (("起", "从哪进来、进来前在干什么"),
                            ("终", "哪一刻算完成、完成后落在哪"),
                            ("断", "取消/退出/进程被杀之后去哪")):
@@ -659,12 +741,12 @@ def check_flow(text: str) -> list[str]:
                     f"{jid} 第 {i} 步的期望状态只写了「{state}」— 太短，写清用户"
                     "看到的具体变化")
             else:
-                feel = next((w for w in FLOW_FEELING if w in state), None)
+                feel = lexicon.any_term(state, FLOW_FEELING)
                 if feel:
                     problems.append(
                         f"{jid} 第 {i} 步的期望状态出现「{feel}」— 这是感受不是状态。"
                         "要写用户看得见的变化：出现/显示/消失/置灰/跳转")
-                elif not any(w in state for w in FLOW_OBSERVABLE):
+                elif not lexicon.any_term(state, FLOW_OBSERVABLE):
                     problems.append(
                         f"{jid} 第 {i} 步的期望状态「{state[:18]}」没有一个可观测"
                         "动词 —「等结果」「处理完成」这类写法无法判断做没做对")
@@ -1132,7 +1214,8 @@ def check_start_states(text: str) -> list[str]:
             continue
 
         base_diff = cell_by(rows[0], "差异")
-        if not any(w in base_diff for w in ("基准", "主路径")):
+        if not any(w in base_diff for w in ("基准", "主路径")) \
+                and not lexicon.any_term(base_diff, ("baseline", "main path", "mainline")):
             problems.append(
                 f"{jid} 起始状态表第一行没标「基准」（差异列现在写的是「{base_diff[:16]}」）— "
                 "主路径表按基准起点走，下面几行的「差在第几步」都相对它；"
@@ -1160,12 +1243,12 @@ def check_start_states(text: str) -> list[str]:
                 problems.append(
                     f"{jid} {sid} 的差异只写了「{diff}」— 太短，写清用户看到的具体变化")
             else:
-                feel = next((w for w in FLOW_FEELING if w in diff), None)
+                feel = lexicon.any_term(diff, FLOW_FEELING)
                 if feel:
                     problems.append(
                         f"{jid} {sid} 的差异出现「{feel}」— 这是感受不是差异。"
                         "要写用户看得见的变化：出现/显示/置灰/不出现/提示")
-                elif not any(w in diff for w in FLOW_OBSERVABLE):
+                elif not lexicon.any_term(diff, FLOW_OBSERVABLE):
                     problems.append(
                         f"{jid} {sid} 的差异「{diff[:18]}」没有一个可观测动词 — "
                         "「表现不同」「处理方式不同」这种写法，QA 拿不到断言")
@@ -1222,8 +1305,13 @@ def check_start_states(text: str) -> list[str]:
 # 「作为会员，我想要看到续费按钮，以便能点续费按钮」——这句在语法上是用户故事，
 # 在信息量上等于零：它没有回答这件事成立之后用户多了什么。价值写成能力的复述，
 # 就是"只把字面需求做了一遍"的另一种形状。
-STORY_VALUE_MARKERS = ("以便", "从而", "这样", "使得", "好让")
+STORY_VALUE_MARKERS = ("以便", "从而", "这样", "使得", "好让",
+                       "so that", "in order to", "so i can", "so we can",
+                       "so i am able to", "to be able to", "enabling")
 STORY_RE = re.compile(r"作为(.+?)[，,]?\s*我想要(.+?)[，,]?\s*(?:以便|从而|这样|使得|好让)(.+)$")
+STORY_RE_EN = re.compile(
+    r"as an? (.+?)[,\s]+i want (.+?)[,\s]+"
+    r"(?:so that|in order to|so i can|so we can|to be able to|enabling)(.+)$", re.I)
 
 
 def bigrams(text: str) -> set[str]:
@@ -1235,11 +1323,11 @@ def check_story_value(rid: str, segment: str) -> list[str]:
     if not m:
         return []          # 故事缺失由别处管，这里只管价值写没写、是不是复述
     line = m.group(1).strip()
-    if not any(w in line for w in STORY_VALUE_MARKERS):
+    if not lexicon.any_term(line, STORY_VALUE_MARKERS):
         return [f"{rid} 的用户故事没有价值从句（以便…）— 「我想要 X」只说了要什么，"
                 "没说这件事成立之后多了什么。价值写不出来，通常说明这条需求是"
                 "从原文里抄来的，不是想明白的"]
-    mm = STORY_RE.search(line)
+    mm = STORY_RE.search(line) or STORY_RE_EN.search(line)
     if not mm:
         return []
     ability, value = squash(mm.group(2)), squash(mm.group(3))
@@ -1255,15 +1343,25 @@ def check_story_value(rid: str, segment: str) -> list[str]:
 
 
 CONTROL_ELEMENTS = ("cell", "banner", "按钮", "入口", "列表项", "开关",
-                    "输入框", "选项", "标签页", "菜单项", "头像")
-CONTAINER_ELEMENTS = ("弹窗", "浮层", "toast", "提示条", "蒙层")
+                    "输入框", "选项", "标签页", "菜单项", "头像",
+                    "button", "entry", "list item", "switch", "toggle",
+                    "text field", "input field", "option", "tab", "menu item",
+                    "avatar", "checkbox", "dropdown")
+CONTAINER_ELEMENTS = ("弹窗", "浮层", "toast", "提示条", "蒙层",
+                      "modal", "dialog", "sheet", "overlay", "popup", "drawer")
 # 交代去向的词：要么有动作（点/长按/滑/选/输入），要么明确说它不可交互。
 ELEMENT_USE_WORDS = ("点", "长按", "轻点", "滑", "拖", "选", "输入", "按",
-                     "不可交互", "只展示", "纯展示", "无点击", "不响应")
+                     "不可交互", "只展示", "纯展示", "无点击", "不响应",
+                     "click", "tap", "long press", "swipe", "drag", "select",
+                     "type", "press", "not interactive", "display only",
+                     "no click", "no response", "read-only")
 CLAUSE_SPLIT = re.compile(r"[，,、；;。\n]")
 # 动作对象：动作词后面这一段里出现了某个控件，就算那个控件「有动作」。
 # 「点修改 cell 进有限库管理」→ cell 有动作；「点取消」→ 取消不是控件，不算。
 ACTION_OBJECT_RE = re.compile(r"(?:点|长按|轻点|滑|拖|选|输入|按)击?\s*([\u4e00-\u9fa5A-Za-z ]{1,10})")
+ACTION_OBJECT_EN_RE = re.compile(
+    r"\b(?:click|tap|press|long[- ]press|swipe|drag|select|type|enter)\s+"
+    r"([A-Za-z][A-Za-z _-]{0,24})", re.I)
 
 
 NEGATION_SECTIONS = ("非目标",)
@@ -1298,11 +1396,12 @@ def lifecycle_context(text: str) -> tuple[str, set[str]]:
     """
     intro = lifecycle_lines(text)
     handled: set[str] = set()
-    for m in ACTION_OBJECT_RE.finditer(intro):
-        tail = m.group(1).lower()
-        for el in CONTROL_ELEMENTS:
-            if el in tail:
-                handled.add(el)
+    for rx in (ACTION_OBJECT_RE, ACTION_OBJECT_EN_RE):
+        for m in rx.finditer(intro):
+            tail = m.group(1).lower()
+            for el in CONTROL_ELEMENTS:
+                if lexicon.term_in(tail, el):
+                    handled.add(el)
     return intro, handled
 
 
@@ -1312,14 +1411,13 @@ def check_element_lifecycle(rid: str, segment: str,
     if not intro:
         return []
     problems: list[str] = []
-    low = intro.lower()
     for el in CONTROL_ELEMENTS:
-        if el not in low:
+        if not lexicon.term_in(intro, el):
             continue
         if el in registered or el in handled:
             continue
         # 同一子句里写了「不可交互」之类的表态，也算交代过
-        if any(el in c.lower() and any(w in c for w in ELEMENT_USE_WORDS)
+        if any(lexicon.term_in(c, el) and lexicon.any_term(c, ELEMENT_USE_WORDS)
                for c in CLAUSE_SPLIT.split(intro)):
             continue
         problems.append(
@@ -1438,8 +1536,7 @@ def main() -> int:
             f"散文规则命中 {len(vale_hits)} 处（Vale，已跳过代码块）: "
             + "；".join(vale_hits))
     else:
-        lower = prose.lower()
-        found = [t for t in VAGUE_TERMS if t.lower() in lower]
+        found = [t for t in VAGUE_TERMS if lexicon.term_in(prose, t)]
         if found:
             problems.append(f"发现模糊词: {', '.join(sorted(set(found)))} — "
                             "请量化或加入歧义狩猎记录")
@@ -1480,10 +1577,12 @@ def main() -> int:
             # 正文每个需求应有 AC（GWT 或 EARS）、维度标签、证据
             for rid in sorted(defined):
                 segment = unit_segment(text, rid)
-                has_acceptance = any(m in segment for m in ACCEPTANCE_MARKERS)
+                # 关键词判据看正文，不看行内代码里的命令/标识符（如 --filter / test_..._entry）
+                plain = strip_code(segment)
+                has_acceptance = any(m in plain for m in ACCEPTANCE_MARKERS)
                 if not has_acceptance:
                     problems.append(f"{rid} 缺少验收标准（Given/When/Then 或 EARS）")
-                if EVIDENCE_MARKER not in segment:
+                if EVIDENCE_MARKER not in plain:
                     problems.append(f"{rid} 未写明验收证据")
 
                 # 维度标签检查（正式名 + 旧名兼容）
@@ -1494,7 +1593,7 @@ def main() -> int:
                 else:
                     for d in set(dims):
                         req = DIMENSION_REQUIRED[d]
-                        if req and not any(k in segment for k in req):
+                        if req and not lexicon.any_term(plain, req):
                             problems.append(
                                 f"{rid} 标了 {d} 但缺少该维度的强制 AC 内容"
                                 f"（需出现 {'/'.join(req)} 之一）")
@@ -1504,7 +1603,7 @@ def main() -> int:
                     # 早先的口径是"出现 读/查询/读取 之一即放行"，而「查询接口返回
                     # groupIds」恰好命中这三个字，于是原样漏掉。现在要求**表态查询
                     # 范围是否受影响**：不受影响也要写出来，沉默不算回答。
-                    if "D-DATA" in dims and not any(k in segment for k in READ_SCOPE_WORDS):
+                    if "D-DATA" in dims and not lexicon.any_term(plain, READ_SCOPE_WORDS):
                         problems.append(
                             f"{rid} 标了 D-DATA 但没说查询范围 — 新增字段会改变"
                             "「谁能查到什么」。写明过滤/查询条件怎么变；确认不受影响就写"
@@ -1557,18 +1656,20 @@ def main() -> int:
                     if not re.search(r"(AC|边界|When|If)\s*[:：]", line):
                         continue
                     weak = weak_assert_in(line)
-                    if weak and not any(w in line for w in OBSERVABLE_ASSERT):
+                    if weak and not lexicon.any_term(line, OBSERVABLE_ASSERT):
                         problems.append(
                             f"{rid} 有一条验收标准只写到「{weak}」而无任何可观测结果 — "
                             "状态码/字段值/条数/日志/异常都没有，这种断言无法区分对错")
 
 
-                if "X-NFR" in segment and not QUANTIFIED.search(segment):
+                if "X-NFR" in segment and not QUANTIFIED.search(plain):
                     problems.append(f"{rid} 标了 X-NFR 但无可量化阈值（数字+单位）— "
                                     "「快/稳定/省电」不可验收")
                 # 横切标签 X-INTERFACE：契约变更必须交代兼容与回归
+                compat_terms = ("兼容", "compatible", "compatibility", "backward compatible",
+                                "backwards compatible", "version")
                 if "X-INTERFACE" in segment and not (
-                        "兼容" in segment or "REG-" in segment or "版本" in segment):
+                        lexicon.any_term(plain, compat_terms) or "REG-" in plain):
                     problems.append(f"{rid} 标了 X-INTERFACE 但无兼容性 AC / REG 回归契约 — "
                                     "跨端契约变更必须证明旧调用方不破")
                 # 未打标签但正文出现了质量属性/接口词：**提示，不拦**。
@@ -1578,13 +1679,13 @@ def main() -> int:
                 # 判据一硬拦，写对的人也过不去——而误报的代价不是多写三个字，是教会
                 # 用户绕过门禁。真要说清楚的是**标了 X-NFR 就必须量化**：那是自己认领
                 # 的义务，量化是它唯一的验收形状，所以那一条（上面）仍然硬拦。
-                if "X-INTERFACE" not in segment and any(w in segment for w in INTERFACE_WORDS):
-                    if "兼容" not in segment and "REG-" not in segment:
+                if "X-INTERFACE" not in plain and lexicon.any_term(plain, INTERFACE_WORDS):
+                    if not lexicon.any_term(plain, compat_terms) and "REG-" not in plain:
                         warn(f"{rid} 提到接口/协议变更但未标 X-INTERFACE 且无兼容性 AC — "
                              "确实是契约变更就补标签与回归契约")
-                if "X-NFR" not in segment and any(w in segment for w in NFR_WORDS):
+                if "X-NFR" not in plain and lexicon.any_term(plain, NFR_WORDS):
                     if not QUANTIFIED.search(segment):
-                        hit = next(w for w in NFR_WORDS if w in segment)
+                        hit = lexicon.any_term(plain, NFR_WORDS)
                         warn(f"{rid} 正文出现「{hit}」但未标 X-NFR — 若这条需求确实在讲"
                              "质量属性，补数字+单位并标 X-NFR；若只是功能措辞可忽略")
 
@@ -1597,8 +1698,10 @@ def main() -> int:
         problems.append("缺少『验收映射表』")
 
     # 5. 边界场景检查
-    boundary_words = ["边界", "异常", "并发", "超时", "重复", "权限"]
-    if not any(w in text for w in boundary_words):
+    boundary_words = ["边界", "异常", "并发", "超时", "重复", "权限",
+                      "boundary", "error", "exception", "concurrent", "timeout",
+                      "duplicate", "permission", "failure"]
+    if not lexicon.any_term(text, boundary_words):
         problems.append("未发现边界/异常场景描述")
 
     # 6. 空白门禁检查：只查「## 门禁」小节里的 checkbox。

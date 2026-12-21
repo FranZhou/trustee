@@ -206,7 +206,10 @@ def first_pattern(evidence: str) -> tuple[str, list[str] | None, set[str] | None
 
 
 def claimed_counts(evidence: str) -> list[int]:
-    return [int(n) for n in re.findall(r"命中\s*(\d+)\s*处", evidence)]
+    out = [int(n) for n in re.findall(r"命中\s*(\d+)\s*处", evidence)]
+    out += [int(a or b) for a, b in re.findall(
+        r"(?:(\d+)\s*(?:matches?|hits?|occurrences?))|(?:命中\s*(\d+))", evidence, re.I)]
+    return out
 
 
 def line_near(root: Path, loc: tuple[str, str], window: int = 3) -> str:
