@@ -354,7 +354,7 @@ gate-formats      replay_gate.py ...           1     PASS(拦截)
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
 
-回归矩阵本身覆盖 Python / Node.js 工程、非 git 项目、带既有失败测试的工程、多仓（server + app）、1500 文件大仓与多端全链路的完整 `kickoff → DONE`，并做锁定 commit 重跑、日志重放与负向变异。依赖外部工具链的用例（如 `e2e-node` 需要 Node ≥ 18）在缺工具时标 SKIP，安装目标不必额外装 Node；CI 与维护机用 `--strict-tools` 把 SKIP 当失败，避免覆盖被静默跳过。`check_doc_commands.py` 另外核对 README / SKILL / references 里的每条示例命令都真的对得上脚本、子命令与参数（真实 argparse 解析，不靠文档自述）。
+回归矩阵本身覆盖 Python / Node.js 工程、非 git 项目、带既有失败测试的工程、多仓（server + app）、1500 文件大仓与多端全链路的完整 `kickoff → DONE`，并做锁定 commit 重跑、日志重放与负向变异。依赖外部工具链的用例（如 `e2e-node` 需要 Node ≥ 18.15）在缺工具时标 SKIP，安装目标不必额外装 Node；CI 与维护机用 `--strict-tools` 把 SKIP 当失败，避免覆盖被静默跳过。`check_doc_commands.py` 另外核对 README / SKILL / references 里的每条示例命令都真的对得上脚本、子命令与参数（真实 argparse 解析，不靠文档自述）。
 
 ---
 

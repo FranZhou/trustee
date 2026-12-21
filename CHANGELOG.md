@@ -298,7 +298,7 @@ Mermaid，给读文档的人看。另加两项「更准更快」：`gate ... pas
   `implement` 的「先红后绿」默认闭环允许等价复现方式；`check_units` / `check_spec` 的词表只是可观察内容的近似，
   不是必须凑的关键词清单。
 - 旧的 `gate` 调用不用改：`--dry-run` 是可选参数，不带时行为与原来一致。
-- 自检里 `e2e-node` 需要 Node ≥ 18；没装 Node 的机器跑 `selftest.py` 会把这条标 SKIP 并继续，
+- 自检里 `e2e-node` 需要 Node ≥ 18.15；没装 Node 的机器跑 `selftest.py` 会把这条标 SKIP 并继续，
   不阻断使用与安装；CI 或维护机加 `--strict-tools` 让 SKIP 算失败，防止覆盖静默消失。
 - 行为口径变化（不升级就无感）：测试命令非零退出不再一律拒绝，只要日志里有可解析的失败用例
   就保留为证据，由 `replay_gate` 相对基线裁决；`--require-green` 现在表示「现有通过项零回归

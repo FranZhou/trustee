@@ -15,7 +15,7 @@
       commit 重跑 15 项产物裁决、测试命令语义重放与一次负向变异自证。
 
 运行: python3 selftest/cases/e2e-node/e2e.py
-退出码: 0 = 全流程与重跑都通过（或本机没有 Node >= 18，打印 [SKIP]）；1 = 失败
+退出码: 0 = 全流程与重跑都通过（或本机没有 Node >= 18.15，打印 [SKIP]）；1 = 失败
 """
 
 from __future__ import annotations
@@ -57,16 +57,27 @@ def env_for_run() -> dict[str, str]:
 ENV = env_for_run()
 
 
+# 实测下限：18.15.0 起 node --test 对逐条用例输出顶层 TAP（`ok N - 用例名`），
+# replay_gate 的逐 case 重放与 e2e 的用例级断言才成立。18.1–18.14 只按文件输出
+# 嵌套 TAP（`ok N - 文件路径`），18.0 甚至还没有 `--test` 标志。
+NODE_MIN = (18, 15)
+
+
+def node_version_ok(text: str) -> bool:
+    """版本串是否达到下限（按 major.minor 比，18.15.0 起算）。"""
+    m = re.match(r"v(\d+)\.(\d+)\.", text.strip())
+    return bool(m) and (int(m.group(1)), int(m.group(2))) >= NODE_MIN
+
+
 def node_ok() -> bool:
-    """Node >= 18（内置 node:test 与 --test 运行器）。缺了返回 False，由 main 打印 SKIP。"""
+    """Node >= 18.15（内置 node:test 逐用例 TAP 输出）。缺了返回 False，由 main 打印 SKIP。"""
     if not shutil.which("node"):
         return False
     try:
         out = subprocess.run(["node", "-v"], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.SubprocessError):
         return False
-    m = re.match(r"v(\d+)\.", out.stdout.strip())
-    return bool(m) and int(m.group(1)) >= 18
+    return node_version_ok(out.stdout)
 
 
 def run(cmd: list[str], cwd: Path, *, expect: int = 0,
@@ -260,7 +271,7 @@ def rerun_gates(proj: Path, locked: str, survey_base: str) -> None:
 
 def main() -> int:
     if not node_ok():
-        print("[SKIP] 本机没有 Node >= 18（node --test 需要），跳过非 Python 工程 E2E")
+        print("[SKIP] 本机没有 Node >= 18.15（node --test 逐用例输出需要），跳过非 Python 工程 E2E")
         return 0
     with tempfile.TemporaryDirectory(prefix="trustee-e2e-node-") as tmp:
         proj = Path(tmp) / "project"
