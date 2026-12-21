@@ -1851,7 +1851,8 @@ def _fs_grep(directory: Path, patterns: list[str], fixed: bool) -> list[str]:
 def _grep_l_args(extra: list[str]) -> list[str]:
     """全仓 grep -l（多仓逐仓跑，命中路径以需求根为基准）。
 
-    git 仓走 `git grep`；非 git 项目没有索引，退化成本地遍历文件（口径相同：
+    git 仓走 `git grep --untracked`（未提交的新文件也算「实际出现」，否则 IMPLEMENT
+    刚写的新测试会被数成 0）；非 git 项目没有索引，退化成本地遍历文件（口径相同：
     只报命中的文件路径）。
     """
     fixed = "-F" in extra
@@ -1872,7 +1873,8 @@ def _grep_l_args(extra: list[str]) -> list[str]:
         d = paths.repo_dir(Path.cwd(), repo)
         prefix = "" if repo == "." else repo.rstrip("/") + "/"
         if _is_git_repo(d):
-            hits = [h for h in _git(["grep", "-l", *extra], d).splitlines() if h.strip()]
+            hits = [h for h in _git(["grep", "-l", "--untracked", *extra], d).splitlines()
+                    if h.strip() and not re.search(r"(^|/)\.trustee/", h)]
         else:
             hits = _fs_grep(d, patterns, fixed)
         out += [prefix + h for h in hits]
