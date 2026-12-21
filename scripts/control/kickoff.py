@@ -98,15 +98,61 @@ PATH_HINT_RE = re.compile(r"^(?:路径|文件)[：:]\s*(\S+)\s*$", re.M)
 DOC_EXTS = {".md", ".markdown", ".txt", ".rst"}
 
 
-def read_field(text: str, name: str) -> str:
-    """取 `## name` 段落的正文，到下一个 `##` 为止。标题措辞走别名表。"""
-    for alias in FIELD_ALIASES.get(name, (name,)):
-        m = re.search(rf"^##\s*{re.escape(alias)}\s*[:：]?\s*$\n(.*?)(?=^##\s|\Z)",
-                      text, flags=re.M | re.S | re.I)
-        if m:
-            body = re.sub(r"<!--.*?-->", "", m.group(1), flags=re.S)
-            return body.strip()
+_SECTION_HEAD_RE = re.compile(r"^##(?!#)\s*(.+?)\s*[:：]?\s*$")
+
+
+def _alias_of_field(title: str) -> str:
+    """标题是不是某个已知字段（走别名表），返回字段名；不是就返回空串。"""
+    t = title.strip().lower()
+    for field, aliases in FIELD_ALIASES.items():
+        if t in {a.lower() for a in aliases}:
+            return field
     return ""
+
+
+def read_field(text: str, name: str) -> str:
+    """取 `## name` 段落的正文，到下一个**已知字段**标题为止（标题措辞走别名表）。
+
+    不能见到任意 `##` 就截断：需求原文内联贴进来时自带 `##` 小节标题，按任意 `##` 截
+    会把原文截掉甚至截成半句话；代码围栏里的 `##` 也不是段落边界。原文里的二级标题
+    只要不是字段别名（如 `## 一、金额`）就不会误判；用围栏包住则连与字段同名的标题也安全。
+    """
+    lines = text.splitlines()
+    aliases = {a.lower() for a in FIELD_ALIASES.get(name, (name,))}
+    start = None
+    in_fence = False
+    for i, ln in enumerate(lines):
+        if ln.strip().startswith(("```", "~~~")):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        m = _SECTION_HEAD_RE.match(ln)
+        if m and m.group(1).strip().lower() in aliases:
+            start = i + 1
+            break
+    if start is None:
+        return ""
+    fence = False
+    body: list[str] = []
+    for ln in lines[start:]:
+        s = ln.strip()
+        if s.startswith(("```", "~~~")):
+            fence = not fence
+            body.append(ln)
+            continue
+        if not fence:
+            m = _SECTION_HEAD_RE.match(ln)
+            if m and _alias_of_field(m.group(1)):
+                break
+        body.append(ln)
+    raw = "\n".join(body)
+    # 其它字段里的是模板注释，一律去掉；需求原文只去掉段首的模板注释，正文原样保留。
+    if name == "需求原文":
+        raw = re.sub(r"^\s*(?:<!--.*?-->\s*)+", "", raw, flags=re.S)
+    else:
+        raw = re.sub(r"<!--.*?-->", "", raw, flags=re.S)
+    return raw.strip()
 
 
 def is_filled(value: str) -> bool:
@@ -137,6 +183,25 @@ def bullet_count(value: str) -> int:
     return len(bullets(value))
 
 
+BINARY_EXTS = {
+    ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".heic",
+    ".zip", ".gz", ".tar", ".7z", ".rar",
+}
+
+
+def _read_text_source(cand: Path, rel: str) -> str:
+    """按原文原样读入（保留换行与结构）。二进制文件直接拒，不能读成乱码塞进 raw.md。"""
+    data = cand.read_bytes()
+    if cand.suffix.lower() in BINARY_EXTS or b"\x00" in data:
+        raise SystemExit(
+            f"[ERROR] 需求原文不是纯文本: {rel}\n"
+            "        raw.md 要保留原文结构，不能把二进制直接当文本读。\n"
+            "        先把原文转成保留标题/列表/表格结构的文本（Markdown 或 TXT；派生副本注明原件、\n"
+            "        工具/时间与复核范围），再用 --from 指向它。")
+    return data.decode("utf-8", errors="ignore")
+
+
 def resolve_source(raw: str, base: Path, root: Path) -> tuple[str, str]:
     """返回 (来源说明, 原文内容)。路径必须真实存在——静默当内联文本会掩盖笔误。"""
     m = PATH_HINT_RE.search(raw)
@@ -144,8 +209,7 @@ def resolve_source(raw: str, base: Path, root: Path) -> tuple[str, str]:
         rel = m.group(1).strip().strip("`'\"")
         for cand in (base / rel, root / rel):
             if cand.exists():
-                text = cand.read_text(encoding="utf-8", errors="ignore")
-                return str(cand.resolve()), text
+                return str(cand.resolve()), _read_text_source(cand, rel)
         raise SystemExit(f"[ERROR] 需求原文指向的文件不存在: {rel}\n"
                          f"        已尝试 {base / rel} 与 {root / rel}")
 
@@ -153,7 +217,7 @@ def resolve_source(raw: str, base: Path, root: Path) -> tuple[str, str]:
     if len(lines) == 1 and Path(lines[0].strip().strip("`")).suffix.lower() in DOC_EXTS:
         cand = base / lines[0].strip().strip("`")
         if cand.exists():
-            return str(cand.resolve()), cand.read_text(encoding="utf-8", errors="ignore")
+            return str(cand.resolve()), _read_text_source(cand, lines[0].strip())
         raise SystemExit(f"[ERROR] 疑似文件路径但不存在: {lines[0].strip()}")
 
     if len(raw.strip()) < 80:
@@ -524,7 +588,8 @@ def main() -> int:
     # L0 只读锚是一份项目内副本 + 机器指纹。原文可能在项目外，或后来被改写；
     # 没有副本就无法回答"判断是基于哪一版原文"。
     raw_path = paths.target("raw.md", root)
-    raw_path.write_text(source_text, encoding="utf-8")
+    # 按字节写回：保留原文的换行（\r\n）与首尾空白，raw.md 才是原文的快照而不是重排件。
+    raw_path.write_bytes(source_text.encode("utf-8"))
     l0_anchor = {
         "path": str(raw_path.resolve()),
         "origin": source,
