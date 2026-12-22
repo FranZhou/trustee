@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.1.0-blue?style=flat-square" alt="version"></a>
-  <a href="#验证"><img src="https://img.shields.io/badge/gates-584%20checks-brightgreen?style=flat-square" alt="gates"></a>
+  <a href="#验证"><img src="https://img.shields.io/badge/gates-585%20checks-brightgreen?style=flat-square" alt="gates"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square" alt="python"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/deps-stdlib%20only-lightgrey?style=flat-square" alt="deps"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="license"></a>
@@ -78,7 +78,7 @@
 |---|---|---|
 | **双只读锚** | 原文与代码现状都是「只读事实」，AI 不能改写或凭记忆描述 | `raw.md` 指纹 + `reality-audit.md`（`C-xx`） |
 | **五层工件** | RQ → RS → DS → AC/REG → EV，逐层消灭一类不确定性 | `traceability.md` 追溯矩阵 |
-| **三重闭合** | 需求闭合 + 行为闭合 + 现状闭合，缺一项不算完成 | 覆盖反推 + 证据强度 + 重放闸门 |
+| **三重闭合** | 需求闭合 + 行为闭合 + 现状闭合，缺一项不算完成；交付前回看对照 charter 的 goal 做目标复核（不成立必写处理去向） | 覆盖反推 + 证据强度 + 重放闸门 + `backcheck.md` |
 | **证据强度** | `auto` > `review`/`manual` > `self`；自报不是证据 | `evidence.md` 逐条 AC 对账 |
 | **独立验证** | 写的人与验的人分离：独立审查、回看原文、独立重放；产物头部声明 `- 独立性：独立 — 载体：…`，做不到就如实 `降级 — 原因：…`（不阻断但标「独立性未保证」） | `review.md` · `backcheck.md` · `replay_gate.py` · `loopctl.py status` |
 | **返工归桶** | 同类错误回到它该去的那一层，只犯一次 | `references/L4/rework-routing.md` |
@@ -349,7 +349,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-584 checks, 0 unexpected
+585 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -448,7 +448,7 @@ scripts/                  # 26 个脚本（含仓库根的 install.sh）：根�
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（161 个用例集 / 584 条检查）
+selftest/                 # 门禁自身的回归矩阵（162 个用例集 / 585 条检查）
 ```
 
 ---

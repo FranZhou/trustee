@@ -308,7 +308,7 @@ def parse_md_table(chunk: str) -> tuple[list[str], list[dict[str, str]]]:
 # 确认之后弹窗关不关、能不能取消。这些不是四态，是每个控件的五条命。
 # 关键词可以糊过去，空格不能：一眼看得出哪一格没填。
 INTERACTION_DIMS = {"D-INTERACTION", "D-UI"}
-INTERACTION_COLS = ("元素", "触发", "成功反馈", "取消/离场", "失败")
+INTERACTION_COLS = ("元素", "触发", "成功反馈", "取消/离场", "失败", "来源")
 CELL_EMPTY = {"", "-", "—", "–", "待补", "tbd", "todo", "…", "...", "n/a", "na"}
 EXIT_WORDS = {"无", "没有", "不需要", "不适用", "n/a"}
 
@@ -328,8 +328,14 @@ def tables_in(text: str) -> list[tuple[list[str], list[dict[str, str]]]]:
     return [parse_md_table("\n".join(b)) for b in blocks]
 
 
-def check_interaction(rid: str, segment: str) -> list[str]:
-    """交互维度的需求必须有一张「元素 × 五条命」的表，且不许留空格。"""
+def check_interaction(rid: str, segment: str,
+                      raw_norm: str | None = None) -> list[str]:
+    """交互维度的需求必须有一张「元素 × 五条命 + 来源」的表，且不许留空格。
+
+    控件清单是交付面的分母：它同样不能由 AI 自己写。每行的『来源』要写清这个
+    控件是从原文哪句、现有哪个界面/接口清单、或哪条需求推导出来的；脚本只核
+    形式与锚点（原文型反查 raw.md），不判断推导是否合理，也不要求列全。
+    """
     found = None
     for header, rows in tables_in(segment):
         if "元素" in header and any(("取消" in h or "离场" in h) for h in header):
@@ -337,13 +343,13 @@ def check_interaction(rid: str, segment: str) -> list[str]:
             break
     if not found:
         return [f"{rid} 标了交互维度却没有「交互闭环」表 — 至少要有 "
-                "| 元素 | 触发 | 成功反馈 | 取消/离场 | 失败 | 五列，一行一个控件。"
+                "| 元素 | 触发 | 成功反馈 | 取消/离场 | 失败 | 来源 | 六列，一行一个控件。"
                 "没有这张表，控件漏了响应、弹窗没有出口这类缺口在文档里是不可见的"]
     header, rows = found
     missing = [c for c in INTERACTION_COLS if c not in header]
     if missing:
         return [f"{rid} 的交互闭环缺列：" + "、".join(missing) +
-                " — 按 | 元素 | 触发 | 成功反馈 | 取消/离场 | 失败 | 补齐"]
+                " — 按 | 元素 | 触发 | 成功反馈 | 取消/离场 | 失败 | 来源 | 补齐"]
     if not rows:
         return [f"{rid} 的交互闭环是空表 — 一个控件都没列，等于没做"]
 
@@ -364,6 +370,12 @@ def check_interaction(rid: str, segment: str) -> list[str]:
             problems.append(
                 f"{rid} 控件『{el}』的取消/离场只写了『{exit_cell}』— "
                 "不可取消的控件也要说清为什么（如「常驻 banner，随权限变化消失」）")
+        kind, body, prob = lexicon.parse_source(row.get("来源") or "")
+        if prob:
+            problems.append(f"{rid} 控件『{el}』的{prob}")
+        elif kind == "原文":
+            problems += lexicon.source_text_problems(
+                kind, body, raw_norm, f"{rid} 控件『{el}』的「来源」")
     return problems
 
 
@@ -465,14 +477,35 @@ def phase_text(block: str, phase: str) -> str:
     return ""
 
 
-def check_journey(text: str) -> list[str]:
-    """意图与旅程：目标、四段旅程、候选需求账本，缺一不可。"""
+def _raw_source_norm(root: Path | None) -> str | None:
+    """读本轮的 raw.md（＋变更记录）并归一，供原文型来源逐字核对。
+
+    孤立夹具（如只跑 check_spec 的临时目录）没有 raw.md 时返回 None：
+    只核对来源形式，不判逐字命中——真实门禁里 CHARTER 必然产出 raw.md。
+    """
+    if root is None:
+        return None
+    raw = paths.resolve("raw.md", root)
+    if not raw.exists():
+        return None
+    txt = raw.read_text(encoding="utf-8")
+    cl = raw.with_name("change-log.md")
+    if cl.exists():
+        txt += "\n" + cl.read_text(encoding="utf-8")
+    return lexicon.norm_source(txt)
+
+
+def check_journey(text: str, raw_norm: str | None = None,
+                  root: Path | None = None) -> list[str]:
+    """意图与旅程：目标、四段旅程、候选需求账本、来源锚点，缺一不可。"""
     section = journey_section(text)
     if not section:
         return [f"缺少「## {JOURNEY_TITLE}」小节 — 条款账本只证明原文每句话有人管，"
                 "证明不了这句话背后的事被想清楚了。点一下就回调、加了按钮没接响应，"
                 "都是这一层没写：没有终点就没有「什么时候算选完」，没有中断就没有"
                 "「怎么退出」。每个功能切片一节，写目标、四段旅程、候选需求"]
+    if raw_norm is None and root is not None:
+        raw_norm = _raw_source_norm(root)
     blocks = journey_blocks(text)
     if not blocks:
         return [f"「{JOURNEY_TITLE}」节里没有 `### J-01 — {切片名}` 条目 — "
@@ -511,6 +544,16 @@ def check_journey(text: str) -> list[str]:
         if not field_line(block, "成功判据"):
             problems.append(f"{jid} 没写「成功判据」— 没有判据，「做完」只能靠感觉，"
                             "而交付后最常被追加的正是「这算做完了吗」")
+
+        # 3.5 来源：这一趟旅程从哪来。分母不能由 AI 自己写——原文哪句、现有哪个
+        #     路由/页面/接口/角色、或从哪条 RS 推导；脚本只核形式与锚点。
+        src_val = explicit_field(block, "来源")
+        kind, body, prob = lexicon.parse_source(src_val)
+        if prob:
+            problems.append(f"{jid} {prob}")
+        elif kind == "原文":
+            problems += lexicon.source_text_problems(
+                kind, body, raw_norm, f"{jid} 的「来源」")
 
         # 4. 四段旅程
         for phase in JOURNEY_PHASES:
@@ -1518,7 +1561,10 @@ def main() -> int:
 
     # 0. 意图与旅程先查：它是最上游的一格。缺了它，后面所有「这条需求怎么写」
     #    的报错都会淹没在噪音里，而真正的问题（这件事没被想过）反而不显眼。
-    problems.extend(check_journey(text))
+    import paths as _paths  # noqa: PLC0415
+    root = _paths.root_of(path)
+    raw_norm = _raw_source_norm(root)
+    problems.extend(check_journey(text, raw_norm=raw_norm))
     # 0.5 主路径：J 的四段是定性（这一趟存在吗、从哪到哪），流程是定量（几步、
     #     每步看到什么、哪一步算完成）。四段齐全但流程是空的，等于只有意图没有路径。
     problems.extend(check_flow(text))
@@ -1528,8 +1574,7 @@ def main() -> int:
     problems.extend(check_start_states(text))
     # 0.7 需求链路：SL 链片 / CT 契约边 / E2E 端到端验收。分析永远面向整条链，
     #     本轮改哪几片只是「本轮状态」——单端、指定几端、多端共用同一套形状与判据。
-    import paths as _paths  # noqa: PLC0415
-    problems.extend(check_chain(text, _paths.root_of(path), path))
+    problems.extend(check_chain(text, root, path))
 
     # 1. 散文规则：语义判断归模型——模糊词检测只作提示（[WARN]，不拦放行），
     #    硬性的声明要求是「歧义狩猎记录」这一节必须存在且已写：模型自己指出模糊词
@@ -1627,7 +1672,7 @@ def main() -> int:
 
                     # 交互维度：控件清单 + 每个控件的五条命，缺一格就问一次。
                     if INTERACTION_DIMS & set(dims):
-                        problems.extend(check_interaction(rid, segment))
+                        problems.extend(check_interaction(rid, segment, raw_norm))
 
                     # 元素生命周期：与维度无关。一句「展示末尾的修改 cell」里
                     # 已经欠了「点了怎么办」，没有交互表也照样欠着。

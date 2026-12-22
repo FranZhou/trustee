@@ -37,6 +37,10 @@
 - **回退没有整轮上限**：每层各自设了连败上限，但 AI 可以在层间来回回退无限次，一次任务能
   无限自驱消耗而不交账。
 - **度量只有清单没有数**：门禁次数、一次通过率、升级与回退分布无人统计，改进无从衡量。
+- **分母的出处仍是自述**：用户旅程与交付面控件清单由 AI 自己列，说不清哪一趟来自原文哪句、
+  哪个控件来自现有哪个界面/角色，等于分母又回到自己写。
+- **逐条 RQ 成立不等于 goal 成立**：交付前回看逐条核需求，却没人回答 charter 里最初要的
+  那个结果现在是否成立。
 
 ### 改了什么
 
@@ -140,8 +144,17 @@
   `e2e-node`、`large-repo-e2e`（1500 文件非 git 仓）、`doc-command-guard`、`replay-known-fail`、
   `e2e-known-fail`、`help-guard`、`sources-hint`、`source-capture`、`reality-semantics`、
   `l0-norm-warn`、`review-input-fingerprint`、`kickoff-inline`、`lang-bilingual`、
-  `independence`、`loopctl-budget` 等用例；`survey-ledger` 追加独立性声明三种变异；
+  `independence`、`loopctl-budget`、`source-anchor` 等用例；`survey-ledger` 追加独立性声明三种变异；
   `review-input` 的符号计数对未跟踪新文件改用 `git grep --untracked` 并过滤 `.trustee/`。
+- **分母来源锚点（旅程 / 交付面控件清单）**：`spec.md` 每个 `### J-xx` 旅程加必填
+  `- 来源：`，交互闭环表（交付面控件清单）加必填「来源」列——三种写法：`原文 — "<原句片段>"`
+  （`check_spec.py` 反查它逐字出现在 `raw.md`＋变更记录里）、`现有 <路由/页面/接口/角色清单> — <位置>`、
+  `推导 — <依据 + 锚点>`；脚本只核形式与锚点（`lexicon.parse_source` / `source_text_problems`），
+  不判断推导是否合理，也不要求列全。`raw.md` 不在（孤立夹具）时只核形式。
+- **回看目标复核**：`backcheck.md` 的「回看结论」加必填 `- 目标复核：成立 | 部分成立 | 不成立 — <证据锚点>`
+  （对照 charter 的 goal 回答「最初要的那个结果现在成立吗」）；非「成立」必须写
+  `- 处理：回写 <RS-xx@N / change-log 第 N 条>` 或 `- 处理：升级 <问题>`，只下结论不回流即拒。
+  `check_backcheck.py` 只核格式、证据锚点与处理去向，不判结论真假。
 - **退役原则（防止只增不减）**：`references/meta/methodology-map.md` 新增采纳与退役原则第 5 条——
   harness 组件编码的是对当前模型缺陷的假设，假设会过期；每次大版本评审跑消融（拿掉一个门禁 /
   字段 / 模板段用真实任务重跑，真实失败没有重新出现就降级或删），加机制前先问它在什么条件下被删掉。
@@ -161,6 +174,9 @@
   `survey-ledger.md` / `backcheck.md` 头部加一行 `- 独立性：独立 — 载体：…`（确实只能同上下文
   则写 `- 独立性：降级 — 原因：…`，不阻断但会被标「独立性未保证」）；不补会被对应校验器拦。
   模板与全部夹具已同步这条声明。
+- **既有规格与回看需要补新字段**：`spec.md` 每个 `J-xx` 补 `- 来源：…`，交互闭环表加「来源」列
+  （每行写清控件出处）；`backcheck.md` 的「回看结论」补 `- 目标复核：…`，非「成立」再补 `- 处理：…`。
+  模板与夹具已同步。
 - `review.md` 补一行 `- 输入指纹：<review-input.md 的 sha256 前 16 位>`（`check_review` 报缺时
   给出当前值）；旧审查补指纹或按新输入重审。
 - 旧的 `reality-audit.md` 若要在 2.1.0 下过 SURVEY 门禁，每条 `C-xx` 需补
@@ -181,7 +197,7 @@
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py --jobs 4 --strict-tools` → **584 checks / 161 个用例集 /
+- `python3 scripts/dev/selftest.py --jobs 4 --strict-tools` → **585 checks / 162 个用例集 /
   0 unexpected**
 - `python3 scripts/meta/check_release.py --root .` → exit 0
 - `python3 scripts/meta/check_doc_commands.py --root .` → **138 条**文档命令全部对得上（20 个脚本）

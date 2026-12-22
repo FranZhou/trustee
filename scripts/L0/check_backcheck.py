@@ -18,6 +18,10 @@
      发现的问题只停在文档里，进度条照样绿。
   4. 「验证方式」必须有具体指针（真实存在的路径或命令），「已实现/符合需求」
      不算 —— 那只是把结论换个说法再说一遍。
+  5. 「回看结论」必须回答「目标复核」：charter 的一句话 goal 现在成立吗——
+     「成立 / 部分成立 / 不成立 — <证据锚点>」；非「成立」必须写处理去向
+     （`处理：回写 <位置>` 或 `处理：升级 <问题>`）—— 逐条 RQ 成立只证明需求
+     做到了，回答不了「最初要的那个结果发生了吗」。
 
 不判断结论对不对：判断诚实与否是人的事，脚本只保证它没法空手过关。
 失败才输出，成功静默。
@@ -263,6 +267,93 @@ def check_impact(problems: list[str]) -> None:
             "写「已更新：<改了哪里>」或「无需同步：<理由>」")
 
 
+GOAL_VERDICTS = ("成立", "部分成立", "不成立")
+GOAL_ALIASES = {
+    "成立": ("成立", "met", "holds", "holds true", "true", "passed", "yes"),
+    "部分成立": ("部分成立", "部分", "partial", "partially", "partly",
+                 "partially holds", "partly holds"),
+    "不成立": ("不成立", "not met", "failed", "fails", "fail", "false",
+               "does not hold", "doesn't hold"),
+}
+
+
+def norm_goal_verdict(value: str) -> str:
+    """把目标复核的结论归一成 成立 / 部分成立 / 不成立（中英都认）。"""
+    v = (value or "").strip().strip("`").lower()
+    if not v:
+        return ""
+    if v.startswith("部分") or any(_alias_prefix(v, a) for a in GOAL_ALIASES["部分成立"]):
+        return "部分成立"
+    if v.startswith("不") or any(_alias_prefix(v, a) for a in GOAL_ALIASES["不成立"]):
+        return "不成立"
+    if any(_alias_prefix(v, a) for a in GOAL_ALIASES["成立"]):
+        return "成立"
+    return (value or "").strip().strip("`")
+
+
+def split_goal(value: str) -> tuple[str, str]:
+    """拆「成立 / 部分成立 / 不成立 — <证据>」为 (结论, 证据)。"""
+    v = (value or "").strip().strip("`").strip()
+    m = re.match(r"^(.+?)\s*(?:[—–]|\s-\s|[:：])\s*(.+)$", v)
+    if not m:
+        return v, ""
+    return m.group(1).strip(), m.group(2).strip()
+
+
+def goal_problems(conclusion: list[str]) -> list[str]:
+    """「回看结论」的目标复核：goal 不是需求条目，逐条 RQ 复核不到它。
+
+    逐条 RQ 成立只说明原文说了的做到了；最初要的那个结果（charter 的 goal）
+    现在是否成立是另一问。脚本只核格式、证据锚点与处置去向，不判结论真假。
+    """
+    raw = field_of(conclusion, "目标复核")
+    if raw is None:
+        return ["「回看结论」缺『目标复核：』一栏 — 对照 charter 的 goal 回答现在"
+                "成不成立：`- 目标复核：成立 | 部分成立 | 不成立 — <证据锚点>`；"
+                "逐条 RQ 成立回答不了「最初要的那个结果发生了吗」"]
+    verdict_raw, evidence = split_goal(raw)
+    verdict = norm_goal_verdict(verdict_raw)
+    problems: list[str] = []
+    if verdict not in GOAL_VERDICTS:
+        return [f"『目标复核』的结论是『{verdict_raw}』— 只接受 "
+                f"{' / '.join(GOAL_VERDICTS)}（英文可用 met / partial / not met），"
+                "不接受模糊判断"]
+    if (is_none(evidence) or len(re.sub(r"\s", "", evidence)) < 6
+            or not lexicon.has_anchor(evidence)):
+        problems.append(
+            "『目标复核』没给可核对的证据锚点 — 写成 "
+            "`目标复核：成立 — <证据锚点>`（指向 evidence.md 的 AC、可核对事实或"
+            "测试/命令输出），只有结论没有锚点等于换一句表态")
+    if verdict != "成立":
+        handle = field_of(conclusion, "处理")
+        if is_none(handle):
+            problems.append(
+                f"『目标复核』是「{verdict}」却没写『处理：』— 目标不成立只停在"
+                "文档里等于没发现；写 `处理：回写 <RS-xx@N / change-log 第 N 条>` "
+                "或 `处理：升级 <问题>`")
+        else:
+            low = (handle or "").lower()
+            is_writeback = any(w in low for w in ("回写", "writeback", "write back"))
+            is_escalate = any(w in low for w in ("升级", "escalat", "ask"))
+            if is_writeback:
+                if not (WRITEBACK_RE.search(handle)
+                        or "change-log" in low or "变更记录" in handle):
+                    problems.append(
+                        f"『目标复核』的处理「{handle}」写的是回写但没有指向具体位置 — "
+                        "要写 RS-xx@N、RQ-xx 或 change-log 第 N 条")
+            elif is_escalate:
+                if len(re.sub(r"[\s，。；,.;]", "", handle)) < 6:
+                    problems.append(
+                        "『目标复核』的处理写的是升级，但没写清要问什么 — "
+                        "写成 `处理：升级 <问题>`")
+            else:
+                problems.append(
+                    f"『目标复核』的『处理』是『{handle}』— 只能写 "
+                    "`回写 <位置>`（回到 spec / change-log）或 `升级 <问题>`"
+                    "（需要人拍板）；目标不成立不能就这么交付")
+    return problems
+
+
 def check(backcheck: Path, traceability: Path, source: Path | None,
           spec: Path | None = None) -> list[str]:
     problems: list[str] = []
@@ -351,6 +442,7 @@ def check(backcheck: Path, traceability: Path, source: Path | None,
             if field_of(conclusion, key) is None:
                 problems.append(f"「回看结论」缺『{key}：』一栏 — "
                                 "允许写无，但不能不回答")
+        problems += goal_problems(conclusion)
 
     problems += journey_problems(blocks, conclusion)
     problems += assumption_problems(spec, text)

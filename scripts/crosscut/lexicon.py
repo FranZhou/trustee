@@ -159,3 +159,88 @@ def independence_warning(detail: str) -> str:
     """降级声明的提醒文案（不阻断，但在输出里露出可信度差异）。"""
     return (f"独立性为降级（同上下文）：{detail} — 交付结论可信度低于独立档，"
             "交付时必须如实说明")
+
+
+# ── 分母来源锚点：旅程与交付面控件从哪来 ─────────────────────────────
+# 完成度的分母不能由 AI 自己写：J-xx 每一趟、交付面每个控件，都要说清出处——
+# 原文里哪句、现有路由/页面/接口/角色清单的哪一处、或从哪条需求推导出来。
+# 三种写法（脚本只核形式与锚点，不判断推导是否合理，也不要求列全）：
+#   原文 — "<原句片段>"              片段须逐字出现在 raw.md（+ 变更记录）
+#   现有 <清单> — <文件:行号或符号>   带可核对位置
+#   推导 — <依据 + 锚点>             带 RS-xx / 文件:行号 / 符号等锚点
+_SOURCE_KINDS = (
+    ("原文", r"(?:原文|原句|需求原文|text|quote|verbatim)"),
+    ("现有", r"(?:现有|现状|已有|existing|current)"),
+    ("推导", r"(?:推导|推断|derived|inferred)"),
+)
+_SOURCE_SEP = r"^(?:%s)\s*(?:[：:—–\-]\s*|\s+)(.*)$"
+_SOURCE_EMPTY = {"", "-", "—", "–", "待补", "tbd", "todo", "…", "...", "n/a", "na"}
+
+
+def strip_quote(text: str) -> str:
+    """去掉引号/反引号包裹，便于比对原句片段。"""
+    t = (text or "").strip().strip("`").strip()
+    changed = True
+    while changed and len(t) >= 2:
+        changed = False
+        if t[0] in "\"“「'" and t[-1] in "\"”」'":
+            t = t[1:-1].strip()
+            changed = True
+    return t
+
+
+def norm_source(text: str) -> str:
+    """来源比对归一：去掉空白、引号、反引号与强调符号。"""
+    return re.sub(r"[\s`*_>「」【】\"“”'']+", "", text or "")
+
+
+def parse_source(value: str) -> tuple[str, str, str]:
+    """解析来源声明 → (kind, body, problem)。
+
+    kind: 原文 / 现有 / 推导；非法或缺失时为空串。
+    body: 去掉类型前缀后的内容；problem 非空时是可直接报给作者的原因。
+    """
+    v = (value or "").strip().strip("`").strip()
+    if v.lower() in _SOURCE_EMPTY:
+        return "", "", ("缺「来源」— 写清这一项从哪来："
+                        "`原文 — \"<原句片段>\"`、"
+                        "`现有 <路由/页面/接口/角色清单> — <文件:行号或符号>`、"
+                        "或 `推导 — <依据 + 锚点>`")
+    for kind, pat in _SOURCE_KINDS:
+        m = re.match(_SOURCE_SEP % pat, v, flags=re.I)
+        if not m:
+            continue
+        body = m.group(1).strip()
+        if kind == "原文":
+            quote = strip_quote(body)
+            if len(norm_source(quote)) < 6:
+                return "", "", ("「来源」写的是原文，但没给出可核对的原句（至少 6 个字）— "
+                                "写成 `原文 — \"<原句片段>\"`，脚本要反查它逐字在 raw.md 里")
+            return kind, body, ""
+        if kind == "现有":
+            if not body or not has_anchor(body):
+                return "", "", ("「来源」写的是现有清单，但没带可核对位置 — 写成 "
+                                "`现有 <路由/页面/接口/角色清单> — <文件:行号或符号>`")
+            return kind, body, ""
+        if (not body or not has_anchor(body)
+                or len(re.sub(r"\s", "", body)) < 6):
+            return "", "", ("「来源」写的是推导，但没写清依据或没带锚点 — 写成 "
+                            "`推导 — <依据>（带 RS-xx / 文件:行号 / 符号等可核对锚点）`")
+        return kind, body, ""
+    return "", v, ("「来源」只能以「原文 / 现有 / 推导」开头（当前：「" + v[:24] + "」）— "
+                   "例如 `原文 — \"<原句>\"` / `现有 <清单> — <位置>` / `推导 — <依据 + 锚点>`")
+
+
+def source_text_problems(kind: str, body: str, raw_norm: str | None,
+                         where: str = "") -> list[str]:
+    """原文型来源的逐字核对：片段须出现在 raw.md（+ 变更记录）里。
+
+    raw_norm 为 None（当前上下文拿不到原文，如孤立夹具）时只核对形式，不判命中。
+    """
+    if kind != "原文" or raw_norm is None:
+        return []
+    quote = strip_quote(body)
+    if quote and norm_source(quote) not in raw_norm:
+        return [f"{where} 写的是原文来源，但『{quote[:32]}』没有逐字出现在 raw.md — "
+                "凭印象转述的句子到这里会露出来"]
+    return []
