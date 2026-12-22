@@ -23,7 +23,7 @@
 ### 片内结构
 
 - 归属与触达：合并结果由 `merge_intervals` 在局部列表内唯一持有，调用方只通过返回值触达，不共享中间状态
-- 不在这一层做：不解析外部输入、不做持久化、不修改传入的 Interval 对象
+- 不在这一层做：不解析外部输入、不做持久化、不修改传入的 Interval 对象（见 `DS-01`）
 - 函数与错误：单函数 ≤ 40 行；非法区间由 `Interval.__post_init__` 抛 `ValueError`，合并函数不吞异常
 - 依赖方向：`__init__.py` → `core.py` → 标准库，单向
 
@@ -31,7 +31,7 @@
 
 | 符号 | 形态 | 文件 | 可见性 | 调用方 | 谁会疼 |
 |---|---|---|---|---|---|
-| `merge_intervals` | func | `src/intervals/core.py` | public | 2 | 包导出与合并测试都要自己排序与扫描，空档/相接的语义会各写一份 |
+| `merge_intervals` | func | `src/intervals/core.py` | public | 2 | 包导出与合并测试都要自己排序与扫描，空档/相接的语义会各写一份（见 `DS-01`） |
 
 ### 既有符号（本片改动）
 
@@ -84,8 +84,8 @@
 ### 片内结构
 
 - 归属与触达：公开导出面由 `__init__.py` 的 `__all__` 唯一持有，调用方 `from intervals import merge_intervals` 直接触达
-- 不在这一层做：不在包入口做包装或默认参数改写，不复制 core 内实现
-- 函数与错误：包入口只做 re-export；导入失败即 ImportError，由 Python 直接报出
+- 不在这一层做：不在包入口做包装或默认参数改写，不复制 core 内实现（见 `DS-01`）
+- 函数与错误：包入口只做 re-export；导入失败即 ImportError，由 Python 直接报出（见 `DS-01`）
 - 依赖方向：调用方 → `intervals/__init__.py` → `intervals/core.py`，单向
 
 ### 新增符号（对外形态）
@@ -96,7 +96,7 @@
 
 | 符号 | 动作 | 文件 | 调用方 | 为什么改 |
 |---|---|---|---|---|
-| `__all__` | 改语义 | `src/intervals/__init__.py` | 3 | 公开面要能导入合并入口，同时保留既有三项导出 |
+| `__all__` | 改语义 | `src/intervals/__init__.py` | 3 | 公开面要能导入合并入口，同时保留既有三项导出（见 `DS-01`） |
 
 ### 状态流转
 

@@ -46,17 +46,9 @@ CLASSIFICATIONS = {
     "change": "MODIFY", "changed": "MODIFY",
 }
 RADIUS_LAYERS = ["R1", "R2", "R3", "R4", "R5", "R6"]
-# 勘察证据要「可复现」：写清用了什么可复核的检索方式（命令或工具/方法）与结果。
-# 具体工具随项目/环境：LSP、IDE find-references、grep/rg、codegraph、MCP、测试命令都算。
-CMD_HINTS = ["rg", "grep", "git grep", "git log", "git blame", "ripgrep", "find",
-             "findstr", "ag", "ack", "LSP", "find-references", "find usages",
-             "IDE", "codegraph", "symbol", "symbols", "reference", "references",
-             "call site", "call sites", "sourcegraph", "tree-sitter", "ctags", "cscope",
-             "符号索引", "MCP", "xcodebuild", "swift test", "swift build",
-             "sed", "awk", "python3", "python", "ls", "pytest",
-             "npm", "npx", "pnpm", "yarn", "node", "deno", "cargo", "go test",
-             "go build", "mvn", "gradle", "dotnet", "jest", "vitest", "xcodebuild",
-             "搜索", "检索", "调用点", "引用"]
+# 证据类字段的判据不再是「出现哪个工具/话题词」（语义由模型识别）：
+# 只要求模型把结论写成可核对的锚点——文件:行号、反引号里的命令/符号、测试名、
+# 稳定 ID、commit 或计数（见 lexicon.has_anchor），锚点会被 verify_evidence 回译核对。
 
 
 def command_like(text: str) -> bool:
@@ -77,10 +69,6 @@ def command_like(text: str) -> bool:
 # 证明不了「现在实际怎么工作、为什么这么写、动它会不会是故意的」。这组字段
 # 把现状勘察从位置盘点推进到行为链、可回溯证据与意图判断。
 SEMANTIC_ARROW = ("→", "->", "=>", "⇒", "➔", "⟶")
-BEHAVIOR_HINTS = ("测试", "test", "日志", "log", "探针", "probe", "commit",
-                  "运行", "复现", "PR", "ADR", "issue", "评审", "记录",
-                  "coverage", "trace", "reproduce", "output", "assert", "run",
-                  "benchmark", "snapshot", "history", "review", "record")
 INTENT_KINDS = ("有意", "遗留", "不确定", "缺失")
 INTENT_ALIASES = {
     "有意": ("intentional", "deliberate", "by design", "intended"),
@@ -88,9 +76,6 @@ INTENT_ALIASES = {
     "不确定": ("uncertain", "unclear", "unsure", "unknown"),
     "缺失": ("missing", "absent", "none"),
 }
-INTENT_TRACE_HINTS = ("commit", "PR", "ADR", "issue", "测试", "test",
-                      "文档", "doc", "docs", "设计", "design", "评审", "review",
-                      "记录", "record", "history", "changelog", "ticket", "spec")
 LIVENESS_KINDS = ("活跃", "开关", "疑似死代码")
 LIVENESS_ALIASES = {
     "活跃": ("active", "live", "in use", "enabled", "reachable"),
@@ -227,9 +212,11 @@ def main() -> int:
             problems.append(f"{cid} 缺需求侧 — 不知道由哪条需求触发")
         location = field(body, "现状侧")
         evidence = field(body, "勘察证据")
-        if is_blank(evidence) or len(evidence) < 15 \
-                or not lexicon.any_term(evidence, CMD_HINTS, inflect=False):
-            problems.append(f"{cid} 勘察证据不可复现 — 须写检索方式（搜索/LSP/IDE 等命令或方法）与命中摘要")
+        if is_blank(evidence) or len(evidence) < 15 or not lexicon.has_anchor(evidence):
+            problems.append(
+                f"{cid} 『勘察证据』缺可核对锚点 — 写清检索方式（命令/工具/路径）与结果，"
+                "并带上 文件:行号 / 反引号命令 / 命中数 / 测试名 之一；"
+                "只有「读源码确认过」这类叙述不算证据")
 
         classification = field(body, "变更分类")
         kind = next((v for k, v in CLASSIFICATIONS.items()
@@ -247,11 +234,10 @@ def main() -> int:
                 f"{cid} 缺『现状语义』— 写清 触发条件 → 入口/调用方 → 可观察行为与副作用（含失败分支）；"
                 "写成带箭头的链，而不是再抄一遍位置")
         behavior = field(body, "行为证据")
-        low_behavior = behavior.lower()
-        if is_blank(behavior) or not any(h.lower() in low_behavior for h in BEHAVIOR_HINTS):
+        if is_blank(behavior) or not lexicon.has_anchor(behavior):
             problems.append(
-                f"{cid} 缺『行为证据』— 写测试名 / 运行日志 / 探针输出 / commit 等可回溯证据；"
-                "只有命名或注释只算线索，不算事实")
+                f"{cid} 『行为证据』缺可核对锚点 — 写测试名 / 运行日志 / 探针输出 / "
+                "commit / 文件:行号 之一；只有命名或注释只算线索，不算事实")
         intent = field(body, "意图判定")
         kind_intent = next(
             (k for k in INTENT_KINDS
@@ -268,15 +254,17 @@ def main() -> int:
                 problems.append(
                     f"{cid} 意图判定『不确定』必须写『待确认：具体问题』— 影响大就升级给人")
         elif kind_intent in ("有意", "遗留"):
-            if not re.search(r"(?:依据|basis|because|reason|evidence)\s*[：:]\s*\S{2,}",
-                             intent, re.I):
+            m_basis = re.search(r"(?:依据|basis|because|reason|evidence)\s*[：:]\s*(.+)$",
+                                intent, re.I)
+            basis = m_basis.group(1).strip() if m_basis else ""
+            if len(basis) < 2:
                 problems.append(
                     f"{cid} 意图判定『{kind_intent}』必须写『依据：…』— 不能凭感觉断言")
-            elif kind_intent == "有意" and not any(h.lower() in intent.lower()
-                                                   for h in INTENT_TRACE_HINTS):
+            elif not lexicon.has_anchor(basis):
                 problems.append(
-                    f"{cid} 意图判定『有意』的依据需可追溯（commit / PR / ADR / issue / 测试 / 设计记录）"
-                    "— 只是猜测就写『不确定（待确认：…）』")
+                    f"{cid} 意图判定『{kind_intent}』的依据缺可核对锚点 — "
+                    "写 commit / PR / ADR / issue / 测试名 / 文件:行号；"
+                    "只是猜测就写『不确定（待确认：…）』")
         elif kind_intent == "缺失" and kind != "ADD":
             problems.append(f"{cid} 意图判定『缺失』只用于新增项 — 现状已有却标缺失会掩盖真实行为")
 
@@ -296,9 +284,10 @@ def main() -> int:
                 problems.append(f"{cid} 标为复用但没有具体复用位置 — 疑似幻觉复用")
         elif kind == "ADD":
             search = field(body, "搜索记录")
-            if is_blank(search) or len(search) < 12 \
-                    or not lexicon.any_term(search, CMD_HINTS, inflect=False):
-                problems.append(f"{cid} 标为新增但没有搜索记录 — 疑似静默重复实现")
+            if is_blank(search) or len(search) < 12 or not lexicon.has_anchor(search):
+                problems.append(
+                    f"{cid} 『搜索记录』缺可核对锚点 — 写清搜过什么、带了命令/路径/命中数"
+                    "之一，否则视为没搜过（疑似静默重复实现）")
             # 新增字段/模型最典型的漏项是「写了存储与接口，忘了查询过滤」。
             # 对这类变更强制交出查询路径勘察，缺了就停在 SURVEY，不靠人记得问。
             if re.search(r"字段|数据模型|迁移|查询|过滤|权限范围", body):

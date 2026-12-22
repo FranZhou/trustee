@@ -55,15 +55,21 @@ check("英文否定词与肯定词",
 check("英文情态/量词漂移给出提示",
       bool(check_l0.fidelity_drift("All items must be saved", "保存")))
 # 3. fail-closed 关键词判据：英文写法
+check("可核对锚点：文件:行号/反引号/ID/测试名/计数",
+      lexicon.has_anchor("`grep -rn x src` 命中 2 处")
+      and lexicon.has_anchor("见 src/app.py:12")
+      and lexicon.has_anchor("test_renewal_basic 覆盖")
+      and lexicon.has_anchor("依据：ADR-0003")
+      and not lexicon.has_anchor("读源码确认过，没问题"))
 check("英文空断言被识别", check_spec.weak_assert_in("The API returns success") == "returns success")
 check("带可观测结果的断言不误报",
       check_spec.weak_assert_in("Returns 200 and field value equals 3") == "")
 check("英文触发面覆盖空/越权",
       check_spec.trigger_hit("空", "When the input is empty")
       and check_spec.trigger_hit("越权", "other user accesses the record"))
-check("维度必答关键词支持英文",
-      lexicon.any_term("The button shows a loading state", check_spec.DIMENSION_REQUIRED["D-INTERACTION"])
-      and lexicon.any_term("migration keeps existing data", check_spec.DIMENSION_REQUIRED["D-DATA"]))
+check("显式字段判定：查询范围/迁移按字段取值，不扫词表",
+      check_spec.explicit_field("- 查询范围：不影响查询范围", "查询范围") == "不影响查询范围"
+      and check_spec.explicit_field("- 迁移：回填旧数据，失败可回滚", "迁移").startswith("回填"))
 check("质量属性量化支持英文单位",
       bool(check_spec.QUANTIFIED.search("latency < 200ms")) and bool(check_spec.QUANTIFIED.search("within 2 seconds")))
 # 4. L2/L3/L4 语义枚举英文
@@ -105,9 +111,13 @@ check("verify_evidence：命中数不重复、英文 matches 不被当成路径"
       verify_evidence.claimed_counts("命中 2 处") == [2]
       and verify_evidence.claimed_counts("found 3 matches") == [3]
       and verify_evidence.first_pattern('rg -n "foo" src — 3 matches')[1] == ["src"])
-check("L1 不可逆判据：英文数据删除算，普通删代码不算",
-      bool(check_review.IRREVERSIBLE_RE.search("delete user data on logout"))
-      and not check_review.IRREVERSIBLE_RE.search("delete an unused import"))
+check("P0 不可逆改由显式字段声明：parse_findings 读取不可逆步骤",
+      check_review.parse_findings([
+          "### [P0-1] duplicate charge on replay",
+          "- 文件：docs/x.py:10",
+          "- 级别依据：high",
+          "- 不可逆步骤：double charge already settled, cannot be rolled back",
+      ])[0]["irreversible"].startswith("double charge"))
 check("section 别名大小写不敏感（### New Symbols）",
       check_units.subsection("### New Symbols\n| a |", check_units.SYMBOL_SECTION) is not None)
 check("evidence 的 build/lint 槽位接受英文未配置/不新增与 no change",

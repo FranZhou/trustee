@@ -99,21 +99,12 @@ DEFECT_TYPES = (
 
 # `- 级别依据：…`。P0/P1 必须给：分级不是形容词，是判据。
 LEVEL_RE = re.compile(r"级别依据[:：]\s*(.+)$")
+IRREVERSIBLE_LINE_RE = re.compile(r"不可逆(?:步骤|依据)[:：]\s*(.+)$")
 
-# P0 的判据是「不可逆」——这一步错了回不来。词表覆盖数据、权限、崩溃、资金四类，
-# 它们共同的形状是「事后无法靠改代码或重跑补上」。
-IRREVERSIBLE_RE = re.compile(
-    r"数据(?:丢失|损坏|不一致|被覆盖)|丢失|损坏|覆盖写|越权|提权|权限绕过|"
-    r"泄露|注入|崩溃|crash|死锁|卡死|anr|资损|扣款|重复扣|余额|金额错|"
-    r"不可逆|无法回滚|回滚不了|不可恢复|脏数据|误删|删除不可撤销|"
-    r"data loss|lost data|corruption|"
-    r"overwrites? .{0,20}(?:data|records?|files?)|permanent(?:ly)? delet(?:e|es|ed|ion)|"
-    r"hard delete|delet(?:e|es|ing) .{0,20}(?:data|records?|files?)|data deletion|"
-    r"leaks? .{0,20}(?:data|credentials?|secrets?|tokens?|users?)|credential leak|data leak|"
-    r"privilege escalation|unauthorized access|"
-    r"injection|deadlock|financial loss|double charge|irreversible|unrecoverable|"
-    r"cannot roll back|cannot be recovered",
-    re.I)
+# P0 的判据是「不可逆」——这一步错了回不来。是不是不可逆由审查者判定，
+# 但必须写在显式字段 `- 不可逆步骤：…` 里（模板写明要求）；脚本不靠词表
+# 猜「级别依据」里像不像不可逆——同一句话换个措辞不该翻结论。
+IRREVERSIBLE_MIN_CHARS = 8
 
 # P1 的判据是「本迭代内产生可观测错误」——要能指到契约条款或一个阈值。
 CONTRACT_RE = re.compile(
@@ -335,7 +326,8 @@ def parse_findings(lines: list[str]) -> list[dict]:
         m = FINDING_RE.match(line.strip())
         if m:
             cur = {"id": f"{m.group(1)}-{m.group(2)}", "sev": m.group(1),
-                   "title": m.group(3).strip(), "file": "", "facts": [], "level": ""}
+                   "title": m.group(3).strip(), "file": "", "facts": [], "level": "",
+                   "irreversible": ""}
             items.append(cur)
             continue
         if cur is None:
@@ -343,8 +335,11 @@ def parse_findings(lines: list[str]) -> list[dict]:
         s = strip_marks(line)
         fm = re.match(r"文件[:：]\s*(.+)$", s)
         lm = LEVEL_RE.match(s)
+        im = IRREVERSIBLE_LINE_RE.match(s)
         if fm:
             cur["file"] = fm.group(1).strip()
+        elif im:
+            cur["irreversible"] = im.group(1).strip()
         elif lm:
             # 级别依据单列：混进 facts 会让「有没有事实」被它顺手满足。
             cur["level"] = lm.group(1).strip()
@@ -614,11 +609,13 @@ def check(path: Path) -> tuple[list[str], list[str]]:
                         + ("P0 要说清哪一步不可逆" if f["sev"] == "P0"
                            else "P1 要指到违反的 RS/AC 或超出的阈值"))
                 elif f["sev"] == "P0":
-                    if not IRREVERSIBLE_RE.search(lv):
+                    step = f["irreversible"]
+                    if len(step) < IRREVERSIBLE_MIN_CHARS:
                         problems.append(
-                            f"{f['id']} 标为 P0，但级别依据「{lv}」里没有不可逆的那一步 — "
-                            "P0 的门槛是「错了回不来」（数据丢失或损坏、越权、凭据泄露、崩溃、资损、"
-                            "回滚不了）。达不到就降 P1：分级错了，处置的优先级也跟着错")
+                            f"{f['id']} 标为 P0，但缺 `- 不可逆步骤：…`（或太短）— "
+                            "P0 的门槛是「错了回不来」：写清哪一步不可逆"
+                            "（数据丢失或损坏、越权、凭据泄露、崩溃、资损、回滚不了）。"
+                            "写不出这一步就降 P1：分级错了，处置的优先级也跟着错")
                 else:
                     if not (CONTRACT_RE.search(lv) or THRESHOLD_RE.search(lv)):
                         problems.append(

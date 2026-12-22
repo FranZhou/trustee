@@ -20,7 +20,7 @@
 - 判定依据：闭区间语义已在类型与测试中固化，合并逻辑必须对齐它，不需要重新定义
 - 现状语义：src/intervals.js:3 `class Interval`，构造时两端赋值且冻结；start > end 构造期抛错 → 经现有调用方触发 class Interval → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
 - 行为证据：`grep -n "class Interval" src/intervals.js` 命中 1 处；3 条基线测试中 overlaps touching endpoints co…；基线日志 baseline_tests.txt 逐 case 核对
-- 意图判定：有意（依据：现有实现与基线测试锁定该行为，复用位语义吻合见上）
+- 意图判定：有意（依据：基线日志 baseline_tests.txt 的 3 条用例锁定该行为，复用位语义吻合见上）
 - 复用位置：src/intervals.js:3 — 语义吻合理由：同一份区间定义，避免合并层自造半开区间语义
 - 搜索记录：不适用（复用项）
 - 影响半径：不适用（复用项不改符号）
@@ -56,7 +56,7 @@
 - 判定依据：需要在公开面增加一个导出项；既有三项必须原样保留，属既有接口面的扩展
 - 现状语义：src/intervals.js:22 `module.exports = { Interval, contains, overlaps }… → 经现有调用方触发 module.exports = { Interval, contains, overlaps } → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
 - 行为证据：`grep -n "module.exports" src/intervals.js` 命中 1 处；源码只有单文件，无其它模块；基线日志 baseline_tests.txt 逐 case 核对
-- 意图判定：有意（依据：现有实现与基线测试锁定该行为，取舍见影响半径）
+- 意图判定：有意（依据：基线日志 baseline_tests.txt 的 3 条用例锁定该行为，取舍见影响半径）
 - 活跃性：活跃 — 当前入口仍在调用链上（见现状语义与影响半径 R1）
 - 搜索记录：不适用（调整项）
 - 复用位置：不适用（调整项）

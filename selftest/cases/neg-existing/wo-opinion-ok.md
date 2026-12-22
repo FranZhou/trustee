@@ -23,7 +23,7 @@
 ### 片内结构
 
 - 归属与触达：录制事件的序列化归 `RecordingReporter` 唯一持有；调用方只经 `report(_:)` 触达，不自建缓冲、不自己拼字段
-- 不在这一层做：调用方不做落盘、不做去重、不碰文件句柄
+- 不在这一层做：调用方不做落盘、不做去重、不碰文件句柄（见 `DS-01`）
 - 函数与错误：每个函数 ≤ 40 行；写失败抛 `RecordingError`，由 `RecordingReporter` 统一转译并记一条日志
 - 依赖方向：调用方 → `RecordingReporter` → 文件，单向；存储层不反向上引调用方
 
@@ -31,13 +31,13 @@
 
 | 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
 |---|---|---|---|---|---|
-| `RecordingReporter` | protocol | `Sources/Tracking/RecordingReporter.swift` | internal | 1 | 回放侧要按录制侧同一份序列化读回字段，两处各写一份必然分叉 |
+| `RecordingReporter` | protocol | `Sources/Tracking/RecordingReporter.swift` | internal | 1 | 回放侧要按录制侧同一份序列化读回字段，两处各写一份必然分叉（见 `DS-01`） |
 
 ### 既有符号（本片改动）
 
 | 符号 | 动作 | 文件 | 调用方数 | 为什么改 |
 |---|---|---|---|---|
-| `Tracker.start()` | 改签名 | `Sources/Tracking/Tracker.swift` | 3 | 录制要带 sessionId 才能和回放对齐，旧签名拿不到这个值，三处调用点必须一起改 |
+| `Tracker.start()` | 改签名 | `Sources/Tracking/Tracker.swift` | 3 | 录制要带 sessionId 才能和回放对齐，旧签名拿不到这个值，三处调用点必须一起改（见 `DS-01`） |
 
 ### 设计意见（落不到行的）
 

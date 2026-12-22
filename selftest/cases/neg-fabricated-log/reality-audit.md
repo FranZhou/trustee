@@ -20,7 +20,7 @@
 - 判定依据：闭区间语义已在类型与测试中固化，合并逻辑必须对齐它，不需要重新定义
 - 现状语义：src/intervals/core.py:5 `Interval` dataclass，start/end 两端包含；`__post_in… → 经现有调用方触发 Interval → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
 - 行为证据：`grep -n "class Interval" src/intervals/core.py` 命中 1 处；3 条基线测试中 test_overlaps_touching_en…；基线日志 baseline_tests.txt 逐 case 核对
-- 意图判定：有意（依据：现有实现与基线测试锁定该行为，复用位语义吻合见上）
+- 意图判定：有意（依据：基线测试 test_core 锁定该行为，复用位语义吻合见上）
 - 复用位置：src/intervals/core.py:5 — 语义吻合理由：同一份区间定义，避免合并层自造半开区间语义
 - 搜索记录：不适用（复用项）
 - 影响半径：不适用（复用项不改符号）
@@ -56,7 +56,7 @@
 - 判定依据：需要在公开面增加一个导出项；既有三项必须原样保留，属既有接口面的扩展
 - 现状语义：src/intervals/__init__.py:4 `__all__ = ["Interval", "contains", "overl… → 经现有调用方触发 __all__ = ["Interval", "contains", "overlaps"] → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
 - 行为证据：`grep -n "__all__" src/intervals/__init__.py` 命中 1 处；包内无其它模块；基线日志 baseline_tests.txt 逐 case 核对
-- 意图判定：有意（依据：现有实现与基线测试锁定该行为，取舍见影响半径）
+- 意图判定：有意（依据：基线测试 test_core 锁定该行为，取舍见影响半径）
 - 活跃性：活跃 — 当前入口仍在调用链上（见现状语义与影响半径 R1）
 - 搜索记录：不适用（调整项）
 - 复用位置：不适用（调整项）

@@ -84,6 +84,14 @@
     `references/L1/spec.md` 与 `references/meta/tooling-map.md` 说明词表只是近似提示，
     `[WARN]` 永不阻断、不得为消警告改原文或堆关键词。新增用例 `lang-bilingual` 与
     `l0-fidelity` 的两条英文声明。
+- **语义判定交还模型（显式字段 + 可核对锚点）**：`check_reality.py` 删 `CMD_HINTS` /
+  `BEHAVIOR_HINTS` / `INTENT_TRACE_HINTS`，勘察证据 / 行为证据 / 意图依据 / ADD 搜索记录
+  要求带可核对锚点（`文件:行号`、反引号命令或符号、稳定 ID、commit、测试名、计数）；
+  `check_units.py` 的「谁会疼」「为什么改」与片内结构四值同按锚点判，设计意见符号列须是标识符名；
+  `check_spec.py` 的 D-DATA 改必填显式字段 `- 迁移：` 与 `- 查询范围：`、必填
+  `## 歧义狩猎记录`；`check_review.py` 的 P0 改必填 `- 不可逆步骤：…`；
+  `check_granularity.py` 不再按正文零星词嗅探层位。模糊词、系统动作目标、空断言、维度必含词、
+  边界场景等词表直拦全部降为 `[WARN]` 提示。
 - **门禁与收敛**：新增 `gate <STATE> pass --dry-run` 预检（跑同一套裁决，不写状态、不计连败、
   不落改动清单）；`gate ... pass` 现在要求 `review.md` 写本轮 `review-input.md` 的输入指纹；
   暂存区检查移到每次 `gate pass` 与 `enter DONE`；`git` 红线与长期约束照旧走 `rule`。
@@ -119,8 +127,11 @@
 - `review.md` 补一行 `- 输入指纹：<review-input.md 的 sha256 前 16 位>`（`check_review` 报缺时
   给出当前值）；旧审查补指纹或按新输入重审。
 - 旧的 `reality-audit.md` 若要在 2.1.0 下过 SURVEY 门禁，每条 `C-xx` 需补
-  `现状语义`、`行为证据`、`意图判定`，`调整` 项补 `活跃性`（字段格式见
-  `assets/AS-IS/reality-audit.template.md`）；`check_l0.py` 新增的 `[WARN]` 不阻断旧流程。
+  `现状语义`、`行为证据`、`意图判定`，`调整` 项补 `活跃性`，且 `勘察证据` / `行为证据` /
+  意图 `依据：` 须带可核对锚点（`文件:行号` / 反引号命令或符号 / ID / commit / 测试名 / 计数）；
+  `workorders.md` 的「谁会疼」「为什么改」同理；D-DATA 条目补 `- 迁移：` 与 `- 查询范围：`；
+  P0 审查发现补 `- 不可逆步骤：…`（字段格式见 `assets/` 各模板）；`check_l0.py` 新增的
+  `[WARN]` 与降级的词表提示均不阻断旧流程。
 - `gate --run-checks` 的非零退出不再一律拒绝，由 `replay_gate` 相对基线裁决；
   `--require-green` 表示「现有通过项零回归且不新增失败」；证据里的失败数必须与日志一致
   （有失败写 `N passed, M failed`，写 `0 failed` 或漏写会判失实）。

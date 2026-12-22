@@ -82,3 +82,28 @@ def any_term(text: str, terms, *, inflect: bool = True) -> str:
 
 def all_hits(text: str, terms) -> list[str]:
     return [t for t in terms if term_in(text, t)]
+
+
+# 可核对锚点：回答「依据能不能被复查」——文件:行号、反引号里的命令/符号、稳定 ID、
+# commit、测试名、计数/结果数字。语义判断由模型写，脚本只要求它把锚点带出来。
+_ANCHOR_RE = re.compile(
+    r"(?<![\w/])[\w./-]+\.(?:swift|m|mm|h|py|ts|tsx|js|jsx|mjs|cjs|java|kt|kts|rb|go|rs|cs|"
+    r"cpp|cc|c|hpp|php|dart|scala|lua|ex|exs|clj|vue|svelte|md|mdx|rst|json|ya?ml|toml|sh|"
+    r"bash|zsh|sql|xml|proto|gradle):\d+"
+    r"|`[^`\n]+`"
+    r"|\b(?:RQ|RS|DS|AC|REG|BR|SL|CT|E2E|CON|SRC|U|ADR|ACC|CF|CL|C|PR|ISSUE)-\d+[a-z]?\b"
+    r"|\b(?:PR|Issue)\s*#?\d+\b"
+    r"|#\d{1,6}\b"
+    r"|\b[0-9a-f]{7,40}\b"
+    r"|\b(?:test|spec|it)_[A-Za-z0-9_]+\b"
+    r"|\b[A-Za-z_][A-Za-z0-9_]*Tests?\b"
+    r"|\b[A-Za-z_][A-Za-z0-9_]*\([^()\n]{0,40}\)"
+    r"|\b\d+(?:\.\d+)?\s*(?:处|条|次|个|行|例|%|percent|passed|failed|passing|failing|"
+    r"cases?|tests?|matches?|hits?|occurrences?|lines?|items?|files?)\b"
+    r"|\b\d+\s*/\s*\d+\b",
+    re.I)
+
+
+def has_anchor(text: str) -> bool:
+    """文本是否带可核对锚点（文件:行号 / 反引号代码 / ID / commit / 测试名 / 计数）。"""
+    return bool(_ANCHOR_RE.search(text or ""))

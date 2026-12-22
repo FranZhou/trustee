@@ -25,16 +25,16 @@
 ### 片内结构
 
 - 归属与触达：`RenewalStateMachine` 唯一持有状态迁移与幂等键，串行队列由 `RenewalStateMachine` 唯一持有；`SubscriptionService` 只调 `stateMachine.advance(_:completion:)`，不自建队列、不缓存状态
-- 不在这一层做：Service 不做幂等判断、不重试、不直接改存储
+- 不在这一层做：Service 不做幂等判断、不重试、不直接改存储（见 `DS-01`）
 - 函数与错误：每个函数 ≤ 40 行；错误在 Store 边界转成 `RenewalError`，以 completion 回调返回，不打日志
-- 依赖方向：Service → StateMachine → Store，单向；StateMachine 不反向引用 Service
+- 依赖方向：Service → StateMachine → Store，单向；StateMachine 不反向引用 Service（见 `DS-01`）
 
 ### 新增符号（对外形态）
 
 | 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
 |---|---|---|---|---|---|
-| `extendIfNeeded(byDays:paymentId:)` | func | `Sources/BillingCore/Subscription.swift` | internal | 2 | 支付回调与后台补单两条路径都要自己算到期日，口径一分叉就会出现同一笔回调延长两次 |
-| `lastAppliedPaymentId` | type | `Sources/BillingCore/Subscription.swift` | internal | 3 | 幂等键没有落点时，重复回调只能靠时间窗口猜，补单与回滚对不上账 |
+| `extendIfNeeded(byDays:paymentId:)` | func | `Sources/BillingCore/Subscription.swift` | internal | 2 | 支付回调与后台补单两条路径都要自己算到期日，口径一分叉就会出现同一笔回调延长两次（见 `DS-01`） |
+| `lastAppliedPaymentId` | type | `Sources/BillingCore/Subscription.swift` | internal | 3 | 幂等键没有落点时，重复回调只能靠时间窗口猜，补单与回滚对不上账（见 `DS-01`） |
 ### 既有符号（本片改动）
 
 - 无既有符号改动：这一片只新增延长入口与幂等键字段，`Subscription` 现有方法签名与调用方不动，旧数据字段原样保留
@@ -94,7 +94,7 @@
 
 | 符号 | 动作 | 文件 | 调用方数 | 为什么改 |
 |---|---|---|---|---|
-| `LegacyAdapter.decodeExpiry(_:)` | 改语义 | `Sources/BillingCore/LegacyAdapter.swift` | 2 | 旧记录里秒与毫秒混存，继续按毫秒解释会把到期时间算差 1000 倍，续费提前或延后都不可接受 |
+| `LegacyAdapter.decodeExpiry(_:)` | 改语义 | `Sources/BillingCore/LegacyAdapter.swift` | 2 | 旧记录里秒与毫秒混存，继续按毫秒解释会把到期时间算差 1000 倍，续费提前或延后都不可接受（见 `DS-01`） |
 
 ### 状态流转
 

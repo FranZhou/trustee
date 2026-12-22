@@ -38,6 +38,9 @@ BOUNDARY_WORDS = ["边界", "异常", "失败", "超时", "重复", "并发", "�
 SCALE_LIMIT = 200
 RELATIONS = {"解释", "补充", "新增"}
 BLANK = {"", "-", "—", "无", "N/A", "tbd"}
+# 设计意见必须钉到具体符号：接受标识符（可带点号/井号成员、括号），拒绝「整体」这类泛称。
+SYMBOL_NAME_RE = re.compile(
+    r"^[A-Za-z_][A-Za-z0-9_]*(?:[.#][A-Za-z_][A-Za-z0-9_]*)*(?:\([^()\n]{0,40}\))?$")
 RELATION_ALIASES = {
     "解释": ("解释", "explain", "explains", "explanation", "interpret", "clarify"),
     "补充": ("补充", "supplement", "supplements", "append", "adds detail"),
@@ -255,12 +258,11 @@ def check_symbols(uid: str, body: str, problems: list[str]) -> None:
         if len(pain) < 8:
             problems.append(f"{sym} 的「不做的话谁会疼」太短（{pain or '空'}）— "
                             "回答『哪条需求/哪个调用点会因为少这一层变复杂』，而不是『重要』")
-        elif lexicon.any_term(pain, VAGUE_PAIN):
-            bad = lexicon.any_term(pain, VAGUE_PAIN)
+        elif not lexicon.has_anchor(pain):
             problems.append(
-                f"{sym} 的「不做的话谁会疼」写的是『{bad}』— 这是『以后也许有用』，"
-                "不是『现在谁在疼』。换成具体场景：哪个调用方、哪条需求会因为少这一层"
-                "变复杂；答不上就先别建")
+                f"{sym} 的「不做的话谁会疼」没给出可核对锚点（{pain[:24]}）— "
+                "换成具体场景：哪个调用方 / 哪条需求（RS-xx）/ 哪个文件:行号会因为"
+                "少这一层变复杂；写不出锚点的理由只是『以后也许有用』，答不上就先别建")
 
 
 # 「既有符号」表：这一片要动哪些**已经存在**的类型/函数/协议。
@@ -381,10 +383,10 @@ def check_existing(uid: str, body: str, problems: list[str]) -> None:
         if len(why) < 10:
             problems.append(f"{sym} 的「为什么改」太短（{why or '空'}）— "
                             "回答『不改会怎样』，而不是『顺手优化』")
-        elif lexicon.any_term(why, VAGUE_PAIN):
-            bad = lexicon.any_term(why, VAGUE_PAIN)
-            problems.append(f"{sym} 的「为什么改」写的是『{bad}』— 这是「以后也许更好」，"
-                            "不是「现在不改会坏」。换成具体后果：哪个调用方、哪条需求")
+        elif not lexicon.has_anchor(why):
+            problems.append(
+                f"{sym} 的「为什么改」没给出可核对锚点（{why[:24]}）— "
+                "换成具体后果：哪个调用方 / 哪条需求（RS-xx）/ 哪个文件:行号现在不改会坏")
 
 
 def check_opinions(uid: str, body: str, problems: list[str]) -> None:
@@ -417,9 +419,10 @@ def check_opinions(uid: str, body: str, problems: list[str]) -> None:
         if len(idea) < 8:
             problems.append(f"{uid} 有一条设计意见没写清（{idea or '空'}）— "
                             "至少指出改哪里、改成什么")
-        if sym in BLANK or lexicon.any_term(sym, NOT_A_SYMBOL):
+        if sym in BLANK or not SYMBOL_NAME_RE.match(sym):
             problems.append(f"{uid} 的设计意见钉在『{sym or '空'}』上 — "
-                            "必须落到具体符号名：钉在「整体」上的意见没有可改的东西，"
+                            "必须落到具体符号名（类/函数/类型标识符，可用反引号包裹）："
+                            "钉在「整体」「代码风格」这类说法上没有可改的东西，"
                             "下一个读到它的人只能照旧")
         if "已改" not in deal and "不改" not in deal:
             problems.append(f"{uid} 设计意见的处置『{deal or '空'}』不是有效结论 — "
@@ -471,10 +474,11 @@ def check_inner_shape(uid: str, body: str, problems: list[str]) -> None:
             problems.append(f"{uid} 『片内结构』的「{label}」只有 "
                             f"『{value or '空'}』— 至少说清是什么，不是只写个标题")
             continue
-        bad = lexicon.any_term(value, INNER_VAGUE)
-        if bad:
-            problems.append(f"{uid} 『{label}』里写了『{bad}』— 这是「到时候再说」的写法："
-                            "归属与触达必须点到具体的类型名与调用方式")
+        if not lexicon.has_anchor(value):
+            problems.append(
+                f"{uid} 『{label}』只写到『{value[:24]}』，没有可核对锚点 — "
+                "归属与触达必须点到具体类型名 / 调用方式（反引号标识符、文件:行号或 ID），"
+                "「按需」「合理」这类写法没有落点")
 
 
 def check_owner_conflicts(blocks: list[tuple[str, str]], problems: list[str]) -> None:

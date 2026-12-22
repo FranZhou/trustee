@@ -127,26 +127,18 @@ def pick_layer(path: Path, forced, text=""):
     if by_name:
         return by_name
 
-    score = {"L1": 0, "L2": 0, "L3": 0, "CHK": 0}
-    signals = {
-        "L1": [r"#\s*SPEC\b", r"需求规格", r"非目标", r"^###\s*RS-", r"验收映射表",
-               r"(?i:non-goals)", r"(?i:out of scope)", r"(?i:requirements? spec)",
-               r"(?i:acceptance mapping)"],
-        "L2": [r"#\s*WORKORDER", r"实施设计", r"接口契约", r"改动边界",
-               r"^##\s*DS-", r"验收契约指针", r"(?i:implementation design)",
-               r"(?i:interface contract)", r"(?i:change boundary)"],
-        "L3": [r"#\s*ACCEPTANCE", r"#\s*GWT", r"验收契约", r"^##\s*AC-",
-               r"^\s*Given\s", r"^\s*When\s", r"^\s*Then\s", r"失败样例",
-               r"(?i:acceptance contract)", r"(?i:failure example)"],
-        "CHK": [r"-\s*\[[ xX]\]\s*CHK\d{3}", r"需求质量清单",
-                r"(?i:requirements? checklist)"],
-    }
-    for layer, pats in signals.items():
-        for pat in pats:
-            score[layer] += len(re.findall(pat, text, re.M))
-
-    best = max(score, key=lambda k: score[k])
-    return best if score[best] > 0 else None
+    # 层位只认声明式标记：模板一级标题（`# SPEC` / `# WORK ORDERS` / `# ACCEPTANCE
+    # CONTRACTS`）或 CHK 清单标记。原先靠正文里零星出现「非目标 / 接口契约 / 失败样例」
+    # 这类词来嗅探层位——那是脚本替模型猜语义，一篇提到这些词的别种文档就会被判错层。
+    # 嗅探不到就要求 --layer 显式声明，而不是继续猜。
+    heads = (
+        ("L1", re.compile(r"^#\s+SPEC\b", re.M)),
+        ("L2", re.compile(r"^#\s+WORK\s*ORDERS?\b", re.M)),
+        ("L3", re.compile(r"^#\s+(?:ACCEPTANCE(?:\s+CONTRACTS?)?|GWT)\b", re.M)),
+        ("CHK", re.compile(r"^\s*-\s*\[[ xX]\]\s*CHK\d{3}", re.M)),
+    )
+    hits = [layer for layer, pat in heads if pat.search(text)]
+    return hits[0] if len(hits) == 1 else None
 
 
 def blocks_with_lines(text):

@@ -427,6 +427,12 @@ def field_line(block: str, name: str) -> str:
     return (m.group(1) or "").strip() if m else ""
 
 
+def explicit_field(block: str, name: str) -> str:
+    """取显式的 `- <name>：值` 字段（只认该标签，不扫整段散文猜关键词）。"""
+    m = re.search(rf"^\s*[-*]\s*{re.escape(name)}[：:]\s*(.*)$", block, flags=re.M)
+    return (m.group(1) or "").strip() if m else ""
+
+
 def field_items(block: str, name: str) -> list[str]:
     """取字段行（含）之后、下一个顶层字段之前的子弹条目。
 
@@ -496,9 +502,9 @@ def check_journey(text: str) -> list[str]:
         else:
             hit = lexicon.any_term(goal, SYSTEM_VIEW) or None
             if hit:
-                problems.append(f"{jid} 的目标写成了系统动作（出现「{hit}」）— "
-                                "目标要写用户从什么状态到达什么状态；系统行为属于 RS 的 AC")
-            elif len(goal) < PHASE_MIN_CHARS:
+                warn(f"{jid} 的目标写成了系统动作（出现「{hit}」）— 仅提示不拦；"
+                     "若确实是用户终态可忽略，系统行为属于 RS 的 AC")
+            if len(goal) < PHASE_MIN_CHARS:
                 problems.append(f"{jid} 的目标太短（{goal}）— 说不出终态就等于没写")
 
         # 3. 成功判据：怎么算做成了
@@ -537,10 +543,8 @@ def check_journey(text: str) -> list[str]:
                 "复核的人没法确认影响面对不对")
         rel = scope.get("关联功能", "")
         if rel and not lexicon.any_term(rel, IMPACT_WORDS):
-            problems.append(
-                f"{jid} 的「关联功能」只列了功能名，没说会不会受影响 — "
-                "每个关联项都要给一句结论（影响 / 不受影响 / 沿用 / 需改），"
-                "否则「结合已有功能」只是嘴上说说")
+            warn(f"{jid} 的「关联功能」疑似只列了功能名，没说会不会受影响 — "
+                 "每个关联项补一句结论（影响 / 不受影响 / 沿用 / 需改）；若已写明可忽略")
 
         # 5. 候选需求账本：原文没说的，想过没有
         cands = field_items(block, "原文没说") + field_items(block, "考虑过但不做")
@@ -1527,19 +1531,25 @@ def main() -> int:
     import paths as _paths  # noqa: PLC0415
     problems.extend(check_chain(text, _paths.root_of(path), path))
 
-    # 1. 散文规则：Vale 优先（跳过代码块、带行列号），未安装时退回内置词表
+    # 1. 散文规则：语义判断归模型——模糊词检测只作提示（[WARN]，不拦放行），
+    #    硬性的声明要求是「歧义狩猎记录」这一节必须存在且已写：模型自己指出模糊词
+    #    与缺口并给处置。词表认不出别的语言/措辞时不误杀，只由模型与独立审查把关。
+    hunt = re.search(r"^##\s*歧义狩猎记录[^\n]*\n(.*?)(?=^##\s|\Z)",
+                     text, flags=re.M | re.S)
+    if not hunt or not hunt.group(1).strip():
+        problems.append("缺少『## 歧义狩猎记录』小节 — 把发现过的模糊词/缺口与处置"
+                        "写进去；确实没有就写一行『- 无：已按 … 逐条核过』")
     vale_hits, vale_note = run_vale(path)
     if vale_note:
         print(f"[WARN] {vale_note}", file=sys.stderr)
     if vale_hits:
-        problems.append(
-            f"散文规则命中 {len(vale_hits)} 处（Vale，已跳过代码块）: "
-            + "；".join(vale_hits))
+        warn(f"散文规则提示 {len(vale_hits)} 处（Vale，已跳过代码块）: "
+             + "；".join(vale_hits))
     else:
         found = [t for t in VAGUE_TERMS if lexicon.term_in(prose, t)]
         if found:
-            problems.append(f"发现模糊词: {', '.join(sorted(set(found)))} — "
-                            "请量化或加入歧义狩猎记录")
+            warn(f"疑似模糊词: {', '.join(sorted(set(found)))} — "
+                 "请量化或记入歧义狩猎记录（提示，不拦）")
 
     # 2. 枝干清单（BR）：来源 × 可逆性决定处置，触发类覆盖决定"想全没有"
     br_chunk = branch_section(text)
@@ -1591,24 +1601,29 @@ def main() -> int:
                     problems.append(f"{rid} 缺少变更维度标签"
                                     "（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION/D-INTERFACE）")
                 else:
+                    # 维度内容由模型识别并写进显式字段；脚本只核字段在不在：
+                    # D-DATA 必须写 `- 迁移：…` 与 `- 查询范围：…`（后者是 1.2.0 真实事故
+                    # 的落点：只写字段通了、不表态查询范围，过滤逻辑漏改没人发现）。
                     for d in set(dims):
-                        req = DIMENSION_REQUIRED[d]
-                        if req and not lexicon.any_term(plain, req):
-                            problems.append(
-                                f"{rid} 标了 {d} 但缺少该维度的强制 AC 内容"
-                                f"（需出现 {'/'.join(req)} 之一）")
-                    # 数据类改动最容易漏「查询/读取路径」：加了字段却没改过滤逻辑。
-                    # 1.2.0 的真实事故：加 groupIds 只做了迁移与接口模型，查询过滤
-                    # 没跟着改，也没人发现——因为它"看起来做完了"（字段通了、库通了）。
-                    # 早先的口径是"出现 读/查询/读取 之一即放行"，而「查询接口返回
-                    # groupIds」恰好命中这三个字，于是原样漏掉。现在要求**表态查询
-                    # 范围是否受影响**：不受影响也要写出来，沉默不算回答。
-                    if "D-DATA" in dims and not lexicon.any_term(plain, READ_SCOPE_WORDS):
-                        problems.append(
-                            f"{rid} 标了 D-DATA 但没说查询范围 — 新增字段会改变"
-                            "「谁能查到什么」。写明过滤/查询条件怎么变；确认不受影响就写"
-                            "「不影响查询范围」。不确定就写 "
-                            "[NEEDS CONFIRMATION: 查询范围] 并升级给人")
+                        if d == "D-DATA":
+                            mig = explicit_field(segment, "迁移")
+                            if not mig or len(mig.strip()) < 4:
+                                problems.append(
+                                    f"{rid} 标了 D-DATA 但缺 `- 迁移：…` — "
+                                    "写清存量/迁移怎么处理（幂等/回滚/回填），"
+                                    "只测新数据不测存量是数据改动最大风险")
+                            scope = explicit_field(segment, "查询范围")
+                            if not scope or len(scope.strip()) < 4:
+                                problems.append(
+                                    f"{rid} 标了 D-DATA 但没说查询范围 — 缺 `- 查询范围：…`："
+                                    "写明过滤/查询条件怎么变；确认不受影响就写"
+                                    "「不影响查询范围」。不确定就写 "
+                                    "[NEEDS CONFIRMATION: 查询范围] 并升级给人")
+                        else:
+                            req = DIMENSION_REQUIRED.get(d, [])
+                            if req and not lexicon.any_term(plain, req):
+                                warn(f"{rid} 标了 {d} 但没识别到该维度要求的可观测内容 — "
+                                     "若已写明可忽略（近似提示，不拦）")
 
                     # 交互维度：控件清单 + 每个控件的五条命，缺一格就问一次。
                     if INTERACTION_DIMS & set(dims):
@@ -1657,9 +1672,8 @@ def main() -> int:
                         continue
                     weak = weak_assert_in(line)
                     if weak and not lexicon.any_term(line, OBSERVABLE_ASSERT):
-                        problems.append(
-                            f"{rid} 有一条验收标准只写到「{weak}」而无任何可观测结果 — "
-                            "状态码/字段值/条数/日志/异常都没有，这种断言无法区分对错")
+                        warn(f"{rid} 有一条验收标准疑似只写到「{weak}」而无任何可观测结果 — "
+                             "补上状态码/字段值/条数/日志/异常；若已写清可忽略")
 
 
                 if "X-NFR" in segment and not QUANTIFIED.search(plain):
@@ -1702,7 +1716,7 @@ def main() -> int:
                       "boundary", "error", "exception", "concurrent", "timeout",
                       "duplicate", "permission", "failure"]
     if not lexicon.any_term(text, boundary_words):
-        problems.append("未发现边界/异常场景描述")
+        warn("未识别到边界/异常场景描述 — 若已有枝干清单覆盖可忽略（近似提示）")
 
     # 6. 空白门禁检查：只查「## 门禁」小节里的 checkbox。
     # 需求正文本身可能就在讲任务列表语法（例如 GFM task list 的 `- [ ]`），
