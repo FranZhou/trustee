@@ -15,9 +15,14 @@
 
 命令：`loopctl.py gate VERIFY pass --artifact evidence.md --artifact review.md --artifact convergence.md --artifact backcheck.md --run-checks`（`--run-checks` 真跑 build / test-log / lint 并写来源戳）。拿不准先加 `--dry-run` 预检。
 
+> 每份独立角色产物（evidence / review / convergence / backcheck，以及 SURVEY 的 survey-ledger）**头部必须写一行 `- 独立性：`**，二选一：
+> `独立 — 载体：<会话/子代理/模型标识>`（真换了上下文）或 `降级 — 原因：<为什么只能同上下文>`。
+> 降级不阻断流程，但校验器打提醒，`status` / `view` / `next` 与 `enter DONE` 标「独立性未保证」——
+> 脚本只核声明格式，不判真假。矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。
+
 ## evidence.md
 
-- **头部**：关联规格、验证者、验证环境、确定性（seed/时钟/时区/替身/已知 flaky）、基线日志、当前日志、生成时间。
+- **头部**：关联规格、验证者、`- 独立性：` 声明、验证环境、确定性（seed/时钟/时区/替身/已知 flaky）、基线日志、当前日志、生成时间。
 - **`## 逐条验收证据`**：`| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令（槽位） |`——每条 RS 一行；结果 ∈ `PASS` / `PARTIAL` / `FAIL` / `BLOCKED`；证据非空非占位。
   `BLOCKED` 只认格式 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（<说明>）`，且：目标是 spec 的 SL/CT 且不在本轮交付面内、该 RS 逐条登记进「残余风险」、整包不能只有 BLOCKED。
 - **`## 契约边验证`**：表头固定 `| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |`——被本轮改动触及的每条 CT 一行；两侧结果与结论都 ∈ 四值；**结论不能盖过未通过的一侧**（任一侧 FAIL/BLOCKED 时结论不得写 PASS/PARTIAL）；任一侧 BLOCKED 必须在「残余风险」点名该 CT；旧的总结果表头会被拒。

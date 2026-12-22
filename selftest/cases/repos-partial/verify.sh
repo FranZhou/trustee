@@ -140,6 +140,7 @@ ledger = """# SURVEY LEDGER — 多仓只改一端
 ## 独立挑战
 
 - 挑战者：新上下文子代理（独立审查）
+- 独立性：独立 — 载体：夹具-新上下文
 - 挑战方式：抽查 Q-01 原始输出并重跑 `grep -rn "needle" .`
 - 抽查条目：Q-01、H-01、C-01
 - 结论：抽查一致，原始输出与命中数对得上
@@ -215,6 +216,8 @@ done
 cat > .trustee/L4/VERIFY/evidence.md <<'EOF_MD'
 # EVIDENCE — 多仓只改一端
 
+- 独立性：独立 — 载体：夹具-新上下文
+
 ## 逐条验收证据
 
 | 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
@@ -262,7 +265,7 @@ cat > .trustee/L4/VERIFY/evidence.md <<'EOF_MD'
 EOF_MD
 out=$(python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/L4/VERIFY/evidence.md \
       .trustee/L1/SPEC/spec.md .trustee/L4/VERIFY/changed.txt 2>&1) && rc=0 || rc=$?
-[ "$rc" = 0 ] || say "只改一端的多仓证据包应放行，实得 exit=$rc：$out"
+[ "$rc" = 0 ] || say "只改一端的多仓证据包应放行，实得 exit=${rc}：$out"
 
 # 写成裸 build：多仓下未限定端仓的行不落到任何仓上 → 必须拦（否则会盖掉「app 没验」这类缺行）
 sed 's/- \[x\] build@server：PASS（build.server.txt）/- [x] build：PASS（build.server.txt）/' \

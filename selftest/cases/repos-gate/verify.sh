@@ -147,6 +147,7 @@ ledger = """# SURVEY LEDGER — 多仓样例
 ## 独立挑战
 
 - 挑战者：新上下文子代理（独立审查）
+- 独立性：独立 — 载体：夹具-新上下文
 - 挑战方式：抽查 Q-01 原始输出并重跑 `grep -rn "needle" .`
 - 抽查条目：Q-01、H-01、C-01
 - 结论：抽查一致，原始输出与命中数对得上
@@ -261,6 +262,8 @@ done
 cat > .trustee/L4/VERIFY/evidence.md <<'EOF_MD'
 # EVIDENCE — 多仓样例
 
+- 独立性：独立 — 载体：夹具-新上下文
+
 ## 逐条验收证据
 
 | 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
@@ -312,7 +315,7 @@ cat > .trustee/L4/VERIFY/evidence.md <<'EOF_MD'
 EOF_MD
 out=$(python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/L4/VERIFY/evidence.md \
       .trustee/L1/SPEC/spec.md .trustee/L4/VERIFY/changed.txt 2>&1) && rc=0 || rc=$?
-[ "$rc" = 0 ] || say "多仓证据包应放行，实得 exit=$rc：$out"
+[ "$rc" = 0 ] || say "多仓证据包应放行，实得 exit=${rc}：$out"
 
 # 少写一个端仓的必要检查行 → 必须点名端仓拦下（不能拿 server 那行顶 app）
 grep -v 'build@app' .trustee/L4/VERIFY/evidence.md > .trustee/L4/VERIFY/ev-missing-app.md
@@ -328,7 +331,7 @@ s = open(p, encoding="utf-8").read().replace("def test_add", "def test_add_renam
 open(p, "w", encoding="utf-8").write(s)
 PY
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate IMPLEMENT pass --run-checks 2>&1) && rc=0 || rc=$?
-[ "$rc" = 1 ] || say "server 回归应被拦，实得 exit=$rc：$out"
+[ "$rc" = 1 ] || say "server 回归应被拦，实得 exit=${rc}：$out"
 echo "$out" | grep -q "\[server\]" || say "回归原因没点名端仓 server：$out"
 
 [ "$fail" = 0 ] && echo "[OK] 多仓逐仓跑/全仓日志门槛/按仓状态与来源/逐仓回归"

@@ -69,6 +69,15 @@ elif sc == "chal-writeback-no-anchor":
         "- 缺口与回写：有缺口后续补")
 elif sc == "chal-conclusion-empty":
     sub(led, "- 结论：抽查一致，命中数与原始输出行数对得上", "- 结论：")
+elif sc == "ind-missing":
+    t = "\n".join(ln for ln in led.read_text(encoding="utf-8").splitlines()
+                 if not ln.startswith("- 独立性："))
+    led.write_text(t + "\n", encoding="utf-8")
+elif sc == "ind-bad":
+    sub(led, "- 独立性：独立 — 载体：夹具-新上下文", "- 独立性：独立")
+elif sc == "ind-degraded":
+    sub(led, "- 独立性：独立 — 载体：夹具-新上下文",
+        "- 独立性：降级（同上下文）— 原因：当前环境只能同上下文")
 else:
     raise SystemExit(f"[mutate] 未知场景 {sc}")
 PY

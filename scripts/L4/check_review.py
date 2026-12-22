@@ -43,6 +43,7 @@ import sys
 from pathlib import Path
 
 import paths
+import lexicon
 
 # 日志来源戳的后缀与 runtests 一致（`<日志>.meta.json`）。
 META_SUFFIX = ".meta.json"
@@ -512,6 +513,13 @@ def check(path: Path) -> tuple[list[str], list[str]]:
         shown = "、".join(left[:3])
         problems.append(f"模板占位符未替换（{len(left)} 处，如 {shown}）— 这份文件还是模板")
         return problems, warnings    # 后面的检查没有意义，直接返回
+
+    # 独立性两级声明：格式由脚本核（写载体/原因），降级不阻断但记提醒。
+    level, detail = lexicon.parse_independence(text)
+    if level in ("missing", "invalid"):
+        problems.append(detail)
+    elif level == "degraded":
+        warnings.append(lexicon.independence_warning(detail))
 
     sections = parse_sections(text)
     # 日志与 review.md 同目录（.trustee/L4/VERIFY/）：OK(tool: …) 要拿它们对账。

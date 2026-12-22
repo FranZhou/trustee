@@ -1,5 +1,5 @@
 {
-  "why": "SURVEY 候选账本门禁只做机械核对：13 类覆盖、原始输出落盘且行数=命中数、候选 100% 处置且落点可核对、行为证据锚点能落回基线 PASS 用例或落盘非空文件、账本依据双向对账、独立挑战字段齐全且抽查条目存在。正例含平台无关锚点（探针文件而非测试名）与非 grep 检索方式。",
+  "why": "SURVEY 候选账本门禁只做机械核对：13 类覆盖、原始输出落盘且行数=命中数、候选 100% 处置且落点可核对、行为证据锚点能落回基线 PASS 用例或落盘非空文件、账本依据双向对账、独立挑战字段齐全且抽查条目存在。正例含平台无关锚点（探针文件而非测试名）与非 grep 检索方式；独立性声明缺/非法要拦、降级放行并出提醒。",
   "isolate": true,
   "checks": [
     {
@@ -471,6 +471,67 @@
       "contains": [
         "[SURVEY LEDGER FAILED]",
         "缺『结论』"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "ind-missing"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "独立挑战：缺『独立性』声明"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "ind-bad"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "没写『载体：』"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "ind-degraded"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 0,
+      "contains": [
+        "[SURVEY LEDGER]",
+        "独立性为降级"
       ]
     }
   ]

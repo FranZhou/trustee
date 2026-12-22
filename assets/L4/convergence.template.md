@@ -1,5 +1,7 @@
 # CONVERGENCE — {FEATURE_NAME}
 
+- 独立性：{独立 — 载体：<三个互不可见的上下文标识>}
+
 > 本文件是骨架，占位符未填时门禁会失败；完整样例见 `selftest/cases/golden/convergence.md`。
 
 > 收敛判据的唯一记录处。每次 loop 都追加，不覆盖历史。

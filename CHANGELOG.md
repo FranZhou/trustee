@@ -32,6 +32,11 @@
 - **原文结构在 `raw.md` 里丢失**：内联 Markdown 与多行段落被字段边界截断，复核时产生歧义。
 - **自检串行 153s**；非 git 大仓每轮全量哈希与搜索把门禁拖慢到秒级甚至十秒级；
   判据漏报只靠手写负例，覆盖不到「字段在、值不对」。
+- **独立性全靠自述**：同上下文冒充「独立审查」没有成本，也没人知道验证是在哪个上下文做的；
+  单靠说「已独立验证」无法分辨。
+- **回退没有整轮上限**：每层各自设了连败上限，但 AI 可以在层间来回回退无限次，一次任务能
+  无限自驱消耗而不交账。
+- **度量只有清单没有数**：门禁次数、一次通过率、升级与回退分布无人统计，改进无从衡量。
 
 ### 改了什么
 
@@ -106,6 +111,19 @@
 - **门禁与收敛**：新增 `gate <STATE> pass --dry-run` 预检（跑同一套裁决，不写状态、不计连败、
   不落改动清单）；`gate ... pass` 现在要求 `review.md` 写本轮 `review-input.md` 的输入指纹；
   暂存区检查移到每次 `gate pass` 与 `enter DONE`；`git` 红线与长期约束照旧走 `rule`。
+  **独立性两级声明**：`review.md` / `evidence.md` / `convergence.md` / `survey-ledger.md` /
+  `backcheck.md` 头部必写一行 `- 独立性：`——`独立 — 载体：<新会话/子代理/模型标识>` 或
+  `降级 — 原因：<为什么只能同上下文>`；缺失/非法（开头不对、缺 `载体：` 或 `原因：`）阻断，
+  降级放行不阻断但脚本打提醒，`loopctl.py status` / `next` / `view` / 进 DONE 时标「独立性未保证」；
+  脚本只核声明格式，不判真假（`lexicon.parse_independence`，五个校验器接入）。
+  **整轮止损**：上次人工介入之后 AI 自驱回退累计达 `MAX_REWORKS=6` 即停止自愈，转 `BLOCKED`
+  并按「未完成交付」失败面收尾（`[UNFINISHED]` 列出卡在哪层、未通过的验收项、已试次数与最近原因、
+  `answer` 选项 A 人工接手 / B 按未完成交付收尾），不写完成、不进 DONE；人工回答后预算清零重计。
+  回退事件区分 `via=self`（AI 自驱）与 `via=user`（`amend` / `constrain` 触发的回退），`next`
+  在余 1 次时提示 `[BUDGET]`。
+  **度量落地**：`status` / `view` 固定输出四个从 `history` 现算的数——门禁次数与一次通过层数、
+  升级次数、回退次数与目标层分布（`metrics_line`）；规则沉淀率、跨 feature 升级率、五维评分仍为
+  人工/评审口径（`references/control/metrics.md` 标明）。
   存量失败（known-red）语义：`runtests.py` / `loopctl.py` 保留非零退出日志并登记来源戳；
   `replay_gate.py` 区分基线既有失败与新增失败（既有失败不算回归，但删 / 改名 / 跳过藏绿一律拒）；
   `verify_evidence.py` 把声称的 `N failed` 与日志逐条回译核对。
@@ -121,8 +139,12 @@
   （18.1–18.14 只输出嵌套 TAP）；新增 `vcs-agnostic`、`gate-dry-run`、`judgment-mutations`、
   `e2e-node`、`large-repo-e2e`（1500 文件非 git 仓）、`doc-command-guard`、`replay-known-fail`、
   `e2e-known-fail`、`help-guard`、`sources-hint`、`source-capture`、`reality-semantics`、
-  `l0-norm-warn`、`review-input-fingerprint`、`kickoff-inline`、`lang-bilingual` 等用例；
+  `l0-norm-warn`、`review-input-fingerprint`、`kickoff-inline`、`lang-bilingual`、
+  `independence`、`loopctl-budget` 等用例；`survey-ledger` 追加独立性声明三种变异；
   `review-input` 的符号计数对未跟踪新文件改用 `git grep --untracked` 并过滤 `.trustee/`。
+- **退役原则（防止只增不减）**：`references/meta/methodology-map.md` 新增采纳与退役原则第 5 条——
+  harness 组件编码的是对当前模型缺陷的假设，假设会过期；每次大版本评审跑消融（拿掉一个门禁 /
+  字段 / 模板段用真实任务重跑，真实失败没有重新出现就降级或删），加机制前先问它在什么条件下被删掉。
 - **性能**：非 git 大仓给文件清单加 `(size, mtime_ns)` 哈希缓存、搜索与文本读取加缓存，
   3000 文件项目重复 `changed_files` 约 1.7s → 0.09s；`check_release.py` 全树遍历一次建索引。
 
@@ -135,6 +157,10 @@
 - **验证方式不再写死**：按项目实际验证方式留可复核产物即可；`check_units` / `check_spec` 等
   词表只是可观察内容的近似，不是必须凑的关键词清单；`[WARN]` 不阻断，不得为消警告改原文。
 - AI 侧读取阶段方法改为先读同层 `*-card.md` 操作卡，完整版按需查（旧路径都还在）。
+- **既有产物需要补独立性声明**：`review.md` / `evidence.md` / `convergence.md` /
+  `survey-ledger.md` / `backcheck.md` 头部加一行 `- 独立性：独立 — 载体：…`（确实只能同上下文
+  则写 `- 独立性：降级 — 原因：…`，不阻断但会被标「独立性未保证」）；不补会被对应校验器拦。
+  模板与全部夹具已同步这条声明。
 - `review.md` 补一行 `- 输入指纹：<review-input.md 的 sha256 前 16 位>`（`check_review` 报缺时
   给出当前值）；旧审查补指纹或按新输入重审。
 - 旧的 `reality-audit.md` 若要在 2.1.0 下过 SURVEY 门禁，每条 `C-xx` 需补
@@ -155,10 +181,10 @@
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py --jobs 4 --strict-tools` → **576 checks / 159 个用例集 /
+- `python3 scripts/dev/selftest.py --jobs 4 --strict-tools` → **584 checks / 161 个用例集 /
   0 unexpected**
 - `python3 scripts/meta/check_release.py --root .` → exit 0
-- `python3 scripts/meta/check_doc_commands.py --root .` → **136 条**文档命令全部对得上（20 个脚本）
+- `python3 scripts/meta/check_doc_commands.py --root .` → **138 条**文档命令全部对得上（20 个脚本）
 - 反向验证：`vcs-agnostic` 去掉快照或换 `--at` 立刻判「勘察失实」；`judgment-mutations`
   24 处变异全部被拦且命中预期原因；`e2e-node` 改错边界立刻判红、缺 Node 标 SKIP、
   `--strict-tools` 判失败；`large-repo-e2e` 全流程约 17s（预算 60s）、`changed.txt` 只含

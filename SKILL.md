@@ -34,7 +34,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 完整方法论（推导链、风险优先、自主决策与升级边界、完成与失败判据、反模式）见 `references/crosscut/methodology.md`——**开工前先对齐这一篇**。下面十条是底线；门禁、词表与阈值只是它们的近似检查，不是目标函数，不得为过检凑关键词、删步骤、改数字或写占位符。
 
 1. **规格是唯一事实来源，且必须可验证。** 不可验证等于没有规格；变更先改规格，再改代码。
-2. **写的人与验的人必须分离。** 验证由全新上下文的独立角色执行，只看规格与 diff，不看作者推理。
+2. **写的人与验的人必须分离。** 验证由全新上下文的独立角色执行，只看规格与 diff，不看作者推理。做不到独立时必须明写代价：产物头部 `- 独立性：独立 — 载体：<新会话/子代理/模型标识>`，只能同上下文则 `- 独立性：降级 — 原因：<…>`；脚本只核声明格式（缺声明阻断，降级不阻断但 `status`/`next`/`view` 标「独立性未保证」），不判真假——矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。
 3. **返工必须归桶回流，不许在对话里打补丁。** 同类错误回到它该去的那一层，只犯一次（见 `references/L4/rework-routing.md`）。
 4. **完成度必须可反推，分母不能由自己写。** 分母来自原文句子（条款账本）、用户旅程的每一步与交付面控件清单，不来自 AI 刚写的 RQ 表。
 5. **验证左移，人工只在异常时介入。** 默认自动放行，仅机制检测出的异常升级；人的成本随需求积累单调下降。
@@ -125,7 +125,7 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 
 ## 自动收敛与异常升级
 
-每层内部跑受限循环，计数是「连续」失败（门禁 pass 即清零）。可自动修的（模糊词、缺边界、缺 GWT、覆盖缺口、格式、测试失败）进循环；需决策的（意图冲突、不可逆取舍、新架构决策、越红线）直接升级。上限与判定见 `references/control/loop-controller.md` 与 `references/control/autonomous-loop.md`。
+每层内部跑受限循环，计数是「连续」失败（门禁 pass 即清零）。可自动修的（模糊词、缺边界、缺 GWT、覆盖缺口、格式、测试失败）进循环；需决策的（意图冲突、不可逆取舍、新架构决策、越红线）直接升级。**整轮也有止损**：上次人工介入之后 AI 自驱回退累计达 6 次（`MAX_REWORKS`）就停止自愈，转 `BLOCKED` 并按「未完成交付」失败面收尾（列出卡在哪层、未通过的验收项、已试次数与下一步选项），不写完成、不进 DONE；人工回答后预算重新计。上限与判定见 `references/control/loop-controller.md` 与 `references/control/autonomous-loop.md`。
 
 **升级请求必须是选择题**：失败条目 + 已尝试修复 + 根因假设 + 2–3 个选项及代价 + 推荐项。**每次人工回答后必须沉淀**：澄清的词 → `charter.md`「术语表」节；选定方案 → `charter.md`「架构决策（ADR）」节；指出的边界 → `charter.md`「通用边界清单」节；代码风格 → `loopctl.py rule`。格式见 `references/L0/agents-contract.md`。
 
@@ -133,7 +133,7 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 
 状态外置在 `.trustee/state.json`，新会话从 `loopctl.py status` / `next` 接上，不靠对话记忆。日常只用四个：`init <feature>` → `next` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`；全量命令：`init` / `next` / `status` / `view` / `gate` / `enter` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule` / `source` / `archive`。
 
-`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`），**不要写成 `scripts/control/loopctl.py`**（cwd 是你的项目）。`escalate` 必须表态 `--reversible` 或 `--one-way`。完整语义、失败预算（同层连续 fail 3 次 / 记 pass 被拦 5 次）、状态封印与命令表见 `references/control/loop-controller.md`。
+`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`），**不要写成 `scripts/control/loopctl.py`**（cwd 是你的项目）。`escalate` 必须表态 `--reversible` 或 `--one-way`。完整语义、失败预算（同层连续 fail 3 次 / 记 pass 被拦 5 次 / 整轮自驱回退 6 次）、状态封印与命令表见 `references/control/loop-controller.md`。`status` / `view` 固定露出四个度量数（门禁次数 · 一次通过层数 · 升级次数 · 回退分布）与独立性状态。
 
 ## 产物与边界
 
@@ -153,4 +153,4 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 
 两个容易误判的地方：日志的来源与内容分开判（`runtests.py` 写 `.meta.json`；单跑 `replay_gate.py` 只比内容、不认来源，要放行走 `gate`）；豁免只能从 REG 来（`--allow-changed` 只能由 `gwt.md` 的 REG 块登记，不接受命令行临时给）。其余参数看 `--help`；脚本成功静默、失败才输出。
 
-**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**576 条检查 / 159 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。
+**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**584 条检查 / 161 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。

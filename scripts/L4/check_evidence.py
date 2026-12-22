@@ -33,6 +33,7 @@ import sys
 from pathlib import Path
 
 import paths          # 日志落点统一由它给：lint 基线与结果不在同一层目录
+import lexicon
 
 # 必需小节 → (可接受的标题写法, 是否必须有实质内容)。按 `## ` 标题匹配，不扫全文。
 #
@@ -1038,6 +1039,9 @@ def _log_reference_exists(ref: str, roots: list[Path]) -> bool:
 def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> list[str]:
     evidence = ev_path.read_text(encoding="utf-8")
     problems: list[str] = []
+    level, detail = lexicon.parse_independence(evidence)
+    if level in ("missing", "invalid"):
+        problems.append(detail)
     sections = parse_sections(evidence)
 
     # ---- 1. 必需小节：按标题找，强制实质的还要有内容 ----
@@ -1214,6 +1218,10 @@ def main() -> int:
         return 2
 
     problems = check(ev_path, spec_path, changed_path)
+    level, detail = lexicon.parse_independence(ev_path.read_text(encoding="utf-8"))
+    if level == "degraded":
+        print(f"[EVIDENCE CHECK] {ev_path} — 提醒（不阻塞）："
+              f"{lexicon.independence_warning(detail)}")
     if not problems:
         return 0
     print(f"[EVIDENCE CHECK FAILED] {ev_path} — {len(problems)} 项需要修复:")

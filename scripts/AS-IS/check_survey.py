@@ -513,6 +513,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # ---- 独立挑战 ----
     chal_body = section(ledger_text, "独立挑战")
+    degraded_note = ""
     if not chal_body:
         problems.append(
             "缺少『独立挑战』节 — 现状识别必须由新上下文反证一轮（换关键词重查 / 抽查原始输出），"
@@ -525,6 +526,11 @@ def main(argv: list[str] | None = None) -> int:
         writeback = field(chal_body, "缺口与回写")
         if is_blank(challenger) or len(challenger) < 4:
             problems.append("独立挑战缺『挑战者』— 写清由哪个新上下文/独立子代理执行")
+        level, detail = lexicon.parse_independence(chal_body)
+        if level in ("missing", "invalid"):
+            problems.append(f"独立挑战：{detail}")
+        elif level == "degraded":
+            degraded_note = lexicon.independence_warning(detail)
         if is_blank(method) or len(method) < 4 or not lexicon.has_anchor(method):
             problems.append(
                 "独立挑战缺『挑战方式』的可核对锚点 — 写清抽查了哪些原始输出、换了什么"
@@ -557,6 +563,8 @@ def main(argv: list[str] | None = None) -> int:
                 "独立挑战的『缺口与回写』缺可核对锚点 — 写清回写到哪个文件或条目（如 Q-03 / C-02）；"
                 "确无缺口写『无 — <理由>』")
 
+    if degraded_note:
+        print(f"[SURVEY LEDGER] {ledger} — 提醒（不阻塞）：{degraded_note}")
     if not problems:
         return 0
     print(f"[SURVEY LEDGER FAILED] {ledger} — {len(problems)} 项需要修复:")

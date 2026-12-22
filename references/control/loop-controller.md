@@ -15,11 +15,13 @@ Spec Kit / Kiro 这类 SDD 工具把流程拆得很清楚（constitution → spe
 |---|---|---|
 | 流程状态 | `.trustee/state.json` | 断点续跑：新会话跑 `next` 即恢复 |
 | 门禁结论 | 脚本 exit code（`gate pass/fail`） | 许可不需要人：脚本过即放行 |
-| 尝试预算 | `attempts[state]` 上限 3（记 pass 被拦另有 `deny`，上限 5） | 防止无限自愈烧上下文；到顶强制升级 |
+| 尝试预算 | `attempts[state]` 上限 3（记 pass 被拦另有 `deny`，上限 5）；上次人介入后 AI 自驱 `rework` 总数上限 6 | 防止无限自愈烧上下文；到顶强制升级 / 整轮止损 |
 
 **关键纪律：状态只能由 `loopctl.py` 改，门禁结果只能来自脚本。** AI 可以写代码、写文档、跑脚本，但不能手改 `state.json` 把 `fail` 改成 `pass`——那等于自己给自己发许可证。
 
 **失败预算**：同层连续 `fail` 3 次，或记 `pass` 被门禁拦下 5 次 → `BLOCKED`；两条路径各自计数，任一次 `gate pass` 通过都清零，同一层反复换归因不重置（计的是「这一层卡了多久」）。这两个数字是当前校准值，不是方法论——约束是「连续到上限就停、把决策交还给人」。
+
+**整轮止损**：层间来回 `rework` 会把目标层及下游的连败计数清零，同层预算管不住整轮打转。所以另计「上次人介入（`answer` / `veto` / `amend` / `constrain`）之后 AI 自驱回退」次数，上限 `MAX_REWORKS = 6`；到顶后下一次 `rework` 被拒并进 `BLOCKED`（`escalation.kind=budget`），打出「未完成交付」失败面（卡在哪层 / 未通过的验收项 / 已试回退与失败次数 / 下一步），`next` 与 `.trustee/README.md` 同步露出；人 `answer` 给新方向后回到原层、预算重新计。同样，6 是当前校准值，不是方法论。
 
 **预检不计数**：`gate <STATE> pass --dry-run` 跑与正式 `gate` 相同的一套裁决，但不写 state、不计 `attempts` / `deny`、不落 `changed.txt` / `review-input.md`——通过 exit 0，会被拦 exit 1 并列出原因。拿不准产物过不过就先预检，修到预检通过再去掉 `--dry-run` 正式记——连败预算是留给「真试过还不过」的，不是用来赌的。
 
@@ -57,7 +59,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | 命令 | 作用 |
 |---|---|
 | `init <feature>` | 建状态文件，初始 CHARTER |
-| `status [--json]` | 当前状态、尝试次数、门禁结果、待答问题、已沉淀规则 |
+| `status [--json]` | 当前状态、尝试次数、整轮回退计数、四个度量数（门禁次数 / 一次通过层数 / 升级次数 / 回退分布）、独立性未保证项、门禁结果、待答问题、已沉淀规则 |
 | `next` | **恢复入口**：输出下一步该跑什么、卡在哪，并打印本阶段清单、已沉淀的规矩、`sources.md` 里可用的外部能力与「中途补充先分类再落盘」的归位入口 |
 | `view` | 打印人那一页视图（`.trustee/README.md`，现算），并顺手重写它；不用记路径 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
@@ -67,7 +69,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `veto <Q-01> --choose B [--reason ...]` | 推翻可逆取舍的默认值：回到提出它的那一层，该层及之后的门禁全部作废（默认值已被下游用过） |
 | `confirm <Q-01> [--note ...]` | 提前确认默认值，关掉窗口；不阻塞、不改状态 |
 | `answer <字母\|序号> --rule "..."` | 回答 `BLOCKED` 的选择题并执行该选项绑定的动作，答案可沉淀为规则 |
-| `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 门禁 fail 后定向回退，**清空该层及之后每一层的门禁**（一次 pass 是对当时那一版上游的裁决，上游改了就得逐层重跑）；`--reason` 即归桶结论 |
+| `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 门禁 fail 后定向回退，**清空该层及之后每一层的门禁**（一次 pass 是对当时那一版上游的裁决，上游改了就得逐层重跑）；`--reason` 即归桶结论；自驱回退到整轮上限（6）时拒绝并整轮止损进 BLOCKED |
 | `amend "新需求" [--reason ...]` | 把追加的需求写进 `.trustee/L0/CHARTER/change-log.md`，并强制回到 SPEC 重跑门禁；同时生成 `impact.md`（已有工件清单），VERIFY 的回看要求逐项处置 |
 | `rule "项目规范" [--scope commands]` | 项目/工具约定沉淀到 state，并出现在 `.trustee/README.md`。不写项目根 AGENTS.md，不回退状态 |
 | `constrain "新约束" [--reason ...]` | 约束变化写入 `.trustee/crosscut/CHARTER/constraints.md`，**发一个 `C-xx` 编号**，并回到 SPEC 重跑。编号是后来能否被裁决的唯一抓手：SPEC 必须转成 CON 挂到 RS，审查必须逐条表态 |
@@ -217,15 +219,14 @@ AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.tr
 
 ## 度量（证明 loop 真的在收敛）
 
-从 `state.json` 可直接算：
+从 `state.json` 的 `history` 现算，`status` 与 `view` 固定输出其中四个（`metrics :` 行）：
 
-- **轮次**：每个 feature 的总 `enter` 次数
-- **一次通过率**：`gate_pass` 中首次即通过的比例
-- **升级率**：`blocked` 次数 / feature 数
-- **规则沉淀率**：带 `--rule` 的 `answer` / 总 `answer`
-- **返工分布**：`rework` 目标层分布（SPEC 多＝理解问题；DESIGN 多＝拆解问题；IMPLEMENT 多＝实现问题）
+- **门禁次数**：`gate_pass` + `gate_fail` + `gate_deny` 事件总数
+- **一次通过率**：首次门禁事件即 `gate_pass` 的层数 / 有过 `gate_pass` 的层数
+- **升级次数**：`blocked` + `escalate`（不可逆提问）事件数
+- **回退分布**：`rework` 事件的目标层分布（含 `amend` / `constrain` 触发的强制重跑；SPEC 多＝理解问题；DESIGN 多＝拆解问题；IMPLEMENT 多＝实现问题）
 
-这五个数比"感觉顺畅了"可靠。规则沉淀率持续走低，说明升级机制在退化；返工集中在某一层，说明该层的门禁太松。
+`status` 另有 `reworks : k/6`——整轮止损计数（上次人介入后 AI 自驱回退）。还没落进自动输出的：规则沉淀率（带 `--rule` 的 `answer` / 总 `answer`）、跨 feature 的升级率、五维评分——这些是人工采集/评审口径（见 `control/metrics.md`），别当成已自动统计。
 
 ## 与 state-machine.md 的分工
 

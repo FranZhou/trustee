@@ -34,6 +34,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -45,6 +46,7 @@ sys.path[:0] = [str(SCRIPTS_DIR / d) if d else str(SCRIPTS_DIR)
                 for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
                           "crosscut", "control", "dev", "meta")]
 import paths  # noqa: E402
+import lexicon  # noqa: E402
 
 # 状态文件与工件同根（.trustee/state.json），不再有第二个 .trustee/。
 # 路径一律向 paths.py 取；要换项目根用 set_root()，不要从外部裸改本常量。
@@ -85,6 +87,10 @@ MAX_ATTEMPTS = 3
 # 阈值比 MAX_ATTEMPTS 高：改代码→测试→再改是 TDD 的正常节奏，3 次远不够。
 # 5 次还没过基本可以断定是原地打转，而不是在逼近答案。
 MAX_DENY = 5
+# 整轮止损：层间来回绕时，每次 rework 都会把目标层及下游的连败计数清零，于是每层都
+# 不超限、整体可以烧很久。这里再给一个「上次人介入后 AI 自驱回退」的总上限——
+# 到顶不再自愈，停下来给未完成交付的真实失败面（卡在哪 / 哪条没过 / 已试什么）。
+MAX_REWORKS = 6
 
 # 「要不要问人」的判据不是「AI 有多不确定」，而是「改错了收不收得回来」。
 # 可回滚的决策由 AI 定默认值继续跑，人只在窗口内反对时才介入——没人反对不等于
@@ -151,7 +157,7 @@ STAGE_CHECKLIST = {
     "SURVEY": [
         "六层影响半径填全，C-xx 都带 文件:行",
         "候选账本 survey-ledger.md：13 类耦合检索各有 Q-xx 与落盘原始输出（非注释行数=命中数），候选命中 100% 处置，每个 C-xx 有可执行行为证据锚点与账本依据（check_survey）",
-        "独立挑战由新上下文反证一轮并回写缺口（check_survey 核对字段与抽查条目）",
+        "独立挑战由新上下文反证一轮并回写缺口（check_survey 核对字段与抽查条目；独立性声明写「独立—载体」或如实「降级—原因」）",
         "声称的命中数/基线数字可回译（verify_evidence）",
         "基线日志 + build/lint 基线已建（后面所有「新增几条」的分母）",
     ],
@@ -176,7 +182,7 @@ STAGE_CHECKLIST = {
         "回看逐条 RQ + 旅程断点（check_backcheck）",
         "amend 过的话，impact.md 逐项写处置（check_backcheck）",
         "review 与 backcheck 由没参与实现的上下文产出——自己审自己等于没审；"
-        "证据里写明是谁写的（换会话 / 独立 agent / 人）",
+        "产物头部写 `- 独立性：独立 — 载体：<标识>`，做不到独立才写 `降级 — 原因：<…>`（会被标「独立性未保证」）",
     ],
 }
 
@@ -401,7 +407,10 @@ def render_view(state: dict) -> str:
     verdict = {"pass": "已通过", "fail": "未通过"}.get(gate.get("result", ""), "未记录")
     missing = missing_artifacts(cur, gate)
     if cur == "BLOCKED":
-        nxt = "已升级：等人答 `loopctl.py answer <序号>`，别继续自愈"
+        esc0 = state.get("escalation") or {}
+        nxt = ("整轮止损：按未完成交付收尾或人工接手（见下）"
+               if (esc0.get("kind") == "budget")
+               else "已升级：等人答 `loopctl.py answer <序号>`，别继续自愈")
     elif cur == "DONE":
         nxt = DONE_HINT
     elif gate.get("result") == "pass" and not missing:
@@ -417,10 +426,15 @@ def render_view(state: dict) -> str:
         nxt = f"`{gate_hint(cur)}`"
     arts = "、".join(a_["path"].split("/")[-1] for a_ in (gate.get("artifacts") or [])) or "—"
 
+    ind = independence_notes()
+    ind_text = ("⚠ 未保证：" + "；".join(ind)) if ind else "—（尚未产出，或均为独立声明）"
     rows = [
         f"| 阶段 | **{cur}**（{' → '.join(STATES[:-2])}） |",
         f"| 本阶段门禁 | {verdict} |",
         f"| 连续未通过 | gate fail {a}/{MAX_ATTEMPTS} · 记 pass 被拦 {d}/{MAX_DENY} |",
+        f"| 整轮回退 | {len(self_reworks(state))}/{MAX_REWORKS}（AI 自驱，上次人介入后） |",
+        f"| 度量 | {metrics_line(state)} |",
+        f"| 独立性 | {ind_text} |",
         f"| 已裁决产物 | {arts} |",
         f"| 下一步 | {nxt} |",
     ]
@@ -445,6 +459,13 @@ def render_view(state: dict) -> str:
         ]
     else:
         pend_block = []
+
+    esc_cur = state.get("escalation") or {}
+    if cur == "BLOCKED" and esc_cur.get("kind") == "budget":
+        unf_block = ["## 一·六、未完成交付（整轮止损）", "", "```text",
+                     *_unfinished_lines(state), "```", ""]
+    else:
+        unf_block = []
 
     charter = state.get("charter") or {}
     if charter:
@@ -485,6 +506,7 @@ def render_view(state: dict) -> str:
         *rows,
         "",
         *pend_block,
+        *unf_block,
         *rules_block(state),
         *blocks,
         "",
@@ -2578,6 +2600,13 @@ def cmd_status(args) -> int:
     denied = (state.get("deny") or {}).get(state["state"], 0)
     if denied:
         print(f"denied  : {denied}/{MAX_DENY}（记 pass 被门禁拦下的次数）")
+    print(f"reworks : {len(self_reworks(state))}/{MAX_REWORKS}（整轮止损：上次人介入后 AI 自驱回退）")
+    print(f"metrics : {metrics_line(state)}")
+    ind = independence_notes()
+    if ind:
+        print("独立    : 独立性未保证")
+        for n in ind:
+            print(f"          {n}")
     line = f"gate    : {gate['result'] if gate else '未运行'}"
     if gate and gate.get("note"):
         line += f"  ({gate['note']})"
@@ -2716,6 +2745,10 @@ def cmd_enter(args) -> int:
         p["resolved_at"] = now()
         log(state, "veto-adopted", id=p["id"], adopted=p["default"], how="enter-done")
     save(state)
+    if target == "DONE":
+        ind = independence_notes()
+        if ind:
+            print(f"[WARN] 独立性未保证 — {'；'.join(ind)}")
     print(f"[OK] 进入 {target}")
     if landed:
         print(f"[NOTE] {len(landed)} 项可逆决策按默认值落地（否决窗口未到，交付时一并列出）：")
@@ -3079,6 +3112,153 @@ def _escalation(target: str, n: int, note: str) -> dict:
         "state": target,
         "at": now(),
     }
+
+
+HUMAN_TOUCH = ("answer", "veto", "veto-confirmed", "amend", "constrain")
+INDEP_ARTIFACTS = (
+    ("review.md", "审查"),
+    ("evidence.md", "验证"),
+    ("convergence.md", "三视角"),
+    ("survey-ledger.md", "独立挑战"),
+    ("backcheck.md", "回看"),
+)
+
+
+def _history(state: dict) -> list[dict]:
+    return state.get("history") or []
+
+
+def self_reworks(state: dict) -> list[dict]:
+    """上次人工介入之后 AI 自己发起的回退（用户 amend/constrain 的强制重跑不算）。"""
+    hist = _history(state)
+    start = 0
+    for i, h in enumerate(hist):
+        if h.get("event") in HUMAN_TOUCH:
+            start = i + 1
+    return [h for h in hist[start:]
+            if h.get("event") == "rework" and h.get("via") != "user"]
+
+
+def run_metrics(state: dict) -> dict:
+    """从 append-only history 现算的四个数（status / view 固定输出，不另开命令）。"""
+    hist = _history(state)
+    gate_ev = [h for h in hist if h.get("event") in ("gate_pass", "gate_fail", "gate_deny")]
+    first: dict[str, str] = {}
+    for h in gate_ev:
+        st = h.get("target") or h.get("state") or ""
+        if st and st not in first:
+            first[st] = h.get("event", "")
+    passed = {h.get("target") or h.get("state") for h in hist if h.get("event") == "gate_pass"}
+    passed.discard("")
+    rw = [h for h in hist if h.get("event") == "rework"]
+    return {
+        "gate_total": len(gate_ev),
+        "first_pass": len({st for st in passed if first.get(st) == "gate_pass"}),
+        "passed_states": len(passed),
+        "escalations": sum(1 for h in hist if h.get("event") in ("blocked", "escalate")),
+        "reworks": len(rw),
+        "reworks_self": len(self_reworks(state)),
+        "rework_dist": dict(Counter(h.get("target") or "?" for h in rw)),
+    }
+
+
+def metrics_line(state: dict) -> str:
+    m = run_metrics(state)
+    dist = " · ".join(f"{k} {v}" for k, v in sorted(
+        m["rework_dist"].items(), key=lambda kv: (-kv[1], kv[0])))
+    return ("门禁 {n} 次（一次通过 {a}/{b} 层）· 升级 {e} 次 · 回退 {r} 次".format(
+                n=m["gate_total"], a=m["first_pass"], b=m["passed_states"],
+                e=m["escalations"], r=m["reworks"])
+            + (f"（{dist}）" if dist else ""))
+
+
+def independence_notes() -> list[str]:
+    """现有产物里独立性声明为降级/未声明的项。只读声明格式，不判声明真假。"""
+    notes: list[str] = []
+    for name, role in INDEP_ARTIFACTS:
+        p = paths.resolve(name)
+        if not p.exists():
+            continue
+        try:
+            level, detail = lexicon.parse_independence(p.read_text(encoding="utf-8"))
+        except OSError:
+            continue
+        if level == "degraded":
+            notes.append(f"{name}（{role}）为降级（同上下文）：{detail}")
+        elif level in ("missing", "invalid"):
+            notes.append(f"{name}（{role}）独立性未声明")
+    return notes
+
+
+def _budget_escalation(origin: str, used: int) -> dict:
+    return {
+        "question": (f"整轮回退已达上限 {used}/{MAX_REWORKS}：停止自愈，"
+                     "按未完成交付收尾还是人工接手？"),
+        "options": [
+            {"label": "A", "text": "人工接手：给出新假设/新方向后回到本层继续", "action": "stay"},
+            {"label": "B", "text": "按未完成交付收尾：保留失败面与下一步建议，不再继续",
+             "action": "handoff"},
+        ],
+        "recommend": "A",
+        "state": origin,
+        "kind": "budget",
+        "at": now(),
+    }
+
+
+def _failed_evidence_items() -> list[str]:
+    """best-effort：从 evidence.md 表格里挑出标了 FAIL 的条目 ID。"""
+    p = paths.resolve("evidence.md")
+    if not p.exists():
+        return []
+    out: list[str] = []
+    try:
+        for ln in p.read_text(encoding="utf-8").splitlines():
+            s = ln.strip()
+            if not s.startswith("|") or "FAIL" not in s:
+                continue
+            cells = [c.strip().strip("`") for c in s.strip("|").split("|")]
+            if cells and re.fullmatch(r"(?:RQ|RS|CT|E2E|AC|DS)[\w.-]*", cells[0]):
+                out.append(cells[0])
+    except OSError:
+        return []
+    return list(dict.fromkeys(out))
+
+
+def _unfinished_lines(state: dict) -> list[str]:
+    """整轮止损时的「未完成交付」失败面：卡在哪 / 哪条没过 / 已试什么 / 下一步。"""
+    hist = _history(state)
+    esc = state.get("escalation") or {}
+    layer = esc.get("state") or state.get("state") or "?"
+    gate = (state.get("gates") or {}).get(layer) or {}
+    reason = ""
+    for h in reversed(hist):
+        if h.get("event") in ("gate_fail", "gate_deny") \
+                and (h.get("target") or h.get("state")) == layer:
+            reason = h.get("note") or h.get("reason") or ""
+            break
+    if gate:
+        why = f"（门禁 {gate.get('result', '未通过')}" + (f"：{reason}" if reason else "") + "）"
+    else:
+        why = f"（{reason}）" if reason else ""
+    failed = _failed_evidence_items()
+    rws = self_reworks(state)
+    dist = Counter(h.get("target") or "?" for h in rws)
+    fails = sum(1 for h in hist if h.get("event") in ("gate_fail", "gate_deny"))
+    lines = [
+        f"[UNFINISHED] 本次未完成交付 — 整轮回退已达上限 {MAX_REWORKS} 次，停止自愈",
+        f"  - 卡在: {layer}{why}",
+        "  - 未通过的验收项: " + ("、".join(failed) if failed else "—（见失败原因与 evidence.md）"),
+        f"  - 已试: 回退 {len(rws)} 次（"
+        + " · ".join(f"{k} {v}" for k, v in dist.most_common())
+        + f"）；门禁失败/被拦 {fails} 次",
+    ]
+    for h in rws[-3:]:
+        r = str(h.get("reason") or "")[:80]
+        lines.append(f"      · 退回 {h.get('target', '?')}：{r or '（未写原因）'}")
+    lines.append("  - 下一步: 不写完成、不进 DONE；人工看失败面与 `.trustee/` 产物，"
+                 "给新方向后 `loopctl.py answer A` 继续，或 `answer B` 按未完成交付收尾")
+    return lines
 
 
 def record_deny(state: dict, target: str, reason: str, dry: bool = False) -> None:
@@ -3622,6 +3802,12 @@ def _available_external_capabilities() -> list[dict[str, str]]:
 def cmd_next(args) -> int:
     state = load_loop()
     current = state["state"]
+    ind = independence_notes()
+    if ind:
+        print(f"[独立] 独立性未保证 — {'；'.join(ind)}")
+    used_rw = len(self_reworks(state))
+    if current not in ("DONE", "BLOCKED") and used_rw >= MAX_REWORKS - 1:
+        print(f"[BUDGET] 整轮回退已用 {used_rw}/{MAX_REWORKS}；到顶将停止自愈并按未完成交付收尾")
     pend = open_pendings(state)
     if pend and current != "BLOCKED":
         print(f"[VETO] {len(pend)} 项可逆决策正按默认值推进（{', '.join(p['id'] for p in pend)}）；"
@@ -3629,6 +3815,9 @@ def cmd_next(args) -> int:
     if current == "BLOCKED":
         esc = state.get("escalation") or {}
         print("[BLOCKED] 等待人工决策：" + esc.get("question", "未记录问题"))
+        if esc.get("kind") == "budget":
+            for ln in _unfinished_lines(state):
+                print(ln)
         # 选项是 dict（label/text/action）。直接打印 dict 会让人看到
         # {'label':'A','text':...} 这种原始结构，编号还和显示的字母对不上。
         for i, opt in enumerate(esc.get("options", []), 1):
@@ -4084,7 +4273,7 @@ def cmd_amend(args) -> int:
     state["gates"] = {}
     state["attempts"]["SPEC"] = 0
     state["escalation"] = None
-    log(state, "rework", target="SPEC", reason="追加需求后重跑 L0→L1")
+    log(state, "rework", target="SPEC", reason="追加需求后重跑 L0→L1", via="user")
     save(state)
     print(f"[OK] 追加需求已写入 {log_path.relative_to(Path.cwd())}")
     print("[OK] 状态回到 SPEC；请更新 L1/L2 工件并重跑门禁，不要在 DONE 上继续写代码")
@@ -4143,7 +4332,7 @@ def cmd_constrain(args) -> int:
     state["gates"] = {}
     state["attempts"]["SPEC"] = 0
     state["escalation"] = None
-    log(state, "rework", target="SPEC", reason="约束变化后重跑 L0→L1")
+    log(state, "rework", target="SPEC", reason="约束变化后重跑 L0→L1", via="user")
     save(state)
     print(f"[OK] 约束 {cid} 已写入 {log_path.relative_to(Path.cwd())}")
     print(f"[OK] 状态回到 SPEC；把它转成 CON-xx 并挂到 RS，"
@@ -4398,13 +4587,25 @@ def cmd_rework(args) -> int:
     if target not in REWORK_TARGETS:
         print(f"[ERROR] 返工目标必须是 {', '.join(sorted(REWORK_TARGETS))}")
         return 1
+    used = len(self_reworks(state))
+    if used >= MAX_REWORKS:
+        # 整轮止损：到顶不是再自愈，而是停下并保留未完成交付的真实失败面。
+        origin = state["state"]
+        state["state"] = "BLOCKED"
+        state["escalation"] = _budget_escalation(origin, used)
+        log(state, "blocked", target=origin, reworks=used, kind="budget")
+        save(state)
+        print(f"[STOP] 整轮回退已达上限 {used}/{MAX_REWORKS} — 停止自愈，按未完成交付收尾")
+        for ln in _unfinished_lines(state):
+            print(ln)
+        return 1
     state["state"] = target
     state["attempts"][target] = 0
     (state.get("deny") or {}).pop(target, None)
     # 返工作废的不只是这一层的放行，是**它下游全部的放行**（理由见 invalidate_from）。
     dropped = invalidate_from(state, target)
     log(state, "rework", target=target, reason=args.reason,
-        dropped_gates=dropped)
+        dropped_gates=dropped, via="self")
     save(state)
     print(f"[OK] 返工到 {target}；原因已记录。修正后重跑该层门禁")
     if dropped:

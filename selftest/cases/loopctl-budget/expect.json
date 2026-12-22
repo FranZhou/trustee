@@ -1,0 +1,7 @@
+{
+  "why": "原来只有同层连败预算（fail 3 / 被拦 5），层间来回 rework 会把目标层计数清零，每层都不超限、整体却可以无限绕；无人值守时没人看得到。这里钉住：上次人介入后的 AI 自驱回退累计 6 次到顶即停止自愈，拒绝下一次 rework 并进 BLOCKED，输出「未完成交付」失败面（卡在哪层 / 未通过项 / 已试什么 / 下一步），view 同步露出；人工 answer 后预算重新计。同时钉住 status/view 的四个度量数从 history 现算。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/loopctl-budget/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["整轮止损 / 未完成交付失败面 / 度量落地"]}
+  ]
+}

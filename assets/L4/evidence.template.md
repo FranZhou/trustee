@@ -2,6 +2,7 @@
 
 - 关联规格：spec.md（G1 通过）
 - 验证者：{独立 Reviewer / Verifier 标识}
+- 独立性：{独立 — 载体：<新会话/子代理/模型标识>}
 - 验证环境：{OS / 运行时版本 / 设备或容器 / 模型版本}
 - 确定性：seed / 时钟 / 时区 / 外部服务替身 / 已知 flaky（无则写「固定：…；无已知 flaky」）
 - 基线日志：`baseline_tests.txt`（{N} 个 case，{SURVEY 阶段导出时间}）

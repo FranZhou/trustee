@@ -107,3 +107,55 @@ _ANCHOR_RE = re.compile(
 def has_anchor(text: str) -> bool:
     """文本是否带可核对锚点（文件:行号 / 反引号代码 / ID / commit / 测试名 / 计数）。"""
     return bool(_ANCHOR_RE.search(text or ""))
+
+
+# ── 独立性两级声明：脚本只核对声明格式，不判声明是否属实 ──────────────────
+# 写的人与验的人分开是整套方法论的信任根，但工具判不了「你是不是真换了上下文」。
+# 所以只做一件事：把诚实的选择摆到明面上——
+#   - 独立性：独立 — 载体：<新会话/子代理/模型标识>
+#   - 独立性：降级 — 原因：<为什么只能同上下文>
+# 降级不阻断流程，但 status / view / next 与交付结论会标「独立性未保证」。
+_INDEP_LINE = re.compile(r"^[ \t]*[-*][ \t]*独立性[ \t]*[：:][ \t]*(.*?)[ \t]*$", re.M)
+_INDEP_CARRIER = re.compile(r"载体[ \t]*[：:][ \t]*(.+?)(?:[；;。]|$)")
+_INDEP_REASON = re.compile(r"原因[ \t]*[：:][ \t]*(.+?)(?:[；;。]|$)")
+_INDEP_START = r"^(?:%s)(?=$|[\s—–\-:：;；,，（(])"
+
+
+def parse_independence(text: str) -> tuple[str, str]:
+    """读产物里的 `- 独立性：` 声明 → (level, detail)。
+
+    level: independent | degraded | missing | invalid
+    detail: 载体 / 原因 的取值；missing/invalid 时是可直接报给作者的失败原因。
+    """
+    m = _INDEP_LINE.search(text or "")
+    if not m:
+        return "missing", ("缺『独立性』声明 — 在产物头部写一行 "
+                           "`- 独立性：独立 — 载体：<新会话/子代理标识>`，"
+                           "或 `- 独立性：降级 — 原因：<为什么只能同上下文>`")
+    val = m.group(1).strip().strip("`").strip()
+    if not val:
+        return "invalid", ("『独立性』声明为空 — 写「独立 — 载体：…」"
+                           "或「降级 — 原因：…」，二选一")
+    low = val.lower()
+    if re.match(_INDEP_START % "独立|independent", low):
+        cm = _INDEP_CARRIER.search(val)
+        detail = cm.group(1).strip().strip("`").strip() if cm else ""
+        if len(detail) < 2 or "{" in detail or "}" in detail:
+            return "invalid", ("独立性写「独立」但没写『载体：』— 写清由哪个新会话 / "
+                               "子代理 / 外部上下文执行（如 `载体：新会话 #2`）")
+        return "independent", detail
+    if re.match(_INDEP_START % "降级|degraded", low):
+        rm = _INDEP_REASON.search(val)
+        detail = rm.group(1).strip().strip("`").strip() if rm else ""
+        if len(detail) < 2 or "{" in detail or "}" in detail:
+            return "invalid", ("独立性写「降级」但没写『原因：』— 诚实标注为什么只能"
+                               "同上下文（如 `原因：当前环境不支持子代理/新会话`）")
+        return "degraded", detail
+    return "invalid", ("独立性只能以「独立」或「降级」开头（当前：「"
+                       + val[:24] + "」）— 独立：写载体；降级：写原因")
+
+
+def independence_warning(detail: str) -> str:
+    """降级声明的提醒文案（不阻断，但在输出里露出可信度差异）。"""
+    return (f"独立性为降级（同上下文）：{detail} — 交付结论可信度低于独立档，"
+            "交付时必须如实说明")

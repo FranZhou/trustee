@@ -267,6 +267,9 @@ def check(backcheck: Path, traceability: Path, source: Path | None,
           spec: Path | None = None) -> list[str]:
     problems: list[str] = []
     text = backcheck.read_text(encoding="utf-8")
+    level, detail = lexicon.parse_independence(text)
+    if level in ("missing", "invalid"):
+        problems.append(detail)
     # 需求追加过就必须交代已有工件：漏了它，回看会把"原文覆盖了"当成"文档同步了"。
     check_impact(problems)
 
@@ -430,6 +433,9 @@ def main() -> int:
 
     problems = check(bc, tr, Path(args.source) if args.source else None,
                      Path(args.spec) if args.spec else None)
+    level, detail = lexicon.parse_independence(bc.read_text(encoding="utf-8"))
+    if level == "degraded":
+        print(f"[BACKCHECK] {bc} — 提醒（不阻塞）：{lexicon.independence_warning(detail)}")
     if not problems:
         return 0
     print(f"[BACKCHECK FAILED] {bc} — {len(problems)} 项需要修复:")

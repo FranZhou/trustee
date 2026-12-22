@@ -73,6 +73,20 @@
 
 这些指标与完成度反推正交——`rollup_coverage.py` 传 `reality-audit.md` 时一并输出。
 
+## 从 status / view 直接读到的四个数
+
+`loopctl.py status` 与 `.trustee/README.md`（`view`）从 `state.json` 的 `history` 现算并固定输出：
+
+| 数 | 口径 | 回答什么 |
+|---|---|---|
+| 门禁次数 | `gate_pass` + `gate_fail` + `gate_deny` 事件总数 | 这个 feature 跑了多少轮裁决 |
+| 一次通过率 | 首次门禁事件即 `gate_pass` 的层数 / 有过 `gate_pass` 的层数 | 门禁是「一次做对」还是「来回磨」 |
+| 升级次数 | `blocked` + `escalate`（不可逆提问）事件数 | 人被打断了多少次 |
+| 回退分布 | `rework` 事件的目标层分布（含 `amend` / `constrain` 触发的重跑） | 问题主要出在哪一层 |
+
+`status` 的 `reworks : k/6` 是整轮止损计数（上次人介入后 AI 自驱回退，上限 `MAX_REWORKS`），不是回退分布。
+其余指标（五维评分、规则沉淀率、跨 feature 升级率、分叉率等）仍是人工采集 / 评审口径——`metrics` 不假装它们已自动统计。
+
 ## 采集方法
 
 - 每次需求记录：返工轮次、每轮的归桶、G1/G2/G3 是否一次通过、三振是否触发。

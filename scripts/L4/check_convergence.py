@@ -39,6 +39,8 @@ import re
 import sys
 from pathlib import Path
 
+import lexicon
+
 PLACEHOLDERS = {"", "-", "—", "tbd", "n/a", "待定", "无记录", "…", "..."}
 
 # ── 「有信息增量」是结论，五个计数是它的证据 ─────────────────────────────
@@ -139,6 +141,9 @@ def is_no(value):
 
 def check(text):
     errors = []
+    level, detail = lexicon.parse_independence(text)
+    if level in ("missing", "invalid"):
+        errors.append(detail)
     sections = parse_sections(text)
 
     # 1. 理解分叉
@@ -261,7 +266,11 @@ def main():
         print(f"文件不存在：{path}")
         sys.exit(2)
 
-    errors = check(path.read_text(encoding="utf-8"))
+    text = path.read_text(encoding="utf-8")
+    level, detail = lexicon.parse_independence(text)
+    if level == "degraded":
+        print(f"[CONVERGENCE] {path} — 提醒（不阻塞）：{lexicon.independence_warning(detail)}")
+    errors = check(text)
     if errors:
         print("CONVERGENCE 未通过：")
         for error in errors:
