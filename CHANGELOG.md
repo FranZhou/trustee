@@ -92,6 +92,17 @@
   `## 歧义狩猎记录`；`check_review.py` 的 P0 改必填 `- 不可逆步骤：…`；
   `check_granularity.py` 不再按正文零星词嗅探层位。模糊词、系统动作目标、空断言、维度必含词、
   边界场景等词表直拦全部降为 `[WARN]` 提示。
+- **SURVEY 现状识别完整版（候选账本 + 独立挑战）**：新增 SURVEY 第二份产物
+  `survey-ledger.md`（模板 `assets/AS-IS/survey-ledger.template.md`）与校验器
+  `scripts/AS-IS/check_survey.py`，`gate SURVEY` 两份产物都要 `--artifact`，`check_survey`
+  也接入 VERIFY 复核账本与 audit 的双向对账。账本四节：`检索记录`（Q-xx：假设、检索方式带锚点、
+  落盘原始输出、命中数=文件去空行与 `#` 注释后的行数、13 类耦合全覆盖）、`候选命中`（H-xx：
+  位置带锚点、来源 Q-xx 存在、处置 100% 且只有 改/回归点/无关，落点可核对）、`行为证据`
+  （每个 C-xx 至少一条锚点：基线日志 PASS 用例名或落盘非空输出文件）、`独立挑战`（新上下文
+  反证：挑战者 / 挑战方式 / 抽查条目（至少 2 个真实 ID）/ 结论 / 缺口与回写）；`reality-audit.md`
+  每个 C-xx 须写 `- 账本依据：` 且与 `处置=改` 的 H-xx 双向一致。脚本只做结构 / 锚点 / 计数 /
+  存在性机械核对，不写死工具、语言或测试框架；`evidence/` 原始输出不算散落文件。
+  `reality-audit.template.md` 与 golden 样例同步；新增用例 `survey-ledger`（正例 + 21 个负例）。
 - **门禁与收敛**：新增 `gate <STATE> pass --dry-run` 预检（跑同一套裁决，不写状态、不计连败、
   不落改动清单）；`gate ... pass` 现在要求 `review.md` 写本轮 `review-input.md` 的输入指纹；
   暂存区检查移到每次 `gate pass` 与 `enter DONE`；`git` 红线与长期约束照旧走 `rule`。
@@ -129,6 +140,9 @@
 - 旧的 `reality-audit.md` 若要在 2.1.0 下过 SURVEY 门禁，每条 `C-xx` 需补
   `现状语义`、`行为证据`、`意图判定`，`调整` 项补 `活跃性`，且 `勘察证据` / `行为证据` /
   意图 `依据：` 须带可核对锚点（`文件:行号` / 反引号命令或符号 / ID / commit / 测试名 / 计数）；
+  每条 `C-xx` 另补 `- 账本依据：`，并产出 `survey-ledger.md`（模板见 `assets/AS-IS/`，
+  检索原始输出落 `.trustee/AS-IS/SURVEY/evidence/`），`gate SURVEY pass` 带
+  `--artifact reality-audit.md --artifact survey-ledger.md`；
   `workorders.md` 的「谁会疼」「为什么改」同理；D-DATA 条目补 `- 迁移：` 与 `- 查询范围：`；
   P0 审查发现补 `- 不可逆步骤：…`（字段格式见 `assets/` 各模板）；`check_l0.py` 新增的
   `[WARN]` 与降级的词表提示均不阻断旧流程。
@@ -141,10 +155,10 @@
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py --jobs 4 --strict-tools` → **530 checks / 158 个用例集 /
+- `python3 scripts/dev/selftest.py --jobs 4 --strict-tools` → **576 checks / 159 个用例集 /
   0 unexpected**
 - `python3 scripts/meta/check_release.py --root .` → exit 0
-- `python3 scripts/meta/check_doc_commands.py --root .` → **135 条**文档命令全部对得上（19 个脚本）
+- `python3 scripts/meta/check_doc_commands.py --root .` → **136 条**文档命令全部对得上（20 个脚本）
 - 反向验证：`vcs-agnostic` 去掉快照或换 `--at` 立刻判「勘察失实」；`judgment-mutations`
   24 处变异全部被拦且命中预期原因；`e2e-node` 改错边界立刻判红、缺 Node 标 SKIP、
   `--strict-tools` 判失败；`large-repo-e2e` 全流程约 17s（预算 60s）、`changed.txt` 只含

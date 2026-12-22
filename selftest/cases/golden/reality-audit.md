@@ -23,6 +23,7 @@
 - 判定依据：支付校验逻辑与本次需求完全一致，直接调用即可；延长逻辑另立 C-02
 - 现状语义：续费请求进入 `checkout()` → 读取订阅状态并校验回调签名 → 通过后进入支付回调；校验失败分支抛错并终止续费（不写任何状态）
 - 行为证据：基线测试 test_checkout_basic 断言校验通过路径；Tests/BillingCoreTests 中 3 条用例覆盖失败分支
+- 账本依据：H-01
 - 意图判定：有意（依据：现有实现与 test_checkout_basic 共同锁定该校验语义，复用不得改口径）
 - 复用位置：Sources/BillingCore/CheckoutFlow.swift:24（校验段），语义吻合理由：同样校验订阅状态与回调签名
 
@@ -39,6 +40,7 @@
 - 行为证据：搜索记录 `grep -rn "extend\|renew" Sources/ Tests/` 命中 0 处写入点；基线测试 test_expiry_display 只断言展示
 - 意图判定：缺失（搜索记录已确认没有现成延长能力）
 - 搜索记录：`grep -rn "extend\|renew" Sources/ Tests/` 命中均为展示逻辑；`find . -iname "*renew*"` 仅命中测试文件
+- 账本依据：H-02
 
 ## C-03 — 到期时间存储字段类型调整
 
@@ -55,6 +57,7 @@
 - 活跃性：活跃 — 主流程加载账本必经该解码分支（影响半径 R1 命中 2 处调用方）
 - 回归契约：REG-01
 - 回归验证：新增 test_legacy_expiry_read + 基线测试 test_legacy_adapter 须仍 PASS
+- 账本依据：H-03、H-04
 
 ### 影响半径（调整项必填，六层逐层写）
 
@@ -79,3 +82,4 @@
 - [x] 影响半径内所有"有"的点都有 REG 或既有测试引用
 - [x] 每个 REG 在 evidence.md 中有 auto/review 强度的证据
 - [x] `check_reality.py reality-audit.md gwt.md` 通过
+- [x] `check_survey.py survey-ledger.md reality-audit.md` 通过（13 类覆盖、原始输出行数、100% 处置、锚点、独立挑战、双向对账）

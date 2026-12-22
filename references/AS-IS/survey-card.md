@@ -1,16 +1,17 @@
 # SURVEY 操作卡（必读）
 
-> 这是 SURVEY 阶段的**操作卡**：照它写出能过门禁的 `reality-audit.md` 与逐仓基线日志。
-> 理由、平台形态示例、四个失败模式与完整判据见按需文档 `references/AS-IS/codebase-reality.md`。
+> 这是 SURVEY 阶段的**操作卡**：照它写出能过门禁的 `reality-audit.md`、`survey-ledger.md` 与逐仓基线日志。
+> 理由、平台形态示例、失败模式与完整判据见按需文档 `references/AS-IS/codebase-reality.md`。
 
-## 产出两件
+## 产出三件
 
 | 文件 | 落点（模板） | 谁裁决 |
 |---|---|---|
 | `reality-audit.md` | `.trustee/AS-IS/SURVEY/reality-audit.md`（`assets/AS-IS/reality-audit.template.md`） | `check_reality.py`（格式）+ `verify_evidence.py`（事实回译） |
+| `survey-ledger.md` | `.trustee/AS-IS/SURVEY/survey-ledger.md`（`assets/AS-IS/survey-ledger.template.md`） | `check_survey.py`（结构、13 类覆盖、原始输出行数、100% 处置、行为证据锚点、独立挑战、与 reality-audit 双向对账） |
 | 基线日志（逐仓） | `baseline_tests.txt`（多仓 `baseline_tests.<仓>.txt`） | `runtests.py` 生成，带来源戳 |
 
-记门禁：`loopctl.py gate SURVEY pass --artifact .trustee/AS-IS/SURVEY/reality-audit.md --run-checks`（`--run-checks` 逐仓跑 build/lint/test 并写基线日志与来源戳；拿不准先 `--dry-run`）。
+记门禁：`loopctl.py gate SURVEY pass --artifact .trustee/AS-IS/SURVEY/reality-audit.md --artifact .trustee/AS-IS/SURVEY/survey-ledger.md --run-checks`（`--run-checks` 逐仓跑 build/lint/test 并写基线日志与来源戳；拿不准先 `--dry-run`；两份产物都要带 `--artifact`，缺一份 `enter` 会拒）。
 
 ## 五步法
 
@@ -30,6 +31,9 @@
 
 2. **现状盘点**（只读，带证据）——每次判断留「搜索命令 + 命中位置 `文件:行号` + 判定」；
    八类符号耦合 + 五类跨进程耦合逐类搜过（不写清单不许下结论；搜不到也要写依据）。
+   **逐类检索必须记进候选账本 `survey-ledger.md`**（见下「候选账本」）：每条 Q-xx 落盘原始输出、
+   命中数由落盘行数核对；每条候选命中 H-xx 100% 处置；每个 C-xx 有可执行行为证据与账本依据；
+   最后由新上下文独立挑战一轮。
    **查到位置不算懂现状**，每条 `C-xx` 还要把行为链与意图写清楚（见下「语义字段」）。
    大仓（几万文件）优先用 `sources.md` 里已登记的 codegraph / LSP 等上下文能力缩小范围；快照只做基线对账，不是理解源码的手段。
 
@@ -66,6 +70,7 @@
 - 判定依据：{为什么是这一类}
 - 现状语义：{触发条件} → {入口/调用方} → {可观察行为与副作用}；{失败分支}
 - 行为证据：{测试名 / 运行日志 / 探针输出 / commit 等可回溯证据}
+- 账本依据：H-xx（产生本变更项的候选命中）/ Q-xx（支撑结论的检索记录）
 - 意图判定：有意（依据：{commit / PR / ADR / issue / 测试}）| 遗留（依据：…）| 不确定（待确认：{具体问题}）| 缺失（搜索已确认无现成实现）
 - 活跃性（仅 `调整` 必填）：活跃 | 开关（{条件与默认值}）| 疑似死代码（{为什么不能只凭 grep 断言}）
 ```
@@ -89,6 +94,23 @@
 | `调整` | `### 影响半径` 六层逐层依据 + `- 回归契约：REG-xx`（或既有测试引用） + `- 回归验证` + `- 活跃性` | 空「无」或写「无依据 →」拒 |
 
 `reality-audit.md` 还要有 `## 回归不变式清单`（列出 REG-xx 与对应 C-xx）与 `## 改动后核对` 节。
+每个 `C-xx` 必须写 `- 账本依据：`（指向 Q-xx 或「处置=改」且落点是该 C 的 H-xx），否则 `check_survey.py` 判账本只是摆设。
+
+## 候选账本 survey-ledger.md（凭什么说找全了）
+
+`reality-audit.md` 回答「差距是什么」；`survey-ledger.md` 回答「现状是怎么找全的」——四个小节缺一不可：
+
+| 小节 | 表格/字段 | 机械判据（`check_survey.py`） |
+|---|---|---|
+| `## 检索记录` | `Q \| 假设 \| 检索方式 \| 原始输出 \| 命中数 \| 覆盖类别` | 13 类耦合（八类符号 + 五类跨进程）每类至少一条 Q；检索方式带可核对锚点（反引号命令/符号/调用链查询均可，平台不限）；原始输出真实落盘（相对项目根或账本目录，禁止 `..`/绝对路径）；**命中数 = 落盘文件去掉空行与 `#` 注释后的行数** |
+| `## 候选命中` | `H \| 位置 \| 来源 \| 处置 \| 依据/落点` | 来源 Q-xx 必须存在；每条候选 100% 处置，只能是 `改` / `回归点` / `无关`；`改`→ 必须落真实 C-xx；`回归点`→ 落真实 REG-xx 或 C-xx；`无关`→ 带锚点的理由；位置须带锚点 |
+| `## 行为证据` | `C \| 锚点 \| 说明` | 每个 C-xx 至少一条可执行锚点：基线日志里 **PASS** 的用例名（完整名或可辨识末段），或落盘的非空输出文件（探针 stdout / 测试摘录 / 覆盖报告）；`说明` 非空 |
+| `## 独立挑战` | `挑战者 / 挑战方式 / 抽查条目 / 结论 / 缺口与回写` | 五个字段齐全；挑战方式带锚点；抽查条目至少 2 个真实存在的 Q/H/C/REG；缺口与回写无缺口写 `无 — <理由>`，有缺口写清回写锚点 |
+
+- 原始输出按约定落在同阶段目录的 `evidence/` 下（如 `.trustee/AS-IS/SURVEY/evidence/q-01.txt`）——账本里写相对项目根或账本目录的路径，不能指向源码/测试本身。
+- **双向对账**：`reality-audit.md` 的每个 C-xx 都有 `- 账本依据：`；反之每个 `处置=改` 的 H-xx 的落点 C-xx，其账本依据必须列出该 H-xx。
+- **独立挑战**：由新上下文（未参与主勘察的子代理/新会话）反证一轮——抽查原始输出、换关键词重查；结论与缺口回写账本。自己证实自己不算核实。
+- 平台无关：脚本只核对结构、锚点、行数与存在性，不要求任何特定检索工具或测试框架；`--help` 可看用法，exit 2 表示输入文件不存在。
 
 ## 事实回译（`verify_evidence.py` 会逐项核对，写假数必被拦）
 
@@ -117,9 +139,16 @@
 | `调整` 缺回归契约 | 在 `gwt.md` 建 `REG-xx` 并写回 `- 回归契约：REG-xx` |
 | `verify_evidence` 报「勘察失实」 | 按核到的实际值改文档或补真实搜索证据（不要改期望） |
 | 基线日志缺 / 0 个 case / 无来源戳 | 用 `--run-checks` 真跑；先补一条可跑的基线测试 |
+| `SURVEY 记 pass 必须带 --artifact` 且缺 `survey-ledger.md` | 先写候选账本（模板 `assets/AS-IS/survey-ledger.template.md`），`gate` 时带两份 `--artifact` |
+| 账本缺四节之一 / 13 类未覆盖 / 覆盖类别不在登记集 | 按上表四节补齐；八类符号 + 五类跨进程逐类给 Q-xx；类别名逐字用登记集 |
+| 账本 Q-xx 原始输出不存在 / 命中数与落盘行数不符 | 把真实检索输出落到 `evidence/`（去掉空行与 `#` 注释后行数=命中数）；禁止写复述数字或绝对/`..` 路径 |
+| 候选处置为空或非法 / `改` 未落 C-xx / 来源 Q-xx 不存在 | 每条 H-xx 处置为 `改` / `回归点` / `无关`；`改`→真实 C-xx、`回归点`→真实 REG-xx 或 C-xx、`无关`→带锚点理由 |
+| 行为证据锚点无法核对 / C-xx 缺行为证据 | 锚点写基线日志里 PASS 的用例名，或落盘非空输出文件（如探针输出 `evidence/probe-c01.txt`） |
+| `C-xx` 缺「账本依据」/ 账本与 reality-audit 双向不一致 | 每个 C-xx 写 `- 账本依据：H-xx`（或 Q-xx）；每个 `处置=改` 的 H-xx 落点 C 的依据里必须列出它 |
+| 独立挑战字段空 / 抽查条目不存在或少于 2 条 / 挑战方式或缺口无锚点 | 换新上下文反证一轮，五字段写全；抽查 2 个以上真实 Q/H/C/REG；无缺口写 `无 — <理由>` |
 
 ## 按需再读（触发才读）
 
-- `references/AS-IS/codebase-reality.md`：八类耦合与五类跨进程耦合的完整清单、R1–R6 各平台形态、特征测试、四个失败模式；
+- `references/AS-IS/codebase-reality.md`：八类耦合与五类跨进程耦合的完整清单、候选账本与独立挑战的理由、R1–R6 各平台形态、特征测试、失败模式；
 - `references/crosscut/layered-traceability.md`：要算完成度反推、质疑覆盖缺口时；
 - `references/AS-IS/harness-discipline.md`：怀疑勘察证据本身不可信时。

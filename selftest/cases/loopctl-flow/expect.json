@@ -109,6 +109,8 @@
         "pass",
         "--artifact",
         "reality-audit.md",
+        "--artifact",
+        "survey-ledger.md",
         "--test-log",
         "baseline_tests.txt"
       ],

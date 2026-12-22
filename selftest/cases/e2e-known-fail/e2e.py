@@ -148,6 +148,10 @@ def walk_to_done(proj: Path) -> str:
         target = paths.target(name, proj)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(FIXTURE / "artifacts" / name, target)
+    ledger = paths.target("survey-ledger.md", proj)
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(FIXTURE / "artifacts" / "survey-ledger.md", ledger)
+    copy_fixture(FIXTURE / "artifacts" / "evidence", ledger.parent / "evidence")
 
     loop("gate", "SPEC", "pass", "--artifact",
          str(paths.target("spec.md", proj).relative_to(proj)), want="SPEC 门禁通过")
@@ -155,6 +159,7 @@ def walk_to_done(proj: Path) -> str:
     # 关键点 1：基线测试命令 exit 1（1 条既有失败），SURVEY 门禁仍须放行并登记红色基线。
     survey = loop("gate", "SURVEY", "pass", "--artifact",
                   str(paths.target("reality-audit.md", proj).relative_to(proj)),
+                  "--artifact", str(ledger.relative_to(proj)),
                   "--run-checks", want="SURVEY 门禁通过")
     if "基线测试 exit 1" not in survey.stdout and "基线测试 exit 1" not in survey.stderr:
         print("[FAIL] SURVEY 没有如实提示基线测试 exit 1")

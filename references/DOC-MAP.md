@@ -38,10 +38,10 @@
 |---|---|---|---|---|---|---|
 | L0、横切 | **CHARTER** | `crosscut/methodology.md`<br>`L0/agents-contract.md` | `control/one-shot.md`<br>`L0/command-contract.md` | `.trustee/L0/CHARTER/`<br>`intake.md`<br>`raw.md`<br>`change-log.md`<br>`impact.md`<br>`.trustee/crosscut/CHARTER/`<br>`charter.md`<br>`constraints.md`<br>`commands.md`<br>`sources.md` | `assets/L0/intake.template.md`<br>`assets/L0/commands.template.md`<br>`assets/L0/sources.template.md` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
 | L1 | **SPEC** | `crosscut/methodology.md`<br>`L1/spec-card.md` | `L1/spec.md`<br>`L1/change-dimensions.md`<br>`crosscut/layer-model.md`<br>`crosscut/granularity-ladder.md` | `.trustee/L1/SPEC/`<br>`spec.md`<br>`traceability.md`<br>`requirements-checklist.md` | `assets/L1/spec.template.md`<br>`assets/L1/traceability.template.md`<br>`assets/L1/requirements-checklist.template.md` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
-| AS-IS | **SURVEY** | `crosscut/methodology.md`<br>`AS-IS/survey-card.md` | `AS-IS/codebase-reality.md`<br>`crosscut/layered-traceability.md`<br>`AS-IS/harness-discipline.md` | `.trustee/AS-IS/SURVEY/`<br>`reality-audit.md`<br>`baseline_tests.txt`<br>`build-baseline.txt`<br>`lint-baseline.txt` | `assets/AS-IS/reality-audit.template.md` | `check_reality.py` + `verify_evidence.py` |
+| AS-IS | **SURVEY** | `crosscut/methodology.md`<br>`AS-IS/survey-card.md` | `AS-IS/codebase-reality.md`<br>`crosscut/layered-traceability.md`<br>`AS-IS/harness-discipline.md` | `.trustee/AS-IS/SURVEY/`<br>`reality-audit.md`<br>`survey-ledger.md`<br>`baseline_tests.txt`<br>`build-baseline.txt`<br>`lint-baseline.txt` | `assets/AS-IS/reality-audit.template.md`<br>`assets/AS-IS/survey-ledger.template.md` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
 | L2、L3 | **DESIGN** | `crosscut/methodology.md`<br>`L2/design-card.md` | `L2/design.md`<br>`crosscut/granularity-ladder.md`<br>`crosscut/document-architecture.md` | `.trustee/L2/DESIGN/`<br>`workorders.md`<br>`.trustee/L3/DESIGN/`<br>`gwt.md` | `assets/L2/workorders.template.md`<br>`assets/L3/gwt.template.md` | `check_units.py` + `check_granularity.py` |
 | — | **IMPLEMENT** | `crosscut/methodology.md`<br>`L3/implement.md` | `crosscut/execution-flows.md`<br>`L3/debug-fix.md` | 项目里的代码与测试（不落 `.trustee/`） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查（git 仓）` + `git 红线（git 仓）` + `生成 review-input.md` |
-| L0、AS-IS、L4 | **VERIFY** | `crosscut/methodology.md`<br>`L4/verify-card.md` | `L4/verify.md`<br>`L4/rework-routing.md`<br>`L4/understanding-fidelity.md`<br>`control/metrics.md` | `.trustee/L0/VERIFY/`<br>`backcheck.md`<br>`.trustee/AS-IS/VERIFY/`<br>`current_tests.txt`<br>`.trustee/L4/VERIFY/`<br>`build.txt`<br>`lint.txt`<br>`changed.txt`<br>`review-input.md`<br>`evidence.md`<br>`review.md`<br>`convergence.md` | `assets/L4/evidence.template.md`<br>`assets/L4/review.template.md`<br>`assets/L4/convergence.template.md`<br>`assets/L4/backcheck.template.md` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` + `verify_evidence.py` |
+| L0、AS-IS、L4 | **VERIFY** | `crosscut/methodology.md`<br>`L4/verify-card.md` | `L4/verify.md`<br>`L4/rework-routing.md`<br>`L4/understanding-fidelity.md`<br>`control/metrics.md` | `.trustee/L0/VERIFY/`<br>`backcheck.md`<br>`.trustee/AS-IS/VERIFY/`<br>`current_tests.txt`<br>`.trustee/L4/VERIFY/`<br>`build.txt`<br>`lint.txt`<br>`changed.txt`<br>`review-input.md`<br>`evidence.md`<br>`review.md`<br>`convergence.md` | `assets/L4/evidence.template.md`<br>`assets/L4/review.template.md`<br>`assets/L4/convergence.template.md`<br>`assets/L4/backcheck.template.md` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
 
 <!-- table:a:end -->
 
@@ -104,8 +104,10 @@
 | AS-IS | 文档 | `harness-discipline.md` | `references/AS-IS/harness-discipline.md` |
 | AS-IS | 文档 | `survey-card.md` | `references/AS-IS/survey-card.md` |
 | AS-IS | 脚本 | `check_reality.py` | `scripts/AS-IS/check_reality.py` |
+| AS-IS | 脚本 | `check_survey.py` | `scripts/AS-IS/check_survey.py` |
 | AS-IS | 脚本 | `verify_evidence.py` | `scripts/AS-IS/verify_evidence.py` |
 | AS-IS | 模板 | `reality-audit.template.md` | `assets/AS-IS/reality-audit.template.md` |
+| AS-IS | 模板 | `survey-ledger.template.md` | `assets/AS-IS/survey-ledger.template.md` |
 | L2 | 文档 | `design-card.md` | `references/L2/design-card.md` |
 | L2 | 文档 | `design.md` | `references/L2/design.md` |
 | L2 | 脚本 | `check_units.py` | `scripts/L2/check_units.py` |

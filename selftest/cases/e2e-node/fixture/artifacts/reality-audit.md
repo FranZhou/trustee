@@ -10,6 +10,9 @@
 - 勘察时间：2026-12-18
 
 ## C-01 — 区间表示与闭区间语义
+- 账本依据：H-01
+
+
 
 - parent：RS-01
 - 对应设计单元：DS-01
@@ -28,6 +31,9 @@
 - 回归验证：基线测试 overlaps touching endpoints count 为 PASS
 
 ## C-02 — 区间合并能力缺失
+- 账本依据：H-02
+
+
 
 - parent：RS-01
 - 对应设计单元：DS-01
@@ -46,6 +52,9 @@
 - 回归验证：新测试 merge touching intervals / merge nested / merge gap stays split / merge empty
 
 ## C-03 — 公开导出面
+- 账本依据：H-03
+
+
 
 - parent：RS-02
 - 对应设计单元：DS-02

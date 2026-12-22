@@ -101,7 +101,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 |---|---|---|
 | **CHARTER** | `charter.md` · `raw.md` · `commands.md` · `sources.md` | 绑定原文指纹、五槽位实测、外部能力登记；多来源清单与冲突裁决 |
 | **SPEC** | `spec.md` + `traceability.md` | 链路三表、RS 归属、条款覆盖缺口为零；条款规范成分与转译保真四条（情态/量词缺失只 `[WARN]`） |
-| **SURVEY** | `reality-audit.md` + 逐 case 基线日志 | 现状语义 / 行为证据 / 意图判定 / 活跃性 + 事实回译核对（行号/命中数/基线数字） |
+| **SURVEY** | `reality-audit.md` + `survey-ledger.md`（候选账本）+ 逐 case 基线日志 | 现状语义 / 行为证据 / 意图判定 / 活跃性 + 事实回译核对（行号/命中数/基线数字）+ 候选账本对账（13 类覆盖 / 原始输出行数 / 100% 处置 / 锚点 / 独立挑战 / 双向对账） |
 | **DESIGN** | `workorders.md`（`DS-`）+ `gwt.md`（`AC-` / `REG-`） | 设计单元粒度、验收契约与失败样例；两份都要记 pass |
 | **IMPLEMENT** | 代码 + 测试；现算 `changed.txt` / `review-input.md` | 改动对账与暂存区；`replay_gate` 相对基线无新增失败（基线既有失败如实登记） |
 | **VERIFY** | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` | 每个产物各有校验器；再加重放闸门、覆盖反推、双向对账 |
@@ -149,8 +149,8 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 
 **34 篇文档里没有「通读」这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段那页操作卡（`L1/spec-card.md` / `AS-IS/survey-card.md` / `L2/design-card.md` / `L4/verify-card.md`；IMPLEMENT 读 `L3/implement.md`），完整方法按需再读（缺陷修复/重构/依赖升级/性能优化等非新功能任务读 `L3/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次把清单与已沉淀的规矩打出来，那是唯一权威。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
 
-**25 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 15 个是被 `gate` 自动调用的裁决器；剩下 6 个是库与维护工具（`paths.py` / `cli.py` / `lexicon.py` / `check_release.py` / `check_doc_commands.py` / `agents_hook.py`）。
+**26 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 16 个是被 `gate` 自动调用的裁决器；剩下 6 个是库与维护工具（`paths.py` / `cli.py` / `lexicon.py` / `check_release.py` / `check_doc_commands.py` / `agents_hook.py`）。
 
 两个容易误判的地方：日志的来源与内容分开判（`runtests.py` 写 `.meta.json`；单跑 `replay_gate.py` 只比内容、不认来源，要放行走 `gate`）；豁免只能从 REG 来（`--allow-changed` 只能由 `gwt.md` 的 REG 块登记，不接受命令行临时给）。其余参数看 `--help`；脚本成功静默、失败才输出。
 
-**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**530 条检查 / 158 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。
+**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**576 条检查 / 159 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。

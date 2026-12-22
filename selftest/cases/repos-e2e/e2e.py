@@ -38,9 +38,9 @@ KICKOFF = ROOT / "scripts" / "control" / "kickoff.py"
 SCRIPTS = ROOT / "scripts"
 
 REPOS = ("server", "app")
-ARTIFACTS = ("spec.md", "traceability.md", "reality-audit.md", "workorders.md",
-             "gwt.md", "evidence.md", "review.md", "convergence.md",
-             "backcheck.md")
+ARTIFACTS = ("spec.md", "traceability.md", "reality-audit.md", "survey-ledger.md",
+             "workorders.md", "gwt.md", "evidence.md", "review.md",
+             "convergence.md", "backcheck.md")
 
 
 def fail(msg: str) -> None:
@@ -193,13 +193,15 @@ def walk_to_done(proj: Path) -> tuple[dict[str, str], dict[str, str]]:
         target = paths.target(name, proj)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(FIXTURE / "artifacts" / name, target)
+    copy_fixture(FIXTURE / "artifacts" / "evidence",
+                 paths.target("survey-ledger.md", proj).parent / "evidence")
 
     loop("gate", "SPEC", "pass", "--artifact", rel("spec.md"),
          want="SPEC 门禁通过")
     loop("enter", "SURVEY")
 
     out = loop("gate", "SURVEY", "pass", "--artifact", rel("reality-audit.md"),
-               "--run-checks")
+               "--artifact", rel("survey-ledger.md"), "--run-checks")
     require(out.stdout + out.stderr, [
         "执行 build（SURVEY · server）",
         "执行 build（SURVEY · app）",
@@ -336,6 +338,7 @@ def rerun_gates(proj: Path, locked: dict[str, str],
         ["check_spec.py", rel("spec.md")],
         ["check_granularity.py", rel("spec.md")],
         ["check_reality.py", rel("reality-audit.md"), rel("gwt.md")],
+        ["check_survey.py", rel("survey-ledger.md"), rel("reality-audit.md")],
         ["check_units.py", rel("workorders.md"), rel("traceability.md")],
         ["check_granularity.py", rel("workorders.md")],
         ["check_units.py", rel("gwt.md"), rel("traceability.md")],
@@ -380,7 +383,7 @@ def rerun_gates(proj: Path, locked: dict[str, str],
     run([sys.executable, script("replay_gate.py"), recorded_server, bad_log,
          "--require-green"], rerun, expect=1, want="被弄坏")
 
-    print(f"[RERUN] 多仓门禁重跑通过：15 项产物裁决 + 2 仓测试重放 + 负向变异（锁定 "
+    print(f"[RERUN] 多仓门禁重跑通过：16 项产物裁决 + 2 仓测试重放 + 负向变异（锁定 "
           + " / ".join(f"{r}@{locked[r][:7]}" for r in REPOS) + "）")
 
 

@@ -47,7 +47,7 @@ step 0 "CHARTER 放行"     $L gate CHARTER pass
 step 0 "进 SPEC"          $L enter SPEC
 step 0 "SPEC 放行"        $L gate SPEC pass --artifact spec.md
 step 0 "进 SURVEY"        $L enter SURVEY
-step 0 "SURVEY 放行"      $L gate SURVEY pass --artifact reality-audit.md --test-log baseline_tests.txt
+step 0 "SURVEY 放行"      $L gate SURVEY pass --artifact reality-audit.md --artifact survey-ledger.md --test-log baseline_tests.txt
 step 0 "进 DESIGN"        $L enter DESIGN
 step 0 "DESIGN 放行 1"    $L gate DESIGN pass --artifact workorders.md
 step 0 "DESIGN 放行 2"    $L gate DESIGN pass --artifact gwt.md

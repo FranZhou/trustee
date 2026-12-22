@@ -100,7 +100,7 @@ def parse_cases(text: str) -> list[tuple[str, str]]:
 
 
 def field(body: str, name: str) -> str:
-    m = re.search(rf"^-\s*{re.escape(name)}[：:]\s*(.*)$", body, re.M)
+    m = re.search(rf"^-[ \t]*{re.escape(name)}[：:][ \t]*(.*)$", body, re.M)
     return m.group(1).strip() if m else ""
 
 

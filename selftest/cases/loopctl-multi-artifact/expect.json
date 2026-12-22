@@ -7,7 +7,7 @@
     {"script": "loopctl.py", "args": ["enter", "SPEC"], "exit": 0, "contains": ["进入 SPEC"]},
     {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"], "exit": 0, "contains": ["门禁通过"]},
     {"script": "loopctl.py", "args": ["enter", "SURVEY"], "exit": 0, "contains": ["进入 SURVEY"]},
-    {"script": "loopctl.py", "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md", "--test-log", "baseline_tests.txt"], "exit": 0, "contains": ["门禁通过"]},
+    {"script": "loopctl.py", "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md", "--artifact", "survey-ledger.md", "--test-log", "baseline_tests.txt"], "exit": 0, "contains": ["门禁通过"]},
     {"script": "loopctl.py", "args": ["enter", "DESIGN"], "exit": 0, "contains": ["进入 DESIGN"]},
     {"script": "loopctl.py", "args": ["next"], "exit": 0, "contains": ["--artifact workorders.md", "--artifact gwt.md", "先读: spec.md · reality-audit.md · traceability.md", "方法必读（references/）: ", "L2/design.md", "crosscut/document-architecture.md"], "not_contains": ["另一份也要记一次", "--test-log"]},
     {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "workorders.md"], "exit": 0, "contains": ["门禁通过", "PENDING", "gwt.md", "gate DESIGN pass"], "file_contains": ".trustee/README.md::gwt.md"},

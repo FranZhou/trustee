@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.1.0-blue?style=flat-square" alt="version"></a>
-  <a href="#验证"><img src="https://img.shields.io/badge/gates-530%20checks-brightgreen?style=flat-square" alt="gates"></a>
+  <a href="#验证"><img src="https://img.shields.io/badge/gates-576%20checks-brightgreen?style=flat-square" alt="gates"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square" alt="python"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/deps-stdlib%20only-lightgrey?style=flat-square" alt="deps"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="license"></a>
@@ -117,7 +117,7 @@
 |---|---|---|
 | **CHARTER** | 把你的话固化成边界、原文锚、来源清单、外部能力清单与命令契约 | 一页「我读到了什么」，十秒确认 |
 | **SPEC** | 逐句承接原文，转译成可验证规格（链路分片 / 契约边 / 端到端验收 / 用户旅程） | 条款覆盖缺口为零，转译限定词不丢 |
-| **SURVEY** | 先看代码现状与基线测试：行为链、意图、活跃性、影响半径 | 现状审计与回归不变式（禁止凭记忆描述代码） |
+| **SURVEY** | 先看代码现状与基线测试：行为链、意图、活跃性、影响半径、候选账本（逐类检索落盘、100% 处置、独立挑战） | 现状审计 + 候选账本 + 回归不变式（禁止凭记忆描述代码） |
 | **DESIGN** | 定怎么拆、怎么证明 | 设计单元 + 验收契约（含失败样例） |
 | **IMPLEMENT** | 按设计单元实现与测试；新功能 / 缺陷修复 / 重构等各有起手式 | 每片 build 通过、test 相对基线无新增失败；改动清单对账 |
 | **VERIFY** | 独立审查、重放测试、界面与交互验收、组装证据、回看原文 | 证据包 + 收敛结论 + 未做到清单 |
@@ -128,13 +128,13 @@
 <details>
 <summary><b>每个阶段具体跑哪些门禁（点开看完整表）</b></summary>
 
-模板在 `assets/`（13 个），填好的完整样例在 `selftest/cases/golden/`。
+模板在 `assets/`（14 个），填好的完整样例在 `selftest/cases/golden/`。
 
 | 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
 | **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约）+ `sources.md`（外部能力清点与取用记录；没有可用能力也要显式写一行） | `check_l0_anchor`（原文指纹）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛）+ `check_sources.py`（能力登记、取用落点、冲突裁决） |
 | **SPEC** | `spec.md`（链路分片 SL（端/仓库列标端仓：单仓 `.`，多仓 `端 @ 仓路径`） + 契约边 CT + 端到端验收 E2E + 用户旅程 J + 主路径 F + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款同样承接成 RQ） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（链路三表 + RS 归属 + 端到端覆盖）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0；情态/量词漂移只 `[WARN]`） |
-| **SURVEY** | `reality-audit.md`（基线 + `C-xx` 语义字段 + 影响半径 + REG） | `check_reality.py`（格式 + 现状语义/行为证据/意图判定/活跃性）+ `verify_evidence.py`（要基线日志，回译文件/行号/命中数/基线数字） |
+| **SURVEY** | `reality-audit.md`（基线 + `C-xx` 语义字段 + 影响半径 + REG）+ `survey-ledger.md`（候选账本：Q-xx 检索与落盘原始输出、H-xx 候选 100% 处置、C-xx 行为证据锚点、独立挑战） | `check_reality.py`（格式 + 现状语义/行为证据/意图判定/活跃性）+ `check_survey.py`（13 类覆盖 / 原始输出行数 / 100% 处置 / 锚点 / 独立挑战 / 双向对账）+ `verify_evidence.py`（要基线日志，回译文件/行号/命中数/基线数字） |
 | **DESIGN** | `workorders.md`（每个 DS 带一张**新增符号表**：调用方数 / 不做的话谁会疼）+ `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒；走完时打一行「新增对外符号 N 个，其中只有 1 个调用方的 M 个」 |
 | **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 出口现算 `changed.txt`（改动清单） | 先红后绿（或等价复现证据）+ 每片 build 通过、test 无新增失败（基线既有失败如实登记） + 改动范围内 + `replay_gate.py` |
 | **VERIFY** | `evidence.md`（改动边界=逐片表，**工程/锁文件与生成物单列**，与 `changed.txt` 双向对账；生不出清单须声明「不可用 + 为什么」）+ `review.md`（含「审查输入」指纹绑定本轮 `review-input.md`；需求侧发现；质量维度每条标 `OK(tool:)`/`OK(code:)`）+ `convergence.md` + `backcheck.md` | `check_evidence.py` + `check_review.py` + `check_convergence.py`（信息增量与五项计数对账）+ `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
@@ -293,7 +293,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
   L0/CHARTER/    # 原文、变更账本、来源清单与冲突裁决
   L0/VERIFY/     # 交付前回看原文
   L1/SPEC/       # 规格、追溯矩阵、需求自检清单
-  AS-IS/SURVEY/  # 现状审计（C-xx 语义字段与影响半径）与基线日志
+  AS-IS/SURVEY/  # 现状审计（C-xx 语义字段与影响半径）、候选账本（evidence/ 落检索原始输出）与基线日志
   AS-IS/VERIFY/  # 当前测试日志（含来源戳）
   L2/DESIGN/     # 实施设计              L3/DESIGN/     # 验收契约
   L4/VERIFY/     # 证据、审查、收敛结论、改动清单与审查输入
@@ -349,7 +349,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-530 checks, 0 unexpected
+576 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -442,13 +442,13 @@ references/               # 方法论正文（AI 读），按层分目录
   L0/ L1/ L2/ L3/ L4/     # 单层方法，目录名 = 工件层号
   AS-IS/                  # 代码现状（第二只读锚）
   crosscut/ control/ meta/  # 跨层规则 / 跑流程 / 维护方法
-assets/                   # 13 个可复制模板（按 L0–L4 / AS-IS 分目录）+ images/ 静态流程图 + vale/ 词表规则
-scripts/                  # 25 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
+assets/                   # 14 个可复制模板（按 L0–L4 / AS-IS 分目录）+ images/ 静态流程图 + vale/ 词表规则
+scripts/                  # 26 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
   L0/ L1/ L2/ L4/         # 每层门禁；L3 没有独立脚本，验收契约由 check_units 兼判
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（158 个用例集 / 530 条检查）
+selftest/                 # 门禁自身的回归矩阵（159 个用例集 / 576 条检查）
 ```
 
 ---

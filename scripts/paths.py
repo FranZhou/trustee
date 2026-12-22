@@ -86,6 +86,7 @@ STAGE_OF = {
     "requirements-checklist.md": "SPEC",
     # SURVEY：AS-IS 事实锚（不属于 L0–L4，故层号体系下它本无家可归）
     "reality-audit.md": "SURVEY",
+    "survey-ledger.md": "SURVEY",
     "baseline_tests.txt": "SURVEY",
     # 当前日志是"改动之后"的产物，属 VERIFY；1.2.0 曾把它也记在 SURVEY，
     # 于是同一个阶段目录里同时躺着基线与当前两份互斥的日志。
@@ -136,6 +137,7 @@ LAYER_OF = {
     "traceability.md": "L1",
     "requirements-checklist.md": "L1",
     "reality-audit.md": "AS-IS",
+    "survey-ledger.md": "AS-IS",
     "baseline_tests.txt": "AS-IS",
     "current_tests.txt": "AS-IS",
     "build.txt": "L4",
@@ -180,7 +182,8 @@ READER_OF = {
     "traceability.md": "machine",      # check_units / check_l0 / check_backcheck
     "requirements-checklist.md": "ai",  # SPEC 自检清单，写完备查一遍
     "impact.md": "machine",            # check_backcheck：需求变更后已有工件逐项处置
-    "reality-audit.md": "machine",     # check_reality
+    "reality-audit.md": "machine",     # check_reality / check_survey
+    "survey-ledger.md": "machine",     # check_survey
     "baseline_tests.txt": "machine",   # runtests 与当前日志逐条比对
     "current_tests.txt": "machine",
     "build.txt": "machine",
@@ -220,6 +223,7 @@ PURPOSE_OF = {
     "requirements-checklist.md": "需求的单元测试：30 条问句逐条自查，打勾不等于功能做完",
     "impact.md": "需求追加后的影响清单：哪些已有工件可能已经不成立，逐项写处置——amend 只保证原文与追溯链，不保证仓库里的文档跟着改",
     "reality-audit.md": "代码现状的快照与差距矩阵（C-xx）：动手前先说清哪里已经不一样",
+    "survey-ledger.md": "现状勘察的候选账本：检索记录与落盘原始输出、候选命中逐条处置、行为证据锚点、独立挑战",
     "baseline_tests.txt": "动手前的基线测试日志（带执行来源戳），用于证明旧行为没被弄坏",
     "current_tests.txt": "交付时的测试日志（带来源戳），与基线逐条比对",
     "build.txt": "本轮 build 的输出与来源戳：测试绿不代表工程能编译，这一份才是能编出产物的证据",
@@ -253,12 +257,12 @@ LAYER_RANK = {"L0": 0, "L1": 1, "AS-IS": 2,
 GATE_OF = {
     "CHARTER": ["toolchain-probe.py", "check_sources.py"],
     "SPEC": ["check_spec.py", "check_granularity.py", "check_l0.py"],
-    "SURVEY": ["check_reality.py", "verify_evidence.py"],
+    "SURVEY": ["check_reality.py", "check_survey.py", "verify_evidence.py"],
     "DESIGN": ["check_units.py", "check_granularity.py"],
     "IMPLEMENT": ["replay_gate.py"],
     "VERIFY": ["check_evidence.py", "check_review.py", "rollup_coverage.py",
-               "check_convergence.py", "check_backcheck.py", "replay_gate.py",
-               "verify_evidence.py"],
+               "check_convergence.py", "check_backcheck.py", "check_survey.py",
+               "replay_gate.py", "verify_evidence.py"],
 }
 
 # ── 阶段 → 状态级裁决（没有独立工件，只在 gate / enter 时刻执行） ──────
@@ -278,7 +282,7 @@ STATE_GATE_EXTRA = {
 # 而 loopctl 反向依赖 paths，常量只能住在上游。
 GATE_REQUIRED_ARTIFACTS = {
     "SPEC": ["spec.md"],
-    "SURVEY": ["reality-audit.md"],
+    "SURVEY": ["reality-audit.md", "survey-ledger.md"],
     "DESIGN": ["workorders.md", "gwt.md"],
     # VERIFY 由四份产物共同担保：证据、独立审查、收敛判定、交付前拿原文的回看。
     # 前三份都建立在「spec 已经把原文说全了」这个前提上；回看是唯一回到原文的检查。
@@ -384,6 +388,7 @@ TEMPLATE_OF = {
     "convergence.md": "assets/L4/convergence.template.md",
     "backcheck.md": "assets/L4/backcheck.template.md",
     "reality-audit.md": "assets/AS-IS/reality-audit.template.md",
+    "survey-ledger.md": "assets/AS-IS/survey-ledger.template.md",
 }
 
 # ── 脚本的层归属：只服务单一层门禁的进层目录，其余进四个桶 ─────────────
@@ -407,6 +412,7 @@ SCRIPT_LAYER = {
     "replay_gate.py": "L4",
     # AS-IS：第二只读锚
     "check_reality.py": "AS-IS",
+    "check_survey.py": "AS-IS",
     "verify_evidence.py": "AS-IS",
     # 跨层：判的是层间关系，不属于任何单层
     "check_granularity.py": "crosscut",

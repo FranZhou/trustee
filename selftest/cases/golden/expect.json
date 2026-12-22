@@ -89,6 +89,15 @@
       ],
       "exit": 0,
       "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 0,
+      "contains": []
     }
   ]
 }

@@ -150,6 +150,8 @@ STAGE_CHECKLIST = {
     ],
     "SURVEY": [
         "六层影响半径填全，C-xx 都带 文件:行",
+        "候选账本 survey-ledger.md：13 类耦合检索各有 Q-xx 与落盘原始输出（非注释行数=命中数），候选命中 100% 处置，每个 C-xx 有可执行行为证据锚点与账本依据（check_survey）",
+        "独立挑战由新上下文反证一轮并回写缺口（check_survey 核对字段与抽查条目）",
         "声称的命中数/基线数字可回译（verify_evidence）",
         "基线日志 + build/lint 基线已建（后面所有「新增几条」的分母）",
     ],
@@ -307,6 +309,24 @@ def _legal_paths(root: Path) -> set[str]:
     return legal
 
 
+def _legal_evidence_prefixes(root: Path) -> tuple[str, ...]:
+    """账本原始输出的合法落点前缀：各阶段工件目录下的 `evidence/`。
+
+    候选账本（survey-ledger.md）要求检索原始输出落盘，约定放在同阶段目录的
+    `evidence/` 里；它们是本轮工件的一部分，不该被当成「散落文件」。只放开这一
+    个子目录，其余乱放仍会被点名。
+    """
+    base = root / paths.TRUSTEE_DIR
+    out = {"evidence/"}
+    for name in paths.ARTIFACT_NAMES:
+        out.add(paths.target(name, root).parent.relative_to(base).as_posix() + "/evidence/")
+    for stage in paths.STAGES:
+        out.add(f"{stage}/evidence/")
+    for d in paths.LEGACY_LAYER_DIRS:
+        out.add(f"{d}/evidence/")
+    return tuple(sorted(out))
+
+
 def stray_files(root: Path | None = None) -> list[str]:
     """`.trustee/` 里不属于本轮的文件。
 
@@ -324,6 +344,7 @@ def stray_files(root: Path | None = None) -> list[str]:
     if not base.is_dir():
         return []
     legal = _legal_paths(root or run_root())
+    ev_prefixes = _legal_evidence_prefixes(root or run_root())
     out: list[str] = []
     for p in sorted(base.rglob("*")):
         if not p.is_file():
@@ -333,6 +354,8 @@ def stray_files(root: Path | None = None) -> list[str]:
             continue
         if rel.split("/")[0] == SNAP_DIRNAME:
             continue                      # 非 git 项目基线快照：机器缓存不是工件
+        if rel.startswith(ev_prefixes):
+            continue                      # 账本检索原始输出（evidence/ 子目录）
         if rel in legal:
             continue
         out.append(rel)
@@ -2731,6 +2754,10 @@ ARTIFACT_CHECKS = {
         ["reality-audit.md"],
         [["check_reality.py", "reality-audit.md"]],
     ),
+    "survey-ledger.md": (
+        ["survey-ledger.md", "reality-audit.md"],
+        [["check_survey.py", "survey-ledger.md", "reality-audit.md"]],
+    ),
     "workorders.md": (
         ["workorders.md", "traceability.md"],
         [["check_units.py", "workorders.md", "traceability.md"],
@@ -3003,6 +3030,10 @@ def run_state_checks(target: str, state: dict, logs: dict[str, str] | None = Non
             reasons.extend(run_scripts(cmds))
         else:
             reasons.append("缺少 traceability.md —— 完成度无法反推")
+        if paths.resolve("survey-ledger.md").exists() and paths.resolve("reality-audit.md").exists():
+            reasons.extend(run_scripts([[
+                "check_survey.py", paths.display("survey-ledger.md"),
+                paths.display("reality-audit.md")]]))
         if paths.resolve("reality-audit.md").exists():
             base_recs2 = log_records(state, "baseline_log")
             cmd = ["verify_evidence.py", paths.display("reality-audit.md"), "."]
