@@ -49,7 +49,7 @@
 | `evidence.md` | Verifier | 实现过程与实现者自评 | 同上 |
 | `convergence.md` | 三视角 Writer ×3 | 彼此产出（互不可见） | 同上 |
 | `survey-ledger.md` | 独立挑战者 | 主勘察推理（只看落盘原始输出与代码） | 同上 |
-| `backcheck.md` | 回看者 | `spec.md` 与实现推理（只看 `raw.md` 与交付物） | 同上 |
+| `backcheck.md` | 回看者 | `spec.md` 与实现推理（只看 `raw.md`、交付物，以及主 Agent 抄来的 assumed 枝干清单：`BR-xx` + 原假设一句） | 同上 |
 
 - `独立 — 载体：<会话/子代理/模型标识>`：确实另开了上下文（平台无关：换会话、独立子代理、另一模型都行）。
 - `降级 — 原因：<为什么只能同上下文>`：环境不支持时**诚实写**——不阻断流程，但校验器打提醒，`status` / `view` / `next` 与 `enter DONE` 会标「独立性未保证」，交付结论可信度低于独立档。能开新上下文就不要降级。
@@ -133,7 +133,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### VERIFY
 进入：① 自主 diff 通过。
-动作：② Reviewer 换上下文审查（契约 + diff，发现必须落到行）→ ③ Verifier 按验收逐条执行、组装证据包 → 回看者拿 `raw.md` 回看交付物 → **三重闭合 + 三组收敛判据全过才放行**。
+动作：② Reviewer 换上下文审查（契约 + diff，发现必须落到行）→ ③ Verifier 按验收逐条执行、组装证据包 → 回看者拿 `raw.md`（加主 Agent 抄来的 assumed 枝干清单）回看交付物 → **三重闭合 + 三组收敛判据全过才放行**。
 退出条件（默认自动放行）：
 - **需求闭合**：`rollup_coverage.py traceability.md reality-audit.md` 覆盖缺口=0、回归缺口=0
 - **行为闭合**：`review.md` 无未处置的 P0/P1、无 self 证据

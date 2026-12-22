@@ -213,6 +213,44 @@ def claimed_counts(evidence: str) -> list[int]:
         evidence, re.I)]
 
 
+def search_claims(evidence: str) -> list[tuple[str, list[str] | None, set[str] | None, int]]:
+    """把勘察证据里的「检索命令」与「命中 N 处」按出现顺序成对返回。
+
+    一条勘察证据常写多次检索（`grep … tests/` 命中 0 处；`grep … calcure/` 命中 4 处）。
+    只取第一条命令去配全部命中数，会把第二条命令的命中数算到第一条头上，
+    把诚实的文档判成「疑似幻觉证据」。分段以 ；/;/换行 为界，反引号内的分隔符不算。
+    """
+    segs: list[str] = []
+    cur: list[str] = []
+    in_tick = False
+    for ch in evidence:
+        if ch == "`":
+            in_tick = not in_tick
+        if ch in "；;\n" and not in_tick:
+            segs.append("".join(cur))
+            cur = []
+            continue
+        cur.append(ch)
+    segs.append("".join(cur))
+    out: list[tuple[str, list[str] | None, set[str] | None, int]] = []
+    for seg in segs:
+        pattern, hints, exts = first_pattern(seg)
+        counts = claimed_counts(seg)
+        if not pattern or not counts:
+            continue
+        if len(counts) == 1:
+            out.append((pattern, hints, exts, counts[0]))
+        else:
+            # 同一段里一条命令配多个数字：无从判断哪个属于它，沿用整段核对
+            out.extend((pattern, hints, exts, c) for c in counts)
+    if not out:
+        # 切分后对不上任何一对：退回整字段一次性提取
+        pattern, hints, exts = first_pattern(evidence)
+        if pattern:
+            out.extend((pattern, hints, exts, c) for c in claimed_counts(evidence))
+    return out
+
+
 def line_near(root: Path, loc: tuple[str, str], window: int = 3) -> str:
     rel, ln = loc
     p = root / rel
@@ -469,23 +507,20 @@ def main() -> int:
 
         # ---- 2. 搜索命中数（数量级判定，避免口径误伤）----
         evidence = field(body, "勘察证据")
-        pattern, path_hints, exts = first_pattern(evidence)
-        claims = claimed_counts(evidence)
-        if pattern and claims:
+        for pattern, path_hints, exts, claim in search_claims(evidence):
             actual = count_matches(read_root, pattern, path_hints, exts)
-            for claim in claims:
-                if claim == 0 and actual >= 3:
-                    problems.append(
-                        f"{cid} 声称搜索『{pattern}』命中 0 处，实际 {actual} 处 — 勘察失实"
-                    )
-                elif claim >= 3 and actual == 0:
-                    problems.append(
-                        f"{cid} 声称搜索『{pattern}』命中 {claim} 处，实际 0 处 — 疑似幻觉证据"
-                    )
-                elif claim >= 3 and actual > 0 and (actual / claim >= 3 or claim / actual >= 3):
-                    problems.append(
-                        f"{cid} 搜索『{pattern}』命中数声称 {claim}、实际 {actual} — 差异超 3 倍，请核对口径"
-                    )
+            if claim == 0 and actual >= 3:
+                problems.append(
+                    f"{cid} 声称搜索『{pattern}』命中 0 处，实际 {actual} 处 — 勘察失实"
+                )
+            elif claim >= 3 and actual == 0:
+                problems.append(
+                    f"{cid} 声称搜索『{pattern}』命中 {claim} 处，实际 0 处 — 疑似幻觉证据"
+                )
+            elif claim >= 3 and actual > 0 and (actual / claim >= 3 or claim / actual >= 3):
+                problems.append(
+                    f"{cid} 搜索『{pattern}』命中数声称 {claim}、实际 {actual} — 差异超 3 倍，请核对口径"
+                )
 
         # ---- 3. 可见性自洽（R5 声称与实际声明）----
         radius = body

@@ -141,8 +141,8 @@ def _fill_artifact_paths(item: str) -> str:
 STAGE_CHECKLIST = {
     "CHARTER": [
         "条件表四必答齐（kickoff 生成，不手抄模板）",
-        "可用外部能力已清点并登记（sources.md：skill / MCP / 工具，取用有落点；没有也要显式写）",
-        "命令契约 test 槽位实测能跑（toolchain-probe）",
+        "可用外部能力已清点并登记（{path:sources.md}，照模板 assets/L0/sources.template.md 写：必有「## 可用外部能力」小节，没有可用能力也要显式写一行）",
+        "命令契约已写（{path:commands.md}，照模板 assets/L0/commands.template.md），test 槽位实测能跑（toolchain-probe）",
         "RUN 覆盖了 PROJECT 槽位时，偏离表已登记（commands.md）",
     ],
     "SPEC": [
@@ -333,6 +333,13 @@ def _legal_evidence_prefixes(root: Path) -> tuple[str, ...]:
     return tuple(sorted(out))
 
 
+# 只在特定条件下才产出的工件：没有就不建，`next` 不把它说成「缺」。
+OPTIONAL_READS = frozenset({"constraints.md", "requirements-checklist.md"})
+# runtests.py 落盘的日志及其来源戳：早于所属阶段的门禁生成是正常顺序（验证者写证据时要引用）
+STAMPED_LOG_RE = re.compile(
+    r"(?:^|/)(?:build|lint|current_tests|baseline_tests)(?:\.[^/]+)?\.txt(?:\.meta\.json)?$")
+
+
 def stray_files(root: Path | None = None) -> list[str]:
     """`.trustee/` 里不属于本轮的文件。
 
@@ -362,6 +369,8 @@ def stray_files(root: Path | None = None) -> list[str]:
             continue                      # 非 git 项目基线快照：机器缓存不是工件
         if rel.startswith(ev_prefixes):
             continue                      # 账本检索原始输出（evidence/ 子目录）
+        if STAMPED_LOG_RE.search(rel):
+            continue                      # 带来源戳的运行日志：验证者要先用，产物随后才裁决
         if rel in legal:
             continue
         out.append(rel)
@@ -1304,7 +1313,9 @@ def check_design_scope(state: dict) -> tuple[list[str], list[str]]:
         return [], []
     src = [f for f in changed if _is_source(f)]
     smuggled = sorted(set(src) - declared)
-    idle = sorted(declared - set(src))
+    # 「声明了但没动」要拿**完整**改动清单去比：测试 / 文档 / 工程文件不在源码对账里，
+    # 但它们真改了就不是闲置——只拿 src 去减，会让纯测试的设计单元每次都被误报。
+    idle = sorted(declared - set(changed))
     reasons, notes = [], []
     if smuggled:
         shown = "、".join(smuggled[:6]) + ("…" if len(smuggled) > 6 else "")
@@ -2162,6 +2173,36 @@ def test_changes(base, files: list[str]) -> list[dict]:
     return rows
 
 
+def _write_review_input_nonsource(files: list[str]) -> None:
+    """没有源码改动（只改了测试 / 文档 / 工程文件）时也要落一份 review-input.md。
+
+    它是 review.md 输入指纹的来源：不生成，返工后的旧审查就没有任何东西能判它过期，
+    上一轮的 review.md 可以原样替新一轮的改动背书。改动清单里一个文件都没有时不写。
+    """
+    rows = [f for f in files if not ARTIFACT_RE.search(f)]
+    if not rows:
+        return
+    lines = ["# 审查外部输入", "",
+             "> 脚本现算，不经实现者之手。本轮没有源码改动，只有非源码文件变了。",
+             "> 读它不改变结论，但结论里要能看出读过了——`review.md` 的「外部输入」小节逐条处置。",
+             "", "## 非源码改动", "",
+             "| 文件 | 审查重点 |", "|---|---|"]
+    for f in sorted(rows):
+        focus = ("⚠ 测试改动没有源码 diff 可对照：审的是测试本身——断言是否够紧、期望值是否独立于被测逻辑"
+                 if TEST_PATH_RE.search(f) else
+                 "⚠ 文档 / 工程文件改动：核对其内容与需求、契约是否一致")
+        lines.append(f"| `{f}` | {focus} |")
+    lines += ["", "## 业务坐标", "",
+              "| 文件 | 设计单元 | 验收契约 | 需求 | 旅程 | 判定 |", "|---|---|---|---|---|---|",
+              *[f"| `{f}` | — | — | — | — | ⚠ 非源码改动，按 workorders 的「改动边界」与「测试分层」核对归属 |"
+                for f in sorted(rows)]]
+    out = paths.resolve("review-input.md")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"[OK] 审查外部输入 → {paths.display('review-input.md')}"
+          f"（{sum(1 for ln in lines if '⚠' in ln)} 项需要处置；本轮无源码改动）")
+
+
 def write_review_input(state: dict, write: bool = True) -> None:
     """IMPLEMENT 出口算一份 `review-input.md`：审查者该看、但实现者不会主动给的东西。"""
     bases = repo_bases(state, "implement_base")
@@ -2174,6 +2215,8 @@ def write_review_input(state: dict, write: bool = True) -> None:
     files = changed_files_all(bases)
     src = [f for f in files if _is_source(f)]
     if not src:
+        if write:
+            _write_review_input_nonsource(files)
         return
     base = next(iter(bases.values()), "")
     multi = len(bases) > 1 or set(bases) != {"."}
@@ -2845,6 +2888,12 @@ def run_artifact_checks(ap: Path) -> list[str]:
     return run_scripts(resolved_cmds)
 
 
+# 门禁拒绝时保留的失败输出：总上限 / 开头行数 / 结尾行数（结论多在末尾）
+_DENY_KEEP_LINES = 60
+_DENY_HEAD = 30
+_DENY_TAIL = 29
+
+
 def run_scripts(cmds: list) -> list[str]:
     """逐个跑裁决脚本；任一 exit≠0 即记为阻塞原因。"""
     reasons = []
@@ -2857,10 +2906,21 @@ def run_scripts(cmds: list) -> list[str]:
                               capture_output=True, text=True)
         if proc.returncode != 0:
             body = (proc.stdout + proc.stderr).strip()
+            # 失败原因常在输出末尾（rollup_coverage 这类报告先铺数字、最后才下结论）。
+            # 只留前几行等于门禁在最难的时候不说话：长输出保留头尾，中间标明省略。
+            lines = body.splitlines()
+            if len(lines) > _DENY_KEEP_LINES:
+                dropped = len(lines) - _DENY_HEAD - _DENY_TAIL
+                lines = (lines[:_DENY_HEAD] + [f"…（中间省略 {dropped} 行）"]
+                         + lines[-_DENY_TAIL:])
             reasons.append(f"{argv[0]} exit {proc.returncode}:\n" +
-                           "\n".join("        " + ln for ln in body.splitlines()[:12]))
+                           "\n".join("        " + ln for ln in lines))
         elif proc.stdout.strip():
-            # 通过也可能有话说：上限类判据已降为 [WARN]，不打印等于没降级只有降噪。
+            # 通过也可能有话说：上限类判据已降为 [WARN]，不打印等于没降级只有降噪；
+            # replay_gate 通过时还要列出仍在的基线既有失败——「放行」不等于「全绿」。
+            # 这里曾试过按关键词只留提醒行，结果把后者滤掉了：校验器的输出里
+            # 哪些行是例行数字、哪些是交付说明必须照抄的，只有校验器自己知道。
+            # 整篇打印的代价是几 KB 上下文；滤掉一句要紧话的代价是交付说明失实。
             for ln in proc.stdout.strip().splitlines():
                 print(f"    {ln}")
     return reasons
@@ -3860,7 +3920,9 @@ def cmd_next(args) -> int:
     # 所有活跃状态（CHARTER / SPEC / SURVEY / DESIGN / IMPLEMENT / VERIFY）的裁决
     # 都由 gate 自己执行。人/AI 只需写出产物和日志，然后记一次门禁。
     # 早先「先运行 xxx.py，通过后 gate pass」的提示已不成立，也不该再出现。
-    print(f"[NEXT] 当前 {current}：直接记门禁（gate 会自己跑裁决脚本）")
+    # 「直接记门禁」会让 AI 跳过预检去赌连败预算；正式记之前先预检才是默认动作。
+    print(f"[NEXT] 当前 {current}：产物就绪后记门禁（gate 会自己跑裁决脚本）——"
+          "拿不准先预检（见下），预检通过再去掉 --dry-run 正式记")
     # 本阶段的判断建立在哪几份上。跨会话时 AI 唯一会读的输出就是这一句——
     # 写进流程文档是没用的，它不会去翻。只列出真实存在的：让人去找一份
     # 还没生成的文件，等于教它跳过这一步。
@@ -3875,8 +3937,14 @@ def cmd_next(args) -> int:
     # 绿地项目本来就没有 intake.md，提示它只会教人忽略提示。
     absent = ([] if current == "CHARTER"
               else [n for n in STAGE_READS.get(current, []) if not paths.resolve(n).exists()])
+    # 可选产物没产出是常态（没有用户约束就没有 constraints.md）：说成「缺」会诱导
+    # 无人值守的 AI 去造一份空文件。只有必读的才叫「缺」。
+    optional = [n for n in absent if n in OPTIONAL_READS]
+    absent = [n for n in absent if n not in OPTIONAL_READS]
     if absent:
         print(f"       缺: {' · '.join(absent)}（不存在；若是漏写，先补再落笔）")
+    if optional:
+        print(f"       本轮未产出（可选，需要时再建）: {' · '.join(optional)}")
     # 本阶段的方法文档也点名。GUIDE_OF 曾经只是一张被索引读的表：next 只报项目
     # 工件，不报告 references/ 里哪几篇是这一阶段的必读/按需——跨会话的 AI 只读
     # next 的输出，表格在索引里等于没写。带技能根路径，直接打开就行。

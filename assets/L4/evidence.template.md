@@ -111,11 +111,3 @@
 > 涉及发布时补一段「发布就绪」：回滚/迁移回退步骤、兼容窗口、开关/灰度与止损条件、
 > 可观测信号与告警阈值、运行手册与责任人。写不出就写 `BLOCKED` 的依赖或登记残余风险，
 > 不要用「已考虑」交差（详见 `references/L4/verify.md`「证据包标准」）。
-
-## 门禁
-
-- [ ] `check_evidence.py` 通过
-- [ ] 每条验收有对应证据（或 `BLOCKED` 且已登记进「残余风险」），证据强度与维度匹配
-- [ ] 被本轮触及的契约边生产侧、消费侧结果与证据齐全；端到端验收逐条有结果与证据
-- [ ] 无 P0/P1 未解决
-- [ ] G3 放行：`loopctl.py gate VERIFY pass --artifact evidence.md --artifact review.md --artifact convergence.md --artifact backcheck.md`

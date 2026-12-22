@@ -1,5 +1,5 @@
 {
-  "why": "状态机的每一次放行都必须绑定到具体产物版本；验证失败不是死路——enter 被拒后 next 必须直接指到 rework（1.3.0 起归因层不再单列一个状态）；人答完选择题必须按选项绑定的行为回到对应层，而不是死在 BLOCKED；缺一份产物不得放行",
+  "why": "状态机的每一次放行都必须绑定到具体产物版本；验证失败不是死路——enter 被拒后 next 必须直接指到 rework（1.3.0 起归因层不再单列一个状态）；人答完选择题必须按选项绑定的行为回到对应层，而不是死在 BLOCKED；缺一份产物不得放行 另钉三处「next / status 说了错话」：CHARTER 的 next 必须先让人预检再正式记门禁，并把 sources.md / commands.md 指到模板（否则 AI 手抄漏小节，上次实跑 CHARTER 连败 5 次）；SPEC 的 next 不得把可选产物 constraints.md 说成「缺」；IMPLEMENT 门禁后 status 不得把带来源戳的测试日志当成遗留文件。",
   "isolate": true,
   "checks": [
     {
@@ -11,6 +11,22 @@
       "exit": 0,
       "contains": [
         "初始化"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "next"
+      ],
+      "exit": 0,
+      "contains": [
+        "先预检",
+        "assets/L0/sources.template.md",
+        "assets/L0/commands.template.md",
+        "## 可用外部能力"
+      ],
+      "not_contains": [
+        "直接记门禁"
       ]
     },
     {
@@ -34,6 +50,19 @@
       "exit": 0,
       "contains": [
         "进入 SPEC"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "next"
+      ],
+      "exit": 0,
+      "contains": [
+        "本轮未产出（可选，需要时再建）: constraints.md"
+      ],
+      "not_contains": [
+        "缺: constraints.md"
       ]
     },
     {
@@ -193,6 +222,16 @@
       "exit": 0,
       "contains": [
         "门禁通过"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "status"
+      ],
+      "exit": 0,
+      "not_contains": [
+        "stray"
       ]
     },
     {

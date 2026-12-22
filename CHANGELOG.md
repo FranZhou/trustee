@@ -138,13 +138,43 @@
 - **运行中输入归位**：`loopctl.py source "原话"` 当场登记外部能力到 `sources.md`（`SRC-xx`）
   并跑 `check_sources.py`；「运行中追加的话」按改变的对象分到 `amend / constrain / rule /
   source / advice / charter.md`；`next` 每次打印归位入口并点名可用外部能力。
+- **真实项目实跑后的门禁修正（存量 Python 项目，从需求文档跑到 DONE）**：
+  - `loopctl.py next` 的默认动作改为「先预检、预检通过再正式记门禁」（原来只说「直接记门禁」，
+    AI 跳过预检去赌连败预算）；CHARTER 清单把 `sources.md` / `commands.md` 指到 `assets/L0/` 模板
+    并点名「## 可用外部能力」小节；`constraints.md` / `requirements-checklist.md` 没产出时显示
+    「本轮未产出（可选）」而不是「缺」；带来源戳的 `build|lint|current_tests|baseline_tests*.txt(.meta.json)`
+    不再被 `status` 算成遗留文件。
+  - 门禁拒绝时保留校验器输出的头尾（各约 30 行，中间标明省略），`rollup_coverage.py` 这类
+    结论在最后一行的报告不再被截掉原因。
+  - IMPLEMENT 设计对账：「声明了但没动」按完整改动清单比对，设计单元只改测试（补防复发测试）
+    不再被判空转。
+  - 没有源码改动时也生成 `review-input.md`（以改动文件为处置键），纯测试交付同样受
+    `review.md` 输入指纹约束；一个文件都没改时不生成空表。
+  - `check_l0.py`：条款「原文片段」整行逐字引用（比切句更长）时判为已覆盖，不再反向报漏句；
+    漏句提示改为逐句完整列出。
+  - `check_spec.py`：契约边「契约源」写 `文件:行号` 与裸路径同样放行。
+  - `verify_evidence.py`：勘察证据里多条检索命令与各自命中数按出现顺序成对核对；原来只取
+    第一条命令配全部命中数，诚实文档被判「差异超 3 倍」、第二条命令的凭空数字反被放过。
+  - 操作卡 `L4/verify-card.md` 写明 VERIFY 动笔前先用 `runtests.py` 落带来源戳的当前日志
+    （`--dry-run` 在产物齐之前直接退出）、`check_evidence.py` 的三个位置参数；回看者的输入
+    补上「主 Agent 抄来的 assumed 枝干清单」，`backcheck.template.md` 与 `control/state-machine.md` 同步。
+- **退役两类自证与关键词门禁（真实项目实跑中它们只制造返工）**：
+  - 各产物模板（`spec` / `workorders` / `gwt` / `evidence` / `traceability` / `reality-audit`）末尾的
+    「门禁 / 门禁记录 / 改动后核对」自检勾选删除，golden 样例同步；`check_spec.py` 与 `check_evidence.py`
+    不再拦「未勾选的门禁项」。这些勾选复述的就是脚本已经裁决过的内容，勾选只证明 AI 读过清单。
+    `evidence.md`「必要检查」里按槽位写的 `- [x] build：…` 不在此列，它仍由来源戳核对。
+  - `check_spec.py` 对 BR「触发」列的类别覆盖（每条 RS 至少 2 类、按维度必答的类别）由硬拦降为
+    `[WARN]`：类别靠词表近似识别，判不准语义，硬拦只会逼人往这一列堆类别词。「没有任何枝干」仍是硬拦。
+    提示抬头由「N 项超限」改为「N 项提示」。
+  - `references/L3/debug-fix.md` 分流表新增一行：报告的行为在当前代码里已经成立时，不回退、不改业务代码，
+    把复现用例作为防复发测试交付，并用「修复前的版本上失败、当前通过」作为先红后绿的证据。
 - **自检与回归矩阵**：`selftest.py` 用例级并行与长超时优先（153s → 约 55s）；缺工具用例
   标 SKIP，`--strict-tools` 把 SKIP 当失败；`e2e-node` 的 Node 最低版本精确到 **18.15**
   （18.1–18.14 只输出嵌套 TAP）；新增 `vcs-agnostic`、`gate-dry-run`、`judgment-mutations`、
   `e2e-node`、`large-repo-e2e`（1500 文件非 git 仓）、`doc-command-guard`、`replay-known-fail`、
   `e2e-known-fail`、`help-guard`、`sources-hint`、`source-capture`、`reality-semantics`、
   `l0-norm-warn`、`review-input-fingerprint`、`kickoff-inline`、`lang-bilingual`、
-  `independence`、`loopctl-budget`、`source-anchor` 等用例；`survey-ledger` 追加独立性声明三种变异；
+  `independence`、`loopctl-budget`、`source-anchor` 等用例；实跑修正另加 `l0-clause-superset`、`gate-output`、`review-input-nonsource`、`br-trigger-warn`，并给 `spec-chain-contracts`、`verify-evidence-scope`、`neg-design-scope`、`loopctl-flow` 追加对应检查；`survey-ledger` 追加独立性声明三种变异；
   `review-input` 的符号计数对未跟踪新文件改用 `git grep --untracked` 并过滤 `.trustee/`。
 - **分母来源锚点（旅程 / 交付面控件清单）**：`spec.md` 每个 `### J-xx` 旅程加必填
   `- 来源：`，交互闭环表（交付面控件清单）加必填「来源」列——三种写法：`原文 — "<原句片段>"`
@@ -197,10 +227,10 @@
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py --jobs 4 --strict-tools` → **585 checks / 162 个用例集 /
+- `python3 scripts/dev/selftest.py --jobs 4 --strict-tools` → **594 checks / 166 个用例集 /
   0 unexpected**
 - `python3 scripts/meta/check_release.py --root .` → exit 0
-- `python3 scripts/meta/check_doc_commands.py --root .` → **138 条**文档命令全部对得上（20 个脚本）
+- `python3 scripts/meta/check_doc_commands.py --root .` → **140 条**文档命令全部对得上（21 个脚本）
 - 反向验证：`vcs-agnostic` 去掉快照或换 `--at` 立刻判「勘察失实」；`judgment-mutations`
   24 处变异全部被拦且命中预期原因；`e2e-node` 改错边界立刻判红、缺 Node 标 SKIP、
   `--strict-tools` 判失败；`large-repo-e2e` 全流程约 17s（预算 60s）、`changed.txt` 只含

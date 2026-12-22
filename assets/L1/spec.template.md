@@ -253,8 +253,9 @@
 | BR-01 | RS-01 | {字段/实体} | {为空/边界/重复/并发/超时/越权/失败 之一} | {可观测结果：状态码、字段值、条数、日志} | derived | 原文：{逐字片段} | reversible | confirmed |
 | BR-02 | RS-01 | {字段/实体} | {另一种异常} | {可观测结果} | assumed | 默认值：{取值} ｜ 反向代价：{另一分支会怎样} | reversible | assumed |
 
-> 触发类必答：每条 RS 至少 2 类不同触发；D-DATA 须含空与越权，D-DOMAIN 与 D-INTERFACE 须含失败，
-> D-INTERACTION 与 D-VISUAL 须含空。这一列不是文档，是 `check_spec.py` 的裁决依据——
+> 触发类是方法要求，不是关键词要求：每条 RS 至少想到 2 类不同触发；D-DATA 想到空与越权，
+> D-DOMAIN 与 D-INTERFACE 想到失败，D-INTERACTION 与 D-VISUAL 想到空。「触发」列写清异常是什么，
+> 不必凑类别词——`check_spec.py` 只按词表近似识别并提醒，识别不出不拦。
 > 「UT 全绿但不达标」的入口，就是主线之外没有枝干。
 
 ## 属性（不变量，可选）
@@ -295,14 +296,3 @@
 |---|---|
 | {例：某模糊时间词} | 量化为 {具体条件} |
 | {例：并发场景缺失} | 补 RS-03 的边界行 |
-
-## 门禁
-
-- [ ] `check_spec.py` 通过（含维度标签与无残留澄清标记）
-- [ ] 模糊词已量化（词表命中只作 `[WARN]` 提示，不拦；D-DATA 需 `- 迁移：` 与 `- 查询范围：`）
-- [ ] 规格 ≤ 2000 字（超限告警，不拦）
-- [ ] 每条需求有 ID、维度标签、AC、证据
-- [ ] 枝干清单已填：来源有锚点、`one-way` 的枝干是升级而不是自己猜、assumed 写了反向代价
-- [ ] 各维度强制 AC 齐全（DATA→迁移/存量；VISUAL/INTERACTION→能观察到渲染/交互结果的证据，方式随项目；DOMAIN→失败样例；X-NFR→数字+单位；X-INTERFACE→兼容 AC + REG）
-- [ ] 澄清回合已跑，无残留 [NEEDS CLARIFICATION]
-- [ ] G1 放行：`loopctl.py gate SPEC pass --artifact spec.md`（`check_l0.py` 覆盖缺口 = 0，枝干清单来源齐全）

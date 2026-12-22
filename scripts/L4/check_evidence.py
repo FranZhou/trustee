@@ -1128,10 +1128,6 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
         if not (fail_sec and substantive_lines(fail_sec[1])) and not (risk and substantive_lines(risk[1])):
             problems.append("存在 FAIL 但未在『失败样例』或『残余风险』中说明")
 
-    # ---- 5. 未勾选的门禁项 ----
-    if re.search(r"^\s*- \[ \]", evidence, re.M):
-        problems.append("存在未勾选的门禁项（`- [ ]`）— 放行前必须全部完成")
-
     # ---- 5.5 必要检查：build 必须真跑过，不是写在纸上 ----
     # 顺序在这里：先判「勾没勾」，再判「勾了的那件事有没有发生」。
     # 契约按工作目录读（gate 与 selftest 都以项目根为 cwd，口径一致）。

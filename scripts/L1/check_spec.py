@@ -992,7 +992,9 @@ def _contract_source_missing(value: str, root: Path | None) -> str:
         r"\.(?:md|mdx|rst|ya?ml|json|proto|graphql|gql|ts|js|py|swift|kt|go|sql|avro)$", v))
     if not looks_path:
         return ""
-    base = v.split("#")[0].strip()
+    # 允许 `文件:行号` / `文件:起:止` / `文件#小节` / `文件#L12` 这几种定位写法，存在性只核文件本身
+    base = re.sub(r"(?::\d+){1,2}$", "", v.split("#")[0].strip()).strip()
+    base = re.sub(r":\d+(?::\d+)?$", "", base)
     if not base:
         return ""
     cands = [Path(base)] if Path(base).is_absolute() else []
@@ -1699,17 +1701,21 @@ def main() -> int:
                         need |= MUST_TRIGGERS.get(d, set())
                     if "X-NFR" in segment:
                         need |= {"边界"}
+                    # 类别靠「触发」列的词表近似识别，判不准语义：写「令牌过期后被拒」
+                    # 不会被认成「失败」，写「同一请求再发一遍」不会被认成「重复」。
+                    # 硬拦只会逼人往这一列堆类别词。有枝干（上面已拦）是结构要求，
+                    # 覆盖得够不够交给模型与评审——这里只提醒。
                     if len(covered) < 2:
-                        problems.append(
-                            f"{rid} 的枝干只覆盖 {len(covered)} 类触发 — 至少 2 类不同异常面"
-                            "（空/边界/重复/并发/超时/越权/失败），否则与「只有主路径」没有区别")
+                        warn(f"{rid} 的枝干只识别出 {len(covered)} 类触发"
+                             "（空/边界/重复/并发/超时/越权/失败）— 与「只有主路径」没有区别；"
+                             "异常面已写清只是措辞不同可忽略")
                     missing = need - covered
                     if missing:
-                        problems.append(
-                            f"{rid} 的枝干没覆盖 " + "、".join(sorted(missing)) +
-                            " 类异常（该维度必答）— 目前只有：" +
-                            ("、".join(sorted(covered)) or "无") +
-                            "。这类漏枝正是「UT 全绿也不代表交付达标」的入口")
+                        warn(f"{rid} 的枝干没识别到 " + "、".join(sorted(missing)) +
+                             " 类异常（{dims} 通常要有）— 目前只识别出：".format(
+                                 dims="/".join(sorted(set(dims)))) +
+                             ("、".join(sorted(covered)) or "无") +
+                             "；已覆盖只是措辞不同可忽略")
 
                 # 空断言：只有「成功/正常」而没有可观测结果，等于没写验收。
                 for line in segment.splitlines():
@@ -1762,13 +1768,6 @@ def main() -> int:
                       "duplicate", "permission", "failure"]
     if not lexicon.any_term(text, boundary_words):
         warn("未识别到边界/异常场景描述 — 若已有枝干清单覆盖可忽略（近似提示）")
-
-    # 6. 空白门禁检查：只查「## 门禁」小节里的 checkbox。
-    # 需求正文本身可能就在讲任务列表语法（例如 GFM task list 的 `- [ ]`），
-    # 全文匹配会把规格内容误判成未勾选的门禁项；门禁项只定义在门禁小节内。
-    gate_sections = re.findall(r"^##\s*门禁[^\n]*\n(.*?)(?=^##\s|\Z)", text, re.M | re.S)
-    if any("- [ ]" in section for section in gate_sections):
-        problems.append("存在未勾选的门禁项 — G1 放行前必须全部完成")
 
     # 7. 未消解的澄清标记
     open_marks = re.findall(r"\[NEEDS CLARIFICATION[^\]]*\]", prose)
@@ -1917,7 +1916,7 @@ def main() -> int:
             "先拆 feature，或把实现细节下沉到 workorders.md（L2 才是它的位置）")
 
     if WARNINGS:
-        print(f"[WARN] {path} — {len(WARNINGS)} 项超限（不拦放行，但建议处理）:")
+        print(f"[WARN] {path} — {len(WARNINGS)} 项提示（不拦放行）:")
         for w in WARNINGS:
             print(f"  - {w}")
 

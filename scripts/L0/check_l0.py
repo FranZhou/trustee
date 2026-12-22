@@ -241,7 +241,13 @@ def clause_problems(sections: dict[str, list[str]], raw_text: str,
             c = _norm(clause)
             hit: set[int] = set()
             for a in anchors:
-                if not a or a not in c:
+                if not a or not c:
+                    continue
+                if a not in c:
+                    # 引文比切出的句子长（整行 / 整段引用）：这句被引文完整包含即已覆盖。
+                    # 只认「引文 ⊂ 句子」会把更忠实的引用判成漏抄。
+                    if c in a:
+                        hit.update(range(len(c)))
                     continue
                 start = 0
                 while (i := c.find(a, start)) >= 0:
@@ -251,9 +257,8 @@ def clause_problems(sections: dict[str, list[str]], raw_text: str,
                 uncovered.append(clause)
         if uncovered:
             problems.append(
-                f"原文有 {len(uncovered)} 句没进条款账本：" +
-                "；".join(f"『{u[:24]}』" for u in uncovered[:3]) +
-                ("…" if len(uncovered) > 3 else "") +
+                f"原文有 {len(uncovered)} 句没进条款账本（逐句列出，引文须逐字出自原文）：" +
+                "\n".join(f"  『{u}』" for u in uncovered) +
                 " — 这些句子没被任何人承诺，也没被任何人拒绝。"
                 "要么给它一条 RQ，要么在账本里写明本轮不做/另一轮")
     return problems

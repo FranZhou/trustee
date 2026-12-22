@@ -121,13 +121,3 @@
 |---|---|---|---|---|
 | REG-01 | C-03 | 老回调签名调用方仍能收到回调 | test_payment_delegate_legacy | auto |
 | REG-02 | C-03 | 老回调日志数据可读 | test_legacy_callback_log | auto |
-
-## 改动后核对
-
-- [ ] 全量测试命令与基线快照一致
-- [ ] 全量测试结果：{__ passed, __ failed}，与基线对比无新增 FAIL
-- [ ] 每个调整项的影响半径六层齐全，每层有依据
-- [ ] 影响半径内所有"有"的点都有 REG 或既有测试引用
-- [ ] 每个 REG 在 evidence.md 中有 auto/review 强度的证据
-- [ ] `check_reality.py reality-audit.md gwt.md` 通过
-- [ ] `check_survey.py survey-ledger.md reality-audit.md` 通过（账本逐项对账、行为证据锚点可执行、独立挑战已回写）

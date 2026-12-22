@@ -105,9 +105,11 @@ with tempfile.TemporaryDirectory() as td:
          "改动边界"),
         ("删必要检查", lambda s: re.sub(r"## 必要检查.*?(?=\n## )", "", s, flags=re.S),
          "必要检查"),
-        ("必要检查全改未勾选", lambda s: re.sub(
+        # 勾选状态本身不再是被判的对象（模板里的自检勾选已退役）：一条「待补」之所以被拦，
+        # 是因为它顶掉了 build / test-log / lint 槽位——沉默等于没人想过这件事。
+        ("必要检查只剩一条未勾选的占位", lambda s: re.sub(
             r"## 必要检查\n\n(?:- \[x\] .*\n)+", "## 必要检查\n\n- [ ] 待补\n", s),
-         "未勾选"),
+         "没有 build 这一行"),
         ("清空验收结果列", lambda s: s.replace("| PASS |", "|  |"), "结果无效"),
         ("删残余风险", lambda s: re.sub(r"## 残余风险.*?(?=\n## )", "", s, flags=re.S),
          "残余风险"),

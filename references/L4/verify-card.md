@@ -13,7 +13,12 @@
 | `convergence.md`（`assets/L4/convergence.template.md`） | 收敛判定 | `check_convergence.py` |
 | `backcheck.md`（`assets/L4/backcheck.template.md`） | 回看者（只看 `raw.md`，**不看 `spec.md`**） | `check_backcheck.py` |
 
-命令：`loopctl.py gate VERIFY pass --artifact evidence.md --artifact review.md --artifact convergence.md --artifact backcheck.md --run-checks`（`--run-checks` 真跑 build / test-log / lint 并写来源戳）。拿不准先加 `--dry-run` 预检。
+命令：`loopctl.py gate VERIFY pass --artifact evidence.md --artifact review.md --artifact convergence.md --artifact backcheck.md --run-checks`（`--run-checks` 真跑 build / test-log / lint 并写来源戳）。
+
+> **动笔前先落日志，预检不会替你跑**：`gate VERIFY pass --dry-run` 在四份产物齐之前会直接退出，`--run-checks` 也不会执行。Verifier 写 `evidence.md` 前先自己拿一份带来源戳的当前日志（IMPLEMENT 门禁若已用 `--run-checks` / `--test-log` 登记过，可直接引用）：
+> `python3 scripts/dev/runtests.py --root . --slot test-log --out .trustee/L4/VERIFY/current_tests.txt`。
+> 四份产物写完、正式记门禁之前，单跑校验器逐份预检：`python3 scripts/L4/check_evidence.py <evidence.md> <spec.md> [changed.txt]`（第三个参数是 IMPLEMENT 出口落盘的改动清单，带上它才会做「改动边界 ↔ 改动清单」双向对账）。
+> `--dry-run` 预检通过再去掉它正式记——预检不计连败。
 
 > 每份独立角色产物（evidence / review / convergence / backcheck，以及 SURVEY 的 survey-ledger）**头部必须写一行 `- 独立性：`**，二选一：
 > `独立 — 载体：<会话/子代理/模型标识>`（真换了上下文）或 `降级 — 原因：<为什么只能同上下文>`。
@@ -64,7 +69,9 @@
 - **Loop 轮次**：`| 轮次 | 新增GWT | 改设计 | 新发现P0P1 | 消解分叉 | 新增auto证据 | 有信息增量 |`——五个计数列缺一即拒；写 `yes`/`no` 必须与计数合计一致（全 0 写 yes、合计 >0 写 no 都拒）。
 - **收敛签字**：三行签字都勾。
 
-## backcheck.md（只看 `raw.md` + 能跑的交付物，**不读 spec.md**）
+## backcheck.md（只看 `raw.md` + 能跑的交付物，本人**不打开 spec.md**）
+
+> 「假设核对」要核 spec 里 `状态=assumed` 的枝干，而回看者又不许读 spec：由主 Agent 先把枝干清单（`BR-xx` + 原假设一句）抄给回看者当输入——给的是待核的假设，不是解释；回看者拿它去碰真实世界，不因此获得读 spec 的许可。
 
 - 每条 `## RQ-01 — …` 一节，五栏必填：`- 原文锚点：`（`raw.md` 里逐字存在的片段，≥6 字）/ `- 现在成立吗：`（成立 | 部分 | 不成立）/ `- 验证方式：`（命令或真实文件:行）/ `- 缺口：`（无 | 具体行为）/ `- 回写：`（无 | `RS-xx@N` / `RQ-xx` / change-log 第 N 条）。有缺口就必须给回写落点。
 - **`## 旅程回放`**：一行一趟旅程，起点/中段/终点/中断逐步给落点（文件:行、命令或证据路径）；断在某步就写断点，且「回看结论」的「新增需求」不能是「无」。
