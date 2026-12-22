@@ -23,6 +23,11 @@ import check_spec                                  # noqa: E402
 import check_granularity                           # noqa: E402
 import check_backcheck                             # noqa: E402
 import check_reality                               # noqa: E402
+import check_review                                # noqa: E402
+import check_units                                 # noqa: E402
+import check_sources                               # noqa: E402
+import check_evidence                              # noqa: E402
+import verify_evidence                             # noqa: E402
 
 fails: list[str] = []
 
@@ -78,6 +83,58 @@ check("词边界：entry 不匹配 snake_case 测试名",
       not lexicon.term_in("test_limit_from_entry", "entry"))
 check("词边界：must 不匹配 mustard",
       not lexicon.term_in("mustard", "must") and lexicon.term_in("it must work", "must"))
+check("词边界：can 不匹配 can't（否定/肯定不混淆）",
+      not lexicon.term_in("can't retry", "can")
+      and check_l0.has_neg("can't retry") and not check_l0.has_pos("can't retry"))
+check("英文常见词形：复数/-ing/-e→-ing 近似匹配，命令名不扩写",
+      lexicon.term_in("When errors occur", "error")
+      and check_spec.trigger_hit("失败", "When validation errors occur")
+      and lexicon.term_in("retrying the request", "retry")
+      and lexicon.term_in("migrating legacy data", "migrate")
+      and lexicon.term_in("retries are bounded", "retry")
+      and not lexicon.term_in("finding: symbol exists", "find", inflect=False))
+check("must not 不误报为缺「必须」",
+      check_l0.fidelity_drift("Data must not be lost", "数据不得丢失") == []
+      and "情态『不得』" in check_l0.fidelity_drift("Data must not be lost", "数据必须保留"))
+check("backcheck verdict 归一按词头：not sure/none 不被当成 no",
+      check_backcheck.norm_verdict("not sure") == "not sure"
+      and check_backcheck.norm_verdict("no") == "不成立"
+      and check_backcheck.norm_verdict("yes (verified)") == "成立"
+      and check_backcheck.norm_verdict("partial: one gap") == "部分")
+check("verify_evidence：命中数不重复、英文 matches 不被当成路径",
+      verify_evidence.claimed_counts("命中 2 处") == [2]
+      and verify_evidence.claimed_counts("found 3 matches") == [3]
+      and verify_evidence.first_pattern('rg -n "foo" src — 3 matches')[1] == ["src"])
+check("L1 不可逆判据：英文数据删除算，普通删代码不算",
+      bool(check_review.IRREVERSIBLE_RE.search("delete user data on logout"))
+      and not check_review.IRREVERSIBLE_RE.search("delete an unused import"))
+check("section 别名大小写不敏感（### New Symbols）",
+      check_units.subsection("### New Symbols\n| a |", check_units.SYMBOL_SECTION) is not None)
+check("evidence 的 build/lint 槽位接受英文未配置/不新增与 no change",
+      check_evidence.has_reason("not configured: no build step in repo",
+                                r"未配置|not configured|not applicable")
+      and bool(check_evidence.NOT_CONFIGURED_RE.search("Not configured: no lint tool"))
+      and bool(check_evidence.NO_NEW_RE.search("no new findings: 0"))
+      and "no changes" in check_evidence.NO_CHANGE)
+import tempfile                                      # noqa: E402
+with tempfile.TemporaryDirectory() as _td:
+    _root = Path(_td)
+    (_root / "spec.md").write_text("# SPEC\n\n来源 SRC-01。\n", encoding="utf-8")
+    _src = (_root / "sources.md")
+    _src.write_text(
+        "# SOURCES\n\n## 可用外部能力\n\n"
+        "| ID | 类型 | 名称 / 工具 | 能提供什么 | 可用性 | 取用边界 |\n"
+        "|---|---|---|---|---|---|\n"
+        "| SRC-01 | MCP | doc search | field and error code definitions | available | read-only |\n\n"
+        "## 取用记录\n\n"
+        "| ID | 来源 | 取到的信息 | 落点 | 采用/拒绝 | 理由 |\n"
+        "|---|---|---|---|---|---|\n"
+        "| U-01 | SRC-01 | expires_at field definition | spec.md | adopt | matches source |\n\n"
+        "## 冲突与裁决\n\n"
+        "- no conflict: field name matches requirements document\n",
+        encoding="utf-8")
+    _probs = check_sources.check(_src.read_text(encoding="utf-8"), _root)
+check("sources 英文可用性/采用/枚举与无冲突声明被接受", _probs == [])
 
 if fails:
     print(f"[FAIL] lang-bilingual: {len(fails)} 项不符合期望: {fails}")

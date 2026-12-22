@@ -151,10 +151,20 @@ ASSUME_ALIASES = {"确认": ("确认", "confirmed", "confirm", "verified"),
                   "推翻": ("推翻", "overturned", "refuted", "rejected", "disproved")}
 
 
+def _alias_prefix(value: str, alias: str) -> bool:
+    """英文别名按词头匹配：`no` 匹配 `no` / `no (reason)`，不匹配 `not sure` / `none`。"""
+    if not value.startswith(alias):
+        return False
+    if len(value) == len(alias):
+        return True
+    nxt = value[len(alias)]
+    return not (nxt.isalnum() or nxt in "_'")
+
+
 def norm_verdict(value: str) -> str:
     v = (value or "").strip().strip("`").lower()
     for canon, aliases in VERDICT_ALIASES.items():
-        if any(v == a or v.startswith(a) for a in aliases):
+        if any(v == a or _alias_prefix(v, a) for a in aliases):
             return canon
     return (value or "").strip().strip("`")
 
@@ -206,7 +216,7 @@ def assumption_problems(spec_path: Path | None, text: str) -> list[str]:
         basis = (r.get("依据") or "").strip()
         canon_verdict = next(
             (k for k, aliases in ASSUME_ALIASES.items()
-             if any(verdict.strip().lower().startswith(a) for a in aliases)), None)
+             if any(_alias_prefix(verdict.strip().lower(), a) for a in aliases)), None)
         if bid in assumed and canon_verdict is None:
             problems.append(f"{bid} 的核对结论是『{verdict}』— 只接受 确认/推翻"
                             "（confirmed / overturned），不接受「大概」「应该」")
@@ -388,7 +398,8 @@ def journey_problems(blocks: list[tuple[str, list[str]]],
                             "跑了什么命令、或哪张截图；没有落点的「走通了」不算回过看")
         if any(w in verdict for w in ("断", "不通", "失败", "没走通", "缺")) \
                 or lexicon.any_term(verdict, ("broken", "does not work", "doesn't work",
-                                              "failed", "fails", "missing", "not working")):
+                                              "failed", "fails", "fail", "failure",
+                                              "missing", "not working")):
             broken.append(jid)
 
     if broken and conclusion is not None:

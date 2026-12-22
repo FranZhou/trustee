@@ -52,8 +52,8 @@ ANCHOR_RE = re.compile(r"([\w./\-]+)\s*([#:：])\s*(.+)")
 # 未知单位退回原样——语言识别靠模型，脚本只保证数字本身不漂移。
 NUM_RE = re.compile(
     r"(?<![A-Za-z0-9_.])(\d+(?:\.\d+)?)\s*"
-    r"(%|percent|天|日|days?|d\b|元|块|yuan|rmb|cny|ms|毫秒|milliseconds?|"
-    r"秒|seconds?|secs?|s\b|分钟|minutes?|mins?|小时|hours?|hrs?|h\b|"
+    r"(%|percent|天|日|days?|(?-i:d\b)|元|块|yuan|rmb|cny|ms|毫秒|milliseconds?|"
+    r"秒|seconds?|secs?|(?-i:s\b)|分钟|minutes?|mins?|小时|hours?|hrs?|(?-i:h\b)|"
     r"次|times?|个|items?|pcs?|MB|KB|GB|fps|px|行|lines?|台|人日|requests?|reqs?)?",
     re.I)
 UNIT_ALIASES = {
@@ -69,13 +69,13 @@ UNIT_ALIASES = {
     "mb": "mb", "kb": "kb", "gb": "gb", "fps": "fps", "px": "px",
     "行": "line", "line": "line", "lines": "line",
     "台": "unit", "人日": "person-day",
-    "request": "request", "requests": "request", "reqs": "request",
+    "request": "request", "requests": "request", "req": "request", "reqs": "request",
 }
 CN_NUM_RE = re.compile(r"([一二三四五六七八九十两]+)成")
 NEG_WORDS = ["不能", "不得", "不要", "禁止", "不可", "不丢失", "不为负",
              "must not", "shall not", "should not", "may not", "cannot", "can't",
              "do not", "don't", "not allowed", "is not allowed", "prohibited",
-             "forbidden", "never", "without losing", "no data loss"]
+             "forbidden", "never", "without losing", "no data loss", "can not"]
 POS_WORDS = ["可以", "允许", "支持",
              "can", "may", "allowed", "is allowed", "permit", "permits", "support", "supports"]
 APPROVED = {"agreed", "approved", "已裁决", "accepted", "confirmed", "sign-off"}
@@ -382,9 +382,21 @@ def fidelity_drift(snippet: str, rs: str) -> list[str]:
     if not snippet or not rs:
         return []
     missing: list[str] = []
+    # 「must not / shall not / should not / may not」本身属于「不得/禁止」一侧；
+    # 判「必须/应当/可以」时先去掉这些否定短语，否则 must not 会被当成「必须」缺失。
+    negated_phrase = {
+        "必须": r"\b(?:must|shall)\s+not\b|\b(?:must|shall)n't\b",
+        "应当": r"\bshould\s+not\b|\bshouldn't\b",
+        "可以": r"\bmay\s+not\b|\bcan\s+not\b|\bcannot\b|\bcan't\b",
+    }
     for label, words in MODAL_GROUPS:
-        if any(lexicon.term_in(snippet, w) for w in words) \
-                and not any(lexicon.term_in(rs, w) for w in words):
+        src, dst = snippet, rs
+        pat = negated_phrase.get(label)
+        if pat:
+            src = re.sub(pat, " ", src, flags=re.I)
+            dst = re.sub(pat, " ", dst, flags=re.I)
+        if any(lexicon.term_in(src, w) for w in words) \
+                and not any(lexicon.term_in(dst, w) for w in words):
             missing.append(f"情态『{label}』")
     qs = [q for q in QUANTIFIERS if lexicon.term_in(snippet, q)]
     if qs and not any(lexicon.term_in(rs, q) for q in QUANTIFIERS):

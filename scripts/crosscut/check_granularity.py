@@ -130,15 +130,16 @@ def pick_layer(path: Path, forced, text=""):
     score = {"L1": 0, "L2": 0, "L3": 0, "CHK": 0}
     signals = {
         "L1": [r"#\s*SPEC\b", r"需求规格", r"非目标", r"^###\s*RS-", r"验收映射表",
-               r"non-goals", r"out of scope", r"requirements? spec", r"acceptance mapping"],
+               r"(?i:non-goals)", r"(?i:out of scope)", r"(?i:requirements? spec)",
+               r"(?i:acceptance mapping)"],
         "L2": [r"#\s*WORKORDER", r"实施设计", r"接口契约", r"改动边界",
-               r"^##\s*DS-", r"验收契约指针", r"implementation design",
-               r"interface contract", r"change boundary"],
+               r"^##\s*DS-", r"验收契约指针", r"(?i:implementation design)",
+               r"(?i:interface contract)", r"(?i:change boundary)"],
         "L3": [r"#\s*ACCEPTANCE", r"#\s*GWT", r"验收契约", r"^##\s*AC-",
                r"^\s*Given\s", r"^\s*When\s", r"^\s*Then\s", r"失败样例",
-               r"acceptance contract", r"failure example"],
+               r"(?i:acceptance contract)", r"(?i:failure example)"],
         "CHK": [r"-\s*\[[ xX]\]\s*CHK\d{3}", r"需求质量清单",
-                r"requirements? checklist"],
+                r"(?i:requirements? checklist)"],
     }
     for layer, pats in signals.items():
         for pat in pats:

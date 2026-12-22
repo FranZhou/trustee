@@ -186,7 +186,8 @@ def first_pattern(evidence: str) -> tuple[str, list[str] | None, set[str] | None
     cmd = re.search(r"\b(?:rg|grep)\b(?:\s+-[\w]+)*\s+[\"'`]([^\"'`]+)[\"'`]", evidence)
     if cmd:
         pattern = cmd.group(1)
-        tail = re.split(r"[`；;]|命中", evidence[cmd.end():])[0]
+        tail = re.split(r"[`；;]|命中|\b\d+\s*(?:matches?|hits?|occurrences?)\b",
+                        evidence[cmd.end():], flags=re.I)[0]
     else:
         lsp = re.search(r"find-references\s+[\"'`]([^\"'`]+)[\"'`]", evidence)
         if not lsp:
@@ -206,10 +207,10 @@ def first_pattern(evidence: str) -> tuple[str, list[str] | None, set[str] | None
 
 
 def claimed_counts(evidence: str) -> list[int]:
-    out = [int(n) for n in re.findall(r"命中\s*(\d+)\s*处", evidence)]
-    out += [int(a or b) for a, b in re.findall(
-        r"(?:(\d+)\s*(?:matches?|hits?|occurrences?))|(?:命中\s*(\d+))", evidence, re.I)]
-    return out
+    # 一次扫完两种写法，不叠加两个正则：否则「命中 2 处」会被两条各记一次。
+    return [int(a or b) for a, b in re.findall(
+        r"命中\s*(\d+)\s*处|(?<![\w.])(\d+)\s*(?:matches?|hits?|occurrences?)\b",
+        evidence, re.I)]
 
 
 def line_near(root: Path, loc: tuple[str, str], window: int = 3) -> str:

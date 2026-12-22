@@ -227,7 +227,8 @@ def main() -> int:
             problems.append(f"{cid} 缺需求侧 — 不知道由哪条需求触发")
         location = field(body, "现状侧")
         evidence = field(body, "勘察证据")
-        if is_blank(evidence) or len(evidence) < 15 or not lexicon.any_term(evidence, CMD_HINTS):
+        if is_blank(evidence) or len(evidence) < 15 \
+                or not lexicon.any_term(evidence, CMD_HINTS, inflect=False):
             problems.append(f"{cid} 勘察证据不可复现 — 须写检索方式（搜索/LSP/IDE 等命令或方法）与命中摘要")
 
         classification = field(body, "变更分类")
@@ -295,7 +296,8 @@ def main() -> int:
                 problems.append(f"{cid} 标为复用但没有具体复用位置 — 疑似幻觉复用")
         elif kind == "ADD":
             search = field(body, "搜索记录")
-            if is_blank(search) or len(search) < 12 or not lexicon.any_term(search, CMD_HINTS):
+            if is_blank(search) or len(search) < 12 \
+                    or not lexicon.any_term(search, CMD_HINTS, inflect=False):
                 problems.append(f"{cid} 标为新增但没有搜索记录 — 疑似静默重复实现")
             # 新增字段/模型最典型的漏项是「写了存储与接口，忘了查询过滤」。
             # 对这类变更强制交出查询路径勘察，缺了就停在 SURVEY，不靠人记得问。

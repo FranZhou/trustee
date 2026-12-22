@@ -179,7 +179,8 @@ def subsection(body: str, aliases: tuple[str, ...]) -> str | None:
     """取单元体里某个 `### ` 小节（含标题行）。找不到返回 None。"""
     for part in re.split(r"(?m)^###\s+", body)[1:]:
         head = part.splitlines()[0] if part.strip() else ""
-        if any(a in head for a in aliases):
+        low = head.lower()
+        if any(a.lower() in low for a in aliases):
             return part
     return None
 
@@ -454,7 +455,8 @@ def check_inner_shape(uid: str, body: str, problems: list[str]) -> None:
         line = ""
         for raw in sec.splitlines():
             s = raw.strip().lstrip("-*").strip()
-            if any(s.startswith(a) for a in aliases):
+            low = s.lower()
+            if any(low.startswith(a.lower()) for a in aliases):
                 line = s
                 break
         if not line:

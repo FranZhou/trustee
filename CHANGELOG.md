@@ -63,7 +63,8 @@
   `pass^k` 由硬要求收口为高风险/争议时的可选强化。
 - **语言无关（脚本近似提示，语义理解交给模型）**：
   - 新增共享模块 `scripts/crosscut/lexicon.py`：`has_cjk` / `term_in` / `any_term`；
-    拉丁词按词边界（`entry` 不命中 `test_limit_from_entry`、`must` 不命中 `mustard`），
+    拉丁词按词边界（`entry` 不命中 `test_limit_from_entry`、`must` 不命中 `mustard`、
+    `can` 不命中 `can't`），英文常见词形（复数 / `-ed` / `-ing` / `-e` `-y` 变化）近似匹配，
     中文按子串。
   - `check_l0.py`：按 `。！？；!?` 与句点切句（放过 e.g./i.e./etc. 等缩写与小数）；
     数字单位支持 `days / seconds / ms / minutes / hours / times / items / % / MB…` 并与中文
@@ -73,10 +74,12 @@
     NFR 量化单位全部双语；判关键词前先 `strip_code(segment)`，避免行内代码
     （`--filter`、`test_limit_from_entry`）误触发维度或查询范围要求。
   - `check_units.py` / `check_granularity.py` / `check_reality.py` / `check_backcheck.py` /
-    `check_review.py` / `verify_evidence.py` / `rollup_coverage.py` / `check_sources.py`：
+    `check_review.py` / `verify_evidence.py` / `rollup_coverage.py` / `check_sources.py` /
+    `check_evidence.py`：
     值枚举与同义（裁决结果、变更关系、是否、来源分类、意图/活跃性/行为分类）支持中英并归一
     到同一内部值；状态/处置/基线计数（`N passed` / `命中 N 处` / `matches`）双语；
-    `check_reality.py` 的 `CMD_HINTS` 扩到 LSP / codegraph / ctags / pytest / npm / cargo 等。
+    `check_reality.py` 的 `CMD_HINTS` 扩到 LSP / codegraph / ctags / pytest / npm / cargo 等；
+    `check_evidence.py` 的 build / lint 槽位接受 `not configured` / `no new findings` 等英文结论。
   - 文档写明契约：`references/L0/agents-contract.md` 新增「语言与格式契约」，
     `references/L1/spec.md` 与 `references/meta/tooling-map.md` 说明词表只是近似提示，
     `[WARN]` 永不阻断、不得为消警告改原文或堆关键词。新增用例 `lang-bilingual` 与
@@ -114,8 +117,10 @@
   词表只是可观察内容的近似，不是必须凑的关键词清单；`[WARN]` 不阻断，不得为消警告改原文。
 - AI 侧读取阶段方法改为先读同层 `*-card.md` 操作卡，完整版按需查（旧路径都还在）。
 - `review.md` 补一行 `- 输入指纹：<review-input.md 的 sha256 前 16 位>`（`check_review` 报缺时
-  给出当前值）；旧审查补指纹或按新输入重审。`reality-audit.md` 每条 `C-xx` 补
-  `现状语义`、`行为证据`、`意图判定`，`调整` 项补 `活跃性`。
+  给出当前值）；旧审查补指纹或按新输入重审。
+- 旧的 `reality-audit.md` 若要在 2.1.0 下过 SURVEY 门禁，每条 `C-xx` 需补
+  `现状语义`、`行为证据`、`意图判定`，`调整` 项补 `活跃性`（字段格式见
+  `assets/AS-IS/reality-audit.template.md`）；`check_l0.py` 新增的 `[WARN]` 不阻断旧流程。
 - `gate --run-checks` 的非零退出不再一律拒绝，由 `replay_gate` 相对基线裁决；
   `--require-green` 表示「现有通过项零回归且不新增失败」；证据里的失败数必须与日志一致
   （有失败写 `N passed, M failed`，写 `0 failed` 或漏写会判失实）。
@@ -134,8 +139,8 @@
   `--strict-tools` 判失败；`large-repo-e2e` 全流程约 17s（预算 60s）、`changed.txt` 只含
   3 个真实改动；`e2e-known-fail` 的 4 个反证（谎报失败数、弄坏基线通过用例、新增失败、
   删掉既有失败）全部被拦；`doc-command-guard` 对错误参数 / 子命令 / 跨子命令错位全部命中；
-  `lang-bilingual` 钉住中英切句、单位归一、值枚举、词边界与误报边界；`l0-fidelity` 的
-  8 条声明式用例全部符合期望。
+  `lang-bilingual` 钉住中英切句、单位归一、词形与词边界、must not 不误判、backcheck 归一、
+  命中数不重复、sources 英文枚举、`l0-fidelity` 的 8 条声明式用例全部符合期望。
 
 ## [2.0.0] — 2026-12-18
 
@@ -191,10 +196,6 @@
   `--chain-scope`，`--accept` 写入 `charter.md` 的 `ACC-xx`，`check_spec.py` 要求「验收口径承接」。
   实跑 rich 的两个需求（`Status.transient`、GFM 任务列表）从 CHARTER 到 DONE 全通，
   独立审查与原文回看三轮发现的问题全部修复。
-- **验证**：`selftest.py` → 509 checks / 142 用例集 / 0 unexpected；`check_release` exit 0。
-  新增 `spec-chain`、`spec-chain-contracts`、`spec-repos`、`contract-repos`、`kickoff-chain`、
-  `l0-no-other-end`、`sources-check`、`repos-gate`、`gwt-chain-sides`、`evidence-chain-sides`、
-  `verify-at-repos`、`review-repos`、`repos-e2e` 等用例，删除 `end-name-consistency`。
 
 ### 升级要做什么
 
@@ -210,6 +211,14 @@
   端仓放其子目录，`commands.md` 按仓分节，`gate` 带 `--repo` / 多 `--test-log`。
 - 2.0 不再靠数字阈值当判据；门禁拒绝时先判断是产物不满足约束还是检查器近似失效，
   不得为过检查反向改写产物。
+
+### 验证
+
+`selftest.py` → 509 checks / 142 个用例集 / 0 unexpected；`check_release` exit 0。
+新增 `spec-chain`、`spec-chain-contracts`、`spec-repos`、`contract-repos`、`kickoff-chain`、
+`l0-no-other-end`、`sources-check`、`repos-gate`、`gwt-chain-sides`、`evidence-chain-sides`、
+`verify-at-repos`、`review-repos`、`repos-e2e` 等用例，删除 `end-name-consistency`；
+实跑两个真实需求（`Status.transient`、GFM 任务列表）全通。
 
 ## [1.8.0] — 2026-12-16
 
@@ -260,6 +269,10 @@
   「测试有效性」行。
 - 旧布局项目不需先搬：旧工件继续可读，新写入落 v4；`traceability.md` 的原文锚点按项目根写。
 
+### 验证
+
+`selftest.py` → 456 checks / 127 个用例集 / 0 unexpected；`check_release` exit 0。
+
 ## [1.7.0] — 2026-12-11
 
 需求侧补「起始状态」，并把一次真实工程跑出的 12 处误报/盲区、状态机与路径归属缺陷、
@@ -295,6 +308,11 @@
 
 - 旧工件不用改；旧 `state.json` 缺 `survey_base` 时 VERIFY 退回按当前源码核对，重跑一次 SURVEY
   即补上。中途升级会看到 `[NOTE] 封印按上一版口径核对通过`，照常推进、**不要 reset**。
+
+### 验证
+
+`selftest.py` → 423 checks / 113 个用例集 / 0 unexpected（全局 git 钩子环境下复跑同样通过）；
+`check_release` exit 0。
 
 ## [1.6.0] — 2026-12-09
 
@@ -334,6 +352,10 @@
 - 存量 `review.md` 补级别依据与缺陷类型覆盖表；有 `review-input.md` 时补「外部输入」小节。
 - `constraints.md` 旧三列格式继续可读；新约束用 `constrain` 登记才有编号与承接检查。
 
+### 验证
+
+`selftest.py` → 402 checks / 102 个用例集 / 0 unexpected；`check_release` exit 0。
+
 ## [1.5.0] — 2026-12-07
 
 把「工程能不能编译」和「diff 有没有非业务问题」从事后会漏变成不写就过不了；改动边界有了
@@ -364,6 +386,12 @@
   跑一次即可生成。
 - `review.md` 补「通用质量维度」七行并按新格式写结论；存量项目建设重跑一遍。
 - 存量 `workorders.md` 补「新增符号」表；存量 `evidence.md` 改动边界改逐片表并覆盖所有改动文件。
+
+### 验证
+
+`selftest.py` → 363 checks / 85 个用例集 / 0 unexpected；`check_release` exit 0；
+新增 8 个用例集（`checks-build-fail`、`neg-evidence-build`、`neg-review-quality`、`neg-log-swap`、
+`neg-symbols`、`neg-boundary`、`cli-args`、`neg-evidence-diff`）。
 
 ## [1.4.0] — 2026-12-06
 
@@ -397,6 +425,11 @@
 - 改名：`references/L0/contract.md` → `agents-contract.md`、
   `assets/L2/workorder.template.md` → `workorders.template.md`；旧目录用迁移器或继续可读。
 
+### 验证
+
+`selftest.py` → 319 checks / 77 个用例集 / 0 unexpected；`check_release` exit 0；`compileall` 通过。
+真项目回放报出 4 处真实缺口，补齐后归零。
+
 ## [1.3.0] — 2026-12-04
 
 删掉整个平台适配层，把「看起来在跑」的假门禁改成真裁决。`selftest` 234 checks / 53 用例集。
@@ -421,6 +454,11 @@
 - 命令契约必须写进 `AGENTS.md`（五槽位 + 三个必答问题）；测试日志需来源戳或在 CI 用
   `--trust-log`；`evidence.md` 改按小节与表格列写；`TRIAGE` 改用 `rework --reason`。
 
+### 验证
+
+`selftest.py` → 234 checks / 53 个用例集 / 0 unexpected；`check_release` exit 0。
+反向验证：去掉状态封印后手改用例立刻放行，改回关键词判据后空证据包立刻变绿。
+
 ## [1.2.0] — 2026-12-04
 
 产物收进 `.trustee/` 单根、层号降为工件属性，并修掉替用户做决定的默认值。
@@ -444,6 +482,11 @@
 - 旧产物用 `migrate_layout.py --root <项目>` 搬进 `.trustee/`（不搬也可读）；层号目录改阶段名；
   `.gitignore` 不再自动追加。
 
+### 验证
+
+`selftest.py` → 154 checks / 0 unexpected；`check_release` exit 0。
+端到端在仓库外新建项目跑通；反向验证：`install.sh` 版本回退与伪造 `SKILL.md` 目录均被拦。
+
 ## [1.1.0] — 2026-12-02
 
 让入口真的被命中，并让门禁不再接受「AI 的一句话」当许可证。`selftest` 78 checks。
@@ -464,6 +507,11 @@
 
 - `gate X pass` 必须带 `--artifact`（`next` 输出已自带）；常驻入口用
   `./install.sh --with-agents --agents-dir <项目>`；`escalate` 后需 `answer`。
+
+### 验证
+
+`selftest.py` → 78 checks / 0 unexpected；`check_release` exit 0。
+反向验证：`--artifact` 接受不存在文件时 `loopctl-flow` 立刻放行并报错，`--with-agents` 指错目录被拒。
 
 ## [1.0.0] — 2026-12-02
 

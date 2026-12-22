@@ -165,7 +165,7 @@ def parse_reality(path: str) -> tuple[list[str], dict]:
     stats = {"reuse": 0, "add": 0, "modify": 0, "reg_gaps": [], "baseline": False}
 
     base_ok = bool(re.search(r"^##\s+基线快照", text, re.M)) and bool(
-        re.search(r"基线结果[：:]\s*\d+\s*(?:passed|passing|ok|成功|通过)", text, re.I))
+        re.search(r"基线结果[：:]\s*\d+(?:/\d+)?\s*(?:passed|passing|ok|成功|通过)", text, re.I))
     stats["baseline"] = base_ok
     if not base_ok:
         problems.append("现状闭合：基线快照缺失或基线结果无数字 — 无法证明无回归")

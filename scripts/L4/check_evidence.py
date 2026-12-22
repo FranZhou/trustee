@@ -217,7 +217,7 @@ def has_reason(row: str, labels: str) -> bool:
     中文理由常带空格（如「仓库未接入 lint 工具」），一个连续段可能不足 6 字，
     会把已经写清楚的说明判成「没给理由」。占位词仍按 PLACEHOLDERS 拦截。
     """
-    m = re.search(rf"(?:{labels})\s*[：:（(]\s*(.+)$", row)
+    m = re.search(rf"(?:{labels})\s*[：:（(]\s*(.+)$", row, re.I)
     if not m:
         return False
     reason = re.sub(r"\s+", "", m.group(1)).strip("）)")
@@ -291,7 +291,11 @@ ENGINEERING_RE = re.compile(
 GENERATED_RE = re.compile(
     r"(?:^|/)(?:Generated|generated|Pods|node_modules|dist|build)(?:/|$)|"
     r"\.g\.dart$|\.pb\.swift$|\.designer\.cs$|\.generated\.", re.I)
-NO_CHANGE = {"无", "无变更", "无。", "-", "—", "none"}
+NO_CHANGE = {"无", "无变更", "无。", "-", "—", "none", "none.", "no change",
+             "no changes", "n/a", "not applicable"}
+# 「未配置」是 build/lint 槽位的固定结论；英文写法同义近似接受。
+NOT_CONFIGURED_RE = re.compile(r"未配置|不适用|not configured|not applicable|\bn/?a\b", re.I)
+NO_NEW_RE = re.compile(r"不新增|no new\b", re.I)
 
 
 def check_boundary(sections, problems: list[str]) -> None:
@@ -337,7 +341,7 @@ def check_boundary(sections, problems: list[str]) -> None:
             problems.append(f"{tag} 的源码列里出现了工程/生成文件 — 挪到「工程与锁文件」"
                             "或「生成物」列，并写一句为什么它必须进这次提交")
         for label, val in (("工程与锁文件", eng), ("生成物", gen)):
-            if val.lower() in NO_CHANGE:
+            if val.strip().lower() in NO_CHANGE:
                 continue
             if is_placeholder(val):
                 problems.append(f"{tag} 的「{label}」列空着 — 没动就写「无」，动了就写文件 + 理由")
@@ -386,7 +390,8 @@ def declared_files(sections) -> set[str]:
 
 
 NOT_AVAILABLE_RE = re.compile(
-    r"^\s*[-*]\s*改动清单\s*[：:]\s*不可用\s*[（(]\s*(.{6,}?)\s*[）)]", re.M)
+    r"^\s*[-*]\s*改动清单\s*[：:]\s*(?:不可用|unavailable)\s*[（(]\s*(.{6,}?)\s*[）)]",
+    re.M | re.I)
 
 
 def in_git_repo(root: Path) -> bool:
@@ -538,11 +543,11 @@ def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
                     elif sealed and hashlib.sha256(log.read_bytes()).hexdigest() != sealed:
                         problems.append(f"{tag}{log_name} 与来源戳的 sha 不符 — "
                                         "日志在盖章之后被改过")
-        elif "未配置" in build_row:
+        elif NOT_CONFIGURED_RE.search(build_row):
             if build_cmd:
                 problems.append(f"{tag}契约里配了 build 命令，但『必要检查』写「未配置」— "
                                 "配了就要跑，不跑等于把门禁当了摆设")
-            elif not has_reason(build_row, "未配置"):
+            elif not has_reason(build_row, r"未配置|not configured|not applicable"):
                 problems.append(f"{tag}build 写了「{build_row}」，但没给理由 — "
                                 "要写成「未配置：<为什么这个项目没有可跑的 build>」")
             repo_root = paths.repo_dir(root, repo)
@@ -715,12 +720,12 @@ def check_lint(sections, ev_dir: Path, root: Path) -> list[str]:
             lint_cmd = ""
 
         # 「不适用」是同一件事的另一种说法：没有 lint。两者都要求给理由。
-        if "未配置" in row or "不适用" in row:
+        if NOT_CONFIGURED_RE.search(row):
             if lint_cmd:
                 problems.append(f"{tag}契约里配了 lint 命令，但『必要检查』写「未配置/不适用」— "
                                 "配了就要跑，不跑等于把门禁当了摆设")
                 continue
-            if not has_reason(row, "未配置|不适用"):
+            if not has_reason(row, r"未配置|不适用|not configured|not applicable"):
                 problems.append(f"{tag}lint 写了「{row}」，但没给理由 — "
                                 "要写成「未配置：<为什么这个项目没有 lint>」")
             repo_root = paths.repo_dir(root, repo)
@@ -763,7 +768,7 @@ def check_lint(sections, ev_dir: Path, root: Path) -> list[str]:
                                 "那一次执行本身就没通过")
             continue
 
-        if "不新增" not in row:
+        if not NO_NEW_RE.search(row):
             problems.append(f"{tag}lint 的结论「{row}」不成形 — 只认 PASS（配来源戳）、"
                             "「不新增：N 条（基线 M 条）」或「未配置：理由」")
             continue

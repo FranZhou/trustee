@@ -37,7 +37,21 @@ CONFLICT_TITLE = "冲突与裁决"
 SRC_COLS = ("ID", "类型", "名称 / 工具", "能提供什么", "可用性", "取用边界")
 USE_COLS = ("ID", "来源", "取到的信息", "落点", "采用/拒绝", "理由")
 SRC_TYPES = {"skill", "mcp", "tool", "cli"}
-AVAILABILITY = {"可用", "不可用", "available", "unavailable", "yes", "no"}
+AVAILABILITY = {
+    "可用": "可用", "available": "可用", "yes": "可用",
+    "不可用": "不可用", "unavailable": "不可用", "no": "不可用",
+}
+USE_VERDICTS = {
+    "采用": "采用", "adopt": "采用", "adopted": "采用",
+    "accept": "采用", "accepted": "采用", "use": "采用", "used": "采用",
+    "拒绝": "拒绝", "reject": "拒绝", "rejected": "拒绝",
+    "decline": "拒绝", "declined": "拒绝", "refuse": "拒绝", "refused": "拒绝",
+}
+NONE_SRC_RE = re.compile(
+    r"^\s*[-*]\s*(?:无可用外部能力|no (?:available )?external (?:capabilit(?:y|ies)|tools?|sources?))[^\n]*$",
+    re.M | re.I)
+NOT_USED_RE = re.compile(r"^\s*[-*]\s*(?:未取用|not used|unused)[：:]?\s*(.+)$", re.M | re.I)
+NO_CONFLICT_RE = re.compile(r"^\s*[-*]\s*(?:无冲突|no conflicts?)[：:]?\s*.{6,}", re.M | re.I)
 PLACEHOLDER_RE = re.compile(r"^(\{.*\}|[.…\-—]+|n/?a|待定|待补|tbd|todo|无|未填)\s*$", re.I)
 
 
@@ -123,7 +137,7 @@ def check(text: str, root: Path) -> list[str]:
             "没有可用能力也要写一行「- 无可用外部能力（已核对当前会话的 skill / MCP 列表）」")
     else:
         body = "\n".join(avail)
-        none_line = re.search(r"^\s*[-*]\s*无可用外部能力[^\n]*$", body, re.M)
+        none_line = NONE_SRC_RE.search(body)
         header, rows = parse_table(avail)
         if none_line:
             if rows:
@@ -155,16 +169,18 @@ def check(text: str, root: Path) -> list[str]:
                         problems.append(f"{sid} 重复登记 — 一个来源一个 ID")
                     src_ids.add(sid)
                     typ = (row.get(type_c) or "").strip()
-                    if typ not in SRC_TYPES:
+                    if typ.lower() not in SRC_TYPES:
                         problems.append(f"{sid} 的类型「{typ or '空'}」不在词表内 — "
                                         f"只能是 {'/'.join(sorted(SRC_TYPES))}")
                     if not substantive(row.get(name_c) or "", 2):
                         problems.append(f"{sid} 没写名称 / 工具 — 之后没法核对你到底用了谁")
                     if not substantive(row.get(what_c) or "", 4):
                         problems.append(f"{sid} 没写能提供什么 — 说不出它能补什么，就不该列进来")
-                    av = (row.get(avail_c) or "").strip()
-                    if av not in AVAILABILITY:
-                        problems.append(f"{sid} 的可用性「{av or '空'}」不合法 — 只能是 可用 / 不可用")
+                    av_raw = (row.get(avail_c) or "").strip()
+                    av = AVAILABILITY.get(av_raw.lower())
+                    if av is None:
+                        problems.append(f"{sid} 的可用性「{av_raw or '空'}」不合法 — "
+                                        "只能是 可用 / 不可用（available / unavailable）")
                     if av == "不可用":
                         unavailable.add(sid)
                     if not substantive(row.get(bound_c) or "", 2):
@@ -178,7 +194,7 @@ def check(text: str, root: Path) -> list[str]:
                         "`- 未取用：{为什么用不上}`，取用了逐条登记")
     else:
         body = "\n".join(uses)
-        none_line = re.search(r"^\s*[-*]\s*未取用[：:]?\s*(.+)$", body, re.M)
+        none_line = NOT_USED_RE.search(body)
         header, rows = parse_table(uses)
         if rows:
             missing = [c for c in USE_COLS if col(header, c.replace(" ", "")) is None]
@@ -213,9 +229,11 @@ def check(text: str, root: Path) -> list[str]:
                         problems.append(f"{uid} 没写清取到了什么信息")
                     if not substantive(row.get(why_c) or "", 4):
                         problems.append(f"{uid} 没写采用或拒绝的理由")
-                    verdict = (row.get(use_c) or "").strip()
-                    if verdict not in ("采用", "拒绝"):
-                        problems.append(f"{uid} 的处置「{verdict or '空'}」不合法 — 只能写 采用 / 拒绝")
+                    verdict_raw = (row.get(use_c) or "").strip()
+                    verdict = USE_VERDICTS.get(verdict_raw.lower())
+                    if verdict is None:
+                        problems.append(f"{uid} 的处置「{verdict_raw or '空'}」不合法 — "
+                                        "只能写 采用 / 拒绝（adopt / reject）")
                     landing_raw = (row.get(land_c) or "").strip()
                     if verdict == "采用":
                         landing = resolve_landing(landing_raw, root)
@@ -250,7 +268,7 @@ def check(text: str, root: Path) -> list[str]:
         lines = [ln.strip() for ln in conflict if ln.strip() and not ln.strip().startswith(">")]
         if not lines:
             problems.append("「冲突与裁决」是空的 — 没有冲突也要写「- 无冲突：{理由}」")
-        elif not re.search(r"^\s*[-*]\s*无冲突[：:]?\s*.{6,}", "\n".join(lines), re.M):
+        elif not NO_CONFLICT_RE.search("\n".join(lines)):
             # 有冲突记录时，每条要能看出以谁为准
             joined = "\n".join(lines)
             if len(re.findall(r"^\s*[-*]\s+\S", joined, re.M)) == 0 or len(re.sub(r"\s+", "", joined)) < 6:

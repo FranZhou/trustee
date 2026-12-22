@@ -1684,7 +1684,7 @@ def main() -> int:
                         warn(f"{rid} 提到接口/协议变更但未标 X-INTERFACE 且无兼容性 AC — "
                              "确实是契约变更就补标签与回归契约")
                 if "X-NFR" not in plain and lexicon.any_term(plain, NFR_WORDS):
-                    if not QUANTIFIED.search(segment):
+                    if not QUANTIFIED.search(plain):
                         hit = lexicon.any_term(plain, NFR_WORDS)
                         warn(f"{rid} 正文出现「{hit}」但未标 X-NFR — 若这条需求确实在讲"
                              "质量属性，补数字+单位并标 X-NFR；若只是功能措辞可忽略")

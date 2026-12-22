@@ -106,9 +106,13 @@ IRREVERSIBLE_RE = re.compile(
     r"数据(?:丢失|损坏|不一致|被覆盖)|丢失|损坏|覆盖写|越权|提权|权限绕过|"
     r"泄露|注入|崩溃|crash|死锁|卡死|anr|资损|扣款|重复扣|余额|金额错|"
     r"不可逆|无法回滚|回滚不了|不可恢复|脏数据|误删|删除不可撤销|"
-    r"data loss|lost data|corruption|overwrite|privilege escalation|unauthorized access|"
-    r"leak|injection|deadlock|financial loss|double charge|irreversible|unrecoverable|"
-    r"cannot roll back|cannot be recovered|delete",
+    r"data loss|lost data|corruption|"
+    r"overwrites? .{0,20}(?:data|records?|files?)|permanent(?:ly)? delet(?:e|es|ed|ion)|"
+    r"hard delete|delet(?:e|es|ing) .{0,20}(?:data|records?|files?)|data deletion|"
+    r"leaks? .{0,20}(?:data|credentials?|secrets?|tokens?|users?)|credential leak|data leak|"
+    r"privilege escalation|unauthorized access|"
+    r"injection|deadlock|financial loss|double charge|irreversible|unrecoverable|"
+    r"cannot roll back|cannot be recovered",
     re.I)
 
 # P1 的判据是「本迭代内产生可观测错误」——要能指到契约条款或一个阈值。
@@ -250,7 +254,9 @@ def evidence_mix(path: Path) -> tuple[int, int]:
 
 # `- spec 没写的需求：2` / `：0`。这个数字不必是真的，但必须存在——
 # 存在就必须回答"为什么是 0"，而回答本身会迫使人回头看一眼原文。
-REQ_GAP_RE = re.compile(r"spec\s*没写[^：:\n]*[：:]\s*(\d+)")
+REQ_GAP_RE = re.compile(
+    r"(?:spec\s*没写|missing from spec|spec\s*missing)[^：:\n]*[：:]\s*(\d+)|"
+    r"requirements?\s+missing[^：:\n]*[：:]\s*(\d+)", re.I)
 
 
 def parse_sections(text: str) -> list[tuple[str, list[str]]]:
@@ -535,9 +541,9 @@ def check(path: Path) -> tuple[list[str], list[str]]:
         saw, unseen = "", ""
         for line in lines:
             s = strip_marks(line)
-            if s.startswith("看了"):
+            if s.startswith(("看了", "read", "seen", "reviewed")):
                 saw = s
-            elif s.startswith("没看"):
+            elif s.startswith(("没看", "not read", "not reviewed", "unread", "skipped")):
                 unseen = s
         if not saw or is_placeholder(saw.split("：", 1)[-1].split(":", 1)[-1]):
             problems.append("『审查输入』没写看了什么 — 没列输入就下的结论是猜")
@@ -562,7 +568,7 @@ def check(path: Path) -> tuple[list[str], list[str]]:
             problems.append("『需求侧发现』没写「spec 没写的需求：N 条」— "
                             "这一节存在的唯一目的就是这个数字；不写等于没看原文")
         else:
-            n = int(m.group(1))
+            n = int(m.group(1) or m.group(2))
             # 计数行本身也是 `- ` 开头，必须排掉，否则「说有 N 条」这句话自己就充当了清单。
             bullets = [b for b in body
                        if b.lstrip().startswith(("-", "*"))
@@ -584,7 +590,8 @@ def check(path: Path) -> tuple[list[str], list[str]]:
         body = [strip_marks(ln) for ln in found["发现"][1] if strip_marks(ln)]
         if not findings:
             # 允许「无发现」，但必须是明确声明，而不是留空
-            said_none = any(b in ("无", "无发现", "无实质问题") for b in body)
+            said_none = any(b.lower() in ("无", "无发现", "无实质问题", "none",
+                                          "no findings", "no issues") for b in body)
             if not said_none:
                 problems.append("『发现』里既没有 `### [P0-1]` 形式的条目，也没有写「无」"
                                 "— 空着不等于审过了")
@@ -654,7 +661,7 @@ def check(path: Path) -> tuple[list[str], list[str]]:
                 basis = (row.get(col_why) or "").strip() if col_why else ""
                 if not verdict:
                     problems.append(f"「{label}」没给结论 — 不表态的维度等于没查")
-                elif verdict.startswith("N/A") or verdict.startswith("不适用"):
+                elif verdict.lower().startswith(("n/a", "不适用")):
                     reason = verdict.split("：", 1)[-1].split(":", 1)[-1].strip()
                     if len(reason) < 8 and len(basis) < 8:
                         problems.append(f"「{label}」判了 N/A，但没给理由 — "

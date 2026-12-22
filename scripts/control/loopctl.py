@@ -1624,16 +1624,18 @@ def declared_owners(text: str) -> list[tuple[str, str]]:
     （`Service` 只调 `store.perform`），那个是调用方不是持有者，抓进来只会误报。
     """
     out: list[tuple[str, str]] = []
-    from check_units import parse_units, subsection      # noqa: PLC0415
+    from check_units import INNER_SECTION, parse_units, subsection      # noqa: PLC0415
+    owner_re = re.compile(
+        r"唯一|独占|\b(?:sole(?:ly)?|unique(?:ly)?|exclusive(?:ly)?|owns?|owner)\b", re.I)
     for uid, body in parse_units(text, r"^#{2,3}\s+(DS-\d+).*$"):
-        sec = subsection(body, ("片内结构", "结构约束", "片内约定"))
+        sec = subsection(body, INNER_SECTION)
         if not sec:
             continue
         for line in sec.splitlines():
-            if not re.search(r"唯一|独占", line):
+            if not owner_re.search(line):
                 continue
             for clause in re.split(r"[，,；;。]", line):
-                if not re.search(r"唯一|独占", clause):
+                if not owner_re.search(clause):
                     continue
                 for ident in re.findall(r"`([A-Za-z_][\w]*)`", clause):
                     out.append((ident, uid))
