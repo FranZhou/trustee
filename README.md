@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.2.0-blue?style=flat-square" alt="version"></a>
-  <a href="#验证"><img src="https://img.shields.io/badge/gates-595%20checks-brightgreen?style=flat-square" alt="gates"></a>
+  <a href="#验证"><img src="https://img.shields.io/badge/gates-596%20checks-brightgreen?style=flat-square" alt="gates"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square" alt="python"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/deps-stdlib%20only-lightgrey?style=flat-square" alt="deps"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="license"></a>
@@ -255,7 +255,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" view
 
 一句跨多类就拆开逐类落位；拿不准用选择题问人；**不静默丢弃，也不擅自归类**。
 
-**外部能力清单（`sources.md`）**：CHARTER 先清点当前会话可用的 skill / MCP / 工具并登记；一个都没有也要显式写「无可用外部能力」——沉默无法区分「没清点」和「没有」。之后 `next` 每阶段点名可用项与取用边界，取用要记 `U-xx`；没有用上就写「未取用：理由」。大仓优先用 codegraph / 符号索引这类能力缩小范围（快照只做基线对账），**外部能力是输入，不是证据**——它不能顶替本轮在仓库上跑出来的证据。
+**外部能力清单（`sources.md`）**：CHARTER 先清点当前会话可用的 skill / MCP / 工具并登记（`kickoff.py` 已铺好三节骨架，原位填）；一个都没有也要显式写「无可用外部能力」——沉默无法区分「没清点」和「没有」。之后 `next` 每阶段点名可用项与取用边界，取用要记 `U-xx`；没有用上就写「未取用：理由」。大仓优先用 codegraph / 符号索引这类能力缩小范围（快照只做基线对账），**外部能力是输入，不是证据**——它不能顶替本轮在仓库上跑出来的证据。
 
 ---
 
@@ -349,7 +349,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-595 checks, 0 unexpected
+596 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -448,7 +448,7 @@ scripts/                  # 26 个脚本（含仓库根的 install.sh）：根�
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（167 个用例集 / 595 条检查）
+selftest/                 # 门禁自身的回归矩阵（168 个用例集 / 596 条检查）
 ```
 
 ---

@@ -50,7 +50,9 @@
 - **分母来源与回看目标**：`spec.md` 每个 `TF-xx` 必填 `- 来源：`，交互闭环表加「来源」列
   （原文反查 `raw.md` 逐字命中 / 现有位置 / 推导 + 锚点）；`backcheck.md` 必填
   `- 目标复核：成立 | 部分成立 | 不成立 — <证据锚点>`，非成立须写 `- 处理：` 去向。
-- **实跑修正**：`next` 默认先预检、通过再正式记门禁；门禁拒绝保留输出头尾、通过整篇透传；
+- **实跑修正**：`kickoff` 直接铺好 `sources.md` 三小节骨架（手抄模板漏小节曾连拒 5 次，原位填即可）；
+  `review-input` 符号探针按整词匹配（`UserEvent` 不算 `Event` 的出现，`Event.__init__` 不再误报「申报少 9 处」）；
+  `next` 默认先预检、通过再正式记门禁；门禁拒绝保留输出头尾、通过整篇透传；
   IMPLEMENT 设计对账按完整改动清单比「声明了但没动」，无源码改动也落 `review-input.md`；
   `check_l0` 整行逐字引文判已覆盖、漏句全列；`check_spec` 契约源接受 `文件:行号`；
   `verify_evidence` 多条检索命令与命中数按顺序成对核对；操作卡补先落日志、`check_evidence`
@@ -77,10 +79,10 @@
 
 ### 验证
 
-- `selftest.py --jobs 4 --strict-tools` → **595 checks / 167 个用例集 / 0 unexpected**；
+- `selftest.py --jobs 4 --strict-tools` → **596 checks / 168 个用例集 / 0 unexpected**；
   `check_release.py` exit 0；`check_doc_commands.py` → 140 条（21 个脚本）全部对得上。
 - 新增用例：`survey-ledger`（+21 负例）、`independence`、`loopctl-budget`、`source-anchor`、
-  `legacy-journey-compat`（旧名双读）、
+  `legacy-journey-compat`（旧名双读）、`kickoff-sources`（sources.md 骨架）、
   `l0-clause-superset`、`gate-output`、`review-input-nonsource`、`br-trigger-warn`、
   `lang-bilingual`、`judgment-mutations`（24 处变异）等，并给 `loopctl-flow` 等追加检查。
 - 真实项目实跑 calcure #135 从需求文档到 DONE：15 passed，五层追溯 100%、现状闭合 4/4。

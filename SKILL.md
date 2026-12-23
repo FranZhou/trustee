@@ -85,7 +85,7 @@ AI 收到后固定六步：
 
 **必答项只有四个**：需求原文、目标、不做清单、验收口径——恰好是代码库里读不出来的东西。其余四项（范围边界 / 约束 / 已知现状 / 授权红线）由 SURVEY 勘察推默认值。参数全表见 `kickoff.py --help` 与 `references/control/one-shot.md`。
 
-**补充是零散、逐步来的。** CHARTER 先按当前会话自己清点可用的 skill / MCP / 工具写进 `sources.md`（没有就写「无可用外部能力」）；用户一开始想不起来、loop 途中才想起也没关系——任何阶段听到一句「可以用 X 查 Y」或新需求 / 约束 / 规范 / 依据，都当场识别归类并落盘（见「运行中补充的话」），不靠对话记忆、不攒到最后。
+**补充是零散、逐步来的。** CHARTER 先按当前会话自己清点可用的 skill / MCP / 工具填进 `sources.md`（`kickoff.py` 已铺好三节骨架，原位填；没有就写「无可用外部能力」）；用户一开始想不起来、loop 途中才想起也没关系——任何阶段听到一句「可以用 X 查 Y」或新需求 / 约束 / 规范 / 依据，都当场识别归类并落盘（见「运行中补充的话」），不靠对话记忆、不攒到最后。
 
 **人只会被问四类**：意图冲突、不可逆取舍、连败超限、越授权红线。没有第五类——归不进这四类的，本来就是 AI 该自己定的。
 
@@ -153,4 +153,4 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 
 两个容易误判的地方：日志的来源与内容分开判（`runtests.py` 写 `.meta.json`；单跑 `replay_gate.py` 只比内容、不认来源，要放行走 `gate`）；豁免只能从 REG 来（`--allow-changed` 只能由 `gwt.md` 的 REG 块登记，不接受命令行临时给）。其余参数看 `--help`；脚本成功静默、失败才输出。
 
-**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**595 条检查 / 167 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。
+**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**596 条检查 / 168 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。

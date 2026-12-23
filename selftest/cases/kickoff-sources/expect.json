@@ -1,0 +1,18 @@
+{
+  "why": "calcure 实跑里照模板手抄 sources.md 连漏小节、CHARTER 连拒 5 次升级；改由 kickoff 先铺三节骨架，AI 只按当前会话填空。这条用例钉住：骨架三节已生成、空骨架被 check_sources 报「该填哪节」而非「缺少小节」、原位填好后通过、已有的 sources.md 不被 --force 覆盖。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/kickoff-sources/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "sources.md 骨架已生成",
+        "空骨架报「该填哪节」",
+        "原位填好通过",
+        "已有文件不覆盖"
+      ]
+    }
+  ]
+}

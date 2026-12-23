@@ -443,6 +443,38 @@ def render_intake(feature: str, doc_ref: str, values: dict) -> str:
     return "\n".join(parts)
 
 
+def render_sources() -> str:
+    """sources.md 骨架：三小节先铺好，按当前会话清点结果在原位填。
+
+    为什么由 kickoff 铺而不是让 AI 照模板手抄：calcure 实跑里手写 sources.md
+    连漏三次小节标题（「可用外部能力」「取用记录」「冲突与裁决」），门禁连拒 5 次
+    升级。说明文字看过就忘，小节标题得钉在文件里——清点结果留空由门禁问，
+    骨架本身就替它把结构保住。
+    """
+    return "\n".join([
+        "# SOURCES — 外部能力接入",
+        "",
+        "> 由 `scripts/control/kickoff.py` 生成骨架。按当前会话清点 skill / MCP / 工具后",
+        "> 在原位填下面三节（保留 `##` 标题，删掉「待填」行）。没有可用能力时写一行",
+        "> `- 无可用外部能力（已核对当前会话的 skill / MCP 列表）`，并删掉清单表。",
+        "",
+        "## 可用外部能力",
+        "",
+        "> 待填：清单表（| ID | 类型 | 名称 / 工具 | 能提供什么 | 可用性 | 取用边界 |）",
+        "> 或一行「- 无可用外部能力（已核对当前会话的 skill / MCP 列表）」。",
+        "",
+        "## 取用记录",
+        "",
+        "> 待填：逐条登记 U-xx（| ID | 来源 | 取到的信息 | 落点 | 采用/拒绝 | 理由 |），",
+        "> 或一行「- 未取用：{为什么这些可用能力这次用不上}」。",
+        "",
+        "## 冲突与裁决",
+        "",
+        "> 待填：「- 无冲突：{为什么外部信息与本轮原文、约束、仓库现状一致}」或逐条裁决。",
+        "",
+    ])
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="一句话启动：intake → charter + state + 报告")
     ap.add_argument("intake", nargs="?", help="填好的 intake.md 路径")
@@ -601,8 +633,9 @@ def main() -> int:
                             (args.origin or "").strip())
 
     if args.dry_run:
-        print(f"[DRY-RUN] {feature}：必答项齐备，将生成 3 个文件")
+        print(f"[DRY-RUN] {feature}：必答项齐备，将生成 4 个文件")
         print(f"  {paths.target('charter.md', root)}")
+        print(f"  {paths.target('sources.md', root)}（外部能力清点骨架）")
         print(f"  {paths.state_file(root)}")
         print(f"  {paths.trustee_file('README.md')}（人轨入口，由 state 渲染）")
         return 0
@@ -613,6 +646,10 @@ def main() -> int:
         return 1
 
     paths.target("charter.md", root).write_text(charter, encoding="utf-8")
+    # 已存在的 sources.md 可能已经是清点结果或用户补充登记，不覆盖。
+    sources_path = paths.target("sources.md", root)
+    if not sources_path.exists():
+        sources_path.write_text(render_sources(), encoding="utf-8")
 
     # 不碰用户的 .gitignore。
     # 一次运行的产物都在 .trustee/ 里，但「它该不该进版本库」是项目的决定：有人把
@@ -642,6 +679,7 @@ def main() -> int:
 
     print(f"[OK] {feature} → CHARTER")
     print(f"  charter.md          {paths.target('charter.md', root)}")
+    print(f"  sources.md          {paths.target('sources.md', root)}（已铺骨架：按当前会话清点填三节）")
     print(f"  人轨入口            {paths.trustee_file('README.md')}")
     print(f"  state.json          {loopctl.STATE_FILE}")
     scripts_dir = Path(__file__).resolve().parent

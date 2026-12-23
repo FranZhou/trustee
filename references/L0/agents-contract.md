@@ -88,8 +88,9 @@ CHARTER 阶段同一轮问完三件事：**怎么构建、测试怎么跑、结�
 
 ## 外部能力清点：sources.md
 
-开工时把当前会话可用的其他 skill / MCP / 工具清点出来，写进
-`.trustee/crosscut/CHARTER/sources.md`（模板 `assets/L0/sources.template.md`）：
+开工时把当前会话可用的其他 skill / MCP / 工具清点出来，填进
+`.trustee/crosscut/CHARTER/sources.md`。`kickoff.py` 已按模板铺好骨架（三小节标题先钉在文件里，
+对照 `assets/L0/sources.template.md` 在原位填，不要整篇重写——实跑里手抄漏小节连败 5 次）：
 
 - **可用外部能力**：`SRC-xx | skill/mcp/tool/cli | 名称 | 能提供什么 | 可用/不可用 | 取用边界`；
   一个都没有就写 `- 无可用外部能力（已核对当前会话的 skill / MCP 列表）`——沉默无法区分「没清点」和「没有」。

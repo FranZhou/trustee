@@ -141,7 +141,7 @@ def _fill_artifact_paths(item: str) -> str:
 STAGE_CHECKLIST = {
     "CHARTER": [
         "条件表四必答齐（kickoff 生成，不手抄模板）",
-        "可用外部能力已清点并登记（{path:sources.md}，照模板 assets/L0/sources.template.md 写：必有「## 可用外部能力」小节，没有可用能力也要显式写一行）",
+        "可用外部能力已清点并填进 {path:sources.md}（kickoff 已铺骨架，在原位填三节；必有「## 可用外部能力」小节，没有可用能力也要显式写一行；骨架丢了照模板 assets/L0/sources.template.md）",
         "命令契约已写（{path:commands.md}，照模板 assets/L0/commands.template.md），test 槽位实测能跑（toolchain-probe）",
         "RUN 覆盖了 PROJECT 槽位时，偏离表已登记（commands.md）",
     ],
@@ -1856,12 +1856,17 @@ def _symbol_probe(sym: str) -> tuple[list[str], str]:
     末段成员名再数。但 `Class.__init__` 这类 dunder 成员名每个类都有，退到它会数成
     「全仓的类」——恒报「申报少 N 处」。dunder 退到归属名：构造/调用处写的是类名，
     口径列写明数的是哪个词。
+
+    整词匹配（`grep -w`）：标识符按整词数，`UserEvent` / `EventView` 里的 `Event`
+    不是 `Event` 的出现——calcure 实测子串匹配把 `Event.__init__` 的 4 处申报数成
+    13 个文件、报「申报少 9 处」。`Event icons` 这类字符串常量仍是同词命中，
+    这是文本口径的边界（只用于看数量级）。
     """
     ident = re.match(r"[A-Za-z_][\w.]*", sym)
     probe = ident.group(0) if ident else ""
     if not probe:
         return [], "—"
-    hits = _grep_l(probe)
+    hits = _grep_l_word(probe)
     hits = [h for h in hits if h.strip() and not SYMBOL_NONSOURCE_RE.search(h)
             and not h.startswith(".trustee/")]
     if hits or "." not in probe:
@@ -1880,28 +1885,38 @@ def _symbol_probe(sym: str) -> tuple[list[str], str]:
     else:
         probe = member
         how = probe
-    hits = _grep_l(probe) if probe else []
+    hits = _grep_l_word(probe) if probe else []
     hits = [h for h in hits if h.strip() and not SYMBOL_NONSOURCE_RE.search(h)
             and not h.startswith(".trustee/")]
     return hits, how
 
 
-def _fs_grep(directory: Path, patterns: list[str], fixed: bool) -> list[str]:
-    """非 git 项目的 `grep -l`：遍历文件找包含任一模式的文本文件。"""
+def _fs_grep(directory: Path, patterns: list[str], fixed: bool,
+             word: bool = False) -> list[str]:
+    """非 git 项目的 `grep -l`：遍历文件找包含任一模式的文本文件。
+
+    `word=True` 对应 `grep -w`：标识符边界为 `[A-Za-z0-9_]`，与 git grep -w 同口径。
+    """
     pats = [p for p in patterns if p]
     if not pats:
         return []
-    rxs = [] if fixed else [re.compile(p) for p in pats]
+    if fixed and word:
+        rxs = [re.compile(r"(?<![0-9A-Za-z_])" + re.escape(p) + r"(?![0-9A-Za-z_])")
+               for p in pats]
+    elif fixed:
+        rxs = []
+    else:
+        rxs = [re.compile(p) for p in pats]
     hits: list[str] = []
     d = Path(directory)
     for rel in _walk_files(d):
         text = _read_text_cached(d / rel)
         if text is None:
             continue
-        if fixed:
-            if any(p in text for p in pats):
+        if rxs:
+            if any(rx.search(text) for rx in rxs):
                 hits.append(rel)
-        elif any(rx.search(text) for rx in rxs):
+        elif any(p in text for p in pats):
             hits.append(rel)
     return hits
 
@@ -1914,6 +1929,7 @@ def _grep_l_args(extra: list[str]) -> list[str]:
     只报命中的文件路径）。
     """
     fixed = "-F" in extra
+    word = "-w" in extra
     patterns: list[str] = []
     i = 0
     while i < len(extra):
@@ -1934,13 +1950,18 @@ def _grep_l_args(extra: list[str]) -> list[str]:
             hits = [h for h in _git(["grep", "-l", "--untracked", *extra], d).splitlines()
                     if h.strip() and not re.search(r"(^|/)\.trustee/", h)]
         else:
-            hits = _fs_grep(d, patterns, fixed)
+            hits = _fs_grep(d, patterns, fixed, word)
         out += [prefix + h for h in hits]
     return out
 
 
 def _grep_l(probe: str) -> list[str]:
     return _grep_l_args(["-F", probe])
+
+
+def _grep_l_word(probe: str) -> list[str]:
+    """整词 grep（与 git grep -w 同义）：`UserEvent` 不算 `Event` 的出现。"""
+    return _grep_l_args(["-w", "-e", probe])
 
 
 # ── 业务坐标与全局现状：审查者要的两类视角 ──────────────────────────────
@@ -2327,8 +2348,8 @@ def write_review_input(state: dict, write: bool = True) -> None:
     if declared:
         lines += ["", "## 声明符号的实际出现", "",
                   "> 口径：按标识符文本全仓搜索（git 仓用 `git grep`，非 git 仓遍历文件；"
-                  "只数源码，文档、配置与 `.trustee/` 不算），"
-                  "跨语言不保证全覆盖；只用来发现数量级差异。",
+                  "只数源码，文档、配置与 `.trustee/` 不算；整词匹配，`UserEvent` 不算 "
+                  "`Event` 的一次出现），跨语言不保证全覆盖；只用来发现数量级差异。",
                   "> 点号符号（`Class.method`）在源码里通常不连写，按字面量 grep 恒为 0；"
                   "这类退到末段成员名再数一次；`Class.__init__`/`__new__` 退到归属类名"
                   "（构造处写的是类名）；其余 dunder 是协议钩子，grep 数到的是定义不是"
@@ -3037,7 +3058,7 @@ def run_state_checks(target: str, state: dict, logs: dict[str, str] | None = Non
         if not paths.resolve("sources.md").exists():
             reasons.append("缺少 sources.md — 开工时清点当前会话可用的 skill / MCP / 工具，"
                            "登记取到了什么、落在哪、采用还是拒绝；没有就写一行「无可用外部能力…」"
-                           "（模板 assets/L0/sources.template.md）")
+                           "（kickoff 会铺骨架；补写照模板 assets/L0/sources.template.md）")
         else:
             reasons.extend(run_scripts([["check_sources.py", paths.display("sources.md")]]))
         # 启动门禁的问题只有一个：现在能不能自动验收。探针自己会实测 test 槽位。
