@@ -194,8 +194,8 @@ with tempfile.TemporaryDirectory() as td:
         ("部分回写不指向具体位置", lambda s: s.replace(
             "- 回写：RS-02@2 已补「无分组视为公共」；change-log 第 2 条", "- 回写：已回写"),
          "没有指向具体位置"),
-        ("删掉旅程回放整节", lambda s: re.sub(
-            r"## 旅程回放.*?(?=\n## )", "", s, flags=re.S), "缺少「旅程回放」小节"),
+        ("删掉流程回放整节", lambda s: re.sub(
+            r"## 流程回放.*?(?=\n## )", "", s, flags=re.S), "缺少「流程回放」小节"),
         ("删掉 assumed 枝干核对", lambda s: re.sub(
             r"\| BR-02 \|.*?\n", "", s), "BR-02 是 assumed 枝干但没有核对结论"),
     ]

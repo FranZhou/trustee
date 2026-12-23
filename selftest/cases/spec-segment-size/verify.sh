@@ -2,7 +2,7 @@
 # 两条「形状对、结论错」的回归：
 #
 # 1) 段切分。RS 段原来只认「下一个 RS 标题」为边界，于是最后一条 RS 一路吃到
-#    文件末尾——写在 `## 用户旅程` 里的 `改动位置：Sources/App/View.swift` 被
+#    文件末尾——写在 `## 任务流程` 里的 `改动位置：Sources/App/View.swift` 被
 #    算成 L1 泄漏，报在最后一条 RS 头上。真项目上就是这么误报的。
 # 2) 规格字数。加了「交互闭环」五列表之后，一条交互需求约 180 字，六七条就吃掉
 #    上限的一半，于是「按门禁补齐」和「≤ 2000 字」互斥。表格是结构化条目，
@@ -19,19 +19,19 @@ import re, sys
 from pathlib import Path
 p = Path(sys.argv[1]); text = p.read_text(encoding="utf-8")
 
-# 1) 把「## 用户旅程」整节挪到文件末尾，并在「改动位置」写一个源码路径。
-m = re.search(r"^## 用户旅程[^\n]*\n.*?(?=^##\s)", text, flags=re.M | re.S)
-journey = m.group(0)
+# 1) 把「## 任务流程」整节挪到文件末尾，并在「改动位置」写一个源码路径。
+m = re.search(r"^## 任务流程[^\n]*\n.*?(?=^##\s)", text, flags=re.M | re.S)
+tflow = m.group(0)
 text = text[:m.start()] + text[m.end():]
-journey = journey.replace(
+tflow = tflow.replace(
     "- 目标：", "- 改动位置：`Sources/App/View.swift:12`、`PickerViewModel.confirm()`\n- 目标：", 1)
-if "Sources/App/View.swift" not in journey:      # 骨架变了就直说，别静默跳过
-    raise SystemExit("golden 旅程里没有「- 目标：」行，夹具要跟着模板改")
-p.write_text(text.rstrip() + "\n\n" + journey.strip() + "\n", encoding="utf-8")
+if "Sources/App/View.swift" not in tflow:      # 骨架变了就直说，别静默跳过
+    raise SystemExit("golden 流程里没有「- 目标：」行，夹具要跟着模板改")
+p.write_text(text.rstrip() + "\n\n" + tflow.strip() + "\n", encoding="utf-8")
 PY
 
 python3 "$ROOT/scripts/crosscut/check_granularity.py" "$W/spec.md" > "$W/g.log" 2>&1 || {
-  echo "旅程里的源码路径被算进了 RS 段（段切分仍按 ID 而非标题）"; cat "$W/g.log"; exit 1; }
+  echo "流程里的源码路径被算进了 RS 段（段切分仍按 ID 而非标题）"; cat "$W/g.log"; exit 1; }
 
 # 2) 一张 60 行的大表：原样应通过；把 | 换成逗号变成散文，就会被字数拦下。
 python3 - "$W/spec.md" <<'PY'
@@ -63,4 +63,4 @@ grep -q "规格 .* 字 >" "$W/s2.log" || { echo "散文超限没报字数"; head
 grep -q "\[WARN\]" "$W/s2.log" || { echo "超限没有以警告形式出现"; head -3 "$W/s2.log"; exit 1; }
 
 rm -rf "$W"
-echo "段边界与字数口径正确（旅程计旅程、表格不计散文、上限只警告）"
+echo "段边界与字数口径正确（流程计流程、表格不计散文、上限只警告）"

@@ -3,7 +3,7 @@
 # 只看「diff vs 契约」的审查，两件事都看不见：
 #   · 业务坐标缺失时，审查者只能判「这段代码自己写对没有」，判不了「它是不是这件事该有的样子」；
 #   · 全局视角缺失时，「两个 PR 各自绿、合起来错」在任一个 diff 里都不存在——它在 diff 与 diff 之间。
-# 这条用例钉四件事：业务坐标能把 文件→DS→AC→RS→旅程 串起来、没有设计归属的改动被标 ⚠、
+# 这条用例钉四件事：业务坐标能把 文件→DS→AC→RS→流程 串起来、没有设计归属的改动被标 ⚠、
 # 全局现状给出入度、以及主干上同期改过同一批文件的提交被列出来（本轮自己的提交不算）。
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -68,12 +68,12 @@ OUT=.trustee/L4/VERIFY/review-input.md
 for w in 业务坐标 全局现状 同期改动; do
   if ! grep -q "$w" "$OUT"; then echo "[FAIL] 审查输入缺「$w」这一节"; fail=1; fi
 done
-# 业务坐标：声明过的文件要能串到 DS/AC/RS/旅程
+# 业务坐标：声明过的文件要能串到 DS/AC/RS/流程
 if ! grep -q 'Subscription.swift` | DS-01' "$OUT"; then
   echo "[FAIL] 业务坐标没把 Subscription.swift 串到 DS-01"; fail=1
 fi
-if ! grep -q 'AC-01a' "$OUT" || ! grep -q 'J-01' "$OUT"; then
-  echo "[FAIL] 业务坐标没串到验收契约或旅程"; fail=1
+if ! grep -q 'AC-01a' "$OUT" || ! grep -q 'TF-01' "$OUT"; then
+  echo "[FAIL] 业务坐标没串到验收契约或流程"; fail=1
 fi
 # 夹带的文件必须被标出来
 if ! grep -q 'Stray.swift` | —' "$OUT" || ! grep -q '没有设计归属' "$OUT"; then
@@ -94,6 +94,6 @@ if ! grep -q '删了 1 行含断言的代码' "$OUT" || ! grep -q 'skip/only/xfa
   echo "[FAIL] 测试改动没标出删断言 / 加 skip"; fail=1
 fi
 if [ "$fail" = 0 ]; then
-  echo "[OK] 业务坐标串起 文件→DS→AC→RS→旅程 / 夹带被标 / 全局现状含同期改动且排除本轮提交 / 测试改动标出删断言与 skip"
+  echo "[OK] 业务坐标串起 文件→DS→AC→RS→流程 / 夹带被标 / 全局现状含同期改动且排除本轮提交 / 测试改动标出删断言与 skip"
 fi
 exit "$fail"

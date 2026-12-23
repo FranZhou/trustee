@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.2.0-blue?style=flat-square" alt="version"></a>
-  <a href="#验证"><img src="https://img.shields.io/badge/gates-594%20checks-brightgreen?style=flat-square" alt="gates"></a>
+  <a href="#验证"><img src="https://img.shields.io/badge/gates-595%20checks-brightgreen?style=flat-square" alt="gates"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square" alt="python"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/deps-stdlib%20only-lightgrey?style=flat-square" alt="deps"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="license"></a>
@@ -98,7 +98,7 @@
 |---|---|---|
 | **L0 原文与干系人需求** | 谁要什么、为什么、原文每句去哪 | 条款账本 + `RQ-xx`；多来源清单与冲突裁决 |
 | **AS-IS 代码现状** | 现在实际怎么工作、为什么这么写、改哪里、什么不能坏 | `reality-audit.md`：`C-xx` 语义字段 / 影响半径 / `REG-xx` |
-| **L1 需求规格** | 要做什么、边界在哪（不写方案） | `spec.md`：链路分片 / 契约边 / 端到端验收 / 用户旅程 |
+| **L1 需求规格** | 要做什么、边界在哪（不写方案） | `spec.md`：链路分片 / 契约边 / 端到端验收 / 任务流程 |
 | **L2 实施设计** | 怎么拆、接口、改动边界（不留待定） | `workorders.md`（`DS-xx`） |
 | **L3 验收契约** | 怎么证明做对了、失败长什么样 | `gwt.md`（`AC-xx` / `REG-xx`） |
 | **L4 实现证据** | 代码 + 测试 + 可复核记录 | `evidence.md` + `review.md` + `convergence.md` + `backcheck.md` |
@@ -116,7 +116,7 @@
 | 阶段 | 它做什么 | 你会看到 |
 |---|---|---|
 | **CHARTER** | 把你的话固化成边界、原文锚、来源清单、外部能力清单与命令契约 | 一页「我读到了什么」，十秒确认 |
-| **SPEC** | 逐句承接原文，转译成可验证规格（链路分片 / 契约边 / 端到端验收 / 用户旅程） | 条款覆盖缺口为零，转译限定词不丢 |
+| **SPEC** | 逐句承接原文，转译成可验证规格（链路分片 / 契约边 / 端到端验收 / 任务流程） | 条款覆盖缺口为零，转译限定词不丢 |
 | **SURVEY** | 先看代码现状与基线测试：行为链、意图、活跃性、影响半径、候选账本（逐类检索落盘、100% 处置、独立挑战） | 现状审计 + 候选账本 + 回归不变式（禁止凭记忆描述代码） |
 | **DESIGN** | 定怎么拆、怎么证明 | 设计单元 + 验收契约（含失败样例） |
 | **IMPLEMENT** | 按设计单元实现与测试；新功能 / 缺陷修复 / 重构等各有起手式 | 每片 build 通过、test 相对基线无新增失败；改动清单对账 |
@@ -133,7 +133,7 @@
 | 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
 | **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约）+ `sources.md`（外部能力清点与取用记录；没有可用能力也要显式写一行） | `check_l0_anchor`（原文指纹）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛）+ `check_sources.py`（能力登记、取用落点、冲突裁决） |
-| **SPEC** | `spec.md`（链路分片 SL（端/仓库列标端仓：单仓 `.`，多仓 `端 @ 仓路径`） + 契约边 CT + 端到端验收 E2E + 用户旅程 J + 主路径 F + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款同样承接成 RQ） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（链路三表 + RS 归属 + 端到端覆盖）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0；情态/量词漂移只 `[WARN]`） |
+| **SPEC** | `spec.md`（链路分片 SL（端/仓库列标端仓：单仓 `.`，多仓 `端 @ 仓路径`） + 契约边 CT + 端到端验收 E2E + 任务流程 TF + 主路径表 + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款同样承接成 RQ） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（链路三表 + RS 归属 + 端到端覆盖）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0；情态/量词漂移只 `[WARN]`） |
 | **SURVEY** | `reality-audit.md`（基线 + `C-xx` 语义字段 + 影响半径 + REG）+ `survey-ledger.md`（候选账本：Q-xx 检索与落盘原始输出、H-xx 候选 100% 处置、C-xx 行为证据锚点、独立挑战） | `check_reality.py`（格式 + 现状语义/行为证据/意图判定/活跃性）+ `check_survey.py`（13 类覆盖 / 原始输出行数 / 100% 处置 / 锚点 / 独立挑战 / 双向对账）+ `verify_evidence.py`（要基线日志，回译文件/行号/命中数/基线数字） |
 | **DESIGN** | `workorders.md`（每个 DS 带一张**新增符号表**：调用方数 / 不做的话谁会疼）+ `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒；走完时打一行「新增对外符号 N 个，其中只有 1 个调用方的 M 个」 |
 | **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 出口现算 `changed.txt`（改动清单） | 先红后绿（或等价复现证据）+ 每片 build 通过、test 无新增失败（基线既有失败如实登记） + 改动范围内 + `replay_gate.py` |
@@ -349,7 +349,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-594 checks, 0 unexpected
+595 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -448,7 +448,7 @@ scripts/                  # 26 个脚本（含仓库根的 install.sh）：根�
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（166 个用例集 / 594 条检查）
+selftest/                 # 门禁自身的回归矩阵（167 个用例集 / 595 条检查）
 ```
 
 ---

@@ -148,7 +148,7 @@ STAGE_CHECKLIST = {
     "SPEC": [
         "原文每句话有去向（check_l0 条款账本）",
         "每条 RS 有维度标签 + 可量化验收 + 边界",
-        "每个 J 写了起始状态表（或显式「单一起点」）：差异落到具体步骤（check_spec）",
+        "每条 TF 写了起始状态表（或显式「单一起点」）：差异落到具体步骤（check_spec）",
         "constraints.md 的每条 C-xx 已转成 CON 并挂到 RS（check_spec）",
         "歧义表逐类表态，没有 [NEEDS CLARIFICATION] 残留",
         "traceability 的 RS 行挂上 RQ parent（后面的 DS/AC/EV 行也要逐层补，"
@@ -179,7 +179,7 @@ STAGE_CHECKLIST = {
         "外部输入逐条处置（含测试改动与用户约束，check_review）",
         "八维逐项表态 + 八类缺陷逐类表态（check_review）",
         "证据是 auto/review，没有 self 自报；依赖未就绪写 BLOCKED 并逐条登记进残余风险",
-        "回看逐条 RQ + 旅程断点（check_backcheck）",
+        "回看逐条 RQ + 流程断点（check_backcheck）",
         "amend 过的话，impact.md 逐项写处置（check_backcheck）",
         "review 与 backcheck 由没参与实现的上下文产出——自己审自己等于没审；"
         "产物头部写 `- 独立性：独立 — 载体：<标识>`，做不到独立才写 `降级 — 原因：<…>`（会被标「独立性未保证」）",
@@ -1953,8 +1953,8 @@ def _grep_l(probe: str) -> list[str]:
 AC_HEAD_RE = re.compile(r"^##\s+(AC-\d+[a-z]?)\b", re.M)
 AC_PARENT_RE = re.compile(r"parent[：:]\s*((?:DS|W|U|T)-\d+)")
 AC_REQ_RE = re.compile(r"对应需求[：:]\s*([^\n]+)")
-JOURNEY_HEAD_RE = re.compile(r"^###\s+(J-\d+)\b", re.M)
-JOURNEY_COVER_RE = re.compile(r"覆盖[：:]\s*([^\n]+)")
+TF_HEAD_RE = re.compile(r"^###\s+((?:TF|J)-\d+)\b", re.M)
+TF_COVER_RE = re.compile(r"覆盖[：:]\s*([^\n]+)")
 
 
 def _norm_path(raw: str) -> str:
@@ -1963,7 +1963,7 @@ def _norm_path(raw: str) -> str:
 
 
 def business_coords(files: list[str]) -> list[tuple[str, str, str, str, str]]:
-    """每个改动文件在需求链条上的坐标：(文件, DS, AC, RS, J)。缺哪级就留空。"""
+    """每个改动文件在需求链条上的坐标：(文件, DS, AC, RS, TF)。缺哪级就留空。"""
     gwt = paths.resolve("gwt.md")
     wo = paths.resolve("workorders.md")
     spec = paths.resolve("spec.md")
@@ -1989,17 +1989,17 @@ def business_coords(files: list[str]) -> list[tuple[str, str, str, str, str]]:
             ds = pm.group(1)
             rs = "、".join(re.findall(r"(?:RS|RQ)-\d+", rm.group(1))) or rm.group(1).strip()
             ac_map.setdefault(ds, []).append((m.group(1), rs))
-    rs_journey: dict[str, str] = {}
+    rs_tflow: dict[str, str] = {}
     if spec.exists():
         text = spec.read_text(encoding="utf-8", errors="ignore")
-        heads = list(JOURNEY_HEAD_RE.finditer(text))
+        heads = list(TF_HEAD_RE.finditer(text))
         for i, m in enumerate(heads):
             body = text[m.end():heads[i + 1].start() if i + 1 < len(heads) else len(text)]
-            cov = JOURNEY_COVER_RE.search(body)
+            cov = TF_COVER_RE.search(body)
             if not cov:
                 continue
             for rs in re.findall(r"RS-\d+", cov.group(1)):
-                rs_journey.setdefault(rs, m.group(1))
+                rs_tflow.setdefault(rs, m.group(1))
     out = []
     for f in files:
         ds_hit = next((ds for ds, paths_ in ds_files.items()
@@ -2007,8 +2007,8 @@ def business_coords(files: list[str]) -> list[tuple[str, str, str, str, str]]:
         acs = ac_map.get(ds_hit, [])
         ac = "、".join(a for a, _ in acs)
         rs = "、".join(sorted({r for _, r in acs}))
-        js = "、".join(sorted({rs_journey[r] for r in re.findall(r"RS-\d+", rs)
-                               if r in rs_journey}))
+        js = "、".join(sorted({rs_tflow[r] for r in re.findall(r"RS-\d+", rs)
+                               if r in rs_tflow}))
         out.append((f, ds_hit, ac, rs, js))
     return out
 
@@ -2193,7 +2193,7 @@ def _write_review_input_nonsource(files: list[str]) -> None:
                  "⚠ 文档 / 工程文件改动：核对其内容与需求、契约是否一致")
         lines.append(f"| `{f}` | {focus} |")
     lines += ["", "## 业务坐标", "",
-              "| 文件 | 设计单元 | 验收契约 | 需求 | 旅程 | 判定 |", "|---|---|---|---|---|---|",
+              "| 文件 | 设计单元 | 验收契约 | 需求 | 流程 | 判定 |", "|---|---|---|---|---|---|",
               *[f"| `{f}` | — | — | — | — | ⚠ 非源码改动，按 workorders 的「改动边界」与「测试分层」核对归属 |"
                 for f in sorted(rows)]]
     out = paths.resolve("review-input.md")
@@ -2257,11 +2257,11 @@ def write_review_input(state: dict, write: bool = True) -> None:
     if coords:
         biz_lines = ["## 业务坐标", "",
                      "> 口径：文件 → 设计单元（workorders 的落点）→ 验收契约（gwt 的 parent）"
-                     "→ 需求 → 旅程（spec 的覆盖）。链条靠文档里的 ID 连起来，"
+                     "→ 需求 → 流程（spec 的覆盖）。链条靠文档里的 ID 连起来，"
                      "连不上就是连不上。",
                      "> 这一节回答的不是「代码写对没有」，是「它是不是这件事该有的样子」。"
                      "没有归属的文件只有两种可能：夹带，或设计阶段漏了这片。",
-                     "", "| 文件 | 设计单元 | 验收契约 | 需求 | 旅程 | 判定 |",
+                     "", "| 文件 | 设计单元 | 验收契约 | 需求 | 流程 | 判定 |",
                      "|---|---|---|---|---|---|"]
         for f, ds, ac, rs, js in coords:
             flag = ("⚠ 改动没有设计归属：是夹带，还是设计漏了这一片"

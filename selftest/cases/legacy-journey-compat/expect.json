@@ -1,0 +1,7 @@
+{
+  "why": "旧名兼容：2.2 把用户旅程（J, User Journey）正名为任务流程（TF, Task Flow）——它是任务级 task flow，不跨渠道、不含情绪、不做分支图；不是 user journey map。存量项目与新夹具并存：旧节名「用户旅程」、旧 ID `J-xx`、旧字段「- 旅程：」与旧回看标题「旅程回放」必须继续被接受，缺节提示指向新名「流程回放」，否则升级后所有旧产物一夜之间全红。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/legacy-journey-compat/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["旧名兼容"]}
+  ]
+}

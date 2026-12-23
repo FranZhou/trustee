@@ -12,11 +12,11 @@
 - 缺口：无
 - 回写：无
 
-## 旅程回放
+## 流程回放
 
-| 旅程 | 走通了吗 | 依据（逐步落点，或断在第几步） |
+| 流程 | 走通了吗 | 依据（逐步落点，或断在第几步） |
 |---|---|---|
-| J-01 | 走通 | 起点：`src/intervals.js:26` 读到原始班次列表 → 中段：`mergeIntervals` 单次扫描合并并排序，`merge touching intervals` 通过 → 终点：前端拿到已排序的段直接渲染，`merge unsorted input` 通过 → 中断：空输入返回 `[]`，`merge empty` 通过 |
+| TF-01 | 走通 | 起点：`src/intervals.js:26` 读到原始班次列表 → 中段：`mergeIntervals` 单次扫描合并并排序，`merge touching intervals` 通过 → 终点：前端拿到已排序的段直接渲染，`merge unsorted input` 通过 → 中断：空输入返回 `[]`，`merge empty` 通过 |
 
 ## 假设核对
 

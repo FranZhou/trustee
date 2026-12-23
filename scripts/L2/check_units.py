@@ -633,7 +633,7 @@ def check_start_consistency(blocks, gwt_path: Path, problems: list[str]) -> None
         if sid not in states:
             problems.append(
                 f"{'、'.join(refs[sid])} 引用了起始状态 {sid}，但 spec 里没有这一条 — "
-                "验收契约不能凭空造前置状态：补进对应 J 的起始状态表，或改引用")
+                "验收契约不能凭空造前置状态：补进对应 TF 的起始状态表，或改引用")
     for sid, diff in sorted(states.items()):
         if "基准" in diff:
             continue          # 基准就是主路径，它本来就有主路径类型的 AC

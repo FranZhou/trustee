@@ -1,5 +1,5 @@
 #!/bin/sh
-# 分母来源锚点（J 旅程 / 交付面控件清单）与回看目标复核。
+# 分母来源锚点（任务流程 / 交付面控件清单）与回看目标复核。
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 ROOT="$ROOT" python3 - <<'PY'
@@ -37,12 +37,12 @@ def set_j_source(path: Path, value: str | None) -> None:
     elif re.search(line, t, re.M):
         t2 = re.sub(line, "- 来源：" + value, t, count=1, flags=re.M)
     else:
-        # 插回 J-01 的「成功判据」之后
+        # 插回 TF-01 的「成功判据」之后
         t2 = re.sub(r"(^- 成功判据：.*\n)", r"\1- 来源：" + value + "\n", t, count=1, flags=re.M)
         if t2 == t:
-            raise AssertionError("J 来源行没插进去")
+            raise AssertionError("TF 来源行没插进去")
     if t2 == t:
-        raise AssertionError("J 来源行没改到")
+        raise AssertionError("TF 来源行没改到")
     path.write_text(t2, encoding="utf-8")
 
 
@@ -63,7 +63,7 @@ def set_goal(path: Path, value: str | None, handle: str | None = None) -> None:
 with tempfile.TemporaryDirectory() as td:
     tmp = Path(td)
 
-    # ── A. J 旅程来源锚点 ───────────────────────────────────────────
+    # ── A. 任务流程来源锚点 ─────────────────────────────────────────
     proj = tmp / "specproj"
     spec = proj / ".trustee/L1/SPEC/spec.md"
     spec.parent.mkdir(parents=True)
@@ -196,7 +196,7 @@ with tempfile.TemporaryDirectory() as td:
     rc, out = run_bc()
     expect("成立无需处理", rc, out, 0)
 
-print("[OK] 来源锚点与目标复核：J 来源 / 控件来源 / raw 逐字命中 / 目标复核格式与处理" if not FAILS
+print("[OK] 来源锚点与目标复核：TF 来源 / 控件来源 / raw 逐字命中 / 目标复核格式与处理" if not FAILS
       else f"[FAIL] 来源锚点与目标复核用例 {len(FAILS)} 项失败")
 sys.exit(1 if FAILS else 0)
 PY

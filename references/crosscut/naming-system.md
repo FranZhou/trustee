@@ -36,12 +36,13 @@
 | L3 GWT 验收契约 | 把**记法**当成了**工件**——EARS 写的验收标准同样合法，却因名字被排斥 | 验收契约；GWT 只是它的一种写法 |
 | L4 代码与证据 | 两个名词并列，完成判据被代码稀释 | 实现证据；代码是输入，证据是产出 |
 | 阶段 `CONTRACT` | 与 L3"验收契约"、接口契约三方撞名 | 阶段改 `CHARTER`（项目章程，对标 Spec Kit constitution） |
+| `J-xx` / user journey | 名字取自体验旅程地图（persona、触点、情绪曲线、机会点），实际做的是任务级 task flow：不跨渠道、不含情绪、不做分支图 | 正名 `TF-xx`（任务流程）；脚本双读旧 `J-xx` / 旧节名兼容存量项目 |
 
 ### ID 前缀为什么是 RQ/RS/DS/AC/EV
 
 旧前缀 `O/N/W/G/E` 是任意字母，只能靠记忆。新前缀是**英文首字母缩写**：见名知义，且与表格里的英文列一一对应。`REG-xx` 保留为验收契约的回归子族——它约束的是**基线行为**而非新功能，独立前缀避免与功能 AC 混算。
 
-**兼容策略**：脚本双读（`RQ|O`、`RS|N|R`、`DS|W|U|T`、`AC|G`、`EV|E`），新模板一律输出新前缀。旧项目无需一次性迁移。
+**兼容策略**：脚本双读（`RQ|O`、`RS|N|R`、`DS|W|U|T`、`AC|G`、`EV|E`、`TF|J`），新模板一律输出新前缀。旧项目无需一次性迁移：`spec.md` 的节名写 `## 任务流程`（旧 `## 用户旅程` 同样认），条目写 `### TF-01`（旧 `### J-01` 同样认），四段字段写 `- 流程：`（旧 `- 旅程：` 同样认）；回看的节名写 `## 流程回放`（旧 `## 旅程回放` 同样认）。
 
 ### 全部 ID 家族（脚本按这些前缀解析，别自造）
 
@@ -52,7 +53,7 @@
 | `RS-xx` | 需求规格条目 | `spec.md` | AI | `check_spec.py` |
 | `CON-xx` | 设计约束 | `spec.md` 的「设计约束登记」 | AI | `check_spec.py` |
 | `BR-xx` | 枝干（补出来的边界/异常） | `spec.md` 的「枝干清单」 | AI，必须标来源与锚点 | `check_spec.py` |
-| `J-xx` | user journey（功能切片级：四段起点/中段/终点/中断 + 主路径表 F） | `spec.md` 的「用户旅程」 | AI | `check_spec.py` |
+| `TF-xx` | 任务流程（Task Flow，功能切片级：四段起点/中段/终点/中断 + 主路径表 + 起始状态表；不是 user journey map，也不画分支图） | `spec.md` 的「任务流程」 | AI | `check_spec.py` |
 | `C-xx` | 变更项（现状差距） | `reality-audit.md` | AI 勘察后 | `check_reality.py` |
 | `R1–R6` | 影响半径的六层 | `reality-audit.md` 的调整项 | AI | `check_reality.py` |
 | `DS-xx` | 设计单元 | `workorders.md` | AI | `check_units.py` |

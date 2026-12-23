@@ -379,25 +379,27 @@ def check_interaction(rid: str, segment: str,
     return problems
 
 
-# ── 用户旅程（J, User Journey）：从「这句话」到「这件事的意义」 ────────
+# ── 任务流程（TF, Task Flow）：从「这句话」到「这件事的意义」 ────────
 # 条款账本保证「每句原文有人管」，交互闭环保证「每个控件有去向」。两者合起来仍然
 # 只覆盖了「原文说了什么」——它管不到「原文为什么这么说、用户这一趟怎么走完」。
-# 真实漏掉的正是这一层：点一下图片就把数据回调回去（旅程的终点被当成了起点）、
-# banner 上加了确认按钮却没接响应（旅程里没有那一步的终点）。
+# 真实漏掉的正是这一层：点一下图片就把数据回调回去（流程的终点被当成了起点）、
+# banner 上加了确认按钮却没接响应（流程里没有那一步的终点）。
 #
 # 可判形态：把「想没想过」落成四个必须填的格子 + 一份候选需求账本。
 #   目标     用户从什么状态到达什么状态（必须是用户视角，不能是系统动作）
-#   旅程     起点 / 中段 / 终点 / 中断 —— 少一段就说明有一类离场没想过
+#   流程     起点 / 中段 / 终点 / 中断 —— 少一段就说明有一类离场没想过
 #   候选需求 我分析出、原文没有的，每条必须有处置：进 RS / 不做 + 代价 / 待确认
 # 候选需求合计为 0 是允许的，但那等于声明「这份需求字面上就完整」——极罕见，
 # 所以 0 条要单独说明理由，不能默认沉默。
-JOURNEY_TITLE = "用户旅程"
-JOURNEY_PHASES = ("起点", "中段", "终点", "中断")
+TF_TITLE = "任务流程"
+# 旧节名（用户旅程）继续认：存量项目不必重写历史节标题。
+TF_TITLES = (TF_TITLE, "用户旅程")
+TF_PHASES = ("起点", "中段", "终点", "中断")
 PHASE_MIN_CHARS = 6
-JOURNEY_MIN_CANDIDATES = 1
+TF_MIN_CANDIDATES = 1
 # 推导必须有尽头：候选需求超过这个数，说明它已经跑出了本次改动的影响面。
 # 与 BR_MAX_ROWS 同一个理由——不是"不许想得多"，是"想得多了要拆 feature"。
-JOURNEY_MAX_CANDIDATES = 8
+TF_MAX_CANDIDATES = 8
 # 影响面三行：本次实现 / 改动位置 / 关联功能。三者的并集就是推导的边界：
 # 面内的必须处置，面外的不许进。没有这三行，"该想到哪"就没有下限也没有上限。
 SCOPE_LABELS = ("本次实现", "改动位置", "关联功能")
@@ -409,7 +411,7 @@ IMPACT_WORDS = ("影响", "不受影响", "沿用", "需改", "需同步", "复�
                 "reused", "unchanged", "needs change", "needs update",
                 "requires change", "requires update")
 # 目标写的是用户终态。出现系统视角的词，说明这一格被写成了验收标准，
-# 而验收标准在 RS 里已经有一份了——重复一遍等于这条旅程没写。
+# 而验收标准在 RS 里已经有一份了——重复一遍等于这条流程没写。
 SYSTEM_VIEW = ["the system shall", "接口返回", "写入数据库", "落库", "调用接口",
                "返回 200", "返回200", "字段值",
                "the api returns", "api returns", "writes to the database",
@@ -418,17 +420,18 @@ DISPOSITION_RE = re.compile(
     r"→\s*(?:RS-\d+|(?:本轮)?不做[:：]\s*.{4,}|待确认[:：]\s*.{4,}|待问[:：]\s*.{4,})")
 
 
-def journey_section(text: str) -> str:
-    m = re.search(rf"^##\s*{JOURNEY_TITLE}[^\n]*\n(.*?)(?=^##\s|\Z)", text, flags=re.M | re.S)
+def tf_section(text: str) -> str:
+    m = re.search(rf"^##\s*(?:{'|'.join(TF_TITLES)})[^\n]*\n(.*?)(?=^##\s|\Z)",
+                  text, flags=re.M | re.S)
     return m.group(1) if m else ""
 
 
-def journey_blocks(text: str) -> list[tuple[str, str]]:
-    """按 `### J-xx` 切块；返回 [(id, 正文)]。"""
-    chunk = journey_section(text)
+def tf_blocks(text: str) -> list[tuple[str, str]]:
+    """按 `### TF-xx` 切块（兼容旧 `J-xx`）；返回 [(id, 正文)]。"""
+    chunk = tf_section(text)
     if not chunk:
         return []
-    parts = re.split(r"^###\s*(J-\d+)[^\n]*\n", chunk, flags=re.M)
+    parts = re.split(r"^###\s*((?:TF|J)-\d+)[^\n]*\n", chunk, flags=re.M)
     return [(parts[i], parts[i + 1]) for i in range(1, len(parts) - 1, 2)]
 
 
@@ -449,7 +452,7 @@ def field_items(block: str, name: str) -> list[str]:
     """取字段行（含）之后、下一个顶层字段之前的子弹条目。
 
     两种写法都认：条目内联在字段行上（`- 覆盖：RS-01、RS-02`），
-    或缩进成子条目（`- 旅程：` 后接 `  - 起点：…`）。
+    或缩进成子条目（`- 流程：` 后接 `  - 起点：…`；旧产物写 `- 旅程：` 同样认）。
     """
     lines = block.splitlines()
     for i, line in enumerate(lines):
@@ -470,7 +473,8 @@ def field_items(block: str, name: str) -> list[str]:
 
 
 def phase_text(block: str, phase: str) -> str:
-    for item in field_items(block, "旅程"):
+    items = field_items(block, "流程") or field_items(block, "旅程")
+    for item in items:
         m = re.match(rf"^[-*]?\s*{phase}[：:]\s*(.*)$", item)
         if m:
             return m.group(1).strip()
@@ -495,76 +499,76 @@ def _raw_source_norm(root: Path | None) -> str | None:
     return lexicon.norm_source(txt)
 
 
-def check_journey(text: str, raw_norm: str | None = None,
+def check_tf(text: str, raw_norm: str | None = None,
                   root: Path | None = None) -> list[str]:
-    """意图与旅程：目标、四段旅程、候选需求账本、来源锚点，缺一不可。"""
-    section = journey_section(text)
+    """意图与流程：目标、四段流程、候选需求账本、来源锚点，缺一不可。"""
+    section = tf_section(text)
     if not section:
-        return [f"缺少「## {JOURNEY_TITLE}」小节 — 条款账本只证明原文每句话有人管，"
+        return [f"缺少「## {TF_TITLE}」小节 — 条款账本只证明原文每句话有人管，"
                 "证明不了这句话背后的事被想清楚了。点一下就回调、加了按钮没接响应，"
                 "都是这一层没写：没有终点就没有「什么时候算选完」，没有中断就没有"
-                "「怎么退出」。每个功能切片一节，写目标、四段旅程、候选需求"]
+                "「怎么退出」。每个功能切片一节，写目标、四段流程、候选需求"]
     if raw_norm is None and root is not None:
         raw_norm = _raw_source_norm(root)
-    blocks = journey_blocks(text)
+    blocks = tf_blocks(text)
     if not blocks:
-        return [f"「{JOURNEY_TITLE}」节里没有 `### J-01 — {切片名}` 条目 — "
+        return [f"「{TF_TITLE}」节里没有 `### TF-01 — {切片名}` 条目 — "
                 "这一节要按功能切片分，不是一段总述"]
 
     problems: list[str] = []
     covered: set[str] = set()
     all_rs = set(re.findall(r"^###\s*((?<![A-Za-z])RS-\d+)", text, re.M))
 
-    for jid, block in blocks:
+    for uid, block in blocks:
         # 1. 覆盖：这一节讲的是哪几条 RS 的事
         cover = " ".join(field_items(block, "覆盖"))
         rs_ids = set(re.findall(r"\bRS-\d+\b", cover))
         if not rs_ids:
-            problems.append(f"{jid} 没写「覆盖：RS-xx」— 这一节讲的是哪条需求的事？"
-                            "不写就没法核对有没有 RS 落在旅程之外")
+            problems.append(f"{uid} 没写「覆盖：RS-xx」— 这一节讲的是哪条需求的事？"
+                            "不写就没法核对有没有 RS 落在流程之外")
         else:
             covered |= rs_ids
             for rid in sorted(rs_ids - all_rs):
-                problems.append(f"{jid} 的覆盖指向了不存在的 {rid}")
+                problems.append(f"{uid} 的覆盖指向了不存在的 {rid}")
 
         # 2. 目标：用户视角的终态，不是系统动作
         goal = field_line(block, "目标")
         if not goal:
-            problems.append(f"{jid} 没写「目标」— 不知道用户做完这件事之后什么变了，"
+            problems.append(f"{uid} 没写「目标」— 不知道用户做完这件事之后什么变了，"
                             "就无法判断「选完」是哪一刻")
         else:
             hit = lexicon.any_term(goal, SYSTEM_VIEW) or None
             if hit:
-                warn(f"{jid} 的目标写成了系统动作（出现「{hit}」）— 仅提示不拦；"
+                warn(f"{uid} 的目标写成了系统动作（出现「{hit}」）— 仅提示不拦；"
                      "若确实是用户终态可忽略，系统行为属于 RS 的 AC")
             if len(goal) < PHASE_MIN_CHARS:
-                problems.append(f"{jid} 的目标太短（{goal}）— 说不出终态就等于没写")
+                problems.append(f"{uid} 的目标太短（{goal}）— 说不出终态就等于没写")
 
         # 3. 成功判据：怎么算做成了
         if not field_line(block, "成功判据"):
-            problems.append(f"{jid} 没写「成功判据」— 没有判据，「做完」只能靠感觉，"
+            problems.append(f"{uid} 没写「成功判据」— 没有判据，「做完」只能靠感觉，"
                             "而交付后最常被追加的正是「这算做完了吗」")
 
-        # 3.5 来源：这一趟旅程从哪来。分母不能由 AI 自己写——原文哪句、现有哪个
+        # 3.5 来源：这一条流程从哪来。分母不能由 AI 自己写——原文哪句、现有哪个
         #     路由/页面/接口/角色、或从哪条 RS 推导；脚本只核形式与锚点。
         src_val = explicit_field(block, "来源")
         kind, body, prob = lexicon.parse_source(src_val)
         if prob:
-            problems.append(f"{jid} {prob}")
+            problems.append(f"{uid} {prob}")
         elif kind == "原文":
             problems += lexicon.source_text_problems(
-                kind, body, raw_norm, f"{jid} 的「来源」")
+                kind, body, raw_norm, f"{uid} 的「来源」")
 
-        # 4. 四段旅程
-        for phase in JOURNEY_PHASES:
+        # 4. 四段流程
+        for phase in TF_PHASES:
             val = phase_text(block, phase)
             if not val:
                 hint = {"起点": "用户从哪进来的、进来前在干什么（决定返回时回到哪）",
                         "终点": "用户在哪一刻算完成、完成后落在哪（决定要不要二次确认）",
                         "中断": "取消/手势退出/进程被杀之后去哪、原处留没留下痕迹"}
-                problems.append(f"{jid} 的旅程缺「{phase}」— {hint.get(phase, '这一段不能空')}")
+                problems.append(f"{uid} 的流程缺「{phase}」— {hint.get(phase, '这一段不能空')}")
             elif len(val) < PHASE_MIN_CHARS:
-                problems.append(f"{jid} 的「{phase}」只写了「{val}」— 太短，"
+                problems.append(f"{uid} 的「{phase}」只写了「{val}」— 太短，"
                                 "写清具体动作与落到哪里")
 
         # 4.5 影响面：推导的范围。没有它，「该想到哪」既无下限也无上限——
@@ -575,69 +579,69 @@ def check_journey(text: str, raw_norm: str | None = None,
             scope[label] = " ".join(items)
             if not items:
                 problems.append(
-                    f"{jid} 没写「{label}」— 影响面三行是推导的边界：本次实现（这一趟"
+                    f"{uid} 没写「{label}」— 影响面三行是推导的边界：本次实现（这一趟"
                     "自己）、改动位置（动到的入口/接口及调用方）、关联功能（谁依赖它）。"
                     "没有边界，推导只能靠「想全」，而「想全」既判不了也做不到")
         loc = scope.get("改动位置", "")
         if loc and not LOCATOR_RE.search(loc):
             problems.append(
-                f"{jid} 的「改动位置」没指到具体位置（{loc[:30]}）— 写文件:行、"
+                f"{uid} 的「改动位置」没指到具体位置（{loc[:30]}）— 写文件:行、"
                 "文件.扩展名或函数()。写模块名等于说「我大概改了那儿」，"
                 "复核的人没法确认影响面对不对")
         rel = scope.get("关联功能", "")
         if rel and not lexicon.any_term(rel, IMPACT_WORDS):
-            warn(f"{jid} 的「关联功能」疑似只列了功能名，没说会不会受影响 — "
+            warn(f"{uid} 的「关联功能」疑似只列了功能名，没说会不会受影响 — "
                  "每个关联项补一句结论（影响 / 不受影响 / 沿用 / 需改）；若已写明可忽略")
 
         # 5. 候选需求账本：原文没说的，想过没有
         cands = field_items(block, "原文没说") + field_items(block, "考虑过但不做")
         cands = [c for c in cands if c and c not in CELL_EMPTY]
-        if len(cands) > JOURNEY_MAX_CANDIDATES:
+        if len(cands) > TF_MAX_CANDIDATES:
             warn(
-                f"{jid} 的候选需求 {len(cands)} 条 > {JOURNEY_MAX_CANDIDATES} — "
+                f"{uid} 的候选需求 {len(cands)} 条 > {TF_MAX_CANDIDATES} — "
                 "这不是「想得全」，是推导跑出了影响面。先把超出影响面的写进"
                 "「另一轮」（条款账本的去向），或把这条需求拆成两个 feature")
-        if len(cands) < JOURNEY_MIN_CANDIDATES:
+        if len(cands) < TF_MIN_CANDIDATES:
             problems.append(
-                f"{jid} 的「原文没说、必须有的」与「考虑过但不做」合计 0 条 — "
+                f"{uid} 的「原文没说、必须有的」与「考虑过但不做」合计 0 条 — "
                 "这等于声明这份需求字面上就完整。真如此就写一条「0 条：已按 "
                 "空/边界/权限/失败/离场 五项核过，确实没有」并说明怎么核的")
         for c in cands:
             if not DISPOSITION_RE.search(c):
                 problems.append(
-                    f"{jid} 的候选需求「{c[:24]}」没给处置 — 每条都要落到 "
+                    f"{uid} 的候选需求「{c[:24]}」没给处置 — 每条都要落到 "
                     "`→ RS-03`（做）、`→ 不做：代价是什么`（不做）、"
                     "`→ 待确认：要人定什么`（问用户）。分析了却不处置，等于没分析")
 
     orphan = sorted(all_rs - covered)
     if orphan:
-        problems.append("这些 RS 不在任何旅程里：" + "、".join(orphan) +
+        problems.append("这些 RS 不在任何任务流程里：" + "、".join(orphan) +
                         " — 每条需求都应该服务于用户走完的某一趟；落不进任何一趟，"
                         "要么它其实是个技术动作（那就写清服务于哪趟），要么它是多余的")
     return problems
 
 
 # ── 主路径流程（F）：把「这一趟」拆成可数的步 ──────────────────────
-# 四段旅程只说「从哪到哪、中途走了留下什么」，说不清「第几步做什么、这一步之后
+# 四段流程只说「从哪到哪、中途走了留下什么」，说不清「第几步做什么、这一步之后
 # 看到什么」。真实的失败就在这里：付完款返回 App 应该看到什么？如果实现成「仍
 # 显示已到期、3 秒后才刷新」，AC 是过的（最终有效期变了），用户看到的是「付了钱
 # 没生效」。四段是散文，散文没有「步」这个单位，就没法数、也没法比对。
 #
-# 所以把 J 下沉成一张表：一行一步，四列 = 阶段 / 用户动作 / 期望可观测状态 / 去向。
+# 所以把 TF 块下沉成一张表：一行一步，四列 = 阶段 / 用户动作 / 期望可观测状态 / 去向。
 # 只拦四类确实可机械发现的欠账：
-#   1. 步数跑出 3–7：太少说明这趟不该独立成 J，太多说明两趟被塞进了一条；
+#   1. 步数跑出 3–7：太少说明这趟不该独立成 TF，太多说明两趟被塞进了一条；
 #   2. 期望状态是感受（流畅/及时/友好）或没有可观测动词——无法判断做没做对；
 #   3. 某一步没有需求承接（去向不是 RS/BR）——这一步由谁定义就成了空话；
 #   4. 终点与「成功判据」没有一个共同词——流程走完了，走的却不是判据说的那件事。
 # 外加两条交叉核对：覆盖了却没步骤的要显式登记，交互需求不许用「无用户操作」豁免。
 #
 # 不做的事：不写分支（异常进 BR）、不画图（图无法被门禁读）、不新增工件文件
-# （flow 是 J 的子结构，拆出去必然与 J 不同步）。
+# （主路径表是 TF 的子结构，拆出去必然与 TF 不同步）。
 FLOW_MIN_STEPS = 3
 FLOW_MAX_STEPS = 7
 FLOW_STATE_MIN = 6
 # 阶段列只认这四个值（允许带「点/段」后缀）。写「准备」「收尾」就等于自造了一个
-# 与四段旅程对不上的坐标，四段与流程的交叉核对也就失去了共同语言。
+# 与四段流程对不上的坐标，四段与流程的交叉核对也就失去了共同语言。
 FLOW_PHASES = {"起", "起点", "中", "中段", "终", "终点", "断", "中断"}
 # 可观测动词：状态列必须至少出现一个，否则「等结果」「处理完成」这类写法无法判断。
 FLOW_OBSERVABLE = (
@@ -686,9 +690,9 @@ FLOW_GAP_RE = re.compile(r"^[-*]\s*不落在步骤里[^：:]*[：:]\s*(.+)$", re
 
 
 def flow_table(block: str) -> list[dict[str, str]]:
-    """J 块里的主路径表。用列名认，不用位置认——顺序可以换，语义不能丢。
+    """TF 块里的主路径表。用列名认，不用位置认——顺序可以换，语义不能丢。
 
-    四个列名一起认：同一个 J 块里还有起始状态表，它的「起始状态」列也含「状态」，
+    四个列名一起认：同一个 TF 块里还有起始状态表，它的「起始状态」列也含「状态」，
     只看两列会把起始状态表当成流程表，然后报「阶段写了不合法」这种驴唇不对马嘴的错。
     """
     for header, rows in tables_in(block):
@@ -720,12 +724,12 @@ def interactive_rs(text: str) -> set[str]:
 def check_flow(text: str) -> list[str]:
     """主路径流程：一趟走完的每一步，必须能数、能看、能落到规格。"""
     problems: list[str] = []
-    blocks = journey_blocks(text)
+    blocks = tf_blocks(text)
     if not blocks:
-        return []          # 没有 J 由 check_journey 报，这里不重复
+        return []          # 没有 TF 由 check_tf 报，这里不重复
     interactive = interactive_rs(text)
 
-    for jid, block in blocks:
+    for uid, block in blocks:
         cover = set(re.findall(r"RS-\d+", " ".join(field_items(block, "覆盖"))))
         rows = flow_table(block)
 
@@ -734,41 +738,41 @@ def check_flow(text: str) -> list[str]:
                 bad = sorted(cover & interactive)
                 if bad:
                     problems.append(
-                        f"{jid} 声明「无用户操作」，但它覆盖了 {'、'.join(bad)}"
+                        f"{uid} 声明「无用户操作」，但它覆盖了 {'、'.join(bad)}"
                         "（交互 / 视觉维度）— 交互需求不可能没有用户步骤，"
                         "这是把豁免当成了跳过")
                 continue
             problems.append(
-                f"{jid} 没有主路径流程表 — 四段旅程只说「这一趟从哪到哪」，"
+                f"{uid} 没有主路径流程表 — 四段流程只说「这一趟从哪到哪」，"
                 "说不出「第几步做什么、这一步之后看到什么」。补一张表"
                 "（# / 阶段 / 用户动作 / 期望可观测状态 / 去向），确实没有用户"
-                "动作才写「- 主路径（F）：无用户操作：{原因}」")
+                "动作才写「- 主路径：无用户操作：{原因}」")
             continue
 
         n = len(rows)
         if n < FLOW_MIN_STEPS:
             problems.append(
-                f"{jid} 的主路径只有 {n} 步 < {FLOW_MIN_STEPS} — 一趟真正的用户"
-                "操作不可能两步走完。这种情况应该合并进相邻的 J，而不是单开一条")
+                f"{uid} 的主路径只有 {n} 步 < {FLOW_MIN_STEPS} — 一趟真正的用户"
+                "操作不可能两步走完。这种情况应该合并进相邻的流程，而不是单开一条")
         elif n > FLOW_MAX_STEPS:
             warn(
-                f"{jid} 的主路径 {n} 步 > {FLOW_MAX_STEPS} — 流程过长通常是两趟"
-                "被塞进了一条 J：按用户目标拆开，而不是把每一步都写进来")
+                f"{uid} 的主路径 {n} 步 > {FLOW_MAX_STEPS} — 流程过长通常是两趟"
+                "被塞进了一条流程：按用户目标拆开，而不是把每一步都写进来")
 
         raw_phases = [(r.get("阶段") or "").strip() for r in rows]
         phases = [norm_flow_phase(p) for p in raw_phases]
         for raw_p, p in zip(raw_phases, phases):
             if raw_p and p not in FLOW_PHASES:
                 problems.append(
-                    f"{jid} 的主路径阶段列写了「{raw_p}」— 只认 起 / 中 / 终 / 断"
+                    f"{uid} 的主路径阶段列写了「{raw_p}」— 只认 起 / 中 / 终 / 断"
                     "（可带「点」「段」后缀；英文写 start/mid/end/interrupt 亦可）。"
-                    "自造坐标没法与四段旅程对齐")
+                    "自造坐标没法与四段流程对齐")
         for need, hint in (("起", "从哪进来、进来前在干什么"),
                            ("终", "哪一刻算完成、完成后落在哪"),
                            ("断", "取消/退出/进程被杀之后去哪")):
             if not any(need in p for p in phases):
                 problems.append(
-                    f"{jid} 的主路径没有一行标「{need}」— 四段旅程写了「{hint}」，"
+                    f"{uid} 的主路径没有一行标「{need}」— 四段流程写了「{hint}」，"
                     "但流程里找不到对应的那一步，说明那一段是凭印象写的")
 
         dests: set[str] = set()
@@ -778,32 +782,32 @@ def check_flow(text: str) -> list[str]:
             dest = (row.get("去向") or "").strip()
 
             if not action:
-                problems.append(f"{jid} 第 {i} 步没有「用户动作」— 这一步谁做了什么？")
+                problems.append(f"{uid} 第 {i} 步没有「用户动作」— 这一步谁做了什么？")
             if not state:
                 problems.append(
-                    f"{jid} 第 {i} 步没有「期望可观测状态」— 没有它，这一步做成"
+                    f"{uid} 第 {i} 步没有「期望可观测状态」— 没有它，这一步做成"
                     "什么样都算对")
             elif len(re.sub(r"\s", "", state)) < FLOW_STATE_MIN:
                 problems.append(
-                    f"{jid} 第 {i} 步的期望状态只写了「{state}」— 太短，写清用户"
+                    f"{uid} 第 {i} 步的期望状态只写了「{state}」— 太短，写清用户"
                     "看到的具体变化")
             else:
                 feel = lexicon.any_term(state, FLOW_FEELING)
                 if feel:
                     problems.append(
-                        f"{jid} 第 {i} 步的期望状态出现「{feel}」— 这是感受不是状态。"
+                        f"{uid} 第 {i} 步的期望状态出现「{feel}」— 这是感受不是状态。"
                         "要写用户看得见的变化：出现/显示/消失/置灰/跳转")
                 elif not lexicon.any_term(state, FLOW_OBSERVABLE):
                     problems.append(
-                        f"{jid} 第 {i} 步的期望状态「{state[:18]}」没有一个可观测"
+                        f"{uid} 第 {i} 步的期望状态「{state[:18]}」没有一个可观测"
                         "动词 —「等结果」「处理完成」这类写法无法判断做没做对")
 
             if not dest:
                 problems.append(
-                    f"{jid} 第 {i} 步没有「去向」— 这一步由哪条需求或枝干承接？")
+                    f"{uid} 第 {i} 步没有「去向」— 这一步由哪条需求或枝干承接？")
             elif not FLOW_DEST_RE.match(dest):
                 problems.append(
-                    f"{jid} 第 {i} 步的去向「{dest}」不合法 — 只能是 RS-xx / BR-xx，"
+                    f"{uid} 第 {i} 步的去向「{dest}」不合法 — 只能是 RS-xx / BR-xx，"
                     "或「无：{为什么这一步不需要规格}」。整表都写「无」等于这趟"
                     "没有需求")
             else:
@@ -812,14 +816,14 @@ def check_flow(text: str) -> list[str]:
         rs_in_flow = {d for d in dests if d.startswith("RS-")}
         for rid in sorted(rs_in_flow - cover):
             problems.append(
-                f"{jid} 的流程引用了 {rid}，但「覆盖」里没登记 — 要么补进覆盖，"
-                "要么这一步根本不属于这趟旅程")
+                f"{uid} 的流程引用了 {rid}，但「覆盖」里没登记 — 要么补进覆盖，"
+                "要么这一步根本不属于这趟流程")
         gaps = flow_gaps(block)
         for rid in sorted(cover - rs_in_flow):
             if rid in gaps and len(gaps[rid]) >= 4:
                 continue
             problems.append(
-                f"{jid} 覆盖了 {rid}，但没有任何一步指向它 — 要么补上这一步，"
+                f"{uid} 覆盖了 {rid}，但没有任何一步指向它 — 要么补上这一步，"
                 f"要么在「- 不落在步骤里：{rid}（{{为什么没有用户步骤}}）」登记。"
                 "沉默等于这条需求在这一趟里没有落点")
 
@@ -831,7 +835,7 @@ def check_flow(text: str) -> list[str]:
             end_state = (end_rows[-1].get("期望可观测状态") or "").strip()
             if end_state and not (bigrams(squash(criterion)) & bigrams(squash(end_state))):
                 problems.append(
-                    f"{jid} 的终点状态「{end_state[:18]}」与「成功判据」"
+                    f"{uid} 的终点状态「{end_state[:18]}」与「成功判据」"
                     f"「{criterion[:18]}」没有一个共同词 — 流程走完了，但走的不是"
                     "成功判据说的那件事。要么终点写错了，要么成功判据本身不可观测，"
                     "两边至少改一边")
@@ -839,7 +843,7 @@ def check_flow(text: str) -> list[str]:
     return problems
 
 
-# ── 起始状态（S）：同一趟旅程，从不同的合法起点出发，期望不一样 ──────────
+# ── 起始状态（S）：同一趟流程，从不同的合法起点出发，期望不一样 ──────────
 # 一条 testcase 拆成三段：前置状态 / 步骤 / 预期。后两段都有承接——步骤在 flow 表，
 # 预期在 AC 与交互闭环表；只有「前置」这一段两块都不管：
 #   · flow 按定义只写一条主路径（异常分支不进那张表）；
@@ -899,7 +903,7 @@ def _substantive(val: str, min_chars: int = 2) -> bool:
 def chain_model(text: str) -> dict:
     """解析链路三张表与 RS→SL 映射。供 check_evidence / check_units 复用。"""
     out: dict = {"slices": {}, "rs_to_slice": {}, "edges": {}, "e2es": {},
-                 "journeys": [jid for jid, _ in journey_blocks(text)]}
+                 "task_flows": [uid for uid, _ in tf_blocks(text)]}
     sl_chunk = _section(text, "链路分片")
     if sl_chunk:
         _, rows = parse_md_table(sl_chunk)
@@ -944,7 +948,7 @@ def chain_model(text: str) -> dict:
                     "result": cell_by(r, "可观察", "结果"),
                     "refs": cell_by(r, "涉及"),
                     "verify": cell_by(r, "验证"),
-                    "journey": cell_by(r, "覆盖"),
+                    "task_flow": cell_by(r, "覆盖"),
                 }
     # RS → 链片：每条 RS 块里唯一一行 `- 链片：SL-xx`
     for m in re.finditer(r"^###\s*((?:RS|R)-\d+[a-z]?)", text, re.M):
@@ -1165,14 +1169,14 @@ def check_chain(text: str, root: Path | None = None,
         miss = [c for c in need if col_any(header, c) is None]
         if miss:
             problems.append("端到端验收表缺列：" + "、".join(miss) +
-                            " — 应为 | ID | 用户可观察结果 | 涉及片/边 | 验证方式 | 覆盖 J |")
+                            " — 应为 | ID | 用户可观察结果 | 涉及片/边 | 验证方式 | 覆盖 TF |")
         elif not rows:
             problems.append("端到端验收表是空的 — 至少一条跨片用户可观察结果；"
-                            "单端单片的项目就把 J-01 落成 E2E-01")
+                            "单端单片的项目就把 TF-01 落成 E2E-01")
         else:
             seen = set()
-            journeys = set(model["journeys"])
-            covered_j: set[str] = set()
+            tflows = set(model["task_flows"])
+            covered_tf: set[str] = set()
             for r in rows:
                 eid = (cell_by(r, "ID") or "").strip().strip("`")
                 if not E2E_ID_RE.match(eid):
@@ -1193,16 +1197,18 @@ def check_chain(text: str, root: Path | None = None,
                 if not _substantive(cell_by(r, "验证"), 4):
                     problems.append(
                         f"{eid} 没写清验证方式 — 写明怎么验（脚本 / 人工走查 / 可复核步骤皆可）")
-                jrefs = re.findall(r"J-\d+", cell_by(r, "覆盖") or "")
+                jrefs = re.findall(r"(?:TF|J)-\d+", cell_by(r, "覆盖") or "")
                 if not jrefs:
-                    problems.append(f"{eid} 没写「覆盖 J」— 端到端验收要挂回用户旅程 J-xx")
-                for jid in jrefs:
-                    if journeys and jid not in journeys:
-                        problems.append(f"{eid} 覆盖的 {jid} 在「用户旅程」里不存在 — 悬空覆盖")
-                    covered_j.add(jid)
-            for jid in sorted(journeys - covered_j):
-                problems.append(f"用户旅程 {jid} 没有任何端到端验收（E2E）覆盖 — "
-                                "写了用户走完的旅程，就要有一条端到端验收证明它成立")
+                    problems.append(
+                        f"{eid} 没写「覆盖 TF」— 端到端验收要挂回任务流程 TF-xx")
+                for uid in jrefs:
+                    if tflows and uid not in tflows:
+                        problems.append(
+                            f"{eid} 覆盖的 {uid} 在「任务流程」里不存在 — 悬空覆盖")
+                    covered_tf.add(uid)
+            for uid in sorted(tflows - covered_tf):
+                problems.append(f"任务流程 {uid} 没有任何端到端验收（E2E）覆盖 — "
+                                "写了用户走完的流程，就要有一条端到端验收证明它成立")
     return problems
 
 
@@ -1216,7 +1222,7 @@ def col_any(header: list[str], needle: str) -> str | None:
 
 
 def start_table(block: str) -> list[dict[str, str]]:
-    """J 块里的起始状态表：有「起始」与「差异」，且不含「动作」（那是 flow 表）。"""
+    """TF 块里的起始状态表：有「起始」与「差异」，且不含「动作」（那是主路径表）。"""
     for header, rows in tables_in(block):
         if (any("起始" in h for h in header) and any("差异" in h for h in header)
                 and not any("动作" in h for h in header)):
@@ -1227,7 +1233,7 @@ def start_table(block: str) -> list[dict[str, str]]:
 def start_states(text: str) -> dict[str, str]:
     """全规格的起始状态：S-xx → 与主路径的差异。L3 的双向一致要用它。"""
     out: dict[str, str] = {}
-    for _jid, block in journey_blocks(text):
+    for _uid, block in tf_blocks(text):
         for row in start_table(block):
             sid = cell_by(row, "ID").strip("`")
             if START_ID_RE.match(sid):
@@ -1238,10 +1244,10 @@ def start_states(text: str) -> dict[str, str]:
 def check_start_states(text: str) -> list[str]:
     """起始状态等价类：这一趟从哪几种合法状态出发，各自差在哪一步。"""
     problems: list[str] = []
-    blocks = journey_blocks(text)
+    blocks = tf_blocks(text)
     if not blocks:
-        return []          # 没有 J 由 check_journey 报
-    for jid, block in blocks:
+        return []          # 没有 TF 由 check_tf 报
+    for uid, block in blocks:
         rows = start_table(block)
         flow_rows = flow_table(block)
         if not rows:
@@ -1249,7 +1255,7 @@ def check_start_states(text: str) -> list[str]:
             if START_EXEMPT_RE.search(block) or FLOW_EXEMPT_RE.search(block):
                 continue
             problems.append(
-                f"{jid} 没有起始状态表 — 这一趟从哪几种合法状态出发、各自差在哪一步，"
+                f"{uid} 没有起始状态表 — 这一趟从哪几种合法状态出发、各自差在哪一步，"
                 "现在没有落点：flow 只写一条主路径，BR 只接异常。补一张表"
                 "（ID / 起始状态 / 与主路径的差异 / 差在第几步 / 承接）；"
                 "确实只有一种起点就写「- 起始状态（S）：单一起点：{为什么只有一种}」")
@@ -1257,7 +1263,7 @@ def check_start_states(text: str) -> list[str]:
 
         if len(rows) < 2:
             problems.append(
-                f"{jid} 的起始状态表只有 {len(rows)} 行 — 只有基准行等于「这一趟只有一种"
+                f"{uid} 的起始状态表只有 {len(rows)} 行 — 只有基准行等于「这一趟只有一种"
                 "起点」，那就不该建表。建了表就说明还有别的起点，至少列两个；"
                 "真的只有一种，改写「- 起始状态（S）：单一起点：{为什么只有一种}」")
             continue
@@ -1266,7 +1272,7 @@ def check_start_states(text: str) -> list[str]:
         if not any(w in base_diff for w in ("基准", "主路径")) \
                 and not lexicon.any_term(base_diff, ("baseline", "main path", "mainline")):
             problems.append(
-                f"{jid} 起始状态表第一行没标「基准」（差异列现在写的是「{base_diff[:16]}」）— "
+                f"{uid} 起始状态表第一行没标「基准」（差异列现在写的是「{base_diff[:16]}」）— "
                 "主路径表按基准起点走，下面几行的「差在第几步」都相对它；"
                 "没有基准，步骤号就没有参照")
 
@@ -1281,57 +1287,57 @@ def check_start_states(text: str) -> list[str]:
 
             if not START_ID_RE.match(sid):
                 problems.append(
-                    f"{jid} 的起始状态行 ID 写成「{sid}」— 必须是 S-01、S-02 这样的编号："
+                    f"{uid} 的起始状态行 ID 写成「{sid}」— 必须是 S-01、S-02 这样的编号："
                     "L3 的验收契约要靠它引用，没有编号就追不到")
             if not diff:
                 problems.append(
-                    f"{jid} {sid or '某条起始状态'} 没写「与主路径的差异」— 与基准走同一条路、"
+                    f"{uid} {sid or '某条起始状态'} 没写「与主路径的差异」— 与基准走同一条路、"
                     "期望也一样，那它不是一个独立的状态；要么写出差在哪，要么合并进基准")
                 continue
             if len(re.sub(r"\s", "", diff)) < FLOW_STATE_MIN:
                 problems.append(
-                    f"{jid} {sid} 的差异只写了「{diff}」— 太短，写清用户看到的具体变化")
+                    f"{uid} {sid} 的差异只写了「{diff}」— 太短，写清用户看到的具体变化")
             else:
                 feel = lexicon.any_term(diff, FLOW_FEELING)
                 if feel:
                     problems.append(
-                        f"{jid} {sid} 的差异出现「{feel}」— 这是感受不是差异。"
+                        f"{uid} {sid} 的差异出现「{feel}」— 这是感受不是差异。"
                         "要写用户看得见的变化：出现/显示/置灰/不出现/提示")
                 elif not lexicon.any_term(diff, FLOW_OBSERVABLE):
                     problems.append(
-                        f"{jid} {sid} 的差异「{diff[:18]}」没有一个可观测动词 — "
+                        f"{uid} {sid} 的差异「{diff[:18]}」没有一个可观测动词 — "
                         "「表现不同」「处理方式不同」这种写法，QA 拿不到断言")
 
             nums = re.findall(r"\d+", steps)
             if not nums:
                 problems.append(
-                    f"{jid} {sid} 没写「差在第几步」— 差异必须落到具体步骤，"
+                    f"{uid} {sid} 没写「差在第几步」— 差异必须落到具体步骤，"
                     "否则实现和验收都不知道该改哪一步")
             elif flow_rows:
                 for n in nums:
                     if n not in flow_ids:
                         problems.append(
-                            f"{jid} {sid} 说差异在第 {n} 步，但主路径只有 "
+                            f"{uid} {sid} 说差异在第 {n} 步，但主路径只有 "
                             f"{len(flow_rows)} 步 — 步骤号对不上，S 表与 flow 表不是同一趟")
 
             if not dest:
                 problems.append(
-                    f"{jid} {sid} 没写「承接」— 这个状态的差异由哪条需求或枝干定义？")
+                    f"{uid} {sid} 没写「承接」— 这个状态的差异由哪条需求或枝干定义？")
             elif not START_DEST_RE.match(dest):
                 problems.append(
-                    f"{jid} {sid} 的承接「{dest}」不合法 — 只能是 RS-xx / BR-xx，"
+                    f"{uid} {sid} 的承接「{dest}」不合法 — 只能是 RS-xx / BR-xx，"
                     "或「无：{为什么这一步不需要规格}」")
             else:
                 for rid in sorted(set(re.findall(r"RS-\d+", dest)) - cover):
                     problems.append(
-                        f"{jid} 的起始状态引用了 {rid}，但「覆盖」里没登记 — "
-                        "这条状态不属于这趟旅程")
+                        f"{uid} 的起始状态引用了 {rid}，但「覆盖」里没登记 — "
+                        "这条状态不属于这趟流程")
 
             # 两个状态写成同一份差异：列了状态却没找到区别，正是这一节要拦的形式主义。
             key = squash(diff) + "|" + ",".join(sorted(set(nums)))
             if key in seen:
                 problems.append(
-                    f"{jid} {sid} 与 {seen[key]} 的差异和步骤完全相同 — 两个状态走同一条路、"
+                    f"{uid} {sid} 与 {seen[key]} 的差异和步骤完全相同 — 两个状态走同一条路、"
                     "期望也一样，那它们不是两个等价类：要么找出真实差异，要么合并成一条")
             else:
                 seen[key] = sid or "另一行"
@@ -1419,9 +1425,9 @@ NEGATION_SECTIONS = ("非目标",)
 def lifecycle_lines(text: str) -> str:
     """整份规格里「在描述行为」的文字——不只是 AC 字段。
 
-    元素被引入的地方不限于 AC：用户旅程里写「末尾展示修改 cell」、枝干里写
+    元素被引入的地方不限于 AC：任务流程里写「末尾展示修改 cell」、枝干里写
     「banner 跳转失败」、验收摘要里写「部分授权时展示修改 cell」，欠的都是同一笔账。
-    只扫 AC 会漏掉一半——上一版真正的漏点就写在旅程那一节里。
+    只扫 AC 会漏掉一半——上一版真正的漏点就写在流程那一节里。
 
     剔除两类：`## 非目标`（那里提到按钮是在排除它，不是要用它），以及
     `strip_code` 本来就会去掉的门禁清单/歧义记录（它们在「谈论」缺陷，不是「犯」缺陷）。
@@ -1561,16 +1567,16 @@ def main() -> int:
     lines = text.splitlines()
     problems: list[str] = []
 
-    # 0. 意图与旅程先查：它是最上游的一格。缺了它，后面所有「这条需求怎么写」
+    # 0. 意图与流程先查：它是最上游的一格。缺了它，后面所有「这条需求怎么写」
     #    的报错都会淹没在噪音里，而真正的问题（这件事没被想过）反而不显眼。
     import paths as _paths  # noqa: PLC0415
     root = _paths.root_of(path)
     raw_norm = _raw_source_norm(root)
-    problems.extend(check_journey(text, raw_norm=raw_norm))
-    # 0.5 主路径：J 的四段是定性（这一趟存在吗、从哪到哪），流程是定量（几步、
+    problems.extend(check_tf(text, raw_norm=raw_norm))
+    # 0.5 主路径：TF 的四段是定性（这一趟存在吗、从哪到哪），流程是定量（几步、
     #     每步看到什么、哪一步算完成）。四段齐全但流程是空的，等于只有意图没有路径。
     problems.extend(check_flow(text))
-    # 0.6 起始状态：主路径只写一条（基准起点），而同一趟旅程从别的合法状态出发
+    # 0.6 起始状态：主路径只写一条（基准起点），而同一趟流程从别的合法状态出发
     #     期望会变。这一段是 QA 写 testcase 时的「前置条件」，两块都不接：
     #     flow 不写分支，BR 只接异常。缺了它，实现按一条做完，验收一测就异。
     problems.extend(check_start_states(text))
@@ -1898,12 +1904,12 @@ def main() -> int:
     # 12. 规模纪律（见 SPEC_MAX_CHARS 的注释）
     #     枝干清单是结构化条目，不是散文：它越长越说明需求被想清楚了，不该被字数惩罚。
     #     膨胀风险由 BR_MAX_ROWS 单独兜住。
-    #     意图与旅程同理：四段旅程 + 候选需求账本是"想过"的痕迹，按字数惩罚只会
+    #     意图与流程同理：四段流程 + 候选需求账本是"想过"的痕迹，按字数惩罚只会
     #     逼人把它写短，而它正是这一版要补的那一层。
     size_prose = re.sub(r"^##\s*枝干清单[^\n]*\n.*?(?=^##\s|\Z)", "", prose,
                         flags=re.M | re.S)
-    size_prose = re.sub(rf"^##\s*{JOURNEY_TITLE}[^\n]*\n.*?(?=^##\s|\Z)", "", size_prose,
-                        flags=re.M | re.S)
+    size_prose = re.sub(rf"^##\s*(?:{'|'.join(TF_TITLES)})[^\n]*\n.*?(?=^##\s|\Z)",
+                        "", size_prose, flags=re.M | re.S)
     # 表格行不算散文：交互闭环表、约束表、歧义表都是一行一个判断，与枝干清单同性质。
     # 它们膨胀由各自的上限兜住（一个 RS 一张表、BR_MAX_ROWS），不该再被字数惩罚。
     # 不剔掉的话，一条交互维度需求的五列表约 180 字，六七条就吃掉上限的一半——
