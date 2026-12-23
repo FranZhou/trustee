@@ -64,28 +64,28 @@ else
   fail=1
 fi
 
-# 4) 脚本躺错层。目录就是结构：表里写 L1，文件就必须在 L1/——否则"每层有哪些
+# 4) 脚本位于错误层级。目录就是结构：表里写 L1，文件就必须在 L1/——否则"每层有哪些
 #    东西"这张表从第一行起就不可信，而人不会去逐个核对 22 个文件。
 d4=$(new_copy)
 mv "$d4/scripts/L1/check_spec.py" "$d4/scripts/L4/check_spec.py"
 out=$(run "$d4" || true)
 if echo "$out" | grep -q "声明 L1，实际在 L4"; then
-  echo "[OK] 脚本躺错层被拦"
+  echo "[OK] 脚本位于错误层级被拦"
 else
-  echo "[FAIL] 脚本躺错层没被拦："
+  echo "[FAIL] 脚本位于错误层级没被拦："
   echo "$out" | head -5
   fail=1
 fi
 
-# 5) 文档躺错层。跨层规则被塞进单层目录，也是一种"表与实物分离"。
+# 5) 文档位于错误层级。跨层规则被归入单层目录，也是一种"表与实物分离"。
 d5=$(new_copy)
 mkdir -p "$d5/references/L2"
 mv "$d5/references/crosscut/layer-model.md" "$d5/references/L2/layer-model.md"
 out=$(run "$d5" || true)
 if echo "$out" | grep -q "没有登记（CROSS_DOCS / GUIDE_OF）"; then
-  echo "[OK] 文档躺错层被拦"
+  echo "[OK] 文档位于错误层级被拦"
 else
-  echo "[FAIL] 文档躺错层没被拦："
+  echo "[FAIL] 文档位于错误层级没被拦："
   echo "$out" | head -5
   fail=1
 fi

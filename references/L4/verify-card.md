@@ -107,6 +107,6 @@
 
 ## 按需再读（触发才读）
 
-- `references/L4/verify.md`：角色隔离的理由、严重度分级依据、证据强度、审查与回看的判据全文、flaky 纪律、三振出局；
+- `references/L4/verify.md`：角色隔离的理由、严重度分级依据、证据强度、审查与回看的判据全文、flaky 纪律、连败触顶；
 - `references/L4/rework-routing.md`：发现问题后回哪一层；
 - `references/L4/understanding-fidelity.md`、`references/control/metrics.md`：理解保真与度量口径。

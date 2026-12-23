@@ -30,7 +30,7 @@
 
 ### 新增符号（对外形态）
 
-| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
+| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的代价 |
 |---|---|---|---|---|---|
 | `extendIfNeeded(byDays:paymentId:)` | func | `Sources/BillingCore/Subscription.swift` | internal | 2 | 支付回调与后台补单两条路径都要自己算到期日，口径一分叉就会出现同一笔回调延长两次（见 `DS-01`） |
 | `lastAppliedPaymentId` | type | `Sources/BillingCore/Subscription.swift` | internal | 3 | 幂等键没有落点时，重复回调只能靠时间窗口猜，补单与回滚对不上账（见 `DS-01`） |

@@ -61,7 +61,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `init <feature>` | 建状态文件，初始 CHARTER |
 | `status [--json]` | 当前状态、尝试次数、整轮回退计数、四个度量数（门禁次数 / 一次通过层数 / 升级次数 / 回退分布）、独立性未保证项、门禁结果、待答问题、已沉淀规则 |
 | `next` | **恢复入口**：输出下一步该跑什么、卡在哪，并打印本阶段清单、已沉淀的规矩、`sources.md` 里可用的外部能力与「中途补充先分类再落盘」的归位入口 |
-| `view` | 打印人那一页视图（`.trustee/README.md`，现算），并顺手重写它；不用记路径 |
+| `view` | 打印人那一页视图（`.trustee/README.md`，现算），并顺带重写它；不用记路径 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
 | `gate <STATE> pass\|fail [--artifact] [--test-log] [--repo] [--run-checks] [--run-tests] [--trust-log] [--note] [--dry-run]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-checks` 先真跑 build 与 test 并各盖来源戳（`--run-tests` 是它的子集，只跑测试）；测试命令非零退出不直接拒：日志照样留下并登记，打 WARN 交给 `replay_gate` 相对基线裁决（只放过基线既有失败）；`--trust-log --note` 是显式降级；`--repo`（可重复）限定本轮端仓，`--test-log`（可重复）可写 `<仓>=<路径>`。fail 累计尝试，连败超限进 BLOCKED。`--dry-run` 预检：同一套裁决但不写 state、不计 `attempts` / `deny`、不落 `changed.txt` / `review-input.md`（`--run-checks` 仍真跑测试并留日志，只是不记状态）；通过 exit 0，会被拦 exit 1 并逐条列出原因 |
 | `escalate "问题" --one-way --option "A\|做法（含代价）\|rework" [--recommend A]` | 不可逆取舍：进 `BLOCKED` 停下等人。第三段 `action` = stay / rework / handoff |
@@ -88,7 +88,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 最后一段可写 `stay` / `rework` / `handoff` 绑定选后行为（省略即 `stay`）；
 `"改|代价一"` 这种中文短标签会被当成说明文字并自动分配 A/B，界面上不会出现第二套编号。
 `answer A`、`answer 1` 等价；`--recommend` 必须指向一个真实选项，越界直接报错；
-`answer` 越界会列出可用选项，且状态留在 BLOCKED 等人重答，不吞掉这次中断。
+`answer` 越界会列出可用选项，且状态留在 BLOCKED 等人重答，不忽略这次中断。
 
 ## 一个新会话怎么续跑
 
@@ -138,7 +138,7 @@ AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.tr
 设计未申报的文件，一律拒——diff 只证明工作区改过什么，暂存区才决定哪些行进历史。
 
 **暂存区为空时不拦，但也不装作查过**：只要这一轮真有改动（workorders 声明过文件，或 `changed.txt` 非空），
-就报一句「此刻没有可核对象」。空集恒真的检查给出的绿灯是假绿——实测现场全程没 `git add`，
+就报一句「此刻没有可核对象」。空集恒真的检查给出的绿灯是虚假通过——实测现场全程没 `git add`，
 十几次门禁一路全绿，而那正是最需要看一眼的情形。
 
 **技能自己的家目录不算这一轮改动**：`.workbuddy/`、`.claude/`、`.codex/`、`.cursor/`、`.agents/`

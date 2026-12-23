@@ -12,7 +12,7 @@
 
 流程: kickoff → CHARTER → SPEC → SURVEY(--run-checks) → DESIGN → 改代码并提交
       → IMPLEMENT(--run-checks) → VERIFY(--run-checks) → DONE；再 clone 到锁定
-      commit 重跑 15 项产物裁决、测试命令语义重放与一次负向变异自证。
+      commit 重跑 15 项产物裁决、测试命令语义重放与一次负向变异验证。
 
 运行: python3 selftest/cases/e2e-node/e2e.py
 退出码: 0 = 全流程与重跑都通过（或本机没有 Node >= 18.15，打印 [SKIP]）；1 = 失败
@@ -258,7 +258,7 @@ def rerun_gates(proj: Path, locked: str, survey_base: str) -> None:
     run([sys.executable, script("replay_gate.py"), str(fresh_log), recorded,
          "--require-green"], rerun)
 
-    # 负向自证：重跑不是空转。把相接判定改坏，重放必须拦住
+    # 负向验证：重跑并非无效重复。把相接判定改坏，重放必须拦住
     core = rerun / "src" / "intervals.js"
     broken = core.read_text(encoding="utf-8").replace(
         "if (cur.start <= last.end) {", "if (cur.start < last.end) {")
@@ -270,7 +270,7 @@ def rerun_gates(proj: Path, locked: str, survey_base: str) -> None:
     run([sys.executable, script("runtests.py"), "--root", ".", "--slot", "test-log",
          "--out", str(bad_log)], rerun, expect=1)
     run([sys.executable, script("replay_gate.py"), recorded, str(bad_log),
-         "--require-green"], rerun, expect=1, want="被弄坏")
+         "--require-green"], rerun, expect=1, want="被破坏")
 
     print(f"[RERUN] 门禁重跑通过：16 项产物裁决 + 1 次测试命令重放（锁定 {locked[:7]}）")
 

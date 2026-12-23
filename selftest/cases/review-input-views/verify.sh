@@ -35,7 +35,7 @@ printf 'def test_a():\n    assert 1 == 1\n' > tests/test_billing.py
 step 0 "首个提交" git add -A
 step 0 "首个提交" git commit -qm "base"
 
-# 本轮分支：改一个设计里声明过的文件，顺手夹带一个没声明的
+# 本轮分支：改一个设计里声明过的文件，顺带夹带一个没声明的
 step 0 "切分支" git checkout -q -b feat
 printf 'v2\n' > Sources/BillingCore/Subscription.swift
 printf 'x\n' > Sources/BillingCore/Stray.swift

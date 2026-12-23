@@ -6,7 +6,7 @@
 #   3) 符号表里带行号（`x.py:456`）被当成文件路径比对 → 同时误报「改了没声明」与「声明了没动」
 #   4) feature 命名的测试（test_ics_event_description 覆盖 data.py）按名字永远对不上
 #   5) 点号符号（`Class.method`）按字面量 grep 恒为 0
-# 另钉两处口径：暂存区为空时不能假装查过；技能装进项目不算这一轮改动。
+# 另钉两处口径：暂存区为空时不能虚报查过；技能装进项目不算这一轮改动。
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 d=$(mktemp -d)
@@ -94,7 +94,7 @@ tracked = [f for f in loopctl._git(['ls-files']).splitlines() if f.strip()]
 tests = {t for t in tracked if loopctl.TEST_PATH_RE.search(t)}
 print(loopctl._has_test('src/pkg/mod.py', [t.split('/')[-1][:-3] for t in tests], tests))")"
 
-# 5) 暂存区为空：放行但不能假装查过
+# 5) 暂存区为空：放行但不能虚报查过
 out=$(python3 -c "
 import loopctl
 printf_ = 0

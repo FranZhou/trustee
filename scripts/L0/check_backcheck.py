@@ -141,7 +141,7 @@ def pointer_problems(uid: str, line: str) -> list[str]:
     ticks = [t for t in ticks if t.lower() not in PLACEHOLDERS]
     if not ticks:
         return [f"{uid} 的『验证方式』没有具体指针 — 写『已实现 / 符合需求』"
-                "等于把结论再说一遍，回看就退回成自证"]
+                "等于把结论再说一遍，回看就退回成自我证明"]
     problems = []
     for t in ticks:
         if "/" in t or PATH_EXT_RE.search(t):
@@ -350,7 +350,7 @@ def goal_problems(conclusion: list[str]) -> list[str]:
                 problems.append(
                     f"『目标复核』的『处理』是『{handle}』— 只能写 "
                     "`回写 <位置>`（回到 spec / change-log）或 `升级 <问题>`"
-                    "（需要人拍板）；目标不成立不能就这么交付")
+                    "（需要由人决定）；目标不成立不能就这么交付")
     return problems
 
 

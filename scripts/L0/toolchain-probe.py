@@ -113,7 +113,7 @@ def read_contract(root: Path, repo: str = ".") -> dict[str, tuple[str, str]]:
 
     逐槽位合并而不是整份文件二选一：本轮往往只覆盖一两个槽位（临时加个
     `--run-tests`、换一次 scheme），其余仍是项目长期事实。整份覆盖会让「这次只改
-    test」顺手抹掉项目级的 build/lint，而没人会注意到。
+    test」顺带抹掉项目级的 build/lint，而没人会注意到。
 
     repo 是端仓路径（相对需求根）：`.` 单仓取顶层槽位；多仓取 `## 仓库：<repo>`
     那一节的槽位与该仓 AGENTS.md。
@@ -339,7 +339,7 @@ def main() -> int:
     repos = repo_list(root)
     contracts = {repo: read_contract(root, repo) for repo in repos}
     if not any(contracts.values()):
-        # 没有契约 = 还没问过用户。绿地项目允许立项，但不许假装验证过。
+        # 没有契约 = 还没问过用户。绿地项目允许立项，但不得虚报验证过。
         if write:
             return write_template(root)
         if emit:

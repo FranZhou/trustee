@@ -13,7 +13,7 @@
 | **L3** | 验收契约 | **BDD/ATDD**（Given-When-Then）；ISTQB 测试设计技术（等价类/边界值/判定表/状态迁移）；Pact 的 consumer-driven contract；属性测试；滥用用例（abuse case）；变异测试 | 主路径/边界/异常/回归四类；失败样例表；按维度选证据与测试设计方法；契约边按侧验证；E2E 验收 | AC→可执行测试骨架；契约测试自动化；变异门禁化 |
 | **IMPLEMENT** | 代码+测试 | TDD 红绿重构；Feathers《修改代码的艺术》（特征测试/seam/legacy discipline）；hermetic tests / flaky 治理；pass^k | 先红后绿、diff 范围纪律、确定性测试、flaky 不靠重试、先钉现状再重构 | 采样并行实现 + 判别器择优；可回放的小步提交 |
 | **VERIFY** | 三重闭合 + 证据包 | 测试金字塔；SWE-CoWork 等基准的"自报完成≠完成"；NDAA/UIC Capital One 55% 自修复回归；代码审查"作者/审查者分离"；ODC 缺陷分类；Google SRE 发布就绪；OWASP ASVS；WCAG 2.2 AA | 独立审查、原文回看、replay 闸门、ODC 八类缺陷、八维质量、风险触发加查、变异检测、发布就绪 | 审查发现自动定位到 diff；证据强度与发布信号自动回填 |
-| **返工归桶**（`rework`） | 归桶回流 | 5 Whys / 根因分析 / blameless postmortem；返工分桶统计；规则/记忆沉淀飞轮 | 归桶表、三振出局、从问题补到机制/契约/长期记忆 | 从返工数据自动建议 CHARTER/门禁改进；按桶驱动的方法演进 |
+| **返工归桶**（`rework`） | 归桶回流 | 5 Whys / 根因分析 / blameless postmortem；返工分桶统计；规则/记忆沉淀飞轮 | 归桶表、连败触顶、从问题补到机制/契约/长期记忆 | 从返工数据自动建议 CHARTER/门禁改进；按桶驱动的方法演进 |
 
 ## 横切机制的对标
 

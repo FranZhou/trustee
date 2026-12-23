@@ -4,7 +4,7 @@
 用法: python3 check_review.py <review.md>
 
 为什么值得一道门禁（而不是让它继续只活在文档里）：
-  `review.md` 是 VERIFY 唯一「不是作者自己写」的产物。evidence 是作者自证，
+  `review.md` 是 VERIFY 唯一「不是作者自己写」的产物。evidence 是作者自我证明的产物，
   backcheck 是作者回看，convergence 是作者的闭合账——三者都可能有同一种偏差：
   按自己的理解验收自己。独立审查是唯一可能不同频的一路，所以它不能是可选项。
 
@@ -76,7 +76,7 @@ REQUIRED_SECTIONS = {
 QUALITY_DIMENSIONS = (
     ("并发与时序", "共享状态 / 锁粒度 / 原子性 / 回调与重试的先后 / 主线程阻塞"),
     ("资源生命周期", "句柄、连接、监听器、临时文件、缓存——谁释放、有没有上限"),
-    ("错误处理", "异常被吞 / 没有超时 / 重试无退避 / 部分失败没回滚 / 错误当成功返回"),
+    ("错误处理", "异常被忽略 / 没有超时 / 重试无退避 / 部分失败没回滚 / 错误当成功返回"),
     ("数据与状态边界", "空值、越界、精度、编码、时区、重复执行（幂等）、旧数据迁移"),
     ("安全", "输入未校验、越权、凭据进日志或代码、路径穿越、反序列化"),
     ("性能", "循环里发请求、无界遍历、热点分配、同步阻塞 IO"),
@@ -151,7 +151,7 @@ def certified_texts(rev_dir: Path) -> str:
     失效在自测里看不见。
 
     现在按 `paths.resolve()` 取权威位置（含 v3 / v2 / v1 回退），同目录只作为旧布局
-    的兜底：v3 项目里 VERIFY 本来就只有 `.trustee/VERIFY/` 一级。
+    的回退处理：v3 项目里 VERIFY 本来就只有 `.trustee/VERIFY/` 一级。
 
     多仓工作区里日志按端仓命名（`build.<仓>.txt` / `current_tests.<仓>.txt`）：
     只认两个裸文件名会一份都读不到，多仓项目的这一维核对就静默失效——所以按
@@ -342,7 +342,7 @@ def parse_findings(lines: list[str]) -> list[dict]:
         elif im:
             cur["irreversible"] = im.group(1).strip()
         elif lm:
-            # 级别依据单列：混进 facts 会让「有没有事实」被它顺手满足。
+            # 级别依据单列：混进 facts 会让「有没有事实」被它顺带满足。
             cur["level"] = lm.group(1).strip()
         elif s and not s.startswith(">"):
             cur["facts"].append(s)
@@ -634,7 +634,7 @@ def check(path: Path) -> tuple[list[str], list[str]]:
     # ---- 3.5 通用质量维度：逐个维度表态，不许只对着需求看 ----
     #
     # 为什么这一节必须单列：审查者的注意力被 spec 吸走是必然的——输入里有需求、有
-    # 验收契约，逐条对着看，看完就 APPROVED。而需求里没写的（竞态、泄漏、吞异常、
+    # 验收契约，逐条对着看，看完就 APPROVED。而需求里没写的（竞态、泄漏、忽略异常、
     # N+1），门禁不问，注意力也不会去。这不是「审得不够细」，是**分母由需求定义**：
     # 需求之外的东西没有分母，就等于不存在。
     #
@@ -763,7 +763,7 @@ def main() -> int:
         return 2
 
     problems, warnings = check(path)
-    # 提醒也要打出来：只写在代码里、被 exit 0 吞掉的警告等于没有。
+    # 提醒也要打出来：只写在代码里、被 exit 0 忽略的警告等于没有。
     if warnings:
         print(f"[REVIEW CHECK] {path} — {len(warnings)} 项提醒（不阻塞）:")
         for w in warnings:

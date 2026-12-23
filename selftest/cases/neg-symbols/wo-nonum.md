@@ -22,7 +22,7 @@
 
 ### 新增符号（对外形态）
 
-| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
+| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的代价 |
 |---|---|---|---|---|---|
 | `RecordingReporter` | protocol | `Sources/Tracking/RecordingReporter.swift` | internal | 多个 | 录屏与回放两处上报各写一份序列化，字段口径会分叉（见 `DS-01`） |
 

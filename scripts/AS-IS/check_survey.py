@@ -252,7 +252,7 @@ def _anchor_in_logs(anchor: str, case_status: dict[str, str], log_texts: list[st
                 not_pass = not_pass or f"基线日志里 {name} 的状态是 {status}，不是 PASS"
     if not_pass:
         return False, not_pass
-    # 2) 日志解析器不识别该格式时的兜底：反引号片段或长标识在日志原文里出现
+    # 2) 日志解析器不识别该格式时的回退处理：反引号片段或长标识在日志原文里出现
     if not case_status:
         probes = re.findall(r"`([^`\n]+)`", anchor)
         probes += [t for t in tokens if len(t) >= 6 and t.lower() not in GENERIC_TOKENS]
@@ -481,7 +481,7 @@ def main(argv: list[str] | None = None) -> int:
         if is_blank(ref):
             problems.append(
                 f"{cid} 缺『账本依据』— 每个 C-xx 必须挂到账本条目（指向它的 H-xx 或 Q-xx），"
-                "否则检索记录可以只是摆设")
+                "否则检索记录可以只是形同虚设")
             c_refs_by_c[cid] = []
             continue
         refs = Q_RE.findall(ref) + H_RE.findall(ref)

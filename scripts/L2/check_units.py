@@ -68,15 +68,15 @@ def warn(msg: str) -> None:
 # 门禁判不了"这层该不该存在"——那是判断，不是格式。但它能逼这句话的原料写出来：
 # **一个调用方的抽象，一旦把"调用方数=1"写进表里就看得见**。真实项目里四层被逐轮删掉
 # （Reporter、Resolver、pageKey、pageIdentity），每一层在门禁眼里都是"与设计一致"的，
-# 因为它从来没被要求回答"没有它，谁会疼"。
+# 因为它从来没被要求回答"没有它，不做的代价"。
 #
 # 顺序也重要：这张表在 DESIGN 出口填。等到 IMPLEMENT 之后再发现多余，删一层要动测试、
 # 文档、证据——那时"要不要删"已经不是一个设计问题，而是一笔沉没成本。
 SYMBOL_SECTION = ("新增符号", "对外形态", "new symbols", "new symbol", "public shape")
 SYMBOL_SHAPES = ("class", "struct", "enum", "protocol", "actor",
                  "extension", "func", "file", "type")
-SYMBOL_COLS = ("符号", "形态", "文件", "可见性", "调用方", "谁会疼")
-# 「不做的话谁会疼」的假答案：说的是"以后也许有用"，不是"现在谁在疼"。
+SYMBOL_COLS = ("符号", "形态", "文件", "可见性", "调用方", "不做的代价")
+# 「不做的代价」的假答案：说的是"以后也许有用"，不是"现在具体影响"。
 # 抽层时的标准借口就这几种，命中就要求换成具体场景。
 VAGUE_PAIN = ("扩展性", "可扩展", "复用", "解耦", "统一", "规范", "以后", "将来",
               "后续", "可能", "方便", "预留", "架构", "分层", "职责单一", "扩展点",
@@ -209,7 +209,7 @@ def cell_of(cells: list[str], idx: dict[str, int], col: str) -> str:
 
 
 def check_symbols(uid: str, body: str, problems: list[str]) -> None:
-    """设计单元必须表态：新增了哪些对外符号、各自几个调用方、不做的话谁会疼。"""
+    """设计单元必须表态：新增了哪些对外符号、各自几个调用方、不做的代价。"""
     sec = subsection(body, SYMBOL_SECTION)
     if sec is None:
         problems.append(
@@ -231,7 +231,7 @@ def check_symbols(uid: str, body: str, problems: list[str]) -> None:
     missing = [c for c in SYMBOL_COLS if not any(c in h for h in header)]
     if missing:
         problems.append(f"{uid} 『新增符号』表缺列 {', '.join(missing)} — 六列缺一列，"
-                        "「调用方数」与「不做的话谁会疼」正是这张表存在的理由")
+                        "「调用方数」与「不做的代价」正是这张表存在的理由")
         return
     idx = {c: next(i for i, h in enumerate(header) if c in h) for c in SYMBOL_COLS}
     for cells in rows[1:]:
@@ -240,7 +240,7 @@ def check_symbols(uid: str, body: str, problems: list[str]) -> None:
         where = cell_of(cells, idx, "文件").strip().strip("`")
         vis = cell_of(cells, idx, "可见性").strip().strip("`")
         n_raw = cell_of(cells, idx, "调用方").strip().strip("`")
-        pain = cell_of(cells, idx, "谁会疼").strip()
+        pain = cell_of(cells, idx, "不做的代价").strip()
         if sym in BLANK:
             problems.append(f"{uid} 『新增符号』有一行没写符号名 — 空行不算表态，删掉它")
             continue
@@ -256,11 +256,11 @@ def check_symbols(uid: str, body: str, problems: list[str]) -> None:
             problems.append(f"{sym} 的调用方数『{n_raw or '空'}』不是数字 — "
                             "这一格是整张表的关键：1 就该想想它是否值得存在")
         if len(pain) < 8:
-            problems.append(f"{sym} 的「不做的话谁会疼」太短（{pain or '空'}）— "
+            problems.append(f"{sym} 的「不做的代价」太短（{pain or '空'}）— "
                             "回答『哪条需求/哪个调用点会因为少这一层变复杂』，而不是『重要』")
         elif not lexicon.has_anchor(pain):
             problems.append(
-                f"{sym} 的「不做的话谁会疼」没给出可核对锚点（{pain[:24]}）— "
+                f"{sym} 的「不做的代价」没给出可核对锚点（{pain[:24]}）— "
                 "换成具体场景：哪个调用方 / 哪条需求（RS-xx）/ 哪个文件:行号会因为"
                 "少这一层变复杂；写不出锚点的理由只是『以后也许有用』，答不上就先别建")
 
@@ -270,7 +270,7 @@ def check_symbols(uid: str, body: str, problems: list[str]) -> None:
 # 1.5.0 的「新增符号」只看得见"多出来的一层"，看不见"被改坏的那一层"，而真实返工
 # 多数发生在后者：签名一改调用方全错，职责一改旧测试还在按老语义断言。这里不加
 # 判断题（命名好不好，门禁判不了），只逼出判断的原料：**动的是谁、几个调用方、
-# 为什么非动不可**。调用方数一写出来，"顺手重命名一下"就自己显出成本。
+# 为什么非动不可**。调用方数一写出来，"顺带重命名一下"就自己显出成本。
 EXIST_SECTION = ("既有符号", "改动的既有", "existing symbols", "modified symbols")
 ACTION_KINDS = ("改签名", "改职责", "改命名", "改语义", "合并", "拆分",
                 "移动", "删除", "降级",
@@ -382,7 +382,7 @@ def check_existing(uid: str, body: str, problems: list[str]) -> None:
                             "这一格决定这次改动是局部还是面状：答不出就是没查")
         if len(why) < 10:
             problems.append(f"{sym} 的「为什么改」太短（{why or '空'}）— "
-                            "回答『不改会怎样』，而不是『顺手优化』")
+                            "回答『不改会怎样』，而不是『顺带优化』")
         elif not lexicon.has_anchor(why):
             problems.append(
                 f"{sym} 的「为什么改」没给出可核对锚点（{why[:24]}）— "
@@ -590,7 +590,7 @@ def symbol_rows(text: str) -> list[tuple[str, str, int]]:
 
 # ── 起始状态与验收契约的双向一致 ──────────────────────────────────
 # SPEC 里想清楚的「这一趟还有哪几种合法起点」，到 L3 必须有一条 AC 真的去验它。
-# 只在 SPEC 里写、L3 按主路径一条验完，等于那份 S 表写完就没人读——而它恰恰是
+# 只在 SPEC 里写、L3 按主路径一条验完，等于那份 S 表写完就无人阅读——而它恰恰是
 # QA 用例的前置条件。反过来，AC 引用一个 spec 里不存在的 S-xx，是凭空造前置。
 # 与 CON↔RS 用同一套双向一致：不新增概念，只是换个对象。
 def spec_start_states(gwt_path: Path) -> dict[str, str] | None:
@@ -962,7 +962,7 @@ def main() -> int:
                 problems.append(f"{uid} 改动边界缺『不能动』的模块 — 无法界定范围")
             if "接口契约" not in body:
                 problems.append(f"{uid} 未写接口契约 — AI 实现时会自行设计")
-            # 设计必要性：新增了什么、几个调用方、不做的话谁疼。
+            # 设计必要性：新增了什么、几个调用方、不做的代价。
             # 这一项比"接口契约写全没"更能挡住多余的那一层——契约只证明"写清楚了"，
             # 不证明"该存在"。
             check_symbols(uid, body, problems)

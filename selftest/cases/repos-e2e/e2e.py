@@ -14,7 +14,7 @@
 流程: kickoff → CHARTER → SPEC → SURVEY(--run-checks) → DESIGN → 改两仓并各自提交
       → IMPLEMENT(--run-checks) → VERIFY(--run-checks) → DONE；
       再把两个端仓 clone 到锁定 commit 上重跑全部产物裁决、按仓测试重放，
-      并做一次负向变异自证。
+      并做一次负向变异验证。
 
 运行: python3 selftest/cases/repos-e2e/e2e.py
 退出码: 0 = 全流程与重跑都通过；1 = 任一环节失败（打印失败命令与输出）
@@ -368,7 +368,7 @@ def rerun_gates(proj: Path, locked: dict[str, str],
         run([sys.executable, script("replay_gate.py"), fresh, recorded,
              "--require-green"], rerun)
 
-    # 负向自证：重跑不是空转。把 server 仓的相接判定改坏，重放必须拦住
+    # 负向验证：重跑并非无效重复。把 server 仓的相接判定改坏，重放必须拦住
     core = rerun / "server" / "src" / "intervals" / "core.py"
     broken = core.read_text(encoding="utf-8").replace(
         "if cur.start <= last.end:", "if cur.start < last.end:")
@@ -381,7 +381,7 @@ def rerun_gates(proj: Path, locked: dict[str, str],
     recorded_server = paths.repo_target("current_tests.txt", "server",
                                         rerun).relative_to(rerun).as_posix()
     run([sys.executable, script("replay_gate.py"), recorded_server, bad_log,
-         "--require-green"], rerun, expect=1, want="被弄坏")
+         "--require-green"], rerun, expect=1, want="被破坏")
 
     print(f"[RERUN] 多仓门禁重跑通过：16 项产物裁决 + 2 仓测试重放 + 负向变异（锁定 "
           + " / ".join(f"{r}@{locked[r][:7]}" for r in REPOS) + "）")

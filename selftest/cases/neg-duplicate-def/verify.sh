@@ -44,7 +44,7 @@ cat > .trustee/L2/DESIGN/workorders.md <<'EOF'
 
 ### 新增符号（对外形态）
 
-| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
+| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的代价 |
 |---|---|---|---|---|---|
 | `ExpiryDecoder` | struct | `Sources/Service.swift` | internal | 1 | 回放侧读不回旧格式 |
 EOF

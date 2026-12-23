@@ -226,7 +226,7 @@ def rerun_gates(proj: Path, locked: str, survey_base: str) -> None:
     run([sys.executable, script("replay_gate.py"), str(fresh_log), recorded,
          "--require-green"], rerun)
 
-    # 负向自证：重跑不是空转。把相接判定改坏，重放必须拦住
+    # 负向验证：重跑并非无效重复。把相接判定改坏，重放必须拦住
     core = rerun / "src" / "intervals" / "core.py"
     broken = core.read_text(encoding="utf-8").replace(
         "if cur.start <= last.end:", "if cur.start < last.end:")
@@ -238,7 +238,7 @@ def rerun_gates(proj: Path, locked: str, survey_base: str) -> None:
     run([sys.executable, script("runtests.py"), "--root", ".", "--slot", "test-log",
          "--out", str(bad_log)], rerun, expect=1)
     run([sys.executable, script("replay_gate.py"), recorded, str(bad_log),
-         "--require-green"], rerun, expect=1, want="被弄坏")
+         "--require-green"], rerun, expect=1, want="被破坏")
 
     print(f"[RERUN] 门禁重跑通过：16 项产物裁决 + 1 次测试命令重放（锁定 {locked[:7]}）")
 

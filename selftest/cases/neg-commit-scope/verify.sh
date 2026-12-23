@@ -38,7 +38,7 @@ cat > .trustee/L2/DESIGN/workorders.md <<'EOF'
 
 ### 新增符号（对外形态）
 
-| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
+| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的代价 |
 |---|---|---|---|---|---|
 | `B` | class | `Sources/B.swift` | internal | 1 | 没人调 |
 

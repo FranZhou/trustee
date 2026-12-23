@@ -54,10 +54,10 @@ prose = [ln.replace("|", "，").strip("， ") for ln in table.splitlines() if ln
 p.write_text(head + "## 压力测试\n\n" + "。".join(prose) + "\n", encoding="utf-8")
 PY
 # 同一批内容换成散文后：应报出超限，但**不拦**。
-# 长度是质量的代理指标——抓得住写太长，抓不住写得不对。硬拦的代价是真实发生过的：
+# 长度是质量的代理指标——抓得住写太长，抓不住写得不对。直接拦截的代价是真实发生过的：
 # 「2003 字 > 2000」连撞 5 次把状态推进 BLOCKED，等于多写三个字换一次人工中断。
 if ! python3 "$ROOT/scripts/L1/check_spec.py" "$W/spec.md" > "$W/s2.log" 2>&1; then
-  echo "散文超限把门禁拦红了 — 上限类判据只该警告，硬拦留给结构缺项"; head -3 "$W/s2.log"; exit 1
+  echo "散文超限把门禁拦红了 — 上限类判据只该警告，直接拦截留给结构缺项"; head -3 "$W/s2.log"; exit 1
 fi
 grep -q "规格 .* 字 >" "$W/s2.log" || { echo "散文超限没报字数"; head -3 "$W/s2.log"; exit 1; }
 grep -q "\[WARN\]" "$W/s2.log" || { echo "超限没有以警告形式出现"; head -3 "$W/s2.log"; exit 1; }

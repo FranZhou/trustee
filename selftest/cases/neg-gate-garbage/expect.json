@@ -1,5 +1,5 @@
 {
-  "why": "gate pass 不能只验『文件存在』。这条防的是自证后门：拿一份通不过 check_spec 的 spec.md 去记放行，必须被拒——否则 gate 就成了『AI 说它跑过了』的登记处。",
+  "why": "gate pass 不能只验『文件存在』。这条防的是自我证明后门：拿一份通不过 check_spec 的 spec.md 去记放行，必须被拒——否则 gate 就成了『AI 说它跑过了』的登记处。",
   "isolate": true,
   "checks": [
     {

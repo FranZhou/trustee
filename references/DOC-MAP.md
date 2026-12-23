@@ -15,9 +15,9 @@
 - 是 → 进 `references/L0..L4/`。`spec.md` 教 L1、`design.md` 教 L2、`verify.md` 教 L4，一对一，不含糊。
 - 不是 → 进三个桶之一，而且必须是诚实的桶名：
   - `crosscut/` 管多层。`layer-model.md` 管 L1–L3 的边界、`granularity-ladder.md` 判全链下沉——
-    塞进任何单层都会把另一层的读者挡在外面。
-  - `control/` 管流程。状态机、loop、度量服务的是这台机器，给它标层号才是错。
-  - `meta/` 管方法自身。对标谁、自建还是用现成、踩过什么坑——改 skill 的人才读。
+    归入任何单层都会把另一层的读者挡在外面。
+  - `control/` 管理流程控制。状态机、loop 与度量服务的是流程本身，为其标注层号并不成立。
+  - `meta/` 管方法自身。对标谁、自建还是用现成、遇到过哪些问题——改 skill 的人才读。
 - `AS-IS/` 是第四种：它不属 L0–L4，是与 L0 并列的第二只读锚（代码现状）。
 
 **目录第一级按层、第二级按阶段。** `references/` 按层建目录，因为方法文档问的是
@@ -31,7 +31,7 @@
 
 ## 表 A：项目侧——一个阶段读什么、写什么
 
-一行就是一个完整闭环：读这几篇方法 → 抄这份模板 → 写这几份工件 → 落在那个目录 → 由这些脚本裁决。
+一行就是一个完整闭环：读这几篇方法 → 使用这份模板 → 写这几份工件 → 落在对应目录 → 由这些脚本裁决。
 
 <!-- table:a:begin 由 paths.py --write-doc-map 生成 -->
 | 层 | 阶段 | 开工必读（`references/`） | 按需（触发才读） | 产出 → 落点 | 模板 | 门禁 |
@@ -51,26 +51,26 @@
 `control/` 与 `meta/` 整列是「—」——那不是缺失，是它们本就不在层的坐标系里。
 
 <!-- table:b:begin 由 paths.py --write-doc-map 生成 -->
-**`crosscut/`** 跨层规则（写工件） 7 篇 · **`control/`** 跑流程（这台机器） 5 篇 · **`meta/`** 维护方法（改 skill 的人） 4 篇
+**`crosscut/`** 跨层规则（写工件） 7 篇 · **`control/`** 流程控制（状态机与门禁） 5 篇 · **`meta/`** 维护方法（改 skill 的人） 4 篇
 
 | 文档（`references/`） | 层 | 什么时候读 |
 |---|---|---|
 | `crosscut/methodology.md` | 全层 | 开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下 |
 | `crosscut/naming-system.md` | 全层 | 命名、ID 前缀、owns / does-not-own 有分歧 |
-| `crosscut/document-architecture.md` | 全层 | 拿不准某内容给谁看、落在哪一层 |
-| `crosscut/granularity-ladder.md` | L0–L4 | 觉得写完了，但下游还是没法执行 |
+| `crosscut/document-architecture.md` | 全层 | 不确定某内容给谁看、落在哪一层 |
+| `crosscut/granularity-ladder.md` | L0–L4 | 怀疑已经写完，但下游仍无法执行 |
 | `crosscut/layered-traceability.md` | L0–L4 | 要算完成度反推、质疑覆盖缺口 |
 | `crosscut/layer-model.md` | L1–L3 | 争 L2 与 L3 的边界：结构 vs 验收 |
-| `crosscut/execution-flows.md` | L2–L4 | 不知道五流程现在走到第几步 |
-| `control/one-shot.md` | — | 第一次用本 skill，只读这一篇 |
-| `control/state-machine.md` | — | 状态能不能推进/跳过、角色职责怎么分 |
+| `crosscut/execution-flows.md` | L2–L4 | 需要确认五流程当前所处步骤 |
+| `control/one-shot.md` | — | 首次使用本 skill，只需读这一篇 |
+| `control/state-machine.md` | — | 状态能否推进或跳过、角色职责如何划分 |
 | `control/loop-controller.md` | — | loopctl 子命令语义、状态怎么落盘 |
 | `control/autonomous-loop.md` | — | 无人值守的边界、什么时候必须找人 |
-| `control/metrics.md` | — | 要度量流程是不是真的变好了 |
+| `control/metrics.md` | — | 需要度量流程是否确实改善 |
 | `meta/methodology-map.md` | — | 每层对标谁、下一步往哪演进 |
 | `meta/tooling-map.md` | — | 某项检查该自建还是用现成工具 |
-| `meta/harness-survey.md` | — | 调研能借的 harness 轮子，别自己造 |
-| `meta/e2e-validation-findings.md` | — | 查两轮实证踩过的坑，避免重复 |
+| `meta/harness-survey.md` | — | 调研可复用的 harness 组件，避免重复实现 |
+| `meta/e2e-validation-findings.md` | — | 查阅两轮实证中的失败案例，避免重复 |
 
 <!-- table:b:end -->
 
@@ -178,10 +178,10 @@
    `assets/` 下每个 `.template.md` 必须挂在某个工件上，或登记为独立模板。
    理由：索引一旦落后，按索引加载的人永远读不到新文档——那篇文档等于没写。
 2. **索引不领先于目录**：表里点到的路径必须真实存在（死链检查覆盖）。
-3. **声明与目录一致**：`SCRIPT_LAYER` 写 L1，文件就必须躺在 `scripts/L1/`；
+3. **声明与目录一致**：`SCRIPT_LAYER` 写 L1，文件就必须位于 `scripts/L1/`；
    `scripts/` 根只允许 `paths.py` 与 `cli.py`。搬了文件忘了改表、或改了表忘了搬，都会红。
 4. **层目录不许混**：`references/` 的每个子目录名必须是 `L0`–`L4`、`AS-IS`、`crosscut`、
-   `control`、`meta` 之一——新的桶要显式加进 `DIR_GLOSS`，不许随手建一个"其他"。
+   `control`、`meta` 之一——新的桶要显式加进 `DIR_GLOSS`，不得随意建立"其他"分类。
 
 所以新增一篇文档的正常动作是三步：写文件 → 在 `scripts/paths.py` 的对应 dict 里加一行 →
 跑 `python3 scripts/paths.py --write-doc-map`。漏了第二步，自检会告诉你漏了哪一篇。

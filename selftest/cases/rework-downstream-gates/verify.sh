@@ -35,7 +35,7 @@ step() {  # step <期望退出码> <说明> <命令...>
   if [ "$got" != "$want" ]; then
     # 变量一律加花括号：`$why：` 在非 UTF-8 locale 的 sh 里会把中文标点的首字节
     # 当成变量名的一部分吞掉（实测把「期望」前的全角冒号截成半个字节，输出变成
-    # 非法 UTF-8，harness 解码直接崩），报错信息本身先坏掉就没人看得懂。
+    # 非法 UTF-8，harness 解码直接崩），报错信息本身先坏掉就无人能理解。
     echo "[FAIL] ${why}：期望 exit ${want}，实得 ${got}"
     cat out.log
     fail=1

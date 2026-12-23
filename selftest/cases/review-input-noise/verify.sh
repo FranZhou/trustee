@@ -133,7 +133,7 @@ cat > .trustee/L2/DESIGN/workorders.md <<'MD'
 
 ### 新增符号（对外形态）
 
-| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
+| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的代价 |
 |---|---|---|---|---|---|
 | `UserRepeatedEvent.__init__` | 构造 | `calcure/data.py` | internal | 2 | 没有唯一计数入口，重复事件会按次重复计 |
 | `OtherThing.__init__` | 构造 | `calcure/data.py` | internal | 0 | 设计低估了调用方，写完才会发现还有别处在构造 |

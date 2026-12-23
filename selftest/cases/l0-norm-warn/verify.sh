@@ -33,5 +33,5 @@ if echo "$out2" | grep -Fq "[WARN]"; then
   echo "[FAIL] 显性承接却仍打警告"; fail=1
 fi
 
-[ "$fail" = 0 ] && echo "[OK] 规范成分提示：情态/量词漂移 WARN 不阻断、数字漂移仍硬拦、显性承接无警告"
+[ "$fail" = 0 ] && echo "[OK] 规范成分提示：情态/量词漂移 WARN 不阻断、数字漂移仍直接拦截、显性承接无警告"
 exit "$fail"

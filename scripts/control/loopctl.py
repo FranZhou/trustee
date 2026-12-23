@@ -201,7 +201,7 @@ def gate_hint(state: str) -> str:
     就是误导：跑两次、且第二次的结论仍以脚本为准。
 
     1.3.0 之前 `--artifact` 只能给一份，于是 DESIGN/VERIFY 的提示只带第一份：
-    照着做、enter 被拒、再补一份——无人值守时这是一次必然发生的空转。
+    照着做、enter 被拒、再补一份——无人值守时这是一次必然的重复往返。
     """
     arts = "".join(f" --artifact {paths.display(n)}" for n in GATE_REQUIRED_ARTIFACTS.get(state, []))
     # 比测试日志的三个阶段，提示直接给 --run-checks：它自己执行并写来源戳。
@@ -523,12 +523,12 @@ def render_view(state: dict) -> str:
         "",
         "| 触发 | 你会看到 | 你要做的 |",
         "|---|---|---|",
-        "| 不可逆取舍：迁移 / 对外契约 / 删数据 / 计费 / 法务口径 | 选项 A/B + 各自代价 + 推荐项 | 拍板选一个 |",
+        "| 不可逆取舍：迁移 / 对外契约 / 删数据 / 计费 / 法务口径 | 选项 A/B + 各自代价 + 推荐项 | 由人选择 |",
         "| 意图冲突：原文里有互相矛盾的表述 | 冲突片段 + 两种理解的后果 | 二选一或改写原文 |",
-        f"| 同层连败（gate fail {MAX_ATTEMPTS} 次，或记 pass 被拦 {MAX_DENY} 次） | 失败条目 + 已试修复 + 根因假设 | 判方向，别让它继续瞎试 |",
+        f"| 同层连败（gate fail {MAX_ATTEMPTS} 次，或记 pass 被拦 {MAX_DENY} 次） | 失败条目 + 已试修复 + 根因假设 | 判断方向，避免其继续盲目尝试 |",
         "| 触及授权红线 | 具体操作 + 影响范围 | 授权或否决 |",
         "",
-        "除此之外不来找你。**没有「请确认一下」这种空转确认**——需要确认的只有上面四类。",
+        "除此之外不来找你。**没有「请确认一下」这种无效确认**——需要确认的只有上面四类。",
         "",
         "**可回滚的取舍不进这张表**：AI 定默认值直接往下走，只留一次否决窗口（见上）。"
         "默认值不是暗箱——它记在 `state.json` 里，交付时逐条列给你，推翻一次回到它那一层重做。",
@@ -650,7 +650,7 @@ def sweep(state: dict) -> list[dict]:
 
 
 def load_loop() -> dict:
-    """状态机子命令的统一入口：读完顺手结算过期的否决窗口。"""
+    """状态机子命令的统一入口：读完顺带结算过期的否决窗口。"""
     state = load()
     if sweep(state):
         save(state)
@@ -1233,7 +1233,7 @@ def write_changed_list(state: dict, write: bool = True) -> None:
 
 # ── 设计声明 vs 实际改动：设计期的那本账也该对一次 ───────────────────
 # 1.5.0 只在 VERIFY 对账，对的是 evidence 边界表——那时代码已经写完。设计说"这一片
-# 只动 Tracker"，落地却顺手重构了 LegacyAdapter，等 VERIFY 才发现，返工成本已经发生。
+# 只动 Tracker"，落地却顺带重构了 LegacyAdapter，等 VERIFY 才发现，返工成本已经发生。
 # 这里把同一套对账提前到 IMPLEMENT 出口，比的是 workorders 的「新增/既有符号」两张表
 # 里写下的文件，与 git 现算的改动清单。
 #
@@ -1523,7 +1523,7 @@ def git_redline_allowed(state: dict) -> bool:
 # 1.5.0 把结论分成「跑过」与「只读过」，挡住的是"没写"；挡不住"看漏"。看漏的原因
 # 不在审查者的态度，在**输入**：他手上只有实现者给的 diff、需求和自述，三者都来自
 # 同一个人。这三样东西实现者不会主动给，但机器能现算：
-#   1. 改动文件有没有对应测试 —— 没有测试兜底的改动，回归全靠运气；
+#   1. 改动文件有没有对应测试 —— 没有测试覆盖的改动，回归全靠运气；
 #   2. 这些文件历史上被改过几次、修过几次 —— 热点文件该看得更细；
 #   3. 设计声明的调用方数与实际出现次数 —— 差得多说明设计阶段就没查。
 # 它们不解题，只把"审查者手里有没有外部信息"从感受变成可核对的事实。
@@ -1805,7 +1805,7 @@ def _module_name(f: str) -> str:
 
 
 def _has_test(f: str, test_stems: list[str], test_files: set[str]) -> bool:
-    """这个文件有没有测试兜底：按文件名命中，或按 import 名在测试里被引用。"""
+    """这个文件有没有测试覆盖：按文件名命中，或按 import 名在测试里被引用。"""
     stem = Path(f).stem
     if any(stem in s or s.startswith(stem) for s in test_stems):
         return True
@@ -2314,14 +2314,14 @@ def write_review_input(state: dict, write: bool = True) -> None:
              "| 源码文件 | 对应测试 | 判定 |", "|---|---|---|"]
     if gaps:
         for f in gaps:
-            lines.append(f"| `{f}` | 未找到 | ⚠ 改动没有测试兜底，回归只能靠人眼 |")
+            lines.append(f"| `{f}` | 未找到 | ⚠ 改动没有测试覆盖，回归只能靠人眼 |")
     else:
         lines.append("| （无） | — | 可测代码文件都能找到对应测试 |")
     if presentation:
         lines.append("")
         lines.append("> 表现层文件（" + "、".join(f"`{f}`" for f in presentation[:6]) +
                      (" 等" if len(presentation) > 6 else "") +
-                     "）不按单元测试兜底判缺口：它们通常由端到端/界面验收覆盖，按项目实际验证方式核。")
+                     "）不按单元测试覆盖判缺口：它们通常由端到端/界面验收覆盖，按项目实际验证方式核。")
     tc = test_changes(base, files)
     lines += ["", "## 测试改动", "",
               "> 测试文件不进「改动规模」与符号表，但它也在这一轮 diff 里。replay_gate 只看得见",
@@ -2470,8 +2470,8 @@ def write_review_input(state: dict, write: bool = True) -> None:
 # 这里做两件事，成本都很低：
 #   1. history 每条带 prev 哈希成链，删/改中间任何一条都会断链；
 #   2. 汇总所有可裁决字段的摘要做 seal，改 gates/attempts 而不追加事件就会对不上。
-# 它防的是"顺手改"，不是"读完源码再重算"——后者需要密钥，会让 CI 与迁移都变复杂，
-# 不在本版范围。文档里明说这个边界，不假装它是密码学保证。
+# 它防的是"顺带改"，不是"读完源码再重算"——后者需要密钥，会让 CI 与迁移都变复杂，
+# 不在本版范围。文档里明说这个边界，不宣称它是密码学保证。
 SEALED_FIELDS = ("version", "feature", "state", "attempts", "deny", "gates",
                  "escalation", "pendings", "rules", "l0", "baseline_log", "current_log",
                  "survey_base")
@@ -2649,7 +2649,7 @@ def cmd_status(args) -> int:
     for note in CHAIN_NOTES:
         print(f"[NOTE] {note}")
     if not args.json and not chain_problems and sweep(state):
-        # 只有链是好的才落盘结算：链坏了还 save 会把「被改过」这件事顺手修好。
+        # 只有链是好的才落盘结算：链坏了还 save 会把「被改过」这件事顺带修好。
         save(state)
     if args.json:
         print(json.dumps(state, ensure_ascii=False, indent=2))
@@ -2840,7 +2840,7 @@ def cmd_enter(args) -> int:
 
 
 # 每个产物由哪个脚本裁决。记 pass 时**必须实际执行**，不能只验文件存在——
-# 否则 gate 变成了"AI 说它跑过了"的登记处，正是本 skill 要消灭的那种自证。
+# 否则 gate 变成了"AI 说它跑过了"的登记处，正是本 skill 要消灭的那种自我证明。
 # 值 = (必需文件, [命令 argv...])；命令的 cwd 是当前工作目录（项目根）。
 ARTIFACT_CHECKS = {
     "spec.md": (
@@ -2996,7 +2996,7 @@ def print_review_evidence_summary() -> None:
         return
     print(f"[INFO] 质量证据：跑过 {ran} 个维度 / 只读过 {read} 个")
     if ran == 0:
-        print("       一个维度都没有可执行检查兜底 — 并发、时序、泄漏读不出来，只能跑出来")
+        print("       一个维度都没有可执行检查覆盖 — 并发、时序、泄漏读不出来，只能跑出来")
 
 
 # 每个状态除了产物自检之外，还必须在**项目真实状态**上过一遍。
@@ -3510,7 +3510,7 @@ def cmd_gate(args) -> int:
                 # 落在该阶段目录里（产物单根）：1.3.0 之前 --run-tests 会把日志写到项目根，
                 # 而 1.2.0 刚把"项目根零散落"定成原则。
                 if not runner.exists():
-                    print(f"[ERROR] 执行器不存在: {runner} — 没有它就只能靠 --test-log 自证")
+                    print(f"[ERROR] 执行器不存在: {runner} — 没有它就只能靠 --test-log 自我证明")
                     return 1
                 print(f"[RUN] 执行 {slot}（{target}{tag}）→ {out}")
                 cmd = [sys.executable, str(runner), "--root", ".", "--slot", slot,
@@ -3543,7 +3543,7 @@ def cmd_gate(args) -> int:
                         print(f"[NOTE] lint 退出码 {proc.returncode} — 有告警是常态，"
                               "是否放行看「本轮新增」而不是总数；日志已留。")
                     elif slot in ("lint", "build") and target == "SURVEY":
-                        # 基线是这里顺手建的，不是用户要求的动作。工具没装好、工程本来就编不过，
+                        # 基线是这里顺带建的，不是用户要求的动作。工具没装好、工程本来就编不过，
                         # 都不该把 SURVEY 拦住——那会让人为了过门禁去删槽位。VERIFY 时再严格：
                         # 那时是交付，跑不起来的 lint / 编不过的工程不能算「没有新增」。
                         print(f"[WARN] {slot}{tag} 基线没建成（exit {proc.returncode}）— 契约需要修；"
@@ -3818,11 +3818,11 @@ def cmd_gate(args) -> int:
 
 
 def cmd_view(args) -> int:
-    """打印人轨那一页（`.trustee/README.md`），顺手把它重写一遍。
+    """打印人轨那一页（`.trustee/README.md`），顺带把它重写一遍。
 
     存在的理由：这一页是现算的，但"现算"不等于"人能看见"——不指定文件，它只是
     躺在 `.trustee/` 里的一份 markdown。这条命令给人一个不用记路径的入口。
-    链坏了就只渲染、不落盘：把被篡改的状态顺手重签，等于把证据修好了。
+    链坏了就只渲染、不落盘：把被篡改的状态顺带重签，等于把证据修好了。
     """
     state = load(verify=False)
     chain_problems, _ = verify_chain(state)
@@ -4332,7 +4332,7 @@ def cmd_amend(args) -> int:
     """追加需求：必须落进 L0 变更记录，并把状态拉回 SPEC 重跑门禁。
 
     用户在对话里补一句需求却没进工件，是上下文丢失的典型形态。
-    入口forcing 写盘，不依赖 AI 记得"顺手写一下"。
+    入口forcing 写盘，不依赖 AI 记得"顺带写一下"。
     """
     state = load()
     paths.ensure_layout()

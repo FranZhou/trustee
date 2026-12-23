@@ -323,7 +323,7 @@ def check_boundary(sections, problems: list[str]) -> None:
     if missing:
         problems.append(
             f"『{title}』缺列 {', '.join(missing)} — 工程文件与生成物必须单列："
-            "依赖安装与 IDE 重写产生的无关行，混在源码列里没人看得见")
+            "依赖安装与 IDE 重写产生的无关行，在源码列里无法看到")
         return
 
     for row in rows:
@@ -414,7 +414,7 @@ def check_diff_coverage(sections, changed_path: Path, problems: list[str],
     覆盖度就恒等于 100%，所以 IMPLEMENT 出口另算了一份清单（git 仓用 git diff，
     非 git 项目用 `.trustee/.snapshots/` 文件快照；都带来源戳）。
     两个方向都要报：
-      · 改了没申报 —— 这些文件不会进任何一片的自检，夹带就藏在这里；
+      · 改了没申报 —— 这些文件不会进任何一片的自检，夹带就出现在这里；
       · 申报了没改 —— 谎报比漏报更贵：它让"我核对过范围"这句话失去重量。
 
     清单不存在时分两种情况，过去一律 [WARN] 放过：
@@ -422,7 +422,7 @@ def check_diff_coverage(sections, changed_path: Path, problems: list[str],
         说明 IMPLEMENT 出口没跑过。基线在，清单就该在，这是异常。
       · 旧布局（`evidence.md` 等摊在项目根、没有 `.trustee/`，loopctl 不建快照）——
         这门判据整轮不存在（「夹带」没有任何机械出口）。这时
-        要求在「改动边界」里写一句 `- 改动清单：不可用（<为什么>）`：不是走过场，
+        要求在「改动边界」里写一句 `- 改动清单：不可用（<为什么>）`：不是流于形式，
         而是把这个「判据不存在」的事实写成必须有人看见的一句话。与 build 的
         「未配置：<理由>」同一个口径——沉默等于没人想过这件事。
     """
@@ -442,7 +442,7 @@ def check_diff_coverage(sections, changed_path: Path, problems: list[str],
         elif not NOT_AVAILABLE_RE.search(body):
             problems.append(
                 "改动清单不存在，且「改动边界」里没有交代 — 这一轮「改了没申报」的判据"
-                "整轮不存在，而它是最贵的一条（夹带就藏在没申报的改动里）。"
+                "整轮不存在，而它是最贵的一条（夹带就存在于未申报的改动中）。"
                 "生不出清单就在「改动边界」写一句 `- 改动清单：不可用（<为什么>）`，"
                 "让这个缺口至少被人看见")
         else:
@@ -547,7 +547,7 @@ def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
         elif NOT_CONFIGURED_RE.search(build_row):
             if build_cmd:
                 problems.append(f"{tag}契约里配了 build 命令，但『必要检查』写「未配置」— "
-                                "配了就要跑，不跑等于把门禁当了摆设")
+                                "配了就要跑，不跑等于让门禁形同虚设")
             elif not has_reason(build_row, r"未配置|not configured|not applicable"):
                 problems.append(f"{tag}build 写了「{build_row}」，但没给理由 — "
                                 "要写成「未配置：<为什么这个项目没有可跑的 build>」")
@@ -585,7 +585,7 @@ def build_warnings(text: str) -> set[str]:
     """把 build 输出里的告警行拆成可比的行。
 
     与 `lint_findings` 同一个口径：按行比集合，不比条数、不解析格式。这样
-    「行号漂移算不算新增」这个老问题只有一种答案——算，于是要么顺手改掉，
+    「行号漂移算不算新增」这个老问题只有一种答案——算，于是要么顺带改掉，
     要么在证据里说清它为什么不算这一轮带来的。
     """
     out: set[str] = set()
@@ -674,7 +674,7 @@ def lint_findings(text: str) -> set[str]:
 
     不解析任何 linter 的格式：swiftlint / eslint / ruff / golangci-lint / detekt
     的行格式各不相同，按行比是唯一通用口径。代价是行号漂移会被算成本轮新增——
-    那正好逼人要么顺手修掉，要么在证据里说清它为什么不算新增。
+    那正好逼人要么顺带修掉，要么在证据里说清它为什么不算新增。
     """
     out: set[str] = set()
     for raw in text.splitlines():
@@ -724,7 +724,7 @@ def check_lint(sections, ev_dir: Path, root: Path) -> list[str]:
         if NOT_CONFIGURED_RE.search(row):
             if lint_cmd:
                 problems.append(f"{tag}契约里配了 lint 命令，但『必要检查』写「未配置/不适用」— "
-                                "配了就要跑，不跑等于把门禁当了摆设")
+                                "配了就要跑，不跑等于让门禁形同虚设")
                 continue
             if not has_reason(row, r"未配置|不适用|not configured|not applicable"):
                 problems.append(f"{tag}lint 写了「{row}」，但没给理由 — "

@@ -162,7 +162,7 @@ def trigger_hit(cls: str, blob: str) -> bool:
 
     词表里是「为空 / 空值 / …」这类具体说法，而模板给的示例是「空/边界/重复…之一」：
     照模板写下类名的人，词表里找不到它，于是被判「没覆盖」。类名只在**当标签用**时
-    才算（后面跟冒号、分隔符或到边界），否则「空白」「空转」会被误判成覆盖了空值面。
+    才算（后面跟冒号、分隔符或到边界），否则含「空白」「空洞」这类词会被误判成覆盖了空值面。
     """
     if any(lexicon.term_in(blob, w) for w in TRIGGER_CLASSES.get(cls, [])):
         return True
@@ -255,7 +255,7 @@ def run_vale(spec: Path) -> tuple[list[str], str | None]:
 def unit_segment(text: str, rid: str) -> str:
     """取一条需求的正文：到下一个 ## 或 ### 为止。
 
-    只按 '### ' 切会让最后一条需求吞掉其后的所有 ## 章节（门禁清单里的
+    只按 '### ' 切会让最后一条需求忽略其后的所有 ## 章节（门禁清单里的
     X-NFR/CON 说明会污染它），造成"最后一条永远报错"的假阳性。
     """
     m = re.search(rf"^###\s*{re.escape(rid)}(?!\d)[^\n]*\n(.*?)(?=^##\s|^###\s|\Z)",
@@ -1913,7 +1913,7 @@ def check_br_rows(rows: list[dict[str, str]]) -> list[str]:
         if rev == "one-way" and (src == "assumed" or state == "assumed"):
             problems.append(
                 f"{bid} 是不可逆枝干（one-way）却由 AI 自定默认值 — 迁移、对外契约、删除、"
-                "计费、法务口径必须有人拍板：改 escalated 并升级，不许自己拿主意")
+                "计费、法务口径必须由人决定：改 escalated 并升级，不得自行决定")
     return problems
 
 
@@ -2151,7 +2151,7 @@ def main() -> int:
     confirm_marks = CONFIRMATION_RE.findall(prose)
     if confirm_marks:
         problems.append(f"存在 {len(confirm_marks)} 个未消解的 [NEEDS CONFIRMATION] — "
-                        "影响面或查询路径需要人来拍板，禁止自行填空")
+                        "影响面或查询路径需要人来决定，禁止自行填空")
 
     # 8. 维度合法性（正文出现非法维度写法）
     bad_dims = re.findall(

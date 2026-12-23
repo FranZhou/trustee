@@ -269,7 +269,7 @@ def main() -> int:
             problems.append(f"{cid} 意图判定『缺失』只用于新增项 — 现状已有却标缺失会掩盖真实行为")
 
         # 定位要求按分类区分：新增项的现状就是"不存在"，硬要行号只会逼出编造。
-        # 但"不存在"必须写成可核对的断言，并靠『搜索记录』自证。
+        # 但"不存在"必须写成可核对的断言，并靠『搜索记录』自我证明。
         if kind == "ADD":
             if not re.search(r"不存在|无此文件|未找到|no such|not found|does not exist|"
                              r"doesn.t exist|absent|missing|nonexistent", location, re.I):
