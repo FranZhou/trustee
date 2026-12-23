@@ -644,6 +644,66 @@ def check_start_consistency(blocks, gwt_path: Path, problems: list[str]) -> None
                 f"在验它的 AC 里写「- 起始状态：{sid}」")
 
 
+def spec_flow_views(gwt_path: Path) -> dict | None:
+    """找到本轮 spec.md 并读出流程视图（UJM/UF/SF）；找不到返回 None（单测夹具常见）。"""
+    cands: list[Path] = [gwt_path.parent / "spec.md"]
+    try:
+        import paths as _paths
+        cands.append(_paths.resolve("spec.md", _paths.root_of(gwt_path)))
+    except Exception:
+        pass
+    for p in cands:
+        if p.exists():
+            try:
+                import check_spec
+                return check_spec.flow_view_model(p.read_text(encoding="utf-8"))
+            except Exception:
+                return None
+    return None
+
+
+def check_flow_view_consistency(blocks, gwt_path: Path, problems: list[str]) -> None:
+    """流程视图 ↔ 验收契约双向一致：UF/SF 声明了就必须有 AC 引用，AC 也不能引不存在的。
+
+    TF 是主路径，AC 通过 DS 的 parent/对应需求回溯；UF/SF 是 SPEC 里新增的「合法路径」与
+    「屏/状态节点」——写了没人验等于装饰，引用了不存在的是凭空造界面。与 S-xx 同一套双向核对。
+    """
+    views = spec_flow_views(gwt_path)
+    if views is None:
+        return
+    uf_refs: dict[str, list[str]] = {}
+    sf_refs: dict[str, list[str]] = {}
+    for uid, body in blocks:
+        for field, bucket in (("用户流", uf_refs), ("屏幕", sf_refs)):
+            m = re.search(rf"^[-*]\s*{field}[：:]\s*(.+)", body, re.M)
+            if not m:
+                continue
+            for ref in re.findall(r"(?:UF|SF)-\d+", m.group(1)):
+                bucket.setdefault(ref, []).append(uid)
+    for ref, users in sorted(uf_refs.items()):
+        if ref not in views["uf"]:
+            problems.append(
+                f"{'、'.join(users)} 引用了用户流 {ref}，但 spec 里没有这条 — "
+                "要么补进「流程视图」的用户流，要么删掉引用")
+    for ref, title in sorted(views["uf"].items()):
+        if ref not in uf_refs:
+            problems.append(
+                f"spec 的用户流 {ref}（{title[:24]}）没有任何验收契约引用 — "
+                "用户流写了却没人验，和没定义一样。在验它的 AC 里写「- 用户流："
+                f"{ref}」")
+    for ref, users in sorted(sf_refs.items()):
+        if ref not in views["sf"]:
+            problems.append(
+                f"{'、'.join(users)} 引用了屏幕流 {ref}，但 spec 里没有这条 — "
+                "要么补进「流程视图」的屏幕流表，要么删掉引用")
+    for ref, name in sorted(views["sf"].items()):
+        if ref not in sf_refs:
+            problems.append(
+                f"spec 的屏幕流 {ref}（{name[:24]}）没有任何验收契约引用 — "
+                "这个屏/状态写了却没人验，和没定义一样。在验它的 AC 里写「- 屏幕："
+                f"{ref}」")
+
+
 def spec_chain(gwt_path: Path) -> dict | None:
     """读本轮 spec 的链路模型；找不到 spec 返回 None（单测夹具常见）。"""
     cands: list[Path] = [gwt_path.parent / "spec.md"]
@@ -941,6 +1001,7 @@ def main() -> int:
     # 起始状态 ↔ 验收契约：SPEC 想了的状态，L3 得有人去验
     if is_gwt:
         check_start_consistency(blocks, path, problems)
+        check_flow_view_consistency(blocks, path, problems)
         check_chain_acceptance(blocks, path, problems)
     else:
         check_design_chain(blocks, path, problems)

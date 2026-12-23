@@ -458,9 +458,9 @@ def task_flow_problems(blocks: list[tuple[str, list[str]]],
     上一版的「点一下就回调」正是这样：每条 RQ 拿出来看都做到了，用户那一趟是断的。
 
     这一节要求从 raw 自己写一遍路（不看 spec：看 spec 会照抄它的流程，那就成了
-    自己核自己），再逐步给交付物里的落点。旧产物标题 `## 旅程回放` 继续认。
+    自己核自己），再逐步给交付物里的落点。
     """
-    found = next(((t, b) for t, b in blocks if "流程回放" in t or "旅程回放" in t), None)
+    found = next(((t, b) for t, b in blocks if "流程回放" in t), None)
     if found is None:
         return ["缺少「流程回放」小节 — 逐条 RQ 回答的是「这条需求做到了吗」，"
                 "回答不了「用户这一趟走得通吗」。每条 RQ 都成立，流程仍可能断在中间"

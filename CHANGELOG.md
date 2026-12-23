@@ -22,6 +22,8 @@
   任务流程与交付面控件清单说不清出处；逐条 RQ 成立不等于 charter 的 goal 成立。
 - **独立、止损、度量、退役都缺位**：同上下文冒充独立没有成本；AI 可在层间无限回退不交账；
   门禁次数与一次通过率无人统计；机制只增不减，编码过期假设的判据没人删。
+- **流程只有一个视角**：spec 只有任务流程 TF，改到 UI 时最先漏的「为什么改、合法多路径、哪些屏/状态与出口」
+  没有落点；user journey map / task flow / user flow / screen flow 混叫一个 flow，就分不清该写阶段、路径还是屏。
 - **实跑才暴露的摩擦**：手抄 `sources.md` 漏小节连败 5 次升级；`next` 叫 AI 直接记门禁、跳过
   预检；门禁拒绝只留前 12 行，结论在末行的报告被截成沉默；只补测试的设计单元被判空转；
   模板末尾的自证勾选复述的是脚本已裁决的内容，只证明 AI 读过清单。
@@ -42,11 +44,15 @@
   放行并标「独立性未保证」；上次人介入后自驱回退达 6 次转 `BLOCKED` 按未完成交付收尾；`status` /
   `view` 输出门禁次数、一次通过层数、升级与回退分布；`methodology-map.md` 加退役原则（消融：
   拿掉一个判据用真实任务重跑，不复发就降级或删）。
-- **正名任务流程（TF, Task Flow）**：`J-xx` 叫 user journey 但全程不跨渠道、不含情绪、不做
-  分支图，实际是任务级 task flow、不是 journey map；`J-xx` → `TF-xx`、「用户旅程」→「任务流程」、
-  `- 旅程：` → `- 流程：`、`旅程回放` → `流程回放`、`主路径（F）` → `主路径`。脚本双读旧节名
-  （用户流程 / 用户旅程）、旧 ID `J-xx`、旧字段与旧回看标题，存量项目不必重写；模板、方法文档、
-  操作卡与命名系统同步划界（不画分支、异常进 BR）。
+- **流程视图：四个原始概念各归其位**：`spec.md` 新增 `## 流程视图（Flow Views）` 四行声明表
+  （UJM 用户旅程图 / TF 任务流程 / UF 用户流 / SF 屏幕流；按改动选用，TF 必用，不用写清核对过什么）。
+  UJM 写角色与阶段表（阶段 × 用户行为 × 触点 × 想法/感受 × 痛点 × 机会 × 本轮变化 × 收敛，每个 TF
+  必须落进某阶段）；UF 写挂回 TF 的多路径表（入口、角色与条件、决策/条件、走到哪、回退落点、承接
+  RS/BR，至少 2 条）；SF 写屏/浮层/状态节点表（出现条件、可见什么、出口 = 动作 → 去哪、挂回 TF/UF）。
+  `check_spec.py` 校验声明与结构、收敛/挂回/承接/出口悬空；`check_units.py` 与 GWT AC 双向核对
+  （AC 写 `- 用户流：UF-xx` / `- 屏幕：SF-xx`）；带 D-INTERACTION/D-VISUAL 却把 UF/SF 全写不用只
+  给 `[WARN]`。任务流程正名 `TF-xx`（`J-xx`、旧节名、旧字段已移除，不做双读）；模板、方法文档、
+  操作卡与命名系统同步（新增 `UJM-xx`/`UF-xx`/`SF-xx` 三个 ID 家族）。
 - **分母来源与回看目标**：`spec.md` 每个 `TF-xx` 必填 `- 来源：`，交互闭环表加「来源」列
   （原文反查 `raw.md` 逐字命中 / 现有位置 / 推导 + 锚点）；`backcheck.md` 必填
   `- 目标复核：成立 | 部分成立 | 不成立 — <证据锚点>`，非成立须写 `- 处理：` 去向。
@@ -74,15 +80,16 @@
 - 勘察 / 行为 / 意图依据与 `workorders.md` 的「谁会疼」「为什么改」都要带锚点，不再认词表；
   `[WARN]` 不阻断，不得为消警告改原文或堆类别词。
 - 模板门禁勾选已删：旧产物里留着不影响；`evidence.md`「必要检查」仍按槽位勾并由来源戳核对。
-- 新产物统一写 `## 任务流程（TF, Task Flow）`、`### TF-01 — …`、`- 流程：` 与 `## 流程回放`；
-  旧产物写 `J-xx` /「用户旅程」/`- 旅程：`/「旅程回放」继续被接受，不必批量重写。
+- 新产物统一写 `## 流程视图（Flow Views）` 四行声明表 + `## 任务流程（TF, Task Flow）`、`### TF-01 — …`、
+  `- 流程：` 与 `## 流程回放`；不再认 `J-xx` / 旧节名 / 旧字段。UI 改动按需写 `UJM-xx` / `UF-xx` / `SF-xx`，
+  并在 GWT 的 AC 里用 `- 用户流：UF-xx` / `- 屏幕：SF-xx` 引用。
 
 ### 验证
 
-- `selftest.py --jobs 4 --strict-tools` → **596 checks / 168 个用例集 / 0 unexpected**；
+- `selftest.py --jobs 8 --strict-tools` → **608 checks / 168 个用例集 / 0 unexpected**；
   `check_release.py` exit 0；`check_doc_commands.py` → 140 条（21 个脚本）全部对得上。
 - 新增用例：`survey-ledger`（+21 负例）、`independence`、`loopctl-budget`、`source-anchor`、
-  `legacy-journey-compat`（旧名双读）、`kickoff-sources`（sources.md 骨架）、
+  `kickoff-sources`（sources.md 骨架）、`flow-views`（四视角声明/结构/收敛/悬空 9 负例 + UF/SF ↔ AC 双向 4 检查）、
   `l0-clause-superset`、`gate-output`、`review-input-nonsource`、`br-trigger-warn`、
   `lang-bilingual`、`judgment-mutations`（24 处变异）等，并给 `loopctl-flow` 等追加检查。
 - 真实项目实跑 calcure #135 从需求文档到 DONE：15 passed，五层追溯 100%、现状闭合 4/4。

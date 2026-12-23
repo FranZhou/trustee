@@ -1974,7 +1974,7 @@ def _grep_l_word(probe: str) -> list[str]:
 AC_HEAD_RE = re.compile(r"^##\s+(AC-\d+[a-z]?)\b", re.M)
 AC_PARENT_RE = re.compile(r"parent[：:]\s*((?:DS|W|U|T)-\d+)")
 AC_REQ_RE = re.compile(r"对应需求[：:]\s*([^\n]+)")
-TF_HEAD_RE = re.compile(r"^###\s+((?:TF|J)-\d+)\b", re.M)
+TF_HEAD_RE = re.compile(r"^###\s+(TF-\d+)\b", re.M)
 TF_COVER_RE = re.compile(r"覆盖[：:]\s*([^\n]+)")
 
 

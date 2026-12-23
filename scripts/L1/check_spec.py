@@ -392,8 +392,6 @@ def check_interaction(rid: str, segment: str,
 # 候选需求合计为 0 是允许的，但那等于声明「这份需求字面上就完整」——极罕见，
 # 所以 0 条要单独说明理由，不能默认沉默。
 TF_TITLE = "任务流程"
-# 旧节名（用户旅程）继续认：存量项目不必重写历史节标题。
-TF_TITLES = (TF_TITLE, "用户旅程")
 TF_PHASES = ("起点", "中段", "终点", "中断")
 PHASE_MIN_CHARS = 6
 TF_MIN_CANDIDATES = 1
@@ -421,17 +419,17 @@ DISPOSITION_RE = re.compile(
 
 
 def tf_section(text: str) -> str:
-    m = re.search(rf"^##\s*(?:{'|'.join(TF_TITLES)})[^\n]*\n(.*?)(?=^##\s|\Z)",
+    m = re.search(rf"^##\s*{re.escape(TF_TITLE)}[^\n]*\n(.*?)(?=^##\s|\Z)",
                   text, flags=re.M | re.S)
     return m.group(1) if m else ""
 
 
 def tf_blocks(text: str) -> list[tuple[str, str]]:
-    """按 `### TF-xx` 切块（兼容旧 `J-xx`）；返回 [(id, 正文)]。"""
+    """按 `### TF-xx` 切块；返回 [(id, 正文)]。"""
     chunk = tf_section(text)
     if not chunk:
         return []
-    parts = re.split(r"^###\s*((?:TF|J)-\d+)[^\n]*\n", chunk, flags=re.M)
+    parts = re.split(r"^###\s*((?:TF)-\d+)[^\n]*\n", chunk, flags=re.M)
     return [(parts[i], parts[i + 1]) for i in range(1, len(parts) - 1, 2)]
 
 
@@ -452,7 +450,7 @@ def field_items(block: str, name: str) -> list[str]:
     """取字段行（含）之后、下一个顶层字段之前的子弹条目。
 
     两种写法都认：条目内联在字段行上（`- 覆盖：RS-01、RS-02`），
-    或缩进成子条目（`- 流程：` 后接 `  - 起点：…`；旧产物写 `- 旅程：` 同样认）。
+    或缩进成子条目（`- 流程：` 后接 `  - 起点：…`）。
     """
     lines = block.splitlines()
     for i, line in enumerate(lines):
@@ -473,7 +471,7 @@ def field_items(block: str, name: str) -> list[str]:
 
 
 def phase_text(block: str, phase: str) -> str:
-    items = field_items(block, "流程") or field_items(block, "旅程")
+    items = field_items(block, "流程")
     for item in items:
         m = re.match(rf"^[-*]?\s*{phase}[：:]\s*(.*)$", item)
         if m:
@@ -1197,11 +1195,11 @@ def check_chain(text: str, root: Path | None = None,
                 if not _substantive(cell_by(r, "验证"), 4):
                     problems.append(
                         f"{eid} 没写清验证方式 — 写明怎么验（脚本 / 人工走查 / 可复核步骤皆可）")
-                jrefs = re.findall(r"(?:TF|J)-\d+", cell_by(r, "覆盖") or "")
-                if not jrefs:
+                tfrefs = re.findall(r"TF-\d+", cell_by(r, "覆盖") or "")
+                if not tfrefs:
                     problems.append(
                         f"{eid} 没写「覆盖 TF」— 端到端验收要挂回任务流程 TF-xx")
-                for uid in jrefs:
+                for uid in tfrefs:
                     if tflows and uid not in tflows:
                         problems.append(
                             f"{eid} 覆盖的 {uid} 在「任务流程」里不存在 — 悬空覆盖")
@@ -1367,6 +1365,375 @@ STORY_RE = re.compile(r"作为(.+?)[，,]?\s*我想要(.+?)[，,]?\s*(?:以便|�
 STORY_RE_EN = re.compile(
     r"as an? (.+?)[,\s]+i want (.+?)[,\s]+"
     r"(?:so that|in order to|so i can|so we can|to be able to|enabling)(.+)$", re.I)
+
+
+# ── 流程视图（Flow Views）：四个原始概念各管一件事 ────────────────────
+#   UJM  用户旅程图：一个角色的一段完整体验（阶段 / 用户行为 / 触点 / 想法与感受 /
+#        痛点 / 机会）；回答「为什么改、在整段体验的哪一环改」。不是系统操作路径。
+#   TF   任务流程（见「任务流程」节）：一趟任务正常走完的一条线性路径（3–7 步）；
+#        没有决策点，异常分支归枝干清单 BR。
+#   UF   用户流：产品内完成目标的**多条合法路径**——入口、决策/条件、走到哪、
+#        回退/落点；异常错误仍归 BR，控件级行为归交互闭环。
+#   SF   屏幕流：屏 / 浮层 / 状态的清单与各自出口（动作 → 去哪）；不是视觉稿。
+# 四者按改动选用，不用必须写清核对过什么；用则结构必须落地（不是画给人看的）。
+FLOW_VIEW_TITLE = "流程视图"
+UJM_TITLE = "用户旅程图"
+UF_TITLE = "用户流"
+SF_TITLE = "屏幕流"
+VIEW_KEYS = ("UJM", "TF", "UF", "SF")
+VIEW_LABELS = {"UJM": "用户旅程图（UJM）", "TF": "任务流程（TF）",
+               "UF": "用户流（UF）", "SF": "屏幕流（SF）"}
+VIEW_ALIASES = {
+    "UJM": ("用户旅程图", "ujm", "journey"),
+    "TF": ("任务流程", "tf", "task flow"),
+    "UF": ("用户流", "uf", "user flow"),
+    "SF": ("屏幕流", "sf", "screen flow"),
+}
+UJM_MIN_STAGES = 2
+UF_MIN_PATHS = 2
+DECL_REASON_MIN = 8
+DECL_EMPTY = {"不需要", "不用", "无需", "不适用", "无", "没有", "none", "n/a", "na", "no",
+              "-", "—", "略"}
+
+
+def flow_view_section(text: str) -> str:
+    m = re.search(rf"^##\s*{re.escape(FLOW_VIEW_TITLE)}[^\n]*\n(.*?)(?=^##\s|\Z)",
+                  text, flags=re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def _flow_subsection(flow_chunk: str, title: str) -> str:
+    m = re.search(rf"^###\s*[^\n]*{re.escape(title)}[^\n]*\n(.*?)(?=^###\s|^##\s|\Z)",
+                  flow_chunk, flags=re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def _flow_blocks(flow_chunk: str, title: str, prefix: str) -> list[tuple[str, str]]:
+    chunk = _flow_subsection(flow_chunk, title)
+    if not chunk.strip():
+        return []
+    parts = re.split(rf"^####\s*({prefix}-\d+)[^\n]*\n", chunk, flags=re.M)
+    return [(parts[i], parts[i + 1]) for i in range(1, len(parts) - 1, 2)]
+
+
+def ujm_blocks(text: str) -> list[tuple[str, str]]:
+    return _flow_blocks(flow_view_section(text), UJM_TITLE, "UJM")
+
+
+def uf_blocks(text: str) -> list[tuple[str, str]]:
+    return _flow_blocks(flow_view_section(text), UF_TITLE, "UF")
+
+
+def screen_flow_table(flow_chunk: str) -> tuple[list[str], list[dict[str, str]]]:
+    """取屏幕流小节里的节点表（表头含 ID 与「屏」）。"""
+    for header, rows in tables_in(_flow_subsection(flow_chunk, SF_TITLE)):
+        if any(h.strip().strip("`").upper() == "ID" for h in header) \
+                and any(("屏" in h or "状态" in h) for h in header):
+            return header, rows
+    return [], []
+
+
+def _view_kind(label: str) -> str:
+    low = (label or "").strip().lower()
+    for key in ("UJM", "TF", "UF", "SF"):
+        if any(a in low for a in VIEW_ALIASES[key]):
+            return key
+    return ""
+
+
+def _decl_used(cell: str) -> tuple[bool | None, str]:
+    c = (cell or "").strip().strip("`").strip()
+    low = c.lower()
+    if not c:
+        return None, "空白"
+    if any(w in c for w in ("不用", "不使用", "无需", "不需要", "不启用", "否")) \
+            or low in ("no", "skip", "n/a", "na", "false", "off", "none"):
+        return False, ""
+    if any(w in c for w in ("用", "使用", "采用", "启用", "是")) \
+            or low in ("yes", "use", "used", "true", "on"):
+        return True, ""
+    return None, "只写「用」或「不用」"
+
+
+def flow_view_model(text: str) -> dict:
+    """解析流程视图：返回 used（四个视角的声明）、ujm/uf/sf 的 ID → 标题/名称。"""
+    out: dict = {"used": {}, "ujm": {}, "uf": {}, "sf": {}}
+    section = flow_view_section(text)
+    if not section:
+        return out
+    decl_chunk = re.split(r"^###\s", section, maxsplit=1, flags=re.M)[0]
+    for _header, rows in tables_in(decl_chunk)[:1]:
+        for r in rows:
+            kind = _view_kind(cell_by(r, "视角"))
+            if not kind:
+                continue
+            is_used, _ = _decl_used(cell_by(r, "用不用", "用"))
+            if is_used is not None:
+                out["used"][kind] = is_used
+    for kind, title, prefix in (("ujm", UJM_TITLE, "UJM"), ("uf", UF_TITLE, "UF")):
+        sub = _flow_subsection(section, title)
+        for m in re.finditer(rf"^####\s*({prefix}-\d+)([^\n]*)", sub, flags=re.M):
+            out[kind][m.group(1)] = m.group(2).strip(" —-—:：")
+    for r in screen_flow_table(section)[1]:
+        sid = cell_by(r, "ID").strip().strip("`")
+        if sid:
+            out["sf"][sid] = (cell_by(r, "屏", "状态") or "").strip()
+    return out
+
+
+def check_flow_views(text: str) -> list[str]:
+    """流程视图：四视角声明必须齐；用则结构落地并可追（收敛/承接/出口/挂回），不用写清核对过什么。"""
+    problems: list[str] = []
+    section = flow_view_section(text)
+    if not section:
+        return ["缺少「## 流程视图（Flow Views）」小节 — 改动碰不碰界面/分支/旅程都要先选视图："
+                "四行声明表写清 UJM（体验在哪一环改）/ TF（这趟正常怎么走）/ UF（还有哪些合法路径"
+                "与条件）/ SF（落成哪些屏、状态与出口）；用就写落点，不用写核对过什么"]
+    decl_chunk = re.split(r"^###\s", section, maxsplit=1, flags=re.M)[0]
+    decl_tables = tables_in(decl_chunk)
+    used: dict[str, bool] = {}
+    decl_ok = False
+    if not decl_tables:
+        problems.append(
+            "「流程视图」缺少四视角声明表 — 用 `| 视角 | 用不用 | 落点 / 不用原因 |` 写全四行："
+            "用户旅程图（UJM）/ 任务流程（TF）/ 用户流（UF）/ 屏幕流（SF）；"
+            "不用必须写清核对过什么，不能只写「不需要」")
+    else:
+        header, rows = decl_tables[0]
+        col_problems: list[str] = []
+        if not any("视角" in h for h in header):
+            col_problems.append("视角")
+        if not any("用不用" in h or h.strip() == "用" for h in header):
+            col_problems.append("用不用")
+        if not any(("落点" in h or "原因" in h) for h in header):
+            col_problems.append("落点 / 不用原因")
+        if col_problems:
+            problems.append("流程视图声明表缺列：" + "、".join(col_problems) +
+                            " — 应为 | 视角 | 用不用 | 落点 / 不用原因 |")
+        else:
+            decl_ok = True
+            seen: dict[str, str] = {}
+            for r in rows:
+                raw_label = cell_by(r, "视角")
+                kind = _view_kind(raw_label)
+                if not kind:
+                    problems.append(f"流程视图声明表的行「{raw_label or '（空）'}」认不出来 — 视角只能是"
+                                    "用户旅程图（UJM）/ 任务流程（TF）/ 用户流（UF）/ 屏幕流（SF）")
+                    continue
+                if kind in seen:
+                    problems.append(f"流程视图声明表重复声明了 {VIEW_LABELS[kind]}（第一行「{seen[kind]}」）")
+                    continue
+                seen[kind] = raw_label
+                cell = cell_by(r, "用不用", "用")
+                is_used, err = _decl_used(cell)
+                if is_used is None:
+                    problems.append(f"{VIEW_LABELS[kind]} 的「用不用」写成「{cell[:12]}」— {err}")
+                    continue
+                used[kind] = is_used
+                loc = cell_by(r, "落点", "不用原因", "原因").strip()
+                if is_used:
+                    if not _substantive(loc, 2):
+                        problems.append(f"{VIEW_LABELS[kind]} 声明「用」，但没写落点 — 写清见哪一节 / 哪个块")
+                else:
+                    reason = re.sub(r"\s", "", loc)
+                    if not _substantive(loc, 2) or not reason or reason in DECL_EMPTY \
+                            or len(reason) < DECL_REASON_MIN:
+                        problems.append(f"{VIEW_LABELS[kind]} 声明「不用」，但理由「{loc[:16]}」没写清 — "
+                                        "写一条核对过的具体原因（为什么不涉及该视角），不能只写「不需要」")
+            for kind in VIEW_KEYS:
+                if kind not in used:
+                    problems.append(f"流程视图声明表缺 {VIEW_LABELS[kind]} 这一行 — 四行都要有，不用的写清原因")
+            if used.get("TF") is False:
+                problems.append("流程视图声明表把任务流程（TF）写成「不用」— TF 必用："
+                                "没有它就没有验收的主路径")
+
+    blocks_ujm = ujm_blocks(text)
+    blocks_uf = uf_blocks(text)
+    sf_header, sf_rows = screen_flow_table(section)
+    ujm_sub = _flow_subsection(section, UJM_TITLE)
+    uf_sub = _flow_subsection(section, UF_TITLE)
+    sf_sub = _flow_subsection(section, SF_TITLE)
+
+    if decl_ok:
+        if used.get("UJM") is True and not blocks_ujm:
+            problems.append("用户旅程图（UJM）声明「用」，但「流程视图」里没有 `#### UJM-01 — {角色}：{目标}` 阶段表 — "
+                            "要么补全 UJM 小节，要么改成「不用」并写原因")
+        if used.get("UJM") is False and (ujm_sub.strip() or blocks_ujm):
+            problems.append("用户旅程图（UJM）声明「不用」，却还写着用户旅程图小节 — 用了就改成「用」并写全，不用就删掉该节")
+        if used.get("UF") is True and not blocks_uf:
+            problems.append("用户流（UF）声明「用」，但「流程视图」里没有 `#### UF-01 — {场景}` 路径表 — "
+                            "要么补全 UF 小节，要么改成「不用」并写原因")
+        if used.get("UF") is False and (uf_sub.strip() or blocks_uf):
+            problems.append("用户流（UF）声明「不用」，却还写着用户流小节 — 用了就改成「用」并写全，不用就删掉该节")
+        if used.get("SF") is True and not sf_rows:
+            problems.append("屏幕流（SF）声明「用」，但「流程视图」里没有屏幕流节点表 — "
+                            "要么补全 SF 表，要么改成「不用」并写原因")
+        if used.get("SF") is False and (sf_sub.strip() or sf_rows):
+            problems.append("屏幕流（SF）声明「不用」，却还写着屏幕流小节 — 用了就改成「用」并写全，不用就删掉该节")
+        if used.get("UF") is False and used.get("SF") is False \
+                and re.search(r"D-(?:INTERACTION|VISUAL|UI)\b", text):
+            warn("规格带交互/视觉维度（D-INTERACTION / D-VISUAL），但用户流与屏幕流都声明「不用」— "
+                 "确认理由覆盖了全部屏/状态与条件变化；若确实不改屏结构可忽略")
+
+    tf_defined = {uid for uid, _ in tf_blocks(text)}
+    rs_defined = set(re.findall(r"^###\s*((?<![A-Za-z])RS-\d+)", text, re.M))
+    br_defined = set(re.findall(r"^\|\s*(BR-\d+)\s*\|", text, re.M))
+    uf_defined = {uid for uid, _ in blocks_uf}
+    sf_defined = {cell_by(r, "ID").strip().strip("`") for r in sf_rows
+                  if re.match(r"^SF-\d+$", (cell_by(r, "ID").strip().strip("`")) or "")}
+
+    if blocks_ujm:
+        ujm_tfs: set[str] = set()
+        seen_ujm: set[str] = set()
+        for uid, block in blocks_ujm:
+            if uid in seen_ujm:
+                problems.append(f"用户旅程图 {uid} 重复 — 一个角色的一段旅程只用这一个编号")
+            seen_ujm.add(uid)
+            if not _substantive(explicit_field(block, "角色")):
+                problems.append(f"{uid} 没写「角色」— 用户旅程图按角色与目标组织，先写清是谁")
+            scene = (explicit_field(block, "场景 / 目标") or explicit_field(block, "场景")
+                     or explicit_field(block, "目标"))
+            if not _substantive(scene, 2):
+                problems.append(f"{uid} 没写「场景 / 目标」— 谁在什么场景下要达成什么")
+            tbls = tables_in(block)
+            if not tbls:
+                problems.append(f"{uid} 没有阶段表 — 用户旅程图按阶段逐行写："
+                                "| 阶段 | 用户行为 | 触点 | 想法 / 感受 | 痛点 | 机会 | 本轮变化 | 收敛 |")
+                continue
+            header, rows = tbls[0]
+            need = (("阶段", "阶段"), ("用户行为", "用户行为"), ("触点", "触点"),
+                    ("想法 / 感受", "想法"), ("痛点", "痛点"), ("机会", "机会"),
+                    ("本轮变化", "本轮变化"), ("收敛", "收敛"))
+            miss = [label for label, needle in need if not any(needle in h for h in header)]
+            if miss:
+                problems.append(f"{uid} 的阶段表缺列：{'、'.join(miss)} — UJM 的组成是阶段、用户行为、"
+                                "触点、想法/感受、痛点、机会；本轮变化与收敛说明改哪段、落到哪")
+                continue
+            if len(rows) < UJM_MIN_STAGES:
+                problems.append(f"{uid} 的阶段表只有 {len(rows)} 行 — 一段旅程至少 {UJM_MIN_STAGES} 个阶段；"
+                                "只写一格说明还没铺开体验")
+            for i, r in enumerate(rows, 1):
+                for label, needle in need[:-1]:
+                    val = cell_by(r, needle).strip()
+                    if not val or val in CELL_EMPTY or not _substantive(val, 1):
+                        problems.append(f"{uid} 第 {i} 阶段缺「{label}」— 体验图每一格都要交代；"
+                                        "确实没有就写「无：{为什么}」")
+                conv = cell_by(r, "收敛").strip()
+                if not conv:
+                    problems.append(f"{uid} 第 {i} 阶段没写「收敛」— 阶段要么落到 TF/RS/BR，"
+                                    "要么写「不改：{为什么}」/「不做：{代价}」")
+                    continue
+                refs = re.findall(r"(?:TF|RS|BR)-\d+", conv)
+                for ref in refs:
+                    defined = tf_defined if ref.startswith("TF-") else (
+                        rs_defined if ref.startswith("RS-") else br_defined)
+                    if ref not in defined:
+                        problems.append(f"{uid} 第 {i} 阶段收敛到不存在的 {ref} — 悬空收敛")
+                if not refs and not re.match(r"^(?:不修改|不改|不做)[:：].{4,}$", conv):
+                    problems.append(f"{uid} 第 {i} 阶段的收敛「{conv[:18]}」没落到实处 — "
+                                    "只能指向 TF-xx / RS-xx / BR-xx，或写「不改：{为什么}」/「不做：{代价}」")
+                ujm_tfs |= {ref for ref in refs if ref.startswith("TF-")}
+        for uid in sorted(tf_defined - ujm_tfs):
+            problems.append(f"任务流程 {uid} 没有落在任何用户旅程阶段里 — 画了 UJM 就要给每条 TF "
+                            "一个体验位置，否则旅程图只是装饰")
+
+    if blocks_uf:
+        seen_uf: set[str] = set()
+        for uid, block in blocks_uf:
+            if uid in seen_uf:
+                problems.append(f"用户流 {uid} 重复 — 每条用户流一个编号")
+            seen_uf.add(uid)
+            back = explicit_field(block, "挂回")
+            tf_refs = re.findall(r"TF-\d+", back)
+            if not tf_refs:
+                problems.append(f"{uid} 没写「- 挂回：TF-xx」— 用户流是任务流程的合法变体，必须挂回一条 TF")
+            for ref in tf_refs:
+                if ref not in tf_defined:
+                    problems.append(f"{uid} 挂回的 {ref} 在「任务流程」里不存在 — 悬空挂回")
+            if not _substantive(explicit_field(block, "入口"), 2):
+                problems.append(f"{uid} 没写「入口」— 用户流从哪个界面/入口进入")
+            if not _substantive(explicit_field(block, "角色与条件"), 2):
+                problems.append(f"{uid} 没写「角色与条件」— 谁、在什么权限/状态下走这条流（可引用 S-xx）")
+            tbls = tables_in(block)
+            if not tbls:
+                problems.append(f"{uid} 没有路径表 — 用户流按路径逐行写："
+                                "| # | 决策 / 条件 | 用户动作 | 走到哪（屏 / 状态） | 回退 / 落点 | 承接 |")
+                continue
+            header, rows = tbls[0]
+            need = (("决策 / 条件", "决策"), ("用户动作", "动作"), ("走到哪", "走到哪"),
+                    ("回退 / 落点", "回退"), ("承接", "承接"))
+            miss = [label for label, needle in need if not any(needle in h for h in header)]
+            if miss:
+                problems.append(f"{uid} 的路径表缺列：{'、'.join(miss)} — 用户流要写清每个决策/条件、"
+                                "用户动作、走到哪、回退/落点与承接（RS/BR）")
+                continue
+            if len(rows) < UF_MIN_PATHS:
+                problems.append(f"{uid} 只有 {len(rows)} 条路径 — 用户流至少要分岔出 {UF_MIN_PATHS} 条；"
+                                "只有一条就是任务流程，别声明「用」")
+            for i, r in enumerate(rows, 1):
+                for label, needle in need[:-1]:
+                    val = cell_by(r, needle).strip()
+                    if not val or val in CELL_EMPTY or not _substantive(val, 1):
+                        problems.append(f"{uid} 第 {i} 条路径缺「{label}」— 决策/动作/去向/回退落点都要写；"
+                                        "确实没有就写「无：{为什么}」")
+                to = cell_by(r, "走到哪").strip()
+                for ref in re.findall(r"SF-\d+", to):
+                    if ref not in sf_defined:
+                        problems.append(f"{uid} 第 {i} 条路径走向不存在的 {ref} — 悬空走向")
+                hold = cell_by(r, "承接").strip()
+                refs = re.findall(r"(?:RS|BR)-\d+", hold)
+                if not refs:
+                    problems.append(f"{uid} 第 {i} 条路径没写「承接」指向 RS/BR — 这条路径由哪条需求或枝干承接？")
+                for ref in refs:
+                    defined = rs_defined if ref.startswith("RS-") else br_defined
+                    if ref not in defined:
+                        problems.append(f"{uid} 第 {i} 条路径承接了不存在的 {ref} — 悬空承接")
+
+    if sf_sub.strip() or sf_rows:
+        need = (("ID", "ID"), ("屏 / 浮层 / 状态", "屏"), ("出现条件", "出现条件"),
+                ("可见什么", "可见什么"), ("出口", "出口"), ("挂回", "挂回"))
+        miss = [label for label, needle in need
+                if not any(needle.lower() in h.lower() for h in sf_header)]
+        if miss:
+            problems.append("屏幕流表缺列：" + "、".join(miss) +
+                            " — 应为 | ID | 屏 / 浮层 / 状态 | 出现条件 | 可见什么 | "
+                            "出口（动作 → 去哪） | 挂回 |")
+        elif not sf_rows:
+            problems.append("屏幕流小节里没有表行 — 每个屏/浮层/状态一行：ID、出现条件、可见什么、出口、挂回")
+        else:
+            seen_sf: set[str] = set()
+            for r in sf_rows:
+                sid = cell_by(r, "ID").strip().strip("`")
+                if not re.match(r"^SF-\d+$", sid):
+                    problems.append(f"屏幕流节点 ID「{sid}」非法 — 用 SF-01、SF-02 形式")
+                elif sid in seen_sf:
+                    problems.append(f"屏幕流节点 {sid} 重复 — 每个屏/状态一个编号")
+                seen_sf.add(sid)
+            for r in sf_rows:
+                sid = cell_by(r, "ID").strip().strip("`") or "（无 ID）"
+                for label, needle in (("屏 / 浮层 / 状态", "屏"), ("出现条件", "出现条件"),
+                                      ("可见什么", "可见什么"), ("出口", "出口"), ("挂回", "挂回")):
+                    val = cell_by(r, needle).strip()
+                    if not val or val in CELL_EMPTY or not _substantive(val, 1):
+                        problems.append(f"屏幕流 {sid} 缺「{label}」— 每个节点都要有出现条件、"
+                                        "可见内容、出口与挂回")
+                exit_val = cell_by(r, "出口").strip()
+                if exit_val and not re.search(r"→|->|=>", exit_val):
+                    problems.append(f"屏幕流 {sid} 的出口写成「{exit_val[:18]}」— 按「动作 → 去哪」写，"
+                                    "出口要么指向 SF-xx，要么写清关闭 / 返回 / 外部")
+                for ref in re.findall(r"SF-\d+", exit_val):
+                    if ref not in seen_sf:
+                        problems.append(f"屏幕流 {sid} 的出口指向了不存在的 {ref} — 悬空出口")
+                back = cell_by(r, "挂回").strip()
+                refs = re.findall(r"(?:TF|UF)-\d+", back)
+                if not refs:
+                    problems.append(f"屏幕流 {sid} 的「挂回」没指向 TF/UF — 这个屏/状态为哪趟流程存在？")
+                for ref in refs:
+                    defined = tf_defined if ref.startswith("TF-") else uf_defined
+                    if ref not in defined:
+                        problems.append(f"屏幕流 {sid} 挂回的 {ref} 不存在 — 悬空挂回")
+    return problems
+
 
 
 def bigrams(text: str) -> set[str]:
@@ -1572,6 +1939,7 @@ def main() -> int:
     import paths as _paths  # noqa: PLC0415
     root = _paths.root_of(path)
     raw_norm = _raw_source_norm(root)
+    problems.extend(check_flow_views(text))
     problems.extend(check_tf(text, raw_norm=raw_norm))
     # 0.5 主路径：TF 的四段是定性（这一趟存在吗、从哪到哪），流程是定量（几步、
     #     每步看到什么、哪一步算完成）。四段齐全但流程是空的，等于只有意图没有路径。
@@ -1908,7 +2276,11 @@ def main() -> int:
     #     逼人把它写短，而它正是这一版要补的那一层。
     size_prose = re.sub(r"^##\s*枝干清单[^\n]*\n.*?(?=^##\s|\Z)", "", prose,
                         flags=re.M | re.S)
-    size_prose = re.sub(rf"^##\s*(?:{'|'.join(TF_TITLES)})[^\n]*\n.*?(?=^##\s|\Z)",
+    size_prose = re.sub(rf"^##\s*{re.escape(TF_TITLE)}[^\n]*\n.*?(?=^##\s|\Z)",
+                        "", size_prose, flags=re.M | re.S)
+    # 流程视图（UJM/UF/SF）同为结构化视图：表格已按行剔除，声明与字段行同 TF 一样是
+    # 「按模板写全」的痕迹，不该反过来触发字数上限。
+    size_prose = re.sub(rf"^##\s*{re.escape(FLOW_VIEW_TITLE)}[^\n]*\n.*?(?=^##\s|\Z)",
                         "", size_prose, flags=re.M | re.S)
     # 表格行不算散文：交互闭环表、约束表、歧义表都是一行一个判断，与枝干清单同性质。
     # 它们膨胀由各自的上限兜住（一个 RS 一张表、BR_MAX_ROWS），不该再被字数惩罚。
