@@ -86,10 +86,10 @@
 
 ### 验证
 
-- `selftest.py --jobs 8 --strict-tools` → **608 checks / 168 个用例集 / 0 unexpected**；
+- `selftest.py --jobs 8 --strict-tools` → **611 checks / 168 个用例集 / 0 unexpected**；
   `check_release.py` exit 0；`check_doc_commands.py` → 140 条（21 个脚本）全部对得上。
 - 新增用例：`survey-ledger`（+21 负例）、`independence`、`loopctl-budget`、`source-anchor`、
-  `kickoff-sources`（sources.md 骨架）、`flow-views`（四视角声明/结构/收敛/悬空 9 负例 + UF/SF ↔ AC 双向 4 检查）、
+  `kickoff-sources`（sources.md 骨架）、`flow-views`（四视角声明/结构/收敛/悬空、声明用却缺结构/声明不用却留节/带交互却不用只 `[WARN]` 等负例 + UF/SF ↔ AC 双向 4 检查）、
   `l0-clause-superset`、`gate-output`、`review-input-nonsource`、`br-trigger-warn`、
   `lang-bilingual`、`judgment-mutations`（24 处变异）等，并给 `loopctl-flow` 等追加检查。
 - 真实项目实跑 calcure #135 从需求文档到 DONE：15 passed，五层追溯 100%、现状闭合 4/4。

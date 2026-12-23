@@ -510,7 +510,7 @@ def check_tf(text: str, raw_norm: str | None = None,
         raw_norm = _raw_source_norm(root)
     blocks = tf_blocks(text)
     if not blocks:
-        return [f"「{TF_TITLE}」节里没有 `### TF-01 — {切片名}` 条目 — "
+        return [f"「{TF_TITLE}」节里没有 `### TF-01 — 切片名` 条目 — "
                 "这一节要按功能切片分，不是一段总述"]
 
     problems: list[str] = []

@@ -72,6 +72,8 @@
 2. **前缀决定分母**：新增一个 ID 家族就等于新增一种可反推的完成度口径，所以不许临时发明（例如拿 `T-xx` 当任务清单）。
 3. **文件名不随概念改名**：`spec.md` / `workorders.md` / `gwt.md` / `traceability.md` / `evidence.md` 是脚本分派与存量项目的稳定标识。
 
+**流程视图不进五层追溯分母**：`UJM-xx` / `TF-xx` / `UF-xx` / `SF-xx` 都是 `spec.md` 内部的视图，不写入 `traceability.md` 的 `RQ→RS→DS→AC→EV` 主链，也不参与覆盖 / 兑现缺口计算。它们只在 SPEC 内做结构与悬空核对（`check_spec.py`），并在 G2 与 AC 双向核对（AC 写 `- 用户流：UF-xx` / `- 屏幕：SF-xx`，`check_units.py`）。
+
 ## 每层职责契约（owns / does not own）
 
 > 判断职责是否清晰，只问一句：**这件事如果做错了，应该退回哪一层？** 答不出来就是职责没定义。
