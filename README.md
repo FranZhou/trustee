@@ -97,8 +97,8 @@
 | 层 | 回答什么 | 落到哪 |
 |---|---|---|
 | **L0 原文与干系人需求** | 谁要什么、为什么、原文每句去哪 | 条款账本 + `RQ-xx`；多来源清单与冲突裁决 |
-| **AS-IS 代码现状** | 现在实际怎么工作、为什么这么写、改哪里、什么不能坏 | `reality-audit.md`：`C-xx` 语义字段 / 影响半径 / `REG-xx` |
-| **L1 需求规格** | 要做什么、边界在哪（不写方案） | `spec.md`：链路分片 / 契约边 / 端到端验收 / Flow Views（UJM/UF/SF）/ Task Flow |
+| **AS-IS 代码现状** | 现在实际怎么工作、为什么这么写、改哪里、什么不能坏 | `reality-audit.md`：`C-xx` 语义字段 / Blast Radius / `REG-xx` |
+| **L1 需求规格** | 要做什么、边界在哪（不写方案） | `spec.md`：链路分片 / Contract Edge / 端到端验收 / Flow Views（UJM/UF/SF）/ Task Flow |
 | **L2 实施设计** | 怎么拆、接口、改动边界（不留待定） | `workorders.md`（`DS-xx`） |
 | **L3 验收契约** | 怎么证明做对了、失败长什么样 | `gwt.md`（`AC-xx` / `REG-xx`） |
 | **L4 实现证据** | 代码 + 测试 + 可复核记录 | `evidence.md` + `review.md` + `convergence.md` + `backcheck.md` |
@@ -116,8 +116,8 @@
 | 阶段 | 它做什么 | 你会看到 |
 |---|---|---|
 | **CHARTER** | 把你的话固化成边界、原文锚、来源清单、外部能力清单与命令契约 | 一页「我读到了什么」，十秒查看（通知与否决窗口） |
-| **SPEC** | 逐句承接原文，转译成可验证规格（链路分片 / 契约边 / 端到端验收 / Flow Views（UJM / UF / SF）/ Task Flow（TF）） | 条款覆盖缺口为零，转译限定词不丢 |
-| **SURVEY** | 先看代码现状与基线测试：行为链、意图、活跃性、影响半径、候选账本（逐类检索落盘、100% 处置、独立挑战） | 现状审计 + 候选账本 + 回归不变式（禁止凭记忆描述代码） |
+| **SPEC** | 逐句承接原文，转译成可验证规格（链路分片 / Contract Edge / 端到端验收 / Flow Views（UJM / UF / SF）/ Task Flow（TF）） | 条款覆盖缺口为零，转译限定词不丢 |
+| **SURVEY** | 先看代码现状与基线测试：行为链、意图、活跃性、Blast Radius、候选账本（逐类检索落盘、100% 处置、独立挑战） | 现状审计 + 候选账本 + Regression Invariant（禁止凭记忆描述代码） |
 | **DESIGN** | 定怎么拆、怎么证明 | 设计单元 + 验收契约（含失败样例） |
 | **IMPLEMENT** | 按设计单元实现与测试；新功能 / 缺陷修复 / 重构等各有起手式 | 每片 build 通过、test 相对基线无新增失败；改动清单对账 |
 | **VERIFY** | 独立审查、重放测试、界面与交互验收、组装证据、回看原文 | 证据包 + 收敛结论 + 未做到清单 |
@@ -133,8 +133,8 @@
 | 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
 | **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约）+ `sources.md`（外部能力清点与取用记录；没有可用能力也要显式写一行） | `check_l0_anchor`（原文指纹）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛）+ `check_sources.py`（能力登记、取用落点、冲突裁决） |
-| **SPEC** | `spec.md`（链路分片 SL（端/仓库列标端仓：单仓 `.`，多仓 `端 @ 仓路径`） + 契约边 CT + 端到端验收 E2E + Flow Views（User Journey Map / User Flow / Screen Flow，按改动选用）+ Task Flow（TF）+ 主路径表 + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款同样承接成 RQ） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（链路三表 + RS 归属 + 端到端覆盖 + Flow Views）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0；情态/量词漂移只 `[WARN]`） |
-| **SURVEY** | `reality-audit.md`（基线 + `C-xx` 语义字段 + 影响半径 + REG）+ `survey-ledger.md`（候选账本：Q-xx 检索与落盘原始输出、H-xx 候选 100% 处置、C-xx 行为证据锚点、独立挑战） | `check_reality.py`（格式 + 现状语义/行为证据/意图判定/活跃性）+ `check_survey.py`（13 类覆盖 / 原始输出行数 / 100% 处置 / 锚点 / 独立挑战 / 双向对账）+ `verify_evidence.py`（要基线日志，回译文件/行号/命中数/基线数字） |
+| **SPEC** | `spec.md`（链路分片 SL（端/仓库列标端仓：单仓 `.`，多仓 `端 @ 仓路径`） + Contract Edge（CT）+ 端到端验收 E2E + Flow Views（User Journey Map / User Flow / Screen Flow，按改动选用）+ Task Flow（TF）+ Happy Path 表 + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款同样承接成 RQ） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（链路三表 + RS 归属 + 端到端覆盖 + Flow Views）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0；情态/量词漂移只 `[WARN]`） |
+| **SURVEY** | `reality-audit.md`（基线 + `C-xx` 语义字段 + Blast Radius + REG）+ `survey-ledger.md`（候选账本：Q-xx 检索与落盘原始输出、H-xx 候选 100% 处置、C-xx 行为证据锚点、独立挑战） | `check_reality.py`（格式 + 现状语义/行为证据/意图判定/活跃性）+ `check_survey.py`（13 类覆盖 / 原始输出行数 / 100% 处置 / 锚点 / 独立挑战 / 双向对账）+ `verify_evidence.py`（要基线日志，回译文件/行号/命中数/基线数字） |
 | **DESIGN** | `workorders.md`（每个 DS 带一张**新增符号表**：调用方数 / 不做的代价）+ `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒；走完时打一行「新增对外符号 N 个，其中只有 1 个调用方的 M 个」 |
 | **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 出口现算 `changed.txt`（改动清单） | 先红后绿（或等价复现证据）+ 每片 build 通过、test 无新增失败（基线既有失败如实登记） + 改动范围内 + `replay_gate.py` |
 | **VERIFY** | `evidence.md`（改动边界=逐片表，**工程/锁文件与生成物单列**，与 `changed.txt` 双向对账；生不出清单须声明「不可用 + 为什么」）+ `review.md`（含「审查输入」指纹绑定本轮 `review-input.md`；需求侧发现；质量维度每条标 `OK(tool:)`/`OK(code:)`）+ `convergence.md` + `backcheck.md` | `check_evidence.py` + `check_review.py` + `check_convergence.py`（信息增量与五项计数对账）+ `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
@@ -293,7 +293,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
   L0/CHARTER/    # 原文、变更账本、来源清单与冲突裁决
   L0/VERIFY/     # 交付前回看原文
   L1/SPEC/       # 规格、追溯矩阵、需求自检清单
-  AS-IS/SURVEY/  # 现状审计（C-xx 语义字段与影响半径）、候选账本（evidence/ 落检索原始输出）与基线日志
+  AS-IS/SURVEY/  # 现状审计（C-xx 语义字段与 Blast Radius）、候选账本（evidence/ 落检索原始输出）与基线日志
   AS-IS/VERIFY/  # 当前测试日志（含来源戳）
   L2/DESIGN/     # 实施设计              L3/DESIGN/     # 验收契约
   L4/VERIFY/     # 证据、审查、收敛结论、改动清单与审查输入

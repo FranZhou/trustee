@@ -1,5 +1,5 @@
 {
-  "why": "契约边验证按侧给结果：生产侧、消费侧各一格，两侧与结论都必须合法且证据非空；结论不能盖过 FAIL/BLOCKED 的一侧（一侧挂了却写整体 PASS，等于把没验的那侧藏起来）；任一侧 BLOCKED 必须在残余风险里逐条登记；表头还是旧的单结果格式必须拒（否则按侧对账静默失效）；被触及的契约边缺行必须拒。",
+  "why": "Contract Edge 验证按侧给结果：生产侧、消费侧各一格，两侧与结论都必须合法且证据非空；结论不能盖过 FAIL/BLOCKED 的一侧（一侧挂了却写整体 PASS，等于把没验的那侧藏起来）；任一侧 BLOCKED 必须在残余风险里逐条登记；表头还是旧的单结果格式必须拒（否则按侧对账静默失效）；被触及的 Contract Edge 缺行必须拒。",
   "checks": [
     {
       "script": "check_evidence.py",
@@ -22,13 +22,13 @@
       "script": "check_evidence.py",
       "args": ["ev-old-header.md", "spec.md"],
       "exit": 1,
-      "contains": ["『契约边验证』表头缺少列", "生产侧结果", "消费侧结果"]
+      "contains": ["『Contract Edge 验证』表头缺少列", "生产侧结果", "消费侧结果"]
     },
     {
       "script": "check_evidence.py",
       "args": ["ev-missing-ct.md", "spec.md"],
       "exit": 1,
-      "contains": ["契约边 CT-01 被本轮改动触及", "没有它"]
+      "contains": ["Contract Edge CT-01 被本轮改动触及", "没有它"]
     }
   ]
 }

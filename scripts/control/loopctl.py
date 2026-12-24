@@ -155,7 +155,7 @@ STAGE_CHECKLIST = {
         "VERIFY 的 rollup_coverage 靠它全局反推）",
     ],
     "SURVEY": [
-        "六层影响半径填全，C-xx 都带 文件:行",
+        "六层 Blast Radius 填全，C-xx 都带 文件:行",
         "候选账本 survey-ledger.md：13 类耦合检索各有 Q-xx 与落盘原始输出（非注释行数=命中数），候选命中 100% 处置，每个 C-xx 有可执行行为证据锚点与账本依据（check_survey）",
         "独立挑战由新上下文反证一轮并回写缺口（check_survey 核对字段与抽查条目；独立性声明写「独立—载体」或如实「降级—原因」）",
         "声称的命中数/基线数字可回译（verify_evidence）",

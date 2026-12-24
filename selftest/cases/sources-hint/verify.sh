@@ -19,7 +19,7 @@ cat > .trustee/crosscut/CHARTER/sources.md <<'EOF'
 
 | ID | 类型 | 名称 / 工具 | 能提供什么 | 可用性 | 取用边界 |
 |---|---|---|---|---|---|
-| SRC-01 | tool | codegraph | 调用链与影响半径查询 | 可用 | 只读；只作上下文输入，命中仍要回仓库核实 |
+| SRC-01 | tool | codegraph | 调用链与 Blast Radius 查询 | 可用 | 只读；只作上下文输入，命中仍要回仓库核实 |
 | SRC-02 | mcp | 需求单服务 | 读取工单字段 | 不可用 | 只读 |
 
 ## 取用记录
@@ -38,7 +38,7 @@ python3 "$ROOT/scripts/L0/check_sources.py" .trustee/crosscut/CHARTER/sources.md
 # 1) 可用项必须在 next 里被点名（名称、能提供什么、边界），不可用项不列
 out=$(lc next)
 echo "$out" | grep -Fq "外部能力（sources.md 登记 1 项可用" || { echo "[FAIL] next 没点名可用外部能力"; fail=1; }
-for want in "SRC-01" "[tool] codegraph" "调用链与影响半径查询" "边界：只读"; do
+for want in "SRC-01" "[tool] codegraph" "调用链与 Blast Radius 查询" "边界：只读"; do
   echo "$out" | grep -Fq "$want" || { echo "[FAIL] next 缺少 $want"; fail=1; }
 done
 echo "$out" | grep -Fq "SRC-02" && { echo "[FAIL] 不可用项也被列出来了"; fail=1; }

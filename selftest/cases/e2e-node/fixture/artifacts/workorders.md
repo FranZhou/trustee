@@ -50,7 +50,7 @@
 ### 验收契约指针
 
 - 对应 GWT：AC-01a / AC-01b / AC-01c
-- 对应回归不变式：无（本单元只新增，不含调整项）
+- 对应 Regression Invariant：无（本单元只新增，不含调整项）
 
 ### 现状勘察（来自 SURVEY，强制前置）
 
@@ -111,7 +111,7 @@
 ### 验收契约指针
 
 - 对应 GWT：AC-02a
-- 对应回归不变式：REG-01
+- 对应 Regression Invariant：REG-01
 - 覆盖检查：目标（公开面可用 + 有序）由 AC-02a 承接；调整项（导出对象扩展）由 REG-01 承接
 
 ### 现状勘察（来自 SURVEY，强制前置）
@@ -119,7 +119,7 @@
 - 基线快照：见 reality-audit.md（基线 3 条用例全绿）
 - 关联变更项：C-03
 - 变更分类：调整
-- 调整项（若有）：C-03 → 影响半径见 reality-audit.md R5；回归契约见 REG-01
+- 调整项（若有）：C-03 → Blast Radius 见 reality-audit.md R5；回归契约见 REG-01
 
 ---
 

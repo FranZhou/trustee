@@ -1,13 +1,13 @@
 # GWT — 会员续费延长（golden 样例）
 
 > L3 验收契约。只写"怎么证明做对了、失败长什么样"。
-> 类型：主路径 / 边界 / 异常 / 回归不变式（REG-xx）。
+> 类型：Happy Path / 边界 / 异常 / Regression Invariant（REG-xx）。
 
 ## AC-01a — 宽限期内续费顺延 30 天
 
 - parent：DS-01
 - 对应需求：RS-01
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-DOMAIN
 - 端到端：E2E-01
 - User Flow：UF-01
@@ -46,7 +46,7 @@
 
 - parent：DS-02
 - 对应需求：RS-02
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-DATA
 - Given：旧版本写入的存量为秒级时间戳 1735689600
 - When：升级后读取该记录
@@ -54,12 +54,12 @@
 - 证据钩子：`swift test --filter test_legacy_expiry_read`
 - 证据强度：auto
 
-## REG-01 — 旧解码路径仍可读（回归不变式）
+## REG-01 — 旧解码路径仍可读（Regression Invariant）
 
 - parent：DS-02
 - 对应需求：RS-02
 - 变更项：C-03
-- 类型：回归不变式
+- 类型：Regression Invariant
 - 维度：D-DATA
 - Given：基线中已通过的 test_legacy_adapter 用例
 - When：调整解码入口后重跑基线测试
@@ -80,4 +80,4 @@
 
 - [x] 每条 AC 有 Given/When/Then、parent、对应需求、类型、证据钩子
 - [x] 每条 REG 有变更项（C-xx）、基线依据、证据强度要求
-- [x] 失败样例表覆盖主路径之外的场景
+- [x] 失败样例表覆盖 Happy Path 之外的场景

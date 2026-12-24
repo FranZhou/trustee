@@ -7,7 +7,7 @@
 
 设计目标: 把"人工 review 规格拆得对不对、细节够不够"自动化。
   - 设计单元（DS-xx）：结构/组织信息——parent、规模、依赖、改动边界、验收指针。
-  - 验收契约（AC-xxa/b/c + REG-xx 回归不变式）：验证信息——Given/When/Then、类型、parent、失败样例。
+  - 验收契约（AC-xxa/b/c + REG-xx Regression Invariant）：验证信息——Given/When/Then、类型、parent、失败样例。
   - 传 traceability.md 时校验关系标记（解释/补充/新增）与新增的回写来源。
   - 依赖（横向追溯）：引用的 DS 必须存在，且依赖图无环。
   - ID 前缀双读：DS|W|U|T、AC|G，兼容旧项目。
@@ -590,7 +590,7 @@ def symbol_rows(text: str) -> list[tuple[str, str, int]]:
 
 # ── 起始状态与验收契约的双向一致 ──────────────────────────────────
 # SPEC 里想清楚的「这一趟还有哪几种合法起点」，到 L3 必须有一条 AC 真的去验它。
-# 只在 SPEC 里写、L3 按主路径一条验完，等于那份 S 表写完就无人阅读——而它恰恰是
+# 只在 SPEC 里写、L3 按 Happy Path 一条验完，等于那份 S 表写完就无人阅读——而它恰恰是
 # QA 用例的前置条件。反过来，AC 引用一个 spec 里不存在的 S-xx，是凭空造前置。
 # 与 CON↔RS 用同一套双向一致：不新增概念，只是换个对象。
 def spec_start_states(gwt_path: Path) -> dict[str, str] | None:
@@ -636,11 +636,11 @@ def check_start_consistency(blocks, gwt_path: Path, problems: list[str]) -> None
                 "验收契约不能凭空造前置状态：补进对应 TF 的起始状态表，或改引用")
     for sid, diff in sorted(states.items()):
         if "基准" in diff:
-            continue          # 基准就是主路径，它本来就有主路径类型的 AC
+            continue          # 基准就是 Happy Path，它本来就有 Happy Path 类型的 AC
         if sid not in refs:
             problems.append(
                 f"spec 的起始状态 {sid}（{diff[:24]}）没有任何验收契约引用 — "
-                "SPEC 想到了，L3 却按主路径一条验完，这条状态就没人验。"
+                "SPEC 想到了，L3 却按 Happy Path 一条验完，这条状态就没人验。"
                 f"在验它的 AC 里写「- 起始状态：{sid}」")
 
 
@@ -665,7 +665,7 @@ def spec_flow_views(gwt_path: Path) -> dict | None:
 def check_flow_view_consistency(blocks, gwt_path: Path, problems: list[str]) -> None:
     """Flow Views ↔ 验收契约双向一致：UF/SF 声明了就必须有 AC 引用，AC 也不能引不存在的。
 
-    TF 是主路径，AC 通过 DS 的 parent/对应需求回溯；UF/SF 是 SPEC 里新增的「合法路径」与
+    TF 是 Happy Path，AC 通过 DS 的 parent/对应需求回溯；UF/SF 是 SPEC 里新增的「合法路径」与
     「屏/状态节点」——写了没人验等于装饰，引用了不存在的是凭空造界面。与 S-xx 同一套双向核对。
     """
     views = spec_flow_views(gwt_path)
@@ -724,10 +724,10 @@ def spec_chain(gwt_path: Path) -> dict | None:
 
 
 def check_chain_acceptance(blocks, gwt_path: Path, problems: list[str]) -> None:
-    """验收契约覆盖链路：每条被触及契约边两侧各有 AC，每条端到端验收有 AC。
+    """验收契约覆盖链路：每条被触及 Contract Edge 两侧各有 AC，每条端到端验收有 AC。
 
     验证侧与 RS 落在哪条链片**解耦**：一个需求（如「续费成功」）可能只挂在一个端上，
-    但它要验的契约边是跨端的——AC 写自己验哪一侧即可，不能再要求 RS 所在链片
+    但它要验的 Contract Edge 是跨端的——AC 写自己验哪一侧即可，不能再要求 RS 所在链片
     与验证侧一致。一侧也不能写成「双侧」：一条 AC 只对应一份证据，两侧都要验
     就写两条 AC，各自有可复现证据（否则一侧没跑也会被这一条带过去）。
     """
@@ -755,9 +755,9 @@ def check_chain_acceptance(blocks, gwt_path: Path, problems: list[str]) -> None:
     ct_sides: dict[str, set[str]] = {}
     e2e_hits: set[str] = set()
     for uid, body in blocks:
-        for cid in re.findall(r"^\s*[-*]\s*契约边[：:]\s*(CT-\d{2,})", body, re.M):
+        for cid in re.findall(r"^\s*[-*]\s*(?:Contract Edge|契约边)[：:]\s*(CT-\d{2,})", body, re.M):
             if cid not in edges:
-                problems.append(f"{uid} 引用了不存在的契约边 {cid} — spec 的契约边表里没有它")
+                problems.append(f"{uid} 引用了不存在的 Contract Edge {cid} — spec 的 Contract Edge 表里没有它")
                 continue
             side = re.search(r"^\s*[-*]\s*验证侧[：:]\s*([^\n]*)$", body, re.M)
             if not side or not side.group(1).strip():
@@ -796,15 +796,15 @@ def check_chain_acceptance(blocks, gwt_path: Path, problems: list[str]) -> None:
             continue
         got = ct_sides.get(cid, set())
         if "生产侧" not in got:
-            problems.append(f"契约边 {cid} 被本轮改动触及，但验收契约里没有生产侧验证 — "
-                            "在 AC 里写「- 契约边：%s」「- 验证侧：生产侧」" % cid)
+            problems.append(f"Contract Edge {cid} 被本轮改动触及，但验收契约里没有生产侧验证 — "
+                            "在 AC 里写「- Contract Edge：%s」「- 验证侧：生产侧」" % cid)
         if "消费侧" not in got:
-            problems.append(f"契约边 {cid} 被本轮改动触及，但验收契约里没有消费侧验证 — "
-                            "在 AC 里写「- 契约边：%s」「- 验证侧：消费侧」" % cid)
+            problems.append(f"Contract Edge {cid} 被本轮改动触及，但验收契约里没有消费侧验证 — "
+                            "在 AC 里写「- Contract Edge：%s」「- 验证侧：消费侧」" % cid)
     for cid in sorted(ct_sides):
         if cid in edges and not ({edges[cid].get("producer"), edges[cid].get("consumer")} & changed):
-            problems.append(f"验收契约引用了 {cid}，但该契约边两侧都不在本轮改动面内 — "
-                            "未触及的契约边不需要本轮 AC，留在验证方式里由既有回归证明即可")
+            problems.append(f"验收契约引用了 {cid}，但该 Contract Edge 两侧都不在本轮改动面内 — "
+                            "未触及的 Contract Edge 不需要本轮 AC，留在验证方式里由既有回归证明即可")
     for eid, info in e2es.items():
         inv = involved_slices(info)
         if in_scope_e2es:
@@ -880,7 +880,7 @@ def check_design_chain(blocks, wo_path: Path, problems: list[str]) -> None:
         st = (slices.get(sid) or {}).get("status")
         if st != "本轮改动":
             problems.append(f"{uid} 的 parent {rid} 挂在 {sid}（{st}）上 — 只有本轮改动的链片"
-                            "才做设计与实现；未改的片不写 DS，兼容性由契约边验收证明")
+                            "才做设计与实现；未改的片不写 DS，兼容性由 Contract Edge 验收证明")
 
 
 def main() -> int:
@@ -898,7 +898,7 @@ def main() -> int:
     name = path.name.lower()
 
     is_gwt = "gwt" in name
-    # REG-xx（回归不变式）必须单独成块。漏掉它，REG 段会并进前一个 AC 块：
+    # REG-xx（Regression Invariant）必须单独成块。漏掉它，REG 段会并进前一个 AC 块：
     # 该 AC 会凭空继承 REG 的维度标签与字段（误报），而 REG 自己的必填项
     # （变更项 / 证据强度要求）从不被逐条校验（漏报），且多个 REG 只有一个能被检查到。
     pattern = (r"^#{2,3}\s+((?:AC|G|REG)-\d+[a-z]?).*$" if is_gwt
@@ -923,8 +923,9 @@ def main() -> int:
                 problems.append(f"{uid} 缺少 parent（DS-xx）— 无法反推到设计单元")
             if not re.search(r"对应需求[：:]\s*(?:RS|N|R)-\d+", body):
                 problems.append(f"{uid} 缺少对应需求（RS-xx）— 无法回溯到 L1")
-            if not any(k in body for k in ["主路径", "边界", "异常", "回归不变式"]):
-                problems.append(f"{uid} 未标注类型（主路径/边界/异常/回归不变式）")
+            if not any(k in body for k in ["Happy Path", "主路径", "边界", "异常",
+                                            "Regression Invariant", "回归不变式"]):
+                problems.append(f"{uid} 未标注类型（Happy Path / 边界 / 异常 / Regression Invariant）")
             if "证据钩子" not in body:
                 problems.append(f"{uid} 未写证据钩子 — VERIFY 阶段无法绑定证据")
             # 变更维度标签：合法值（正式名 + 旧名）× 证据兼容
@@ -960,11 +961,11 @@ def main() -> int:
                                                "existing data", "migration", "migrate",
                                                "compatible", "legacy", "old version"]):
                     problems.append(f"{uid} 标了 D-DATA 但无存量/迁移样例 — 只测新数据不测存量是数据改动最大风险")
-            if "回归不变式" in body:
+            if "Regression Invariant" in body or "回归不变式" in body:
                 if not re.search(r"变更项[：:]\s*C-\d+", body):
-                    problems.append(f"{uid} 回归不变式缺变更项（C-xx）— 无法追溯到影响半径")
+                    problems.append(f"{uid} Regression Invariant 缺变更项（C-xx）— 无法追溯到 Blast Radius")
                 if not re.search(r"证据强度要求[：:]\s*(auto|review)", body):
-                    problems.append(f"{uid} 回归不变式证据强度必须是 auto/review — self 不能证明无回归")
+                    problems.append(f"{uid} Regression Invariant 证据强度必须是 auto/review — self 不能证明无回归")
                 # 基线变更登记：规格与基线真的冲突时，唯一合法出口。
                 # 这里只校验"写法带理由"，不允许留空或多行模糊；
                 # 具体是哪几条由 loopctl 读出后传给 replay_gate --allow-changed。

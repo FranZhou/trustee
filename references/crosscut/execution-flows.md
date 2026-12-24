@@ -94,7 +94,7 @@ IMPLEMENT 产代码
 
 - **触发**：独立 review 无未处置的 P0/P1。
 - **执行角色**：Verifier（全新上下文，只看规格与产物）。
-- **输入**：GWT 验收标准、证据包、traceability.md、convergence.md。
+- **输入**：GWT Acceptance Criteria、证据包、traceability.md、convergence.md。
 
 **动作**：
 1. 逐条执行验收：每条 GWT 有达标证据（强度权重 ≥ 0.7，`auto` / `manual` / `review`；见 `crosscut/layered-traceability.md`「证据强度」），无 `self` 自报。

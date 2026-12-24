@@ -11,7 +11,7 @@
   - 每个 C-xx：parent、需求侧、现状侧（文件:行号）、勘察证据、变更分类
   - 语义字段：现状语义（触发 → 入口/调用方 → 行为与副作用）、行为证据（测试/日志/探针）、
     意图判定（有意/遗留/不确定/缺失，其中有意/遗留须给依据，有意还须可追溯）
-  - REUSE：必须有具体复用位置；ADD：必须有搜索记录；MODIFY：必须有影响半径六层 + 回归契约 + 活跃性
+  - REUSE：必须有具体复用位置；ADD：必须有搜索记录；MODIFY：必须有 Blast Radius 六层 + 回归契约 + 活跃性
   - 传 gwt.md 时交叉校验：每个 REG 在 GWT 中存在，且强度要求非 self
 """
 
@@ -92,6 +92,15 @@ LOC_RE = re.compile(
 def section(text: str, title: str) -> str:
     m = re.search(rf"^#{{2,3}}\s+{re.escape(title)}[^\n]*\n(.*?)(?=^#{{2,3}}\s|\Z)", text, re.M | re.S)
     return m.group(1) if m else ""
+
+
+def section_any(text: str, titles: tuple[str, ...]) -> str:
+    """按别名依次找小节：新英文标题优先，旧中文标题继续可读。"""
+    for title in titles:
+        chunk = section(text, title)
+        if chunk:
+            return chunk
+    return ""
 
 
 def parse_cases(text: str) -> list[tuple[str, str]]:
@@ -295,16 +304,16 @@ def main() -> int:
                         f"{cid} 新增涉及字段/查询但缺『查询路径』勘察 — "
                         "必须写清哪些查询/读取点受影响，若不确定则升级给人确认")
         else:  # MODIFY
-            radius = section(body, "影响半径") or body
+            radius = section_any(body, ("Blast Radius", "影响半径")) or body
             for layer in RADIUS_LAYERS:
                 line = next((ln for ln in radius.splitlines() if re.match(rf"^-\s*{layer}\b", ln.strip())), None)
                 if not line:
-                    problems.append(f"{cid} 影响半径缺 {layer} 层 — 调整项必须逐层排查")
+                    problems.append(f"{cid} Blast Radius 缺 {layer} 层 — 调整项必须逐层排查")
                     continue
                 if "依据" not in line or is_blank(line.split("依据")[-1].strip("：: ")):
-                    problems.append(f"{cid} 影响半径 {layer} 缺依据 — 写『无』也要给证据")
+                    problems.append(f"{cid} Blast Radius {layer} 缺依据 — 写『无』也要给证据")
                 if "回归点" not in line:
-                    problems.append(f"{cid} 影响半径 {layer} 缺回归点 — 影响必须导出验证")
+                    problems.append(f"{cid} Blast Radius {layer} 缺回归点 — 影响必须导出验证")
             reg_field = field(body, "回归契约")
             found = re.findall(r"REG-\d+", reg_field)
             if not found:
@@ -340,7 +349,7 @@ def main() -> int:
             gwt_regs = parse_gwt_regs(gwt)
             for rid in sorted(reg_refs):
                 if rid not in gwt_regs:
-                    problems.append(f"{rid} 在 reality-audit 中引用，但 gwt.md 无此回归不变式")
+                    problems.append(f"{rid} 在 reality-audit 中引用，但 gwt.md 无此 Regression Invariant")
                 else:
                     cid_for_reg = gwt_regs[rid]
                     citing = [cid for cid, body in cases if rid in field(body, "回归契约")]
@@ -349,8 +358,9 @@ def main() -> int:
                             problems.append(f"{rid} 在 gwt.md 挂 {cid_for_reg}，但 reality-audit 的 {cid} 也引用了它 — 交叉引用不一致")
             for rid in sorted(gwt_regs):
                 reg_body = gwt_regs_body(gwt, rid)
-                if rid.startswith("REG-") and not re.search(r"类型[：:]\s*回归不变式", reg_body):
-                    problems.append(f"{rid} 未标为『回归不变式』类型")
+                if rid.startswith("REG-") and not re.search(
+                    r"类型[：:]\s*(?:Regression Invariant|回归不变式)", reg_body):
+                    problems.append(f"{rid} 未标为『Regression Invariant』类型")
                 strength = field(reg_body, "证据强度要求")
                 if "auto" not in strength and "review" not in strength:
                     problems.append(f"{rid} 证据强度要求必须是 auto/review — self 不能证明无回归")

@@ -26,9 +26,9 @@
 
 ## L3 验收契约
 
-| ID | parent | 类型 | 验收标准（Given-When-Then） | 证据钩子 |
+| ID | parent | 类型 | Acceptance Criteria（Given-When-Then） | 证据钩子 |
 |---|---|---|---|---|
-| AC-01a | DS-01 | 主路径 | Given 重叠班次 When 合并 Then 输出一段 | test_merge |
+| AC-01a | DS-01 | Happy Path | Given 重叠班次 When 合并 Then 输出一段 | test_merge |
 
 ## L0→L1 解释契约
 
@@ -52,4 +52,4 @@
 
 | L2 | L3 | 类型 | 说明 |
 |---|---|---|---|
-| DS-01 | AC-01a | 主路径 | 合并 |
+| DS-01 | AC-01a | Happy Path | 合并 |

@@ -7,9 +7,9 @@
 
 - parent：DS-01
 - 对应需求：RS-01
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-DOMAIN
-- 契约边：CT-01
+- Contract Edge：CT-01
 - 验证侧：生产侧
 - 端到端：E2E-01
 - 证据钩子：`test_merge_touching`
@@ -48,9 +48,9 @@ Then 输出为空列表，且不抛出异常
 
 - parent：DS-02
 - 对应需求：RS-02
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-DOMAIN
-- 契约边：CT-01
+- Contract Edge：CT-01
 - 验证侧：消费侧
 - 端到端：E2E-01
 - 证据钩子：`test_render_contract`
@@ -89,7 +89,7 @@ Then 输出为 "0-3、5-9"，顺序与输入一致
 
 - parent：DS-01
 - 对应需求：RS-01
-- 类型：回归不变式
+- 类型：Regression Invariant
 - 维度：D-DOMAIN
 - 变更项：C-03
 - 保护的老行为：`contains` 与 `overlaps` 的闭区间判定语义、以及包公开面原有三项导出
@@ -104,7 +104,7 @@ Then 三条用例仍然全部通过，一条都不允许消失或被跳过
 
 - parent：DS-02
 - 对应需求：RS-02
-- 类型：回归不变式
+- 类型：Regression Invariant
 - 维度：D-DOMAIN
 - 变更项：C-05
 - 保护的老行为：`format_span` 的 start-end 输出格式与包公开面原有导出名

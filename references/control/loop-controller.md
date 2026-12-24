@@ -117,7 +117,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 | 状态 | 产物校验器（按 `--artifact`） | 状态级裁决（无条件执行） | 额外硬性要求 |
 |---|---|---|---|
 | CHARTER | — | `check_l0_anchor`（`raw.md` 指纹未变）+ `check_sources.py sources.md`（外部能力清点与取用记录，没有可用能力也要显式写）+ `toolchain-probe.py --root .`（五槽位各实测一遍，`test` 还要求能解析出用例） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
-| SPEC | `check_spec`（含链路分片 / 契约边 / 端到端验收三表与 RS 归属、D-DATA 显式 `- 迁移：` / `- 查询范围：`、`## 歧义狩猎记录`）+ `check_granularity`（spec.md） | `check_l0_anchor` + `check_l0.py traceability.md --source <raw.md> --spec spec.md`（条款覆盖与 L0 承接；情态/量词缺失只打 `[WARN]` 不阻断） | `--artifact spec.md`，且 `traceability.md` 必须已产出 |
+| SPEC | `check_spec`（含链路分片 / Contract Edge / 端到端验收三表与 RS 归属、D-DATA 显式 `- 迁移：` / `- 查询范围：`、`## 歧义狩猎记录`）+ `check_granularity`（spec.md） | `check_l0_anchor` + `check_l0.py traceability.md --source <raw.md> --spec spec.md`（条款覆盖与 L0 承接；情态/量词缺失只打 `[WARN]` 不阻断） | `--artifact spec.md`，且 `traceability.md` 必须已产出 |
 | SURVEY | `check_reality`（reality-audit.md：格式 + 现状语义 / 行为证据 / 意图判定 / 活跃性）+ `check_survey`（survey-ledger.md：13 类覆盖 / 原始输出行数 / 100% 处置 / 行为证据锚点 / 独立挑战 / 与 reality-audit 双向对账） | `verify_evidence.py reality-audit.md . --test-log <基线>`（声称的行号/命中数/基线数字回译核对） | 两份产物都要记 pass（`reality-audit.md` + `survey-ledger.md`）；必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state；基线日志来源戳的 `git_head` 记为 `survey_base`（git 仓记 commit，非 git 项目记文件快照 `snap-…`；SURVEY 门禁复核与 VERIFY 的 `verify_evidence --at` 绑定这个基线） |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
 | IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写 `changed.txt`（git 仓用 `git diff --name-only <implement_base>` + 未跟踪文件，非 git 项目用 `snap-…` 文件快照与当前文件清单比对，带来源戳；`implement_base` 在 `enter IMPLEMENT` 时钉住为 `survey_base`，git 仓回退当前 HEAD，使实现轮内的修复提交仍计入清单）与 workorders 声明的文件对账（源码改了没声明 → 拒；测试/文档/工程文件不在源码对账里，但提交时仍须在「改动边界」或「测试分层」里申报，否则暂存区核对会拒），并生成 `review-input.md`（改动规模按 200/400 分档；测试缺口；返工热点；申报偏差；已有同名实现；结构原语分散；本轮约束 `C-xx`） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
@@ -129,7 +129,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 - **`--run-checks` 逐仓跑**：外层端仓、内层槽位，写出的日志按仓带键——`build.<仓>.txt`、`baseline_tests.<仓>.txt`、`current_tests.<仓>.txt`、`lint.<仓>.txt`（同一阶段目录；来源戳 `.meta.json` 里记 `repo`）。逐仓的 build/test 独立跑，命令取该端仓节的命令契约、cwd 是该端仓目录。
 - **全仓日志门槛**：SURVEY / IMPLEMENT / VERIFY 记 pass 时，每个交付仓都要有一份当前日志——只交一个仓的会被拒并点名「还缺端仓: …」，不能拿一个仓的回归裁决顶另一个仓。`--test-log` 可重复；日志归属依次认 `<仓>=<路径>`、来源戳的 `repo`、按位置与 `--repo` 一一对应。
 - **state 按仓记**：`baseline_log` / `current_log` 为 `{"repos": {"<仓>": {path, sha}}}`，`survey_base` / `implement_base` 为 `{"<仓>": "<基线标识>"}`（git 仓是 commit sha，非 git 项目是 `snap-…`）；provenance 多仓同样收在 `repos` 下（顶层 `verified` 为各仓全通过）。单仓仍写老格式，`status` 多仓时逐仓打印来源（`[server] 日志来源: 已验证`）。
-- **VERIFY 多仓产物**：`evidence.md` 的「必要检查」按端仓各一行（`build@server` / `build@app`）、契约边按侧给结果；`verify_evidence.py` 用 `--at server=<基线标识> --at app=<基线标识>` 逐仓铺快照叠成需求根视图、`--test-log` 可重复并按各仓通过数之和核对基线总数；`review-input.md` 的改动清单与热点逐仓算。
+- **VERIFY 多仓产物**：`evidence.md` 的「必要检查」按端仓各一行（`build@server` / `build@app`）、Contract Edge 按侧给结果；`verify_evidence.py` 用 `--at server=<基线标识> --at app=<基线标识>` 逐仓铺快照叠成需求根视图、`--test-log` 可重复并按各仓通过数之和核对基线总数；`review-input.md` 的改动清单与热点逐仓算。
 
 **暂存区检查、提交范围检查与「上游祖先」检查只对 git 仓生效。** 非 git 项目（hg / jj / svn / 无版本管理目录）没有暂存区与可改写的历史——`check_commit_scope` 在没有 git 仓时直接跳过，基线靠 `.trustee/.snapshots/<snap-…>/` 文件快照（见下节「版本管理红线」）；改动清单、申报对账、review-input 里除历史返工外的一切照常工作。
 

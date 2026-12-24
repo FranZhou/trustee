@@ -56,7 +56,7 @@
 | 发现 | 处置 | 依据 |
 |---|---|---|
 | P1-1 | 已改 | `src/schedule.py:41` 改为 `<=`，`tests/test_merge.py:19` 覆盖 [0,5]+[5,9] |
-| P2-1 | 关掉：该行只在 `_normalize()` 里，被测用例直接构造数据时才会走到，主路径不经过 | `src/schedule.py:55` 的调用点仅 `tests/test_merge.py:26` |
+| P2-1 | 关掉：该行只在 `_normalize()` 里，被测用例直接构造数据时才会走到，Happy Path 不经过 | `src/schedule.py:55` 的调用点仅 `tests/test_merge.py:26` |
 
 ## 裁决
 

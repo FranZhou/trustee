@@ -44,7 +44,7 @@
 - 关联变更项：C-01 / C-02
 - 变更分类：复用 / 新增 / 调整（多项分别列）
 - 复用点（若有）：{文件:行号，不重复实现}
-- 调整项（若有）：{C-xx → 影响半径见 reality-audit.md；回归契约见 REG-xx}
+- 调整项（若有）：{C-xx → Blast Radius 见 reality-audit.md；回归契约见 REG-xx}
 ```
 缺「关联变更项：C-xx」会被拒（凭空设计）。
 
@@ -76,8 +76,8 @@
 - parent：DS-01               ← 必须存在
 - 对应需求：RS-01              ← 必须存在（L1 的 RS-xx；旧 N-/R- 前缀脚本仍双读）
 - 维度：D-DOMAIN
-- 类型：主路径 / 边界 / 异常 / 回归不变式
-- 契约边：CT-01   验证侧：生产侧（或消费侧）   ← 被本轮改动触及的 CT 两侧各要 AC
+- 类型：Happy Path / 边界 / 异常 / Regression Invariant
+- Contract Edge：CT-01   验证侧：生产侧（或消费侧）   ← 被本轮改动触及的 CT 两侧各要 AC
 - 端到端：E2E-01                              ← 本轮交付面内每条 E2E 至少一条 AC
 - 起始状态：S-02                              ← spec 里每个非基准 S 至少被一条 AC 引用
 - Given … / When … / Then …
@@ -85,10 +85,10 @@
 ```
 
 - 每条 GWT 必须有 parent（DS-xx）、对应需求（RS-xx）、类型、Given-When-Then、证据钩子；
-- 被本轮改动触及的每条 `CT-xx`：**生产侧、消费侧各至少一条 AC**（`- 契约边：CT-xx` + `- 验证侧：生产侧|消费侧`；一条 AC 只验一侧，两侧要验就写两条）；
+- 被本轮改动触及的每条 `CT-xx`：**生产侧、消费侧各至少一条 AC**（`- Contract Edge：CT-xx` + `- 验证侧：生产侧|消费侧`；一条 AC 只验一侧，两侧要验就写两条）；
 - 本轮交付面内要闭合的每条 `E2E-xx` 至少一条 AC（`- 端到端：E2E-xx`）；
 - `spec.md` Flow Views 声明「用」的每个 `UF-xx` / `SF-xx` 至少被一条 AC 引用：验它的 AC 写 `- User Flow：UF-xx` / `- Screen Flow：SF-xx`（可并列）；引用的 ID 必须在 `spec.md` Flow Views 里存在（`check_units.py` 双向核对）；
-- `REG-xx` 回归不变式：必须单独成块，且写 `- 变更项：C-xx`、`- 基线依据：…`、`- 证据强度要求：auto / review`（`self` 不计入）；
+- `REG-xx` Regression Invariant：必须单独成块，且写 `- 变更项：C-xx`、`- 基线依据：…`、`- 证据强度要求：auto / review`（`self` 不计入）；
 - **失败样例表**必填（防测试只认正确路径）；
 - `traceability.md` 的 L1→L2、L2→L3 覆盖缺口必须归零（每个 RS 有 DS，每个 DS 有 AC）。
 

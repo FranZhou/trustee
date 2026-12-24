@@ -106,7 +106,7 @@ with tempfile.TemporaryDirectory() as td:
     rc, out = run_spec()
     expect("推导无锚点", rc, out, 1, "没写清依据或没带锚点")
 
-    set_j_source(spec, "推导 — 由 RS-01 的验收标准推出")
+    set_j_source(spec, "推导 — 由 RS-01 的 Acceptance Criteria 推出")
     rc, out = run_spec()
     expect("推导带锚点", rc, out, 0)
 

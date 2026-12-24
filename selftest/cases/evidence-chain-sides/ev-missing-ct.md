@@ -8,7 +8,7 @@
 
 ## 逐条验收证据
 
-| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+| 需求 ID | Acceptance Criteria 摘要 | 证据 | 结果 | 可复现命令 |
 |---|---|---|---|---|
 | RS-01 | 宽限期内续费顺延 30 天且幂等 | test_extend_within_grace / test_duplicate_callback 均通过 | PASS | `pytest -k RenewalTests` |
 | RS-01 | 超期续费从当前时间起算 | test_extend_after_grace 通过 | PASS | `pytest -k RenewalTests` |
@@ -27,9 +27,9 @@
 - [x] test：14 passed, 0 failed
 - [x] lint/format：不适用（样例仓库未接 lint）
 
-## 契约边验证
+## Contract Edge 验证
 
-| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
+| Contract Edge | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
 |---|---|---|---|---|
 
 ## 端到端验收

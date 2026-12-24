@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as td:
          "端到端验收"),
         ("删一条 AC", lambda s: s.replace(
             "- AC：When 会员在到期后 7 天内完成续费，the system shall 把有效期设为原到期日加 30 天\n", ""),
-         "验收标准"),
+         "Acceptance Criteria"),
         ("把 AC 改成模糊说法", lambda s: s.replace(
             "When 会员在到期后 7 天内完成续费，the system shall 把有效期设为原到期日加 30 天",
             "尽快把有效期延长，大约两周左右"), "模糊词"),

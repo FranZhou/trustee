@@ -52,7 +52,7 @@
 ### 验收契约指针
 
 - 对应 GWT：AC-01a / AC-01b / AC-01c
-- 对应回归不变式：REG-01
+- 对应 Regression Invariant：REG-01
 - 覆盖检查：目标（合并 + 有序）由 AC-01a / AC-01b / AC-01c 承接；调整项（__all__ 扩展）由 REG-01 承接
 
 ### 现状勘察（来自 SURVEY，强制前置）
@@ -61,7 +61,7 @@
 - 关联变更项：C-01、C-02、C-03
 - 变更分类：复用（C-01）/ 新增（C-02）/ 调整（C-03）
 - 复用点（若有）：server/src/intervals/core.py:5 的 Interval，直接复用它表达区间，不另立结构
-- 调整项（若有）：C-03 → 影响半径见 reality-audit.md R5；回归契约见 REG-01
+- 调整项（若有）：C-03 → Blast Radius 见 reality-audit.md R5；回归契约见 REG-01
 
 ---
 
@@ -117,7 +117,7 @@
 ### 验收契约指针
 
 - 对应 GWT：AC-02a / AC-02b / AC-02c
-- 对应回归不变式：REG-02
+- 对应 Regression Invariant：REG-02
 - 覆盖检查：目标（按序渲染 + 空列表安全）由 AC-02a / AC-02b / AC-02c 承接；调整项（__all__ 扩展）由 REG-02 承接
 
 ### 现状勘察（来自 SURVEY，强制前置）
@@ -125,7 +125,7 @@
 - 基线快照：见 reality-audit.md（app 基线 1 条用例全绿）
 - 关联变更项：C-04、C-05
 - 变更分类：新增（C-04）/ 调整（C-05）
-- 调整项（若有）：C-05 → 影响半径见 reality-audit.md R5；回归契约见 REG-02
+- 调整项（若有）：C-05 → Blast Radius 见 reality-audit.md R5；回归契约见 REG-02
 
 ---
 

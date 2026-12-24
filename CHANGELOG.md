@@ -67,6 +67,12 @@
 - **退役**：删模板末尾「门禁 / 门禁记录 / 改动后核对」自我证明式勾选与对应检查（evidence 必要检查
   仍由来源戳核对）；BR 触发类别覆盖硬拦降 `[WARN]`（「没有任何枝干」仍拦）；`debug-fix.md`
   新增「行为在当前代码已成立 → 补防复发测试，先红后绿」分流。
+- **专业术语恢复英文原名**：有行业原词的术语不再译成中文——User Story、Acceptance Criteria、
+  Happy Path、Blast Radius、Regression Invariant、Contract Edge 统一用于文档、模板、脚本提示与夹具；
+  GWT 类型与 `reality-audit.md` / `evidence.md` 小节同步（`类型：Happy Path` / `类型：Regression Invariant`、
+  `### Blast Radius`、`## Contract Edge 验证`）。脚本继续读取旧中文小节名与字段
+  （`## 契约边`、`- 无契约边`、`- 契约边：`、`- 主路径：`、`### 影响半径`、`类型：回归不变式`、
+  `## 契约边验证`、`| 契约边 |`），已发布项目无需改写。
 - **表述统一**：全仓文档、模板与脚本提示去除口语化与比喻性措辞（如「拍板」「兜底」「自证」「空转」
   改为「决定」「回退处理」「自我证明」「无信息增量」）；符号表第六列表头「谁会疼」改为「不做的代价」
   （模板、夹具、校验与提示同步）；命名迁移表按脚本实测行为重写，阶段旧名 `CONTRACT` 标注为不兼容。
@@ -88,7 +94,7 @@
     状态机），`check_units.py` 反向核对每个 C-xx 至少被一个 DS 的 `- 关联变更项：C-xx` 引用。
   - 操作卡与校验器同步：`check_evidence.py` 把「回归裁决」纳入必需小节（操作卡、模板与夹具一致）；
     `gwt` 模板与 `design-card` 的 `对应需求` 统一写 `RS-xx`；`evidence.template.md` 删除重复的
-    「边界与红线」小节；明确 L1 `- AC：` 验收标准陈述与 L3 `AC-xx` 验收契约的名称约定。
+    「边界与红线」小节；明确 L1 `- AC：` Acceptance Criteria 陈述与 L3 `AC-xx` 验收契约的名称约定。
   - 人工介入：「我读到了什么」在 `SKILL.md`、`one-shot.md`、`naming-system.md` 统一为通知与否决窗口，
     不是签字门禁；`L1/spec.md` 去掉「十几分钟 review」的表述。
 - **其他**：`raw.md` 保留原文结构；README 流程图改静态 PNG；`selftest` 的 Node 下限精确到 18.15；
@@ -110,6 +116,10 @@
   C-xx 至少被一个 DS 引用；`gwt.md` 的 `- 对应需求：` 写 `RS-xx`。
 - `state-machine.md` 的角色表与「角色 → 产物 → 门禁」矩阵取代原先的 Auditor 角色条目；三视角比对结果
   仍写在 `convergence.md`，门禁时点为 VERIFY（G3）。
+- `spec.md` 小节标题写 `## Contract Edge（CT）`、TF 内写 `- Happy Path：…`，AC 写 `- Contract Edge：CT-xx`；
+  `gwt.md` 类型写 `Happy Path` / `Regression Invariant`；`reality-audit.md` 写 `### Blast Radius` 与
+  `## Regression Invariant 清单`；`evidence.md` 写 `## Contract Edge 验证` 与 `| Contract Edge | … |`。
+  旧中文小节名与字段仍可读（见 `check_spec` / `check_units` / `check_reality` / `check_evidence` 的别名匹配）。
 - 新产物统一写 `## Flow Views` 四行声明表 + `## Task Flow（TF）`、`### TF-01 — …`、`- 流程：` 与
   `## 流程回放`；不再认 `J-xx` / 旧节名 / 旧字段。UI 改动按需写 `UJM-xx` / `UF-xx` / `SF-xx`，
   并在 GWT 的 AC 里用 `- User Flow：UF-xx` / `- Screen Flow：SF-xx` 引用。旧中文小节名
@@ -174,7 +184,7 @@
 ## [2.0.0] — 2026-12-18
 
 以方法论驱动 AI 自主完成整件事：把方法论从各层方法文档提成开工必读的总纲，README 与 SKILL
-改为方法论先行；需求模型从「单仓一端」改为「链路分片 / 契约边 / 端到端验收」；支持多端多仓
+改为方法论先行；需求模型从「单仓一端」改为「链路分片 / Contract Edge / 端到端验收」；支持多端多仓
 （`.trustee/` 跟着需求走，端仓是子目录）；新增外部能力输入 `sources.md` 与 `check_sources.py`。
 
 ### 为什么改
@@ -191,11 +201,11 @@
 
 - **需求链路模型**：`spec.template.md` 用三张表取代「交付边界 / 链路步骤」——**链路分片
   （SL）**（ID / 链片 / 端·仓库 / 交付物 / 本轮状态：本轮改动|本轮沿用|另一轮|不做 / 依据·代价）、
-  **契约边（CT）**（生产片 / 消费片 / 交互形态 / 契约源 / 兼容·版本 / 验证方式）、
+  **Contract Edge（CT）**（生产片 / 消费片 / 交互形态 / 契约源 / 兼容·版本 / 验证方式）、
   **端到端验收（E2E）**。`check_spec.py` 的 `chain_model` 校验三表并派生
   `changed_slices` / `touched_cts` / `in_scope_e2es` / `repos`，下游共用一份。
   `check_units.py` 要求被触及 CT 两侧各有 AC（`验证侧：生产侧|消费侧` 单值）、本轮 E2E 至少
-  一条 AC；`check_evidence.py` 按侧表核对契约边与 E2E，结论不许盖过 FAIL/BLOCKED；
+  一条 AC；`check_evidence.py` 按侧表核对 Contract Edge 与 E2E，结论不许盖过 FAIL/BLOCKED；
   `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）` 作为依赖未就绪的出口并计入残余风险。
   条款账本删除 `他端:`（别端条款同样承接成 RQ）。
 - **多端多仓**：`paths.py` 新增 `norm_repo` / `parse_repo_cell` / `repo_dir` / `repo_key` /
@@ -228,11 +238,11 @@
 
 ### 升级要做什么
 
-- `spec.md` 补三张表：`SL`（单端写一行 `SL-01` + `- 无契约边：{理由}` + 覆盖 `J-01` 的
-  `E2E-01`）、`CT`（没有写 `- 无契约边：{理由}`）、`E2E`；每条 RS 加 `- 链片：SL-xx`。
+- `spec.md` 补三张表：`SL`（单端写一行 `SL-01` + `- 无 Contract Edge：{理由}` + 覆盖 `J-01` 的
+  `E2E-01`）、`CT`（没有写 `- 无 Contract Edge：{理由}`）、`E2E`；每条 RS 加 `- 链片：SL-xx`。
   条款账本里 `他端: <端名>` 改为承接成 `RQ-xx` 并标状态。
-- `gwt.md`：被触及 CT 两侧各有 AC（`- 契约边：CT-xx` + `- 验证侧：生产侧|消费侧`），
-  本轮 E2E 至少一条 AC（`- 端到端：E2E-xx`）；`evidence.md` 补「契约边验证」「端到端验收」。
+- `gwt.md`：被触及 CT 两侧各有 AC（`- Contract Edge：CT-xx` + `- 验证侧：生产侧|消费侧`），
+  本轮 E2E 至少一条 AC（`- 端到端：E2E-xx`）；`evidence.md` 补「Contract Edge 验证」「端到端验收」。
 - 新增 `sources.md`（没有可用能力也要写一行占位）；`charter.md` 补三节沉淀区（可先写「暂无」）；
   旧 `charter.md` 无「验收口径」时 G1 的承接检查不启用，重跑 kickoff 或手补后 `spec.md` 需
   写「验收口径承接」。
@@ -309,7 +319,7 @@
 
 ### 为什么改
 
-- 规格只有主路径与枝干（异常/边界），没有「从哪个状态进来」；同一按钮在未开始 / 进行中 /
+- 规格只有 Happy Path 与枝干（异常/边界），没有「从哪个状态进来」；同一按钮在未开始 / 进行中 /
   已结束结果不同，只写一条，实现对了也是错的。这类产品决策只能显式写下来。
 - 首次用真实项目实跑暴露三类问题：**设计缺陷**（`rework` 只废目标层，回上游改一轮能绕过
   本该重跑的门禁）、**路径归属**（`root_of` / spec / 日志按 cwd 解析，找不到就静默跳过）、
@@ -318,8 +328,8 @@
 
 ### 改了什么
 
-- **起始状态（S）**：`spec.md` 的每个 J 增「起始状态（S）」表（ID / 起始状态 / 与主路径差异 /
-  差在第几步 / 承接），`check_spec.py` 的 `check_start_states` 校验（差异可观测、步骤在主路径内、
+- **起始状态（S）**：`spec.md` 的每个 J 增「起始状态（S）」表（ID / 起始状态 / 与 Happy Path 差异 /
+  差在第几步 / 承接），`check_spec.py` 的 `check_start_states` 校验（差异可观测、步骤在 Happy Path 内、
   两行差异完全相同即拒）；`gwt.md` 可写 `- 起始状态：S-xx`，`check_units.py` 双向核对。
 - **实跑修正**：`.trustee` 之前截断项目根；排除技能自身家目录（`.workbuddy/` 等）的改动；
   阶段清单写落点；`runtests --out` 按项目根展开；`verify_evidence.py --at <rev>` 绑 SURVEY 快照；
@@ -438,8 +448,8 @@
   `另一轮` / `非需求`）；枝干清单 `BR`（来源 × 可逆性）；交互闭环表（触发 / 成功反馈 /
   取消离场 / 失败五列）；`backcheck.md`（VERIFY 产物，只看原文与可跑产物、不看 spec）；
   `review.md` 必须对着原文并登记「spec 没写的需求 N 条」。
-- **用户旅程与主路径**：`spec.md` 新增旅程 J（起点 / 中段 / 终点 / 中断）、影响面三行、
-  候选需求逐条处置、元素生命周期；主路径 F 增 3–7 步表（阶段 / 动作 / 期望可观测状态 / 去向）
+- **用户旅程与 Happy Path**：`spec.md` 新增旅程 J（起点 / 中段 / 终点 / 中断）、影响面三行、
+  候选需求逐条处置、元素生命周期；Happy Path F 增 3–7 步表（阶段 / 动作 / 期望可观测状态 / 去向）
   与九条判据。
 - **布局 v4 与产物**：`.trustee/<层>/<阶段>/<工件>`（读取按 v4→v3→v2→v1 回退）；
   `.trustee/README.md` 是目录说明书（逐件写谁读、有没有、讲什么）；`loopctl archive` 归档。
@@ -448,7 +458,7 @@
 
 ### 升级要做什么
 
-- `spec.md` 补用户旅程四段、影响面三行、候选需求账本与主路径表；`traceability.md` 补原文条款账本；
+- `spec.md` 补用户旅程四段、影响面三行、候选需求账本与 Happy Path 表；`traceability.md` 补原文条款账本；
   `evidence.md` 补逐片改动边界；`review.md` 补原文与需求侧发现；`backcheck.md` 补旅程回放。
 - `escalate` 必须带 `--reversible` 或 `--one-way`；`rule --write` 不再写项目根 `AGENTS.md`。
 - 改名：`references/L0/contract.md` → `agents-contract.md`、

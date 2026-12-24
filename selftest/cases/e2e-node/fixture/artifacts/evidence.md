@@ -8,7 +8,7 @@
 
 ## 逐条验收证据
 
-| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+| 需求 ID | Acceptance Criteria 摘要 | 证据 | 结果 | 可复现命令 |
 |---|---|---|---|---|
 | RS-01 | 相接与重叠合并为一段 | merge touching intervals / merge nested 通过（current_tests.txt） | PASS | `node --test test/merge.test.js` |
 | RS-01 | 空档保持断开 | merge gap stays split 通过（current_tests.txt） | PASS | `node --test test/merge.test.js` |
@@ -52,9 +52,9 @@
 - [x] 无 P0/P1 未解决
 - [x] G3 放行：`loopctl.py gate VERIFY pass`
 
-## 契约边验证
+## Contract Edge 验证
 
-- 无契约边：本轮没有需要验证的跨片契约边
+- 无 Contract Edge：本轮没有需要验证的跨片 Contract Edge
 
 ## 端到端验收
 

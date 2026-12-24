@@ -219,7 +219,7 @@ def check(uid, lines, layer):
                 add(f"未决词 {hit(UNDECIDED, line)} — 结构不确定性残留，"
                     "L3 将无法写出可测判据", lineno)
             if hit(VAGUE_JUDGEMENT, line):
-                add(f"判据词 {hit(VAGUE_JUDGEMENT, line)} — 验收标准属 L3，"
+                add(f"判据词 {hit(VAGUE_JUDGEMENT, line)} — Acceptance Criteria 属 L3，"
                     "请改为指向 AC-xx", lineno)
             if ASSERT_CODE.search(line):
                 add("出现断言代码 — 测试实现属 L4", lineno)

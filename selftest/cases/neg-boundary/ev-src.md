@@ -8,7 +8,7 @@
 
 ## 逐条验收证据
 
-| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+| 需求 ID | Acceptance Criteria 摘要 | 证据 | 结果 | 可复现命令 |
 |---|---|---|---|---|
 | RS-01 | 宽限期内续费顺延 30 天且幂等 | test_extend_within_grace / test_duplicate_callback 均通过 | PASS | `swift test --filter RenewalTests` |
 | RS-01 | 超期续费从当前时间起算 | test_extend_after_grace 通过 | PASS | `swift test --filter RenewalTests` |
@@ -48,9 +48,9 @@
 - [x] 无 P0/P1 未解决
 - [x] G3 放行：`loopctl.py gate VERIFY pass`（H3 卡片无人异议）
 
-## 契约边验证
+## Contract Edge 验证
 
-- 无契约边：本轮没有需要验证的跨片契约边
+- 无 Contract Edge：本轮没有需要验证的跨片 Contract Edge
 
 ## 端到端验收
 

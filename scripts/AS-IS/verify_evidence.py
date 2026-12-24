@@ -534,7 +534,7 @@ def main() -> int:
             av = actual_visibility(near)
             if av == "public":
                 problems.append(
-                    f"{cid} 影响半径 R5 声称 {claimed_vis}，但 {loc_m.group(1)}:{loc_m.group(2)} 附近实际是 public — 越界风险被低估"
+                    f"{cid} Blast Radius R5 声称 {claimed_vis}，但 {loc_m.group(1)}:{loc_m.group(2)} 附近实际是 public — 越界风险被低估"
                 )
 
         # ---- 5. 变异存活：涉及文件的测试不敏感时，"无回归"结论不成立 ----

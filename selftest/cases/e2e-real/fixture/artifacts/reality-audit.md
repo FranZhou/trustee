@@ -26,7 +26,7 @@
 - 意图判定：有意（依据：基线测试 test_core 锁定该行为，复用位语义吻合见上）
 - 复用位置：src/intervals/core.py:5 — 语义吻合理由：同一份区间定义，避免合并层自造半开区间语义
 - 搜索记录：不适用（复用项）
-- 影响半径：不适用（复用项不改符号）
+- Blast Radius：不适用（复用项不改符号）
 - 回归契约：不适用（复用项不改既有符号）
 - 回归验证：基线测试 test_overlaps_touching_endpoints_count 为 PASS
 
@@ -47,7 +47,7 @@
 - 意图判定：缺失（搜索记录已确认不存在现成实现）
 - 搜索记录：`grep -rn "merge|union|combine" src/ tests/` — 命中 0；`ls src/intervals/` 仅 `__init__.py` 与 `core.py`
 - 复用位置：不适用（新增项）
-- 影响半径：不适用（新增项）
+- Blast Radius：不适用（新增项）
 - 回归契约：不适用（新增不改既有行为）
 - 回归验证：新测试 test_merge_touching / test_merge_nested / test_merge_gap_stays_split / test_merge_empty
 
@@ -65,14 +65,14 @@
 - 判定依据：需要在公开面增加一个导出项；既有三项必须原样保留，属既有接口面的扩展
 - 现状语义：src/intervals/__init__.py:4 `__all__ = ["Interval", "contains", "overl… → 经现有调用方触发 __all__ = ["Interval", "contains", "overlaps"] → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
 - 行为证据：`grep -n "__all__" src/intervals/__init__.py` 命中 1 处；包内无其它模块；基线日志 baseline_tests.txt 逐 case 核对
-- 意图判定：有意（依据：基线测试 test_core 锁定该行为，取舍见影响半径）
-- 活跃性：活跃 — 当前入口仍在调用链上（见现状语义与影响半径 R1）
+- 意图判定：有意（依据：基线测试 test_core 锁定该行为，取舍见 Blast Radius）
+- 活跃性：活跃 — 当前入口仍在调用链上（见现状语义与 Blast Radius R1）
 - 搜索记录：不适用（调整项）
 - 复用位置：不适用（调整项）
 - 回归契约：REG-01（既有导出项与行为不变）
 - 回归验证：基线 3 条测试须仍 PASS（test_interval_rejects_inverted_bounds / test_contains_inclusive_bounds / test_overlaps_touching_endpoints_count）
 
-### 影响半径（调整项必填，六层逐层写）
+### Blast Radius（调整项必填，六层逐层写）
 
 - R1 直接调用方：0 处内部调用 — 依据：`grep -rn "from intervals import" .` 仅 tests/ 内自用 — 回归点：REG-01
 - R2 协议 / 继承：无 — 依据：无 Protocol / ABC 定义 — 回归点：不需
@@ -83,7 +83,7 @@
 
 ---
 
-## 回归不变式清单
+## Regression Invariant 清单
 
 | REG | 变更项 | 保护的老行为 | 证据钩子 | 证据强度要求 |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@
 
 - [x] 全量测试命令与基线快照一致
 - [x] 全量测试结果：9 passed, 0 failed，与基线对比无新增 FAIL
-- [x] 每个调整项的影响半径六层齐全，每层有依据
-- [x] 影响半径内所有"有"的点都有 REG 或既有测试引用
+- [x] 每个调整项的 Blast Radius 六层齐全，每层有依据
+- [x] Blast Radius 内所有"有"的点都有 REG 或既有测试引用
 - [x] 每个 REG 在 evidence.md 中有 auto/review 强度的证据
 - [x] `check_reality.py reality-audit.md gwt.md` 通过

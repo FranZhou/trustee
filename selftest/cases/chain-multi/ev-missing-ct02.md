@@ -8,7 +8,7 @@
 
 ## 逐条验收证据
 
-| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+| 需求 ID | Acceptance Criteria 摘要 | 证据 | 结果 | 可复现命令 |
 |---|---|---|---|---|
 | RS-01 | 宽限期内续费顺延 30 天且幂等 | test_extend_within_grace / test_duplicate_callback 均通过 | PASS | `python3 -m unittest discover -v` |
 | RS-02 | 客户端存量到期时间可读 | test_legacy_expiry_read 通过 | PASS | `python3 -m unittest discover -v` |
@@ -26,9 +26,9 @@
 - [x] lint/format@server：不适用（样例未接 lint）
 - [x] lint/format@app：不适用（样例未接 lint）
 
-## 契约边验证
+## Contract Edge 验证
 
-| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
+| Contract Edge | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
 |---|---|---|---|---|
 | CT-01 | PASS | PASS | 生产侧：server 单测 test_extend_within_grace 断言响应字段 expires_at；消费侧：app 契约测试 test_show_expiry_contract 断言展示值 | PASS |
 

@@ -195,7 +195,7 @@ def parse_reality(path: str) -> tuple[list[str], dict]:
                 stats["reg_gaps"].append(cid)
 
     if stats["reg_gaps"]:
-        problems.append(f"现状闭合：回归缺口 {len(stats['reg_gaps'])} 项（{'、'.join(stats['reg_gaps'])}）— 调整项缺影响半径或回归契约")
+        problems.append(f"现状闭合：回归缺口 {len(stats['reg_gaps'])} 项（{'、'.join(stats['reg_gaps'])}）— 调整项缺 Blast Radius 或回归契约")
     return problems, stats
 
 

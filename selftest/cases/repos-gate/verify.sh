@@ -65,7 +65,7 @@ cat > .trustee/L1/SPEC/spec.md <<'EOF_MD'
 | SL-01 | 服务端计算 | 服务端 @ server/ | calc | 本轮改动 | 本轮改 |
 | SL-02 | 客户端展示 | 客户端 @ app/ | view | 本轮改动 | 本轮改 |
 
-## 契约边（CT）
+## Contract Edge（CT）
 
 | ID | 生产 -> 消费 | 交互 | 契约源 | 兼容 | 验证 |
 |---|---|---|---|---|---|
@@ -253,7 +253,7 @@ grep -q "server/calc.py" .trustee/L4/VERIFY/review-input.md || say "review-input
 grep -q "app/view.py" .trustee/L4/VERIFY/review-input.md || say "review-input 漏 app"
 
 # 多仓证据包：必要检查按端仓分两行（build@server / build@app）、按仓日志落
-# build.<仓>.txt，契约边按侧给结果，改动边界与 changed.txt 对账
+# build.<仓>.txt，Contract Edge 按侧给结果，改动边界与 changed.txt 对账
 mkdir -p .trustee/L4/VERIFY
 for r in server app; do
   printf 'build ok (%s)\n' "$r" > ".trustee/L4/VERIFY/build.$r.txt"
@@ -266,7 +266,7 @@ cat > .trustee/L4/VERIFY/evidence.md <<'EOF_MD'
 
 ## 逐条验收证据
 
-| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+| 需求 ID | Acceptance Criteria 摘要 | 证据 | 结果 | 可复现命令 |
 |---|---|---|---|---|
 | RS-01 | 合计要算对 | test_add 通过 | PASS | `python3 -m unittest discover -v` |
 | RS-02 | 展示结果 | test_render 通过 | PASS | `python3 -m unittest discover -v` |
@@ -283,9 +283,9 @@ cat > .trustee/L4/VERIFY/evidence.md <<'EOF_MD'
 - [x] lint/format@server：不适用（样例未接 lint）
 - [x] lint/format@app：不适用（样例未接 lint）
 
-## 契约边验证
+## Contract Edge 验证
 
-| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
+| Contract Edge | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
 |---|---|---|---|---|
 | CT-01 | PASS | PASS | 生产侧：server/test_calc.py 的 test_add；消费侧：app/test_view.py 的 test_render | PASS |
 

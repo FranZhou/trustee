@@ -56,7 +56,7 @@
 - 意图判定：有意（依据：现有实现与 test_renewal_basic 锁定该语义，复用不得改口径）
 - 复用位置：`billing/renewal_service:42`（支付校验段），语义吻合理由：同样校验订阅状态与支付回调签名
 - 搜索记录：不适用（复用项）
-- 影响半径：不适用（复用项不改符号）
+- Blast Radius：不适用（复用项不改符号）
 - 回归契约：不适用（复用项不改既有符号，既有测试 test_renewal_basic 覆盖）
 - 回归验证：基线测试 test_renewal_basic 为 PASS
 
@@ -75,7 +75,7 @@
 - 搜索记录：`grep -rniE "extend|renew|expire" <源码目录> <测试目录>` — 命中均为展示逻辑与上述只读属性，无同类实现；按文件名找 `find . -iname '*renew*'` 仅命中 renewal_service
 - 查询路径：`grep -rniE "select|fetch|query|where|session\.|cursor\." <源码目录> <测试目录>` — 写明新增字段/模型会影响哪些查询与读取点；若有不确定项，写 `[NEEDS CONFIRMATION: 具体查询路径]` 并升级给人，禁止自行填空
 - 复用位置：不适用（新增项）
-- 影响半径：不适用（新增项）
+- Blast Radius：不适用（新增项）
 - 回归契约：不适用（新增不改既有行为）
 - 回归验证：新测试 test_renewal_extends_30d（本设计单元测试）
 
@@ -91,13 +91,13 @@
 - 行为证据：基线测试 test_payment_delegate_legacy 覆盖老回调解析；`grep -rn "PaymentDelegate" <源码目录> <测试目录>` 命中 9 处调用点
 - 账本依据：H-03、H-04
 - 意图判定：有意（依据：现有实现与 test_payment_delegate_legacy 保留无幂等键的老回调兼容，见 ADR-0003）
-- 活跃性：活跃 — 支付回调主路径必经该入口（R1 命中 6 处调用方）
+- 活跃性：活跃 — 支付回调 Happy Path 必经该入口（R1 命中 6 处调用方）
 - 搜索记录：不适用（调整项）
 - 复用位置：不适用（调整项）
 - 回归契约：REG-01（调用方兼容）/ REG-02（老回调日志可读）
 - 回归验证：新增 test_callback_no_duplicate + 基线测试 test_payment_delegate_legacy
 
-### 影响半径（调整项必填，六层逐层写）
+### Blast Radius（调整项必填，六层逐层写）
 
 - R1 直接调用方：6 处（见勘察证据）— 依据：LSP find-references — 回归点：REG-01
 - R2 协议/继承（interface · protocol · 基类 · ABC 实现者）：2 个实现类型 — 依据：`grep -rn "PaymentDelegate" <源码目录> <测试目录>` 命中 — 回归点：REG-01
@@ -110,9 +110,9 @@
 
 ---
 
-## 回归不变式清单
+## Regression Invariant 清单
 
-> REG-xx 同步写入 gwt.md（类型：回归不变式），此处只列索引与对应变更项。
+> REG-xx 同步写入 gwt.md（类型：Regression Invariant），此处只列索引与对应变更项。
 
 | REG | 变更项 | 保护的老行为 | 证据钩子 | 证据强度要求 |
 |---|---|---|---|---|

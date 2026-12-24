@@ -4,7 +4,7 @@
 #   - 基线只跑/只要求 server 的日志，不因为目录里有 app/ 就多要一份；
 #   - 但仓名不能退化成 `.`：日志/证据仍按端仓命名（baseline_tests.server.txt、
 #     build@server），否则和 app 仓的产物撞在同一组裸文件名上；
-#   - 被触及契约边（CT-01）的另一侧虽在本轮沿用片，证据仍须给消费侧结果。
+#   - 被触及 Contract Edge（CT-01）的另一侧虽在本轮沿用片，证据仍须给消费侧结果。
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 d=$(mktemp -d)
@@ -62,7 +62,7 @@ cat > .trustee/L1/SPEC/spec.md <<'EOF_MD'
 | SL-01 | 服务端计算 | 服务端 @ server/ | 计算结果 | 本轮改动 | 本轮只改计算 |
 | SL-02 | 客户端展示 | 客户端 @ app/ | 展示结果 | 本轮沿用 | 现有页面直接展示新值，本轮不改 |
 
-## 契约边（CT）
+## Contract Edge（CT）
 
 | ID | 生产片 | 消费片 | 交互形态 | 契约源 | 兼容/版本 | 验证方式 |
 |---|---|---|---|---|---|---|
@@ -208,7 +208,7 @@ echo "$out" | grep -q "IMPLEMENT 门禁通过" || say "IMPLEMENT 未通过：$ou
 grep -qx "server/calc.py" .trustee/L4/VERIFY/changed.txt || say "changed.txt 缺 server/calc.py"
 grep -qx "calc.py" .trustee/L4/VERIFY/changed.txt && say "changed.txt 不该出现无前缀的 calc.py"
 
-# 证据包：按端仓命名仍是 build@server（不是裸 build），契约边两侧都给结果
+# 证据包：按端仓命名仍是 build@server（不是裸 build），Contract Edge 两侧都给结果
 for r in server; do
   printf 'build ok (%s)\n' "$r" > ".trustee/L4/VERIFY/build.$r.txt"
   printf '{"tool":"selftest","slot":"build","exit":0}\n' > ".trustee/L4/VERIFY/build.$r.txt.meta.json"
@@ -220,7 +220,7 @@ cat > .trustee/L4/VERIFY/evidence.md <<'EOF_MD'
 
 ## 逐条验收证据
 
-| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+| 需求 ID | Acceptance Criteria 摘要 | 证据 | 结果 | 可复现命令 |
 |---|---|---|---|---|
 | RS-01 | 合计要算对 | test_add 通过 | PASS | `python3 -m unittest discover -v` |
 
@@ -234,9 +234,9 @@ cat > .trustee/L4/VERIFY/evidence.md <<'EOF_MD'
 - [x] test：1 passed, 0 failed
 - [x] lint/format@server：不适用（样例未接 lint）
 
-## 契约边验证
+## Contract Edge 验证
 
-| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
+| Contract Edge | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
 |---|---|---|---|---|
 | CT-01 | PASS | PASS | 生产侧：server/test_calc.py 的 test_add；消费侧：app/test_view.py 的 test_render（沿用既有用例） | PASS |
 

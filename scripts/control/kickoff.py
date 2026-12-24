@@ -74,7 +74,7 @@ FIELD_ALIASES = {
     "需求原文": ("需求原文", "原文", "需求文档", "需求来源", "requirement", "source"),
     "目标": ("目标", "goal", "objective"),
     "不做清单": ("不做清单", "非目标", "不做什么", "non-goals", "out-of-scope"),
-    "验收口径": ("验收口径", "验收标准", "验收", "acceptance", "done-when"),
+    "验收口径": ("验收口径", "Acceptance Criteria", "验收标准", "验收", "acceptance", "done-when"),
     "范围边界": ("范围边界", "范围", "scope"),
     "约束": ("约束", "constraints"),
     "已知现状": ("已知现状", "现状", "current-state"),
@@ -260,8 +260,8 @@ def build_charter(feature: str, fields: dict, source: str, source_text: str,
         survey_todo.append("改动边界：本次允许触及哪些模块？（intake 未指定，须勘察后提案）")
     if not fields.get("已知现状"):
         survey_todo.append("现状盘点：相关实现落在哪些文件、哪些测试覆盖了它？")
-    survey_todo.append("影响半径：每个调整项会波及哪些调用方？")
-    survey_todo.append("回归不变式：哪些既有行为是本次不许破坏的？")
+    survey_todo.append("Blast Radius：每个调整项会波及哪些调用方？")
+    survey_todo.append("Regression Invariant：哪些既有行为是本次不许破坏的？")
     todo_lines = "\n".join(f"- [ ] {t}" for t in survey_todo)
 
     plain = re.sub(r"^#{1,6}\s*", "", source_text, flags=re.M)

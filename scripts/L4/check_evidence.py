@@ -42,8 +42,8 @@ import lexicon
 # 若也强制实质，等于逼 AI 编造风险，门禁就成了反向激励。
 REQUIRED_SECTIONS: dict[str, tuple[tuple[str, ...], bool]] = {
     "逐条验收证据": (("逐条验收", "验收证据"), False),
-    # 链式交付的另外两本账：被触及的契约边要双侧验证，端到端验收要挂回 Task Flow。
-    "契约边验证": (("契约边验证", "契约边"), False),
+    # 链式交付的另外两本账：被触及的 Contract Edge 要双侧验证，端到端验收要挂回 Task Flow。
+    "Contract Edge 验证": (("Contract Edge 验证", "Contract Edge", "契约边验证", "契约边"), False),
     "端到端验收": (("端到端验收", "端到端"), False),
     # 改动边界原来是一份独立的 diff-audit.md，没有任何脚本读过它一行——写完即归档。
     # 并进证据包后强制有内容：说不出"改了哪些文件"的交付，等于没做范围自检。
@@ -65,7 +65,7 @@ VALID_RESULTS = {"PASS", "PARTIAL", "FAIL", "BLOCKED"}
 # 没有它时「依赖还没到位」只能写成 FAIL 或 self → 被拒 → 重试 → 连败升级。
 # 但放宽过头就变成「不想验就写 BLOCKED」，所以四条同时成立才认：
 #   1. 写成 `BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（<说明>）`，目标必须在 spec 的链路
-#      分片 / 契约边表里；且它不能是本轮「改动」的片或双侧都在本轮交付面内的边——
+#      分片 / Contract Edge 表里；且它不能是本轮「改动」的片或双侧都在本轮交付面内的边——
 #      本轮自己该做的不叫依赖；
 #   2. 括号里的说明写清缺什么（可选，但写了要成句）；
 #   3. 这一条的 RS-ID 必须在「残余风险」里逐条出现；
@@ -844,20 +844,20 @@ def check_blocked(blocked: list[tuple[str, str]], sections, spec_path: Path) -> 
         else:
             info = edges.get(target)
             if not info:
-                problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但 spec 的契约边表里"
+                problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但 spec 的 Contract Edge 表里"
                                 f"没有它 — 目标对不上，就不知道在等哪份契约")
             else:
                 sides = [info.get("producer"), info.get("consumer")]
                 if all((slices.get(s) or {}).get("status") in ("本轮改动", "本轮沿用")
                        for s in sides):
                     problems.append(f"{rid} 标了 BLOCKED 依赖 {target}，但它两侧的链片都在"
-                                    "本轮交付面内（改动/沿用）— 该契约边本轮就能验证，"
+                                    "本轮交付面内（改动/沿用）— 该 Contract Edge 本轮就能验证，"
                                     "不是外部未就绪的依赖")
     return problems
 
 
 def check_chain_evidence(sections, spec_path: Path, problems: list[str]) -> None:
-    """契约边验证与端到端验收：按 spec 的 SL/CT/E2E 表对账。"""
+    """Contract Edge 验证与端到端验收：按 spec 的 SL/CT/E2E 表对账。"""
     if not spec_path.exists():
         return
     try:
@@ -880,9 +880,9 @@ def check_chain_evidence(sections, spec_path: Path, problems: list[str]) -> None
         header, rows = parse_table(hit[1])
         return hit, header, rows
 
-    # ---- 契约边验证 ----
-    hit, header, rows = rows_of(("契约边验证", "契约边"))
-    ct_col = col_of(header, "契约边", "CT", "ID") if header else None
+    # ---- Contract Edge 验证 ----
+    hit, header, rows = rows_of(("Contract Edge 验证", "Contract Edge", "契约边验证", "契约边"))
+    ct_col = col_of(header, "Contract Edge", "契约边", "CT", "ID") if header else None
     prod_col = col_of(header, "生产侧结果", "生产侧") if header else None
     cons_col = col_of(header, "消费侧结果", "消费侧") if header else None
     concl_col = col_of(header, "结论") if header else None
@@ -891,13 +891,13 @@ def check_chain_evidence(sections, spec_path: Path, problems: list[str]) -> None
     risk_text = "\n".join(risk[1]) if risk else ""
     seen_ct: dict[str, dict[str, str]] = {}
     if hit is not None and rows:
-        need = (("契约边", ct_col), ("生产侧结果", prod_col), ("消费侧结果", cons_col),
+        need = (("Contract Edge", ct_col), ("生产侧结果", prod_col), ("消费侧结果", cons_col),
                 ("证据", ev_col), ("结论", concl_col))
         missing_cols = [label for label, c in need if c is None]
         if missing_cols:
             problems.append(
-                "『契约边验证』表头缺少列: " + "、".join(missing_cols) +
-                " — 按侧给结果：| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |")
+                "『Contract Edge 验证』表头缺少列: " + "、".join(missing_cols) +
+                " — 按侧给结果：| Contract Edge | 生产侧结果 | 消费侧结果 | 证据 | 结论 |")
         else:
             for row in rows:
                 ctid = (row.get(ct_col) or "").strip().strip("`")
@@ -910,7 +910,7 @@ def check_chain_evidence(sections, spec_path: Path, problems: list[str]) -> None
                     "conclusion": (row.get(concl_col) or "").strip(),
                 }
     elif hit is not None and header and not rows and edges:
-        # 有契约边表却一行不填：被触及的边下面会逐条报「没有验证结果」
+        # 有 Contract Edge 表却一行不填：被触及的边下面会逐条报「没有验证结果」
         pass
 
     def _res_word(cell: str) -> str:
@@ -925,22 +925,22 @@ def check_chain_evidence(sections, spec_path: Path, problems: list[str]) -> None
             rw = _res_word(info[key])
             words[key] = rw
             if rw not in VALID_RESULTS:
-                problems.append(f"契约边 {cid} 的{label}结果无效: {info[key] or '（空）'}；"
+                problems.append(f"Contract Edge {cid} 的{label}结果无效: {info[key] or '（空）'}；"
                                 f"只能是 {'/'.join(sorted(VALID_RESULTS))}")
         cw = _res_word(info["conclusion"])
         if cw not in VALID_RESULTS:
-            problems.append(f"契约边 {cid} 的「结论」无效: {info['conclusion'] or '（空）'}；"
+            problems.append(f"Contract Edge {cid} 的「结论」无效: {info['conclusion'] or '（空）'}；"
                             f"只能是 {'/'.join(sorted(VALID_RESULTS))}")
         if not info["evidence"] or is_placeholder(info["evidence"]):
-            problems.append(f"契约边 {cid} 的「证据」列是空的 — 两侧验证都要给出可复现的命令或产物")
+            problems.append(f"Contract Edge {cid} 的「证据」列是空的 — 两侧验证都要给出可复现的命令或产物")
         if cw in ("PASS", "PARTIAL"):
             bad = [lbl for key, lbl in (("prod", "生产侧"), ("cons", "消费侧"))
                    if words.get(key) in ("FAIL", "BLOCKED")]
             if bad:
-                problems.append(f"契约边 {cid} 的结论写 {cw}，但{'/'.join(bad)}是 FAIL/BLOCKED — "
+                problems.append(f"Contract Edge {cid} 的结论写 {cw}，但{'/'.join(bad)}是 FAIL/BLOCKED — "
                                 "结论不能盖过没通过的一侧")
         if "BLOCKED" in words.values() and cid not in risk_text:
-            problems.append(f"契约边 {cid} 有一侧是 BLOCKED，但「残余风险」里没有它 — "
+            problems.append(f"Contract Edge {cid} 有一侧是 BLOCKED，但「残余风险」里没有它 — "
                             "未验证的一侧必须逐条登记（依赖什么、就绪后补验哪一侧）")
         valid_side[cid] = words
 
@@ -950,11 +950,11 @@ def check_chain_evidence(sections, spec_path: Path, problems: list[str]) -> None
                        if {info.get("producer"), info.get("consumer")} & changed]
     for cid in sorted(required_ct):
         if cid not in seen_ct:
-            problems.append(f"契约边 {cid} 被本轮改动触及，但证据包『契约边验证』里没有它 — "
+            problems.append(f"Contract Edge {cid} 被本轮改动触及，但证据包『Contract Edge 验证』里没有它 — "
                             "按侧给结果：生产侧、消费侧各一格结果，并给出可复现证据；"
                             "只测一侧或只在文档里写契约不算数")
     for cid in sorted(set(seen_ct) - set(edges)):
-        problems.append(f"『契约边验证』里的 {cid} 在 spec 的契约边表里不存在 — 悬空验证项")
+        problems.append(f"『Contract Edge 验证』里的 {cid} 在 spec 的 Contract Edge 表里不存在 — 悬空验证项")
 
     # ---- 端到端验收 ----
     hit, header, rows = rows_of(("端到端验收", "端到端"))
@@ -1106,7 +1106,7 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
 
     # ---- 2.5 BLOCKED：依赖未就绪时的正规出口，但不能整包都是它 ----
     problems.extend(check_blocked(blocked, sections, spec_path))
-    # ---- 2.6 契约边验证与端到端验收：链闭合的两本账 ----
+    # ---- 2.6 Contract Edge 验证与端到端验收：链闭合的两本账 ----
     check_chain_evidence(sections, spec_path, problems)
     if blocked and not passed:
         problems.append(f"逐条验收里有 {len(blocked)} 条 BLOCKED、却没有任何一条 PASS — "

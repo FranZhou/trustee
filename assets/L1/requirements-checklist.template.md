@@ -20,10 +20,10 @@
 |---|---|---|
 | 4 | 每条 RS 是否落在某个 Task Flow（TF）的「覆盖」里？ | `check_spec.py`：RS 不在任何 Task Flow 里即拒 |
 | 5 | 每个功能切片的四段（起点/中段/终点/中断）是否都写了？ | `check_spec.py`：缺一段即拒 |
-| 6 | 每个 TF 是否有主路径表，3–7 步，`起/中/终/断` 齐全？ | `check_spec.py`：步数越界或缺阶段即拒 |
+| 6 | 每个 TF 是否有 Happy Path 表，3–7 步，`起/中/终/断` 齐全？ | `check_spec.py`：步数越界或缺阶段即拒 |
 | 7 | 每步的「期望可观测状态」是否有一个可观测动词、且不含感受词？ | `check_spec.py`：无动词或命中感受词即拒 |
 | 8 | 每步是否指向 RS 或 BR；覆盖了却没步骤的是否显式登记？ | `check_spec.py`：去向不合法 / 覆盖走不到即拒 |
-| 9 | 主路径的终点，是否与这一趟的「成功判据」说同一件事？ | `check_spec.py`：两者无共同词即拒 |
+| 9 | Happy Path 的终点，是否与这一趟的「成功判据」说同一件事？ | `check_spec.py`：两者无共同词即拒 |
 | 10 | AC 里出现的每个控件（cell / banner / 按钮 / 入口…）是否交代了点了怎么办？ | `check_spec.py`：元素生命周期，无去向即拒 |
 | 11 | 「原文没说、必须有的」与「考虑过但不做」，每条是否落到「做 / 不做 / 问人」？ | `check_spec.py`：无处置即拒；合计 0 条需说明 |
 | 12 | 这一趟从哪几种**合法**起点出发、各自差在哪一步，是否写了？ | `check_spec.py`：起始状态表；两行差异相同、步骤号越界即拒 |
@@ -35,20 +35,20 @@
 |---|---|---|
 | 23 | 需求是否拆成可独立验收的链片，整条链列全，每片标了端/仓库、交付物、本轮状态（本轮改动 / 本轮沿用 / 另一轮 / 不做）与依据？ | `check_spec.py`：链路分片表，缺列 / 占位 / 状态非法 / 没有改动片即拒 |
 | 24 | 每条 RS 是否只挂到一条「本轮改动」的链片，且每个改动片至少有一条 RS？ | `check_spec.py`：`- 链片：SL-xx` 与 SL 表双向核对 |
-| 25 | 片间契约边是否写清生产片 / 消费片 / 交互形态 / 契约源 / 兼容版本 / 验证方式（没有契约边要写理由）？ | `check_spec.py`：契约边表；生产=消费、契约源文件不存在、空列即拒 |
+| 25 | 片间 Contract Edge 是否写清生产片 / 消费片 / 交互形态 / 契约源 / 兼容版本 / 验证方式（没有 Contract Edge 要写理由）？ | `check_spec.py`：Contract Edge 表；生产=消费、契约源文件不存在、空列即拒 |
 | 26 | 是否存在端到端验收，覆盖每个 Task Flow（TF），且涉及的片/边真实存在？ | `check_spec.py`：端到端验收表 |
 
 ## 规格侧
 
 | # | 问句 | 判据 |
 |---|---|---|
-| 13 | 每条 RS 是否有 ID、维度标签、用户故事、可观测 AC、证据钩子？ | `check_spec.py` |
+| 13 | 每条 RS 是否有 ID、维度标签、User Story、可观测 AC、证据钩子？ | `check_spec.py` |
 | 14 | 每条 RS 是否至少覆盖 2 类异常（空/边界/重复/并发/超时/越权/失败）？ | `check_spec.py`：枝干触发类 |
 | 15 | 该维度的必答异常面是否都在（DATA→空+越权；DOMAIN/INTERFACE→失败；INTERACTION/VISUAL→空）？ | `check_spec.py`：`MUST_TRIGGERS` |
 | 16 | 每条枝干是否标了来源（derived/observed/assumed/escalated）与锚点？`one-way` 的有没有升级给人？ | `check_spec.py`：枝干来源 × 可逆性 |
 | 17 | 交互维度是否列了控件清单，且每个控件的「触发 / 成功反馈 / 取消或离场 / 失败 / 来源」都填了？ | `check_spec.py`：交互闭环表，空格即拒；来源格式与锚点 |
 | 18 | 数据维度是否表态了查询范围（不受影响也要写）？ | `check_spec.py`：`READ_SCOPE_WORDS` |
-| 19 | 契约变更是否写了兼容策略与回归不变式（REG）？ | `check_spec.py`：`X-INTERFACE` |
+| 19 | 契约变更是否写了兼容策略与 Regression Invariant（REG）？ | `check_spec.py`：`X-INTERFACE` |
 | 20 | 所有量化表述是否带数字与单位？模糊词是否清零？ | `check_spec.py` + Vale |
 | 21 | 是否没有残留的 `[NEEDS CLARIFICATION]` / `[NEEDS CONFIRMATION]`？ | `check_spec.py` |
 | 22 | 规格是否 ≤ 2000 字？（超限只告警） | `check_spec.py` |

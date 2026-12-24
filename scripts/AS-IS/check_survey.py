@@ -429,7 +429,7 @@ def main(argv: list[str] | None = None) -> int:
                         problems.append(f"{hid} 回归点 {c} 在 reality-audit.md 里不存在")
                 for r in REG_RE.findall(link):
                     if r not in reg_ids:
-                        problems.append(f"{hid} 回归点 {r} 在 reality-audit.md 的回归不变式清单里不存在")
+                        problems.append(f"{hid} 回归点 {r} 在 reality-audit.md 的 Regression Invariant 清单里不存在")
             h_rows[hid] = {"disp": disp, "c_refs": c_refs, "link": link, "pos": pos}
 
     # ---- 行为证据 ----

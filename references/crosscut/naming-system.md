@@ -33,10 +33,10 @@
 | L0 原始需求 | "原始"是相对时间，不是职责；且与"需求规格"共享"需求"二字，容易混淆 | 干系人需求点明来源与归属 |
 | L1 顶层需求与设计 | 一名两职：既说需求又说设计；"顶层"是位置词。实际执行时 AI 会把方案写入其中，人 review 时又分不清哪句是需求、哪句是决策 | 需求规格只承载需求与**设计约束**；方案一律下沉 L2 |
 | L2 工单 / 实施设计 | 斜杠命名＝没有命名；"工单"是项目管理概念，不是工程工件 | 实施设计；条目叫设计单元（`DS-`） |
-| L3 GWT 验收契约 | 把**记法**当成了**工件**——EARS 写的验收标准同样合法，却因名字被排斥 | 验收契约；GWT 只是它的一种写法 |
+| L3 GWT 验收契约 | 把**记法**当成了**工件**——EARS 写的 Acceptance Criteria 同样合法，却因名字被排斥 | 验收契约；GWT 只是它的一种写法 |
 | L4 代码与证据 | 两个名词并列，完成判据被代码稀释 | 实现证据；代码是输入，证据是产出 |
 | 阶段 `CONTRACT` | 与 L3"验收契约"、接口契约三方撞名 | 阶段改 `CHARTER`（项目章程，对标 Spec Kit constitution） |
-| 四个流程视角混用 | User Journey Map（体验定位）、Task Flow 主路径、User Flow 合法多路径、Screen Flow 屏/状态清单是四个对象，混叫一个「flow」就分不清该写阶段、步骤、分支还是屏 | 分别给 ID：`UJM-xx` User Journey Map、`TF-xx` Task Flow、`UF-xx` User Flow、`SF-xx` Screen Flow；各管一件事 |
+| 四个流程视角混用 | User Journey Map（体验定位）、Task Flow（Happy Path）、User Flow 合法多路径、Screen Flow 屏/状态清单是四个对象，混叫一个「flow」就分不清该写阶段、步骤、分支还是屏 | 分别给 ID：`UJM-xx` User Journey Map、`TF-xx` Task Flow、`UF-xx` User Flow、`SF-xx` Screen Flow；各管一件事 |
 
 ### ID 前缀为什么是 RQ/RS/DS/AC/EV
 
@@ -54,19 +54,19 @@
 | `CON-xx` | 设计约束 | `spec.md` 的「设计约束登记」 | AI | `check_spec.py` |
 | `BR-xx` | 枝干（补出来的边界/异常） | `spec.md` 的「枝干清单」 | AI，必须标来源与锚点 | `check_spec.py` |
 | `UJM-xx` | User Journey Map（角色与目标 + 阶段 × 用户行为 × 触点 × 想法/感受 × 痛点 × 机会 + 本轮变化与收敛；体验视角，不是操作路径） | `spec.md` 的「Flow Views」 | AI（按需） | `check_spec.py` |
-| `TF-xx` | Task Flow（功能切片级：一趟任务正常走完的一条主路径——四段起点/中段/终点/中断 + 主路径表 + 起始状态表；无决策点、异常归 BR） | `spec.md` 的「Task Flow」 | AI（必用） | `check_spec.py` |
+| `TF-xx` | Task Flow（功能切片级：一趟任务正常走完的一条 Happy Path——四段起点/中段/终点/中断 + Happy Path 表 + 起始状态表；无决策点、异常归 BR） | `spec.md` 的「Task Flow」 | AI（必用） | `check_spec.py` |
 | `UF-xx` | User Flow（挂回 TF；入口、角色/条件、多路径与决策、走到哪、回退落点、承接 RS/BR） | `spec.md` 的「Flow Views」 | AI（按需） | `check_spec.py`、`check_units.py` |
 | `SF-xx` | Screen Flow 节点（屏/浮层/状态 + 出现条件、可见什么、出口、挂回 TF/UF） | `spec.md` 的「Flow Views」 | AI（按需） | `check_spec.py`、`check_units.py` |
 | `C-xx` | 变更项（现状差距） | `reality-audit.md` | AI 勘察后 | `check_reality.py` |
-| `R1–R6` | 影响半径的六层 | `reality-audit.md` 的调整项 | AI | `check_reality.py` |
+| `R1–R6` | Blast Radius 的六层 | `reality-audit.md` 的调整项 | AI | `check_reality.py` |
 | `DS-xx` | 设计单元 | `workorders.md` | AI | `check_units.py` |
 | `AC-xxa` | 验收契约条目 | `gwt.md` | AI 从 L2 展开 | `check_units.py` |
-| `REG-xx` | 回归不变式 | `gwt.md` | AI，必须挂 `C-xx` | `check_units.py` |
+| `REG-xx` | Regression Invariant | `gwt.md` | AI，必须挂 `C-xx` | `check_units.py` |
 | `EV-xx` | 证据条目 | `evidence.md` | 验证者 | `check_evidence.py` |
 | `Q-xx` | 待人回答的取舍 | `state.json` 的 `pendings` | `loopctl.py escalate` | `loopctl.py` |
 | `P-xx` | 视角理解条目 | `convergence.md` 的三视角比对 | 三个独立上下文 | `check_convergence.py` |
 
-> L1 `spec.md` 里每条 RS 的 `- AC：` 是验收标准陈述，不分配 ID；带 ID 的 `AC-xx` 只属于 L3 `gwt.md`。
+> L1 `spec.md` 里每条 RS 的 `- AC：` 是 Acceptance Criteria 陈述，不分配 ID；带 ID 的 `AC-xx` 只属于 L3 `gwt.md`。
 
 三条纪律：
 
@@ -91,7 +91,7 @@
 
 ### L1 需求规格
 
-- **Owns**：每条 `RQ` 的解释与边界（含非目标）、可量化验收标准（EARS/GWT）、**设计约束**（必须离线可用、必须兼容某个最低运行环境这类"不可协商项"）
+- **Owns**：每条 `RQ` 的解释与边界（含非目标）、可量化 Acceptance Criteria（EARS/GWT）、**设计约束**（必须离线可用、必须兼容某个最低运行环境这类"不可协商项"）
 - **Does not own**：模块划分、接口签名、数据结构、状态机、任务切片、实现步骤——**这些一律是 L2**
 - **写入者**：AI 起草；**人可纠正解释**（视图「我读到了什么」是通知与否决窗口，不阻塞推进）
 - **入口**：L0 覆盖缺口为 0
@@ -109,17 +109,17 @@
 
 ### L3 验收契约
 
-- **Owns**：每条 `DS` 的可观测行为（Given/When/Then 或 EARS）、失败样例、边界与异常、证据钩子、`REG-xx` 回归不变式
+- **Owns**：每条 `DS` 的可观测行为（Given/When/Then 或 EARS）、失败样例、边界与异常、证据钩子、`REG-xx` Regression Invariant
 - **Does not own**：拆解、设计决策、实现方式；**也不得引入 L1 没有的业务规则**
 - **写入者**：AI 从 L2 展开；独立 Verifier 复核（不看作者推理）
 - **入口**：`cov(L2→L3)=1`
 - **出口门禁**：`check_units.py gwt.md` 静默 + 每 `DS` ≥1 条 `AC` + 失败样例表存在 + 维度×证据兼容
-- **失败回流**：验收漏场景回 L3；验收标准与需求冲突回 L1
+- **失败回流**：验收漏场景回 L3；Acceptance Criteria 与需求冲突回 L1
 
 ### L4 实现证据
 
 - **Owns**：代码变更、测试、证据包、diff 范围审计
-- **Does not own**：修改验收标准来迁就实现（**明令禁止**）、自批完成
+- **Does not own**：修改 Acceptance Criteria 来迁就实现（**明令禁止**）、自批完成
 - **写入者**：AI 实现；**独立 Verifier 复核**
 - **入口**：L3 门禁通过，失败测试先行
 - **出口门禁**：`check_evidence.py` + `check_review.py` + `check_convergence.py` + `check_backcheck.py` + `rollup_coverage.py` + `replay_gate.py`
@@ -134,7 +134,7 @@
 | L0→L1 | 每条 `RQ` 可独立编号、无隐含前置 | 原文即事实，不得改写 | 用"合理推断"替换原文 |
 | L1→L2 | 每条 `RS` 有可量化 AC、边界、非目标 | 需求稳定；约束不可协商 | 发明新业务规则；用实现细节反推需求 |
 | L2→L3 | 每个 `DS` 有接口契约与改动边界 | 结构已定，验收只描述行为 | 改模块划分；把结构性断言写成验收 |
-| L3→L4 | 每条 `AC` 可观测、有证据钩子 | 验收标准即判据，不可协商 | 改 AC 适配实现；跳过失败样例 |
+| L3→L4 | 每条 `AC` 可观测、有证据钩子 | Acceptance Criteria 即判据，不可协商 | 改 AC 适配实现；跳过失败样例 |
 
 **跨层禁令**：任何层发现"上层缺失"，只能回写上层并标 `[新增]` + 来源，不许在本层静默补齐。回写必须过 `replay_gate.py`（提案权/批准权分离）。
 

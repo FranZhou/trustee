@@ -26,12 +26,12 @@
 
 ## L3 验收契约
 
-| ID | parent | 类型 | 验收标准（Given-When-Then） | 证据钩子 |
+| ID | parent | 类型 | Acceptance Criteria（Given-When-Then） | 证据钩子 |
 |---|---|---|---|---|
-| G-01 | DS-01 | 主路径 | Given 到期后第 3 天 When 续费成功 Then 到期日 +30 天 | test_extend_within_grace |
+| G-01 | DS-01 | Happy Path | Given 到期后第 3 天 When 续费成功 Then 到期日 +30 天 | test_extend_within_grace |
 | G-02 | DS-01 | 异常 | Given 同 paymentId 已处理 When 回调重发 Then 不再延长 | test_duplicate_callback |
-| G-03 | DS-02 | 主路径 | Given 秒级时间戳存量 When 升级后读取 Then 原值一致 | test_legacy_expiry_read |
-| REG-01 | DS-02 | 回归不变式 | Given 基线 test_legacy_adapter When 调整解码 Then 仍 PASS | test_legacy_adapter |
+| G-03 | DS-02 | Happy Path | Given 秒级时间戳存量 When 升级后读取 Then 原值一致 | test_legacy_expiry_read |
+| REG-01 | DS-02 | Regression Invariant | Given 基线 test_legacy_adapter When 调整解码 Then 仍 PASS | test_legacy_adapter |
 
 ## L4 实现证据
 
@@ -62,10 +62,10 @@
 
 | L2 | L3 | 类型 | 说明 |
 |---|---|---|---|
-| DS-01 | G-01 | 主路径 | 顺延主路径 |
+| DS-01 | G-01 | Happy Path | 顺延 Happy Path |
 | DS-01 | G-02 | 异常 | 幂等边界 |
-| DS-02 | G-03 | 主路径 | 存量读取 |
-| DS-02 | REG-01 | 回归不变式 | 保护旧解码路径 |
+| DS-02 | G-03 | Happy Path | 存量读取 |
+| DS-02 | REG-01 | Regression Invariant | 保护旧解码路径 |
 
 ## 门禁记录
 

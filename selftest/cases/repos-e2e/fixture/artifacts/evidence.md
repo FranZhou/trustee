@@ -8,7 +8,7 @@
 
 ## 逐条验收证据
 
-| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+| 需求 ID | Acceptance Criteria 摘要 | 证据 | 结果 | 可复现命令 |
 |---|---|---|---|---|
 | RS-01 | 相接与重叠合并为一段并输出有序区间 | test_merge_touching / test_merge_nested / test_merge_unsorted_input 通过（current_tests.server.txt） | PASS | `python3 -m unittest tests.test_merge` |
 | RS-01 | 空档保持断开 | test_merge_gap_stays_split 通过（current_tests.server.txt） | PASS | `python3 -m unittest tests.test_merge` |
@@ -53,9 +53,9 @@
 - [x] 无 P0/P1 未解决
 - [x] G3 放行：`loopctl.py gate VERIFY pass`
 
-## 契约边验证
+## Contract Edge 验证
 
-| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
+| Contract Edge | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
 |---|---|---|---|---|
 | CT-01 | PASS | PASS | 生产侧：server 测试 test_merge_touching / test_merge_unsorted_input 断言 start/end 字段与升序；消费侧：app 测试 test_render_contract 只用 start/end 字段渲染 | PASS |
 
