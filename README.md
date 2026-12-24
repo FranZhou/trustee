@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.2.0-blue?style=flat-square" alt="version"></a>
-  <a href="#验证"><img src="https://img.shields.io/badge/gates-611%20checks-brightgreen?style=flat-square" alt="gates"></a>
+  <a href="#验证"><img src="https://img.shields.io/badge/gates-614%20checks-brightgreen?style=flat-square" alt="gates"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square" alt="python"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/deps-stdlib%20only-lightgrey?style=flat-square" alt="deps"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="license"></a>
@@ -115,7 +115,7 @@
 
 | 阶段 | 它做什么 | 你会看到 |
 |---|---|---|
-| **CHARTER** | 把你的话固化成边界、原文锚、来源清单、外部能力清单与命令契约 | 一页「我读到了什么」，十秒确认 |
+| **CHARTER** | 把你的话固化成边界、原文锚、来源清单、外部能力清单与命令契约 | 一页「我读到了什么」，十秒查看（通知与否决窗口） |
 | **SPEC** | 逐句承接原文，转译成可验证规格（链路分片 / 契约边 / 端到端验收 / 流程视图 UJM·UF·SF / 任务流程） | 条款覆盖缺口为零，转译限定词不丢 |
 | **SURVEY** | 先看代码现状与基线测试：行为链、意图、活跃性、影响半径、候选账本（逐类检索落盘、100% 处置、独立挑战） | 现状审计 + 候选账本 + 回归不变式（禁止凭记忆描述代码） |
 | **DESIGN** | 定怎么拆、怎么证明 | 设计单元 + 验收契约（含失败样例） |
@@ -181,7 +181,7 @@ python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.m
 
 必答只有四项，恰好是代码库里读不出来的：**原文、目标、不做清单、验收口径**。范围边界、约束、已知现状、授权红线由 SURVEY 勘察补——能搜出来的不问人。缺项时 `kickoff.py` exit 1，不往下走：`--from` 会先落一份空条件表，补齐参数重跑即覆盖；`kickoff.py intake.md` 则一个文件都不写。
 
-AI 收到后固定六步：`kickoff.py` 生成起点 → 念 `.trustee/README.md` 的「我读到了什么」十秒确认 → 按 `loopctl.py next` 逐层推进、每层记一次 `gate` → 门禁 fail 就归桶自修重跑，同层连败或整轮自驱回退到上限才升级 → VERIFY 全过给出收敛结论。
+AI 收到后固定六步：`kickoff.py` 生成起点 → 念 `.trustee/README.md` 的「我读到了什么」十秒查看（不阻塞，有误可 `amend`/`veto`） → 按 `loopctl.py next` 逐层推进、每层记一次 `gate` → 门禁 fail 就归桶自修重跑，同层连败或整轮自驱回退到上限才升级 → VERIFY 全过给出收敛结论。
 
 > [!IMPORTANT]
 > 加载不是命令，是检索：没命中不会报错，只会悄悄退化成一次普通编码任务——没有门禁，也没有证据。显式说「按 trustee 跑」命中率最高；进入协议后 AI 第一句会自报当前阶段，没自报就是没命中。
@@ -349,7 +349,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-611 checks, 0 unexpected
+614 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。
@@ -448,7 +448,7 @@ scripts/                  # 26 个脚本（含仓库根的 install.sh）：根�
   AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
-selftest/                 # 门禁自身的回归矩阵（168 个用例集 / 611 条检查）
+selftest/                 # 门禁自身的回归矩阵（170 个用例集 / 614 条检查）
 ```
 
 ---

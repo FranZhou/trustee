@@ -18,11 +18,8 @@
 | 主 Agent | 维护状态、驱动自检循环、汇总证据、升级时向人发选择题 | 只写状态文件，不写业务代码 | 核心上下文，全程持有 |
 | Perspective Writer ×3 | 从 L0 各生成一份独立理解（功能/场景/约束反例） | 写理解条目到 convergence.md | 三个互不可见的上下文，禁止看彼此产出 |
 | Spec Writer | 交叉比对三视角、歧义狩猎、产出 L1 可验证规格 | 写 spec.md + 消解记录 | 独立，只看 L0 与三份理解，不看作者推理 |
-| Spec Auditor | 独立自检 L1：歧义是否清空、覆盖是否完整 | 只读，写审计报告 | 全新上下文，不看 Spec Writer 推理 |
 | Surveyor | 只读盘点代码现状：基线快照、语义字段（现状语义/行为证据/意图判定/活跃性）、差距矩阵、变更三分法、影响半径 | 写 reality-audit.md | 独立，先看代码再看 L1，禁止假设 |
-| Reality Auditor | 独立复核现状勘察：证据可复现、语义字段有行为链与依据、ADD 有搜索记录、MODIFY 有 REG | 只读，写审计报告 | 全新上下文，不看 Surveyor 推理 |
 | Designer | 只读产出 L2 实施设计（结构/组织）与 L3 验收契约，引用 C-xx | 写 workorders.md / gwt.md | 独立，只看 spec + reality-audit + 代码 |
-| Unit Auditor | 独立自检 L2/L3：设计单元 parent/规模/依赖、GWT 完整性、失败样例 | 只读，写审计报告 | 全新上下文 |
 | Coder | 按单个设计单元实现 | 写业务代码 + 测试 | 单设计单元上下文，用完即弃 |
 | 改动对账（自主 diff） | ① 自主 diff：`gate IMPLEMENT` 现算 `changed.txt` 核对改动范围，`check_evidence.py` 在 VERIFY 把边界表与 `changed.txt` 双向对账；范围/夹带/约定/测试同步自检 | 实现者写 evidence 边界表，对账结论由脚本判 | 确定性改动清单（git diff / 文件快照）+ 独立脚本，不看作者推理 |
 | Reviewer | ② 独立审查：换上下文看契约与 diff，每条发现落到 `文件:行` | 只读，写 review.md | 与实现者不共享上下文，看不到作者推理与 evidence 自评 |
@@ -35,8 +32,8 @@
 **提案权与批准权必须分离**：上面除闸门（Gatekeeper，`replay_gate.py`）外的所有角色（含主 Agent、Verifier）都只有提案权——可以发现问题、起草修复、写回文档，但不能自己批准把候选规则沉淀进 CHARTER/长期记忆。批准权只属于闸门脚本（`replay_gate.py`）与人（异常决策）。这是防"55% 自我修复修好一个破坏一个"的结构性装置：AI 自述"我修好了"不算批准，重放结果才算。
 
 关键约束：
-1. **每层产出者都不能自检自己的产出**——Spec Writer 不判歧义清空，Designer 不判覆盖完整，Coder 不审自己的代码。独立的意义在于上下文和视角，不只是多开一个 Agent。
-2. **Auditor 只标问题不修改**——修复交回产出者，否则会形成"自己改自己验"的循环。
+1. **每层产出者都不能自检自己的产出。** 自检首先由确定性门禁脚本执行：只读产物、不采信作者自述；产出者可以运行它，但不能判定自己通过。需要语义判断的独立复核由全新上下文的产物承担（`review.md`、`convergence.md`、`backcheck.md`、`survey-ledger.md` 的独立挑战）。
+2. **独立复核只标问题、不修改**——修复交回产出者，否则会形成「自己改自己验」的循环。
 3. **人不是流程的一站，而是异常的处理者**——见 `control/autonomous-loop.md`。
 
 ### 独立性声明（两级）
@@ -54,7 +51,20 @@
 - `独立 — 载体：<会话/子代理/模型标识>`：确实另开了上下文（平台无关：换会话、独立子代理、另一模型都行）。
 - `降级 — 原因：<为什么只能同上下文>`：环境不支持时**诚实写**——不阻断流程，但校验器打提醒，`status` / `view` / `next` 与 `enter DONE` 会标「独立性未保证」，交付结论可信度低于独立档。能开新上下文就不要降级。
 - 脚本只核对声明格式（有没有写载体/原因），**不判声明是否属实**；造假声明与伪造证据同罪，靠流程外复核（`review-input.md` 指纹、落盘原始输出、回放日志）。
-- 审计角色（Spec / Reality / Unit Auditor）的报告若落盘，同样遵守此声明。
+- 只有上表五份产物需要独立性声明；门禁脚本的确定性检查与产出者自跑脚本不在此列。
+
+### 角色 → 产物 → 门禁
+
+| 阶段 | 产出角色 | 落盘产物 | 门禁脚本（确定性） | 独立上下文产物 |
+|---|---|---|---|---|
+| CHARTER | 主 Agent | `charter.md` · `raw.md` · `commands.md` · `sources.md` | `toolchain-probe.py` · `check_sources.py` · `check_l0_anchor` | — |
+| SPEC | Perspective Writer ×3 · Spec Writer | `spec.md` · `traceability.md` · `convergence.md`（理解视角比对） | `check_spec.py` · `check_granularity.py` · `check_l0.py` | `convergence.md`（三视角） |
+| SURVEY | Surveyor · 独立挑战者 | `reality-audit.md` · `survey-ledger.md` · 基线日志 | `check_reality.py` · `check_survey.py` · `verify_evidence.py` | `survey-ledger.md` 独立挑战 |
+| DESIGN | Designer | `workorders.md` · `gwt.md` | `check_units.py` · `check_granularity.py` | — |
+| IMPLEMENT | Coder | 代码 · 测试 · `changed.txt` · `review-input.md` | `replay_gate.py` · 状态级检查（申报对账 / 暂存区 / git 红线） | — |
+| VERIFY | Verifier · Reviewer · 回看者 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` | `check_evidence.py` · `check_review.py` · `rollup_coverage.py` · `check_convergence.py` · `check_backcheck.py` · `check_survey.py` · `replay_gate.py` · `verify_evidence.py` | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` |
+
+> `convergence.md` 在 SPEC 写入理解视角比对，随 loop 追加，在 VERIFY 随其余三份产物共同过门禁。原先的 Spec / Reality / Unit Auditor 职责由门禁脚本承担，不再单列角色与报告。
 
 ## 状态转换规则
 
@@ -84,22 +94,23 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### SPEC（AC-centric 澄清，对标 SDD）
 进入：拿到干系人需求。
-动作：三个 Perspective Writer 从 L0 各生成独立理解（互不可见）→ 交叉比对，分叉点逐条消解 → Spec Writer 产 L1（用户故事 + EARS 验收标准，≤2000 字）→ 澄清回合：AI 反审规格，未定项打 [NEEDS CLARIFICATION] 并以选择题升级，人答后回写 → 每条 RS 打变更维度标签（D-VISUAL/D-DATA/D-DOMAIN/D-INTERFACE/D-INTERACTION）→ Spec Auditor 独立自检 → 归桶就地修复 → 重跑，至失败预算上限。
+动作：三个 Perspective Writer 从 L0 各生成独立理解（互不可见）→ 交叉比对，分叉点逐条消解（比对表写入 `convergence.md` 的「理解视角比对」）→ Spec Writer 产 L1（用户故事 + EARS 验收标准，≤2000 字）→ 澄清回合：AI 反审规格，未定项打 [NEEDS CLARIFICATION] 并以选择题升级，人答后回写 → 每条 RS 打变更维度标签（D-VISUAL/D-DATA/D-DOMAIN/D-INTERFACE/D-INTERACTION）→ 门禁自检（`check_spec.py` + `check_l0.py` + `check_granularity.py`）→ 归桶就地修复 → 重跑，至失败预算上限。
 退出条件（自检通过，默认自动放行）：
-- 三视角交叉比对无未消解分叉（消解须有依据：查 L0 原文 / CHARTER 约定 / 已升级）
 - 模糊词 Hunting 清单已清空，无残留 [NEEDS CLARIFICATION]
 - 每条需求有唯一 ID、EARS/GWT 验收标准与**维度标签**；各维度强制 AC 齐全（DATA→显式 `- 迁移：` / `- 查询范围：`；VISUAL/INTERACTION→能观察到渲染/交互结果的证据，方式随项目；DOMAIN→失败路径；X-NFR→量化阈值）；模糊词/维度词表只作 `[WARN]` 提示，语义由模型写在字段里
 - 异常/边界/并发/权限场景已列举
 - **流程视图**：`## 流程视图（Flow Views）` 四行声明表齐全（UJM / TF / UF / SF，TF 必用），用则结构落地（UJM 阶段表与 TF 收敛、UF 多路径挂回、SF 节点出口；无悬空 ID），不用写清核对过什么；由 `check_spec.py` 校验。声明用的 UF / SF 在 G2 由 `check_units.py` 与 AC 双向核对（`- 用户流：UF-xx` / `- 屏幕：SF-xx`）
 - `check_spec.py` 通过，L0 覆盖缺口=0
+> 三视角交叉比对不在此处作门禁：SPEC 产出 `convergence.md` 的「理解视角比对」表，未消解分叉由 VERIFY 的 `check_convergence.py` 裁决（G3）。
+
 升级条件：分叉查原文与契约都无法消解、需求里有互相矛盾的表述（意图冲突）、两个方案都合理且选错收不回来（不可逆取舍）。升级时给人选择题，不是开放题。
 
 ### SURVEY（AS-IS 现状勘察，DESIGN 强制前置）
 进入：L1 自检通过。
-动作：Surveyor 只读盘点代码 → 记录基线快照（commit + 全量测试命令 + 结果）→ 针对每条 L1 搜索现状并留 `文件:行号` 与命令证据，八类符号 + 五类跨进程耦合逐类检索写进候选账本 `survey-ledger.md`（Q-xx 落盘原始输出、命中数按行数核、H-xx 100% 处置）→ 同时写清行为语义、行为证据、意图判定与调整项活跃性 → 差距归入 C-xx 并标复用/新增/调整、每个 C 挂账本依据 → 对每个调整项做 R1–R6 影响半径 → 导出 REG-xx 索引 → 新上下文独立挑战一轮并回写缺口 → Reality Auditor 独立复核 → 归桶修复 → 重跑，至失败预算上限。
+动作：Surveyor 只读盘点代码 → 记录基线快照（commit + 全量测试命令 + 结果）→ 针对每条 L1 搜索现状并留 `文件:行号` 与命令证据，八类符号 + 五类跨进程耦合逐类检索写进候选账本 `survey-ledger.md`（Q-xx 落盘原始输出、命中数按行数核、H-xx 100% 处置）→ 同时写清行为语义、行为证据、意图判定与调整项活跃性 → 差距归入 C-xx 并标复用/新增/调整、每个 C 挂账本依据 → 对每个调整项做 R1–R6 影响半径 → 导出 REG-xx 索引 → 新上下文独立挑战一轮并回写缺口 → 门禁复核（`check_reality.py` + `check_survey.py` + `verify_evidence.py`）→ 归桶修复 → 重跑，至失败预算上限。
 退出条件（自检通过，默认自动放行）：
 - 基线快照可复现，命令来自 CHARTER（且已被 `toolchain-probe.py` 实测确认可用）
-- 每个 C-xx 有 parent（RS-xx）、对应设计单元（DS-xx）、需求侧、现状侧定位、勘察证据
+- 每个 C-xx 有 parent（RS-xx）、需求侧、现状侧定位、勘察证据
 - 每个 C-xx 有现状语义（带 `→` 的行为链）、行为证据、意图判定（有意/遗留/不确定/缺失），且勘察证据 / 行为证据 / 意图依据均带可核对锚点（`文件:行号` / 反引号命令或符号 / ID / commit / 测试名 / 计数）；调整项有活跃性
 - 复用项有具体位置；新增项有搜索记录；调整项有六层影响半径与 REG
 - **格式门禁**：`check_reality.py reality-audit.md` 通过（格式 + 语义字段；传 `gwt.md` 时另做 REG 交叉校验，但 SURVEY 阶段还没有 gwt.md，`gate` 只传前者）
@@ -111,13 +122,14 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### DESIGN（产出 L2 实施设计 + L3 验收契约）
 进入：SURVEY 自检通过（无 reality-audit 不准写设计单元）。
-动作：Designer 只读浏览代码库，不写代码 → 先产出 workorders.md（模块/接口/状态机/依赖/规模，**引用 C-xx 变更分类与基线快照**）→ 再展开 gwt.md（每条设计单元的主路径/边界/异常 + 失败样例 + **调整项对应的 REG-xx**）→ Unit Auditor 独立自检 → 归桶修复 → 重跑。
+动作：Designer 只读浏览代码库，不写代码 → 先产出 workorders.md（模块/接口/状态机/依赖/规模，**引用 C-xx 变更分类与基线快照**）→ 再展开 gwt.md（每条设计单元的主路径/边界/异常 + 失败样例 + **调整项对应的 REG-xx**）→ 门禁自检（`check_units.py` + `check_granularity.py`）→ 归桶修复 → 重跑。
 退出条件（自检通过，默认自动放行）：
 - 设计单元：明确"会改哪些模块/哪些不能动"、接口契约/状态流转/异常恢复写清、规模≤200 行、依赖无环、挂 parent 与关系标记、引用 C-xx 与基线快照
 - GWT：每条设计单元至少一条 GWT，每条有 Given-When-Then + parent + 类型 + 证据钩子，失败样例表已填；每个调整类 C-xx 有 REG 承接
 - `check_units.py workorders.md` 与 `check_units.py gwt.md` 均通过
 - L1→L2 覆盖缺口=0，L2→L3 覆盖缺口=0（每个设计单元都有 GWT 承接）
-升级条件：需要新架构决策（超出 CHARTER 授权）、影响产品行为的方案取舍。**"细节不够"不算升级理由——补边界和补 GWT 是 Auditor 能自动验的，应在循环内解决。**
+- 每个 C-xx 至少被一个设计单元的 `- 关联变更项：C-xx` 引用（C-xx ↔ DS-xx 的对应关系在 DESIGN 阶段建立）
+升级条件：需要新架构决策（超出 CHARTER 授权）、影响产品行为的方案取舍。**"细节不够"不算升级理由——补边界和补 GWT 是门禁脚本能自动验的，应在循环内解决。**
 
 ### IMPLEMENT
 进入：G2 通过。

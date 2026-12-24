@@ -149,7 +149,7 @@ AI 很容易用这种方式伪造收敛：
 
 **代码侧**
 - [ ] `review.md` 无未处置的 P0/P1（`check_review.py` 裁决）
-- [ ] 每条 GWT 有 `auto` 强度证据，无 `self` 自报
+- [ ] 每条 GWT 有达标证据（强度权重 ≥ 0.7，见 `crosscut/layered-traceability.md`「证据强度」），无 `self` 自报
 - [ ] `rollup_coverage.py` 各层覆盖缺口 = 0
 
 **理解侧**

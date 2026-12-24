@@ -825,6 +825,36 @@ def check_chain_acceptance(blocks, gwt_path: Path, problems: list[str]) -> None:
                                     "端到端 AC 要挂在路径上的需求下")
 
 
+
+def check_change_coverage(blocks, problems: list[str]) -> None:
+    """C-xx ↔ DS-xx 反向：每个变更项至少被一个设计单元引用。
+
+    SURVEY 只产出 C-xx 与现状证据，不预写尚未存在的 DS 编号；对应关系在 DESIGN
+    阶段建立。正向（每个 DS 引用 C）在逐块校验里判，这里补反向：有 C 无人承接
+    说明现状差距没有进入设计，会被 L1→L2 追溯当作「已覆盖」漏掉。
+    """
+    try:
+        import paths  # noqa: PLC0415
+        reality = paths.resolve("reality-audit.md")
+    except Exception:
+        return
+    if not reality.exists():
+        return
+    rtext = reality.read_text(encoding="utf-8", errors="ignore")
+    c_ids = set(re.findall(r"^##\s+(C-\d+)", rtext, flags=re.M))
+    if not c_ids:
+        return
+    refs: set[str] = set()
+    for _uid, body in blocks:
+        for m in re.finditer(r"关联变更项[：:]\s*([^\n]+)", body):
+            refs.update(re.findall(r"C-\d+", m.group(1)))
+    missing = sorted(c_ids - refs)
+    if missing:
+        problems.append(
+            "变更项未被任何设计单元引用: " + "、".join(missing)
+            + " — 每个 C-xx 至少在一个 DS 写 `- 关联变更项：C-xx`")
+
+
 def check_design_chain(blocks, wo_path: Path, problems: list[str]) -> None:
     """设计单元只能落在本轮改动的链片上：没改的片不该有设计/实现。"""
     chain = spec_chain(wo_path)
@@ -1005,6 +1035,7 @@ def main() -> int:
         check_chain_acceptance(blocks, path, problems)
     else:
         check_design_chain(blocks, path, problems)
+        check_change_coverage(blocks, problems)
 
     # 对照追溯矩阵
     if len(sys.argv) >= 3:

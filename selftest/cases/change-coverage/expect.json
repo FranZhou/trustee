@@ -1,0 +1,13 @@
+{
+  "why": "C-xx ↔ DS-xx 关联在 DESIGN 阶段建立：SURVEY 不再预写尚未产生的 DS 编号，check_reality 接受不带对应设计单元的 C 项；check_units 反向核对每个 C-xx 至少被一个 DS 的「关联变更项」引用，无人承接的 C 必须报出来，否则现状差距会在 L1→L2 覆盖里被漏算。",
+  "checks": [
+    {
+      "script": "selftest/cases/change-coverage/verify.sh",
+      "args": [],
+      "exit": 0,
+      "contains": ["ok no-ds-field", "ok c-covered", "ok c-uncovered"],
+      "runner": "sh"
+    }
+  ],
+  "isolate": true
+}

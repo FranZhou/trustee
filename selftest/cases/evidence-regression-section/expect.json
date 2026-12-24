@@ -1,0 +1,7 @@
+{
+  "why": "证据包的操作卡与模板都列了 `## 回归裁决`，check_evidence.py 却只检七个二级标题，少这一节仍放行——文档承诺的必写小节与脚本实际门禁不一致。把回归裁决纳入必需小节后，缺节必须报出具体小节名，带节的正例不受影响。",
+  "checks": [
+    {"script": "check_evidence.py", "args": ["ev-no-regression.md", "spec.md"], "exit": 1, "contains": ["缺少小节「回归裁决」"]},
+    {"script": "check_evidence.py", "args": ["ev-ok.md", "spec.md"], "exit": 0, "contains": []}
+  ]
+}

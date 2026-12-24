@@ -206,8 +206,6 @@ def main() -> int:
     for cid, body in cases:
         if not re.search(r"parent[：:]\s*(?:RS|N|R)-\d+", body):
             problems.append(f"{cid} 缺 parent（RS-xx）— 无法回溯到需求")
-        if not re.search(r"对应设计单元[：:]\s*(?:DS|W)-\d+", body):
-            problems.append(f"{cid} 缺对应设计单元（DS-xx）— 设计阶段无法引用")
         if is_blank(field(body, "需求侧")):
             problems.append(f"{cid} 缺需求侧 — 不知道由哪条需求触发")
         location = field(body, "现状侧")

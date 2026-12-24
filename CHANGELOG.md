@@ -24,9 +24,9 @@
   门禁次数与一次通过率无人统计；机制只增不减，编码过期假设的判据没人删。
 - **流程只有一个视角**：spec 只有任务流程 TF，改到 UI 时最先漏的「为什么改、合法多路径、哪些屏/状态与出口」
   没有落点；user journey map / task flow / user flow / screen flow 混叫一个 flow，就分不清该写阶段、路径还是屏。
-- **实跑才暴露的摩擦**：手抄 `sources.md` 漏小节连败 5 次升级；`next` 叫 AI 直接记门禁、跳过
-  预检；门禁拒绝只留前 12 行，结论在末行的报告被截成沉默；只补测试的设计单元被判空转；
-  模板末尾的自证勾选复述的是脚本已裁决的内容，只证明 AI 读过清单。
+- **实跑才暴露的摩擦**：手工复制 `sources.md` 漏小节连败 5 次升级；`next` 叫 AI 直接记门禁、跳过
+  预检；门禁拒绝只留前 12 行，结论在末行的报告被截成沉默；只补测试的设计单元被判无信息增量；
+  模板末尾的自我证明式勾选复述的是脚本已裁决的内容，只证明 AI 读过清单。
 
 ### 改了什么
 
@@ -56,19 +56,40 @@
 - **分母来源与回看目标**：`spec.md` 每个 `TF-xx` 必填 `- 来源：`，交互闭环表加「来源」列
   （原文反查 `raw.md` 逐字命中 / 现有位置 / 推导 + 锚点）；`backcheck.md` 必填
   `- 目标复核：成立 | 部分成立 | 不成立 — <证据锚点>`，非成立须写 `- 处理：` 去向。
-- **实跑修正**：`kickoff` 直接铺好 `sources.md` 三小节骨架（手抄模板漏小节曾连拒 5 次，原位填即可）；
+- **实跑修正**：`kickoff` 直接铺好 `sources.md` 三小节骨架（手工复制模板漏小节曾连拒 5 次，原位填即可）；
   `review-input` 符号探针按整词匹配（`UserEvent` 不算 `Event` 的出现，`Event.__init__` 不再误报「申报少 9 处」）；
   `next` 默认先预检、通过再正式记门禁；门禁拒绝保留输出头尾、通过整篇透传；
   IMPLEMENT 设计对账按完整改动清单比「声明了但没动」，无源码改动也落 `review-input.md`；
   `check_l0` 整行逐字引文判已覆盖、漏句全列；`check_spec` 契约源接受 `文件:行号`；
   `verify_evidence` 多条检索命令与命中数按顺序成对核对；操作卡补先落日志、`check_evidence`
   三位置参数与回看者的 assumed 枝干清单输入。
-- **退役**：删模板末尾「门禁 / 门禁记录 / 改动后核对」自证勾选与对应检查（evidence 必要检查
+- **退役**：删模板末尾「门禁 / 门禁记录 / 改动后核对」自我证明式勾选与对应检查（evidence 必要检查
   仍由来源戳核对）；BR 触发类别覆盖硬拦降 `[WARN]`（「没有任何枝干」仍拦）；`debug-fix.md`
   新增「行为在当前代码已成立 → 补防复发测试，先红后绿」分流。
 - **表述统一**：全仓文档、模板与脚本提示去除口语化与比喻性措辞（如「拍板」「兜底」「自证」「空转」
   改为「决定」「回退处理」「自我证明」「无信息增量」）；符号表第六列表头「谁会疼」改为「不做的代价」
   （模板、夹具、校验与提示同步）；命名迁移表按脚本实测行为重写，阶段旧名 `CONTRACT` 标注为不兼容。
+- **方法论口径收口**：
+  - 测试作者与独立复核：明确开发期测试由实现者按 AC 编写（可复现结果记 `auto`），验收独立复核由
+    Verifier / Reviewer 在全新上下文执行，高风险或争议判据另由独立上下文补写测试；唯一权威在
+    `L4/verify.md`「测试作者与独立复核」，`L2/design.md`、`L3/implement.md` 改为引用。
+  - 证据强度与达标线：`PASS_FLOOR = 0.7`（`auto` 1.0 / `manual` 0.8 / `review` 0.7 / `self` 0）写进
+    `crosscut/layered-traceability.md`「证据强度」；「每条 GWT 有 `auto` 证据」统一改为「有达标证据
+    （强度 ≥ 0.7）」；`AS-IS/codebase-reality.md` 删去无定义的 `L0 完成度 ≥ 阈值`，三处闭合判定统一为
+    同一文本。
+  - 分母与需求发现锚点：`SKILL.md`、`methodology.md`、`L1/spec.md` 与模板统一——覆盖率分母只来自
+    条款账本与追溯节点；任务流程、交付面控件清单与流程视图改称需求发现锚点，不进覆盖率分母。
+  - 三视角比对的归属：从 SPEC 退出条件移除，明确 SPEC 产出 `convergence.md` 的「理解视角比对」表，
+    未消解分叉在 G3 由 `check_convergence.py` 裁决（`state-machine.md`、`naming-system.md` 同步）。
+  - 角色与门禁：`state-machine.md` 去掉未落盘的 Spec / Reality / Unit Auditor 行列，职责归门禁脚本；
+    新增「角色 → 产物 → 门禁」矩阵；`autonomous-loop.md` 同步。
+  - C ↔ DS 关联移到 DESIGN：SURVEY 不再要求预写 `对应设计单元：DS-xx`（`check_reality.py`、模板、操作卡、
+    状态机），`check_units.py` 反向核对每个 C-xx 至少被一个 DS 的 `- 关联变更项：C-xx` 引用。
+  - 操作卡与校验器同步：`check_evidence.py` 把「回归裁决」纳入必需小节（操作卡、模板与夹具一致）；
+    `gwt` 模板与 `design-card` 的 `对应需求` 统一写 `RS-xx`；`evidence.template.md` 删除重复的
+    「边界与红线」小节；明确 L1 `- AC：` 验收标准陈述与 L3 `AC-xx` 验收契约的名称约定。
+  - 人工介入：「我读到了什么」在 `SKILL.md`、`one-shot.md`、`naming-system.md` 统一为通知与否决窗口，
+    不是签字门禁；`L1/spec.md` 去掉「十几分钟 review」的表述。
 - **其他**：`raw.md` 保留原文结构；README 流程图改静态 PNG；`selftest` 的 Node 下限精确到 18.15；
   `review-input` 符号计数支持未跟踪新文件。
 
@@ -83,18 +104,23 @@
 - 勘察 / 行为 / 意图依据与 `workorders.md` 的「不做的代价」「为什么改」都要带锚点，不再认词表；
   `[WARN]` 不阻断，不得为消警告改原文或堆类别词。
 - 模板门禁勾选已删：旧产物里留着不影响；`evidence.md`「必要检查」仍按槽位勾并由来源戳核对。
+- `evidence.md` 补 `## 回归裁决` 小节（`check_evidence.py` 必检）；`reality-audit.md` 可删
+  `- 对应设计单元：DS-xx`（保留不报错），改为 `workorders.md` 每个 DS 写 `- 关联变更项：C-xx`，且每个
+  C-xx 至少被一个 DS 引用；`gwt.md` 的 `- 对应需求：` 写 `RS-xx`。
+- `state-machine.md` 的角色表与「角色 → 产物 → 门禁」矩阵取代原先的 Auditor 角色条目；三视角比对结果
+  仍写在 `convergence.md`，门禁时点为 VERIFY（G3）。
 - 新产物统一写 `## 流程视图（Flow Views）` 四行声明表 + `## 任务流程（TF, Task Flow）`、`### TF-01 — …`、
   `- 流程：` 与 `## 流程回放`；不再认 `J-xx` / 旧节名 / 旧字段。UI 改动按需写 `UJM-xx` / `UF-xx` / `SF-xx`，
   并在 GWT 的 AC 里用 `- 用户流：UF-xx` / `- 屏幕：SF-xx` 引用。
 
 ### 验证
 
-- `selftest.py --jobs 8 --strict-tools` → **611 checks / 168 个用例集 / 0 unexpected**；
+- `selftest.py --jobs 8 --strict-tools` → **614 checks / 170 个用例集 / 0 unexpected**；
   `check_release.py` exit 0；`check_doc_commands.py` → 140 条（21 个脚本）全部对得上。
 - 新增用例：`survey-ledger`（+21 负例）、`independence`、`loopctl-budget`、`source-anchor`、
   `kickoff-sources`（sources.md 骨架）、`flow-views`（四视角声明/结构/收敛/悬空、声明用却缺结构/声明不用却留节/带交互却不用只 `[WARN]` 等负例 + UF/SF ↔ AC 双向 4 检查）、
   `l0-clause-superset`、`gate-output`、`review-input-nonsource`、`br-trigger-warn`、
-  `lang-bilingual`、`judgment-mutations`（24 处变异）等，并给 `loopctl-flow` 等追加检查。
+  `lang-bilingual`、`judgment-mutations`（24 处变异）等，并给 `loopctl-flow` 等追加检查；新增 `evidence-regression-section`（缺 `## 回归裁决` 必拦、齐全放行）与 `change-coverage`（无 `对应设计单元` 可过 `check_reality`、无 DS 承接的 C-xx 必拦）。
 - 真实项目实跑 calcure #135 从需求文档到 DONE：15 passed，五层追溯 100%、现状闭合 4/4。
 
 ## [2.1.0] — 2026-12-20

@@ -44,7 +44,6 @@
 ## C-01 — 续费状态机复用
 
 - parent：RS-01
-- 对应设计单元：DS-01
 - 需求侧：RQ-01 会员续费主流程
 - 现状侧：{文件:行号} {符号} — {现在能做什么、不能做什么}
   示例：`billing/renewal_service:42` `renew()` — 支持单次续期，不支持到期后延长
@@ -64,7 +63,6 @@
 ## C-02 — 有效期延长逻辑
 
 - parent：RS-01
-- 对应设计单元：DS-01
 - 需求侧：RQ-01 到期后延长 30 天
 - 现状侧：`billing/subscription:88` `expiresAt` 为只读计算属性，无延长方法
 - 勘察证据：`grep -rnE "expiresAt|extend|renew" <计费目录>` 命中 7 处；LSP find-references `expiresAt` 命中 11 处，均只读，无写入点
@@ -84,7 +82,6 @@
 ## C-03 — 支付回调签名变更
 
 - parent：RS-02
-- 对应设计单元：DS-02
 - 需求侧：RQ-02 幂等回调
 - 现状侧：`billing/payment_delegate:30` `handleCallback(callback)` 当前无幂等键参数
 - 勘察证据：LSP find-references `handleCallback` 命中 6 处；`grep -rn "PaymentDelegate" <源码目录> <测试目录>` 命中 9 处

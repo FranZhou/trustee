@@ -229,15 +229,14 @@ REG 与普通 GWT 的关键差别：
 VERIFY 阶段必须同时输出三组结论，`check_reality.py` + `check_survey.py` + `verify_evidence.py` + `rollup_coverage.py`（传 reality-audit 时）+ `replay_gate.py` 负责机器判定：
 
 ```text
-需求闭合：覆盖缺口=0 且 兑现缺口=0 且 L0 完成度 ≥ 阈值
-行为闭合：GWT 全通过 且 无未处置 P0/P1 且 无 self 证据
-现状闭合：基线快照存在 且 每个 C 项有勘察证据 且 每个 ADD 有搜索记录
-          且 每个 MODIFY 有影响半径 且 半径内每项都有 REG 或既有测试引用
-          且 候选账本通过（13 类覆盖 / 原始输出行数=命中数 / 100% 处置 / 行为证据锚点 / 独立挑战 / 双向对账）
-          且 改动后全量测试相对基线无新增 FAIL（基线既有失败保持原样并如实写出失败数）
-          且 verify_evidence 回译核对通过（文件/行号/命中数/可见性/基线数字属实）
-批准闸门：replay_gate 通过（现有通过项零回归且无新增失败）—— 回写可沉淀为长期规则的前提
+需求闭合：覆盖缺口=0 且 兑现缺口=0
+行为闭合：review.md 无未处置的 P0/P1 且 无 self 证据
+现状闭合：check_reality 通过 且 check_survey 通过 且 verify_evidence 通过 且 回归缺口=0 且 每个 REG 有 auto/review 证据
+          且 改动后全量测试结果与基线快照一致（无新增 FAIL；基线既有失败保持原样并如实登记）
+批准闸门：replay_gate.py 退出码 0（受保护行为零回归且无新增失败；基线既有失败仍在不算回归，但不得写成全绿）—— 回写沉淀为长期规则的必要前提
 ```
+
+> 以上唯一版本见 `L4/verify.md`「三重闭合 + 批准判定」。现状勘察侧的证据来源（基线快照、勘察证据、候选账本、事实回译）由 `check_reality.py` / `check_survey.py` / `verify_evidence.py` 在 VERIFY 复核。
 
 三项全 true 且闸门放行才 DONE。缺"现状闭合"时，即使覆盖率 100%、测试全绿，也判定**未完成**——因为"测试全绿"只证明了新行为，没证明没破坏旧行为。
 

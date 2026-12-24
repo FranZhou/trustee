@@ -66,6 +66,8 @@
 | `Q-xx` | 待人回答的取舍 | `state.json` 的 `pendings` | `loopctl.py escalate` | `loopctl.py` |
 | `P-xx` | 视角理解条目 | `convergence.md` 的三视角比对 | 三个独立上下文 | `check_convergence.py` |
 
+> L1 `spec.md` 里每条 RS 的 `- AC：` 是验收标准陈述，不分配 ID；带 ID 的 `AC-xx` 只属于 L3 `gwt.md`。
+
 三条纪律：
 
 1. **ID 一旦分配不复用、不重编号**；条目实质变更时加版本 `RS-01@2`，不改写历史。
@@ -91,9 +93,9 @@
 
 - **Owns**：每条 `RQ` 的解释与边界（含非目标）、可量化验收标准（EARS/GWT）、**设计约束**（必须离线可用、必须兼容某个最低运行环境这类"不可协商项"）
 - **Does not own**：模块划分、接口签名、数据结构、状态机、任务切片、实现步骤——**这些一律是 L2**
-- **写入者**：AI 起草；**人只确认解释**（视图「我读到了什么」）
+- **写入者**：AI 起草；**人可纠正解释**（视图「我读到了什么」是通知与否决窗口，不阻塞推进）
 - **入口**：L0 覆盖缺口为 0
-- **出口门禁**：`check_spec.py` 静默（含 `CON-xx` 双向一致）+ `check_granularity.py` 层级无越界 + 澄清回合闭合（无残留 `[NEEDS CLARIFICATION]`）+ 需求质量清单无否决项 + 三视角比对通过
+- **出口门禁**：`check_spec.py` 静默（含 `CON-xx` 双向一致）+ `check_granularity.py` 层级无越界 + 澄清回合闭合（无残留 `[NEEDS CLARIFICATION]`）+ 需求质量清单无否决项（三视角比对写入 `convergence.md`，G3 由 `check_convergence.py` 裁决）
 - **失败回流**：解释偏差回 L1；诉求本身矛盾升级到人
 
 ### L2 实施设计

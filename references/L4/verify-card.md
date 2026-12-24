@@ -82,12 +82,13 @@
 
 ```
 需求闭合：覆盖缺口=0 且 兑现缺口=0
-行为闭合：review.md 无未处置 P0/P1 且 无 self 证据
+行为闭合：review.md 无未处置的 P0/P1 且 无 self 证据
 现状闭合：check_reality 通过 且 check_survey 通过 且 verify_evidence 通过 且 回归缺口=0 且 每个 REG 有 auto/review 证据
-批准闸门：replay_gate.py 退出码 0（现有通过项零回归且无新增失败；基线既有失败保持原样并如实写出失败数）
+          且 改动后全量测试结果与基线快照一致（无新增 FAIL；基线既有失败保持原样并如实登记）
+批准闸门：replay_gate.py 退出码 0（受保护行为零回归且无新增失败；基线既有失败仍在不算回归，但不得写成全绿）—— 回写沉淀为长期规则的必要前提
 ```
 
-证据强度：自动化测试 `auto`、人工观察/走查 `manual`（须留可复核产物）、独立审查 `review`、AI 自报 `self`（权重 0）。REG 只接受 `auto` / `review`。
+证据强度：自动化测试 `auto`（1.0）、人工观察/走查 `manual`（0.8，须留可复核产物）、独立审查 `review`（0.7）、AI 自报 `self`（0）；达标线 0.7（见 `crosscut/layered-traceability.md`「证据强度」）。REG 只接受 `auto` / `review`。
 
 ## 常见被拒 → 修法
 
