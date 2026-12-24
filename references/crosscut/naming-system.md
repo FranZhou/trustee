@@ -36,7 +36,7 @@
 | L3 GWT 验收契约 | 把**记法**当成了**工件**——EARS 写的验收标准同样合法，却因名字被排斥 | 验收契约；GWT 只是它的一种写法 |
 | L4 代码与证据 | 两个名词并列，完成判据被代码稀释 | 实现证据；代码是输入，证据是产出 |
 | 阶段 `CONTRACT` | 与 L3"验收契约"、接口契约三方撞名 | 阶段改 `CHARTER`（项目章程，对标 Spec Kit constitution） |
-| 四个流程视角混用 | 旅程图（体验定位）、任务主路径、多重合法路径、屏/状态清单是四个对象，混叫一个「flow」就分不清该写阶段、步骤、分支还是屏 | 分别给 ID：`UJM-xx` 用户旅程图、`TF-xx` 任务流程、`UF-xx` 用户流、`SF-xx` 屏幕流；各管一件事 |
+| 四个流程视角混用 | User Journey Map（体验定位）、Task Flow 主路径、User Flow 合法多路径、Screen Flow 屏/状态清单是四个对象，混叫一个「flow」就分不清该写阶段、步骤、分支还是屏 | 分别给 ID：`UJM-xx` User Journey Map、`TF-xx` Task Flow、`UF-xx` User Flow、`SF-xx` Screen Flow；各管一件事 |
 
 ### ID 前缀为什么是 RQ/RS/DS/AC/EV
 
@@ -53,10 +53,10 @@
 | `RS-xx` | 需求规格条目 | `spec.md` | AI | `check_spec.py` |
 | `CON-xx` | 设计约束 | `spec.md` 的「设计约束登记」 | AI | `check_spec.py` |
 | `BR-xx` | 枝干（补出来的边界/异常） | `spec.md` 的「枝干清单」 | AI，必须标来源与锚点 | `check_spec.py` |
-| `UJM-xx` | 用户旅程图（User Journey Map：角色与目标 + 阶段 × 用户行为 × 触点 × 想法/感受 × 痛点 × 机会 + 本轮变化与收敛；体验视角，不是操作路径） | `spec.md` 的「流程视图」 | AI（按需） | `check_spec.py` |
-| `TF-xx` | 任务流程（Task Flow，功能切片级：一趟任务正常走完的一条主路径——四段起点/中段/终点/中断 + 主路径表 + 起始状态表；无决策点、异常归 BR） | `spec.md` 的「任务流程」 | AI（必用） | `check_spec.py` |
-| `UF-xx` | 用户流（User Flow：挂回 TF；入口、角色/条件、多路径与决策、走到哪、回退落点、承接 RS/BR） | `spec.md` 的「流程视图」 | AI（按需） | `check_spec.py`、`check_units.py` |
-| `SF-xx` | 屏幕流节点（Screen Flow：屏/浮层/状态 + 出现条件、可见什么、出口、挂回 TF/UF） | `spec.md` 的「流程视图」 | AI（按需） | `check_spec.py`、`check_units.py` |
+| `UJM-xx` | User Journey Map（角色与目标 + 阶段 × 用户行为 × 触点 × 想法/感受 × 痛点 × 机会 + 本轮变化与收敛；体验视角，不是操作路径） | `spec.md` 的「Flow Views」 | AI（按需） | `check_spec.py` |
+| `TF-xx` | Task Flow（功能切片级：一趟任务正常走完的一条主路径——四段起点/中段/终点/中断 + 主路径表 + 起始状态表；无决策点、异常归 BR） | `spec.md` 的「Task Flow」 | AI（必用） | `check_spec.py` |
+| `UF-xx` | User Flow（挂回 TF；入口、角色/条件、多路径与决策、走到哪、回退落点、承接 RS/BR） | `spec.md` 的「Flow Views」 | AI（按需） | `check_spec.py`、`check_units.py` |
+| `SF-xx` | Screen Flow 节点（屏/浮层/状态 + 出现条件、可见什么、出口、挂回 TF/UF） | `spec.md` 的「Flow Views」 | AI（按需） | `check_spec.py`、`check_units.py` |
 | `C-xx` | 变更项（现状差距） | `reality-audit.md` | AI 勘察后 | `check_reality.py` |
 | `R1–R6` | 影响半径的六层 | `reality-audit.md` 的调整项 | AI | `check_reality.py` |
 | `DS-xx` | 设计单元 | `workorders.md` | AI | `check_units.py` |
@@ -74,7 +74,7 @@
 2. **前缀决定分母**：新增一个 ID 家族就等于新增一种可反推的完成度口径，所以不许临时发明（例如拿 `T-xx` 当任务清单）。
 3. **文件名不随概念改名**：`spec.md` / `workorders.md` / `gwt.md` / `traceability.md` / `evidence.md` 是脚本分派与存量项目的稳定标识。
 
-**流程视图不进五层追溯分母**：`UJM-xx` / `TF-xx` / `UF-xx` / `SF-xx` 都是 `spec.md` 内部的视图，不写入 `traceability.md` 的 `RQ→RS→DS→AC→EV` 主链，也不参与覆盖 / 兑现缺口计算。它们只在 SPEC 内做结构与悬空核对（`check_spec.py`），并在 G2 与 AC 双向核对（AC 写 `- 用户流：UF-xx` / `- 屏幕：SF-xx`，`check_units.py`）。
+**Flow Views 不进五层追溯分母**：`UJM-xx` / `TF-xx` / `UF-xx` / `SF-xx` 都是 `spec.md` 内部的视图，不写入 `traceability.md` 的 `RQ→RS→DS→AC→EV` 主链，也不参与覆盖 / 兑现缺口计算。它们只在 SPEC 内做结构与悬空核对（`check_spec.py`），并在 G2 与 AC 双向核对（AC 写 `- User Flow：UF-xx` / `- Screen Flow：SF-xx`，`check_units.py`）。
 
 ## 每层职责契约（owns / does not own）
 
@@ -217,5 +217,10 @@
 | `D-UI` | `D-INTERACTION` | 双读（`check_spec.py`、`check_units.py`） |
 | `D-LOGIC` | `D-DOMAIN` | 双读（`check_spec.py`、`check_units.py`） |
 | 阶段 `CONTRACT` | 阶段 `CHARTER` | 不兼容（`loopctl.py`、`paths.py` 只认 `CHARTER`） |
+| `流程视图` | `Flow Views` | 双读（`check_spec.py` 接受 `## Flow Views` 与 `## 流程视图`） |
+| `用户旅程图` / `旅程图` | `User Journey Map`（`UJM-xx`） | 双读（`check_spec.py` 小节标题与声明表） |
+| `任务流程` | `Task Flow`（`TF-xx`） | 双读（`check_spec.py` 小节标题） |
+| `用户流` | `User Flow`（`UF-xx`） | 双读（`check_spec.py`；`check_units.py` 接受 `- User Flow：` / `- 用户流：`） |
+| `屏幕流` | `Screen Flow`（`SF-xx`） | 双读（`check_spec.py`；`check_units.py` 接受 `- Screen Flow：` / `- 屏幕：`） |
 
 **兼容口径只作用于读取**：脚本接受旧名是为了让迁移期已有文档能被解析，不改变任何裁决标准；新写的文档与模板必须使用正式名。

@@ -10,8 +10,8 @@
 - 类型：主路径
 - 维度：D-DOMAIN
 - 端到端：E2E-01
-- 用户流：UF-01
-- 屏幕：SF-09
+- User Flow：UF-01
+- Screen Flow：SF-09
 - Given：会员到期日为 D，当前时间在 D 后第 3 天
 - When：完成续费且支付校验通过
 - Then：到期日变为 D + 30 天，且接口返回 true

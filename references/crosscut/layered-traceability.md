@@ -38,11 +38,11 @@
 
 追溯靠稳定 ID 维持：`RQ-xx`（L0）、`RS-xx`（L1）、`DS-xx`（L2 实施设计）、`AC-xxa/b/c`（L3 验收契约）、`EV-xx`（L4 证据）。一旦分配，不复用、不重编号。变更时新增条目并标注替代关系，而不是改写历史 ID。父子关系 `RQ→RS→DS→AC→EV`，每个下层条目必须挂 parent；反向还要查孤儿（有定义无来源＝范围蔓延）。
 
-流程视图（`UJM-xx` / `TF-xx` / `UF-xx` / `SF-xx`）是 `spec.md` 内部的体验 / 路径 / 屏状态视图，**不在 `RQ→RS→DS→AC→EV` 主链上**，因此也不进任何覆盖率或完成度分母——它们由 `check_spec.py` 做结构与悬空校验，由 `check_units.py` 与 AC 双向核对（`- 用户流：UF-xx` / `- 屏幕：SF-xx`）。不要将它们补进 `traceability.md`。
+Flow Views（`UJM-xx` / `TF-xx` / `UF-xx` / `SF-xx`）是 `spec.md` 内部的体验 / 路径 / 屏状态视图，**不在 `RQ→RS→DS→AC→EV` 主链上**，因此也不进任何覆盖率或完成度分母——它们由 `check_spec.py` 做结构与悬空校验，由 `check_units.py` 与 AC 双向核对（`- User Flow：UF-xx` / `- Screen Flow：SF-xx`）。不要将它们补进 `traceability.md`。
 
 ## 完成度模型：覆盖 × 兑现
 
-> **分母的唯一定义**：覆盖率与兑现率的分母只来自 `traceability.md` 的追溯节点（`RQ` / `RS` / `DS` / `AC`·`REG` / `EV`）与 `raw.md` 切出的原文条款；流程视图（`UJM` / `TF` / `UF` / `SF`）与交付面控件清单是需求发现锚点，不进入任何覆盖率或完成度分母。
+> **分母的唯一定义**：覆盖率与兑现率的分母只来自 `traceability.md` 的追溯节点（`RQ` / `RS` / `DS` / `AC`·`REG` / `EV`）与 `raw.md` 切出的原文条款；Flow Views（`UJM` / `TF` / `UF` / `SF`）与交付面控件清单是需求发现锚点，不进入任何覆盖率或完成度分母。
 
 每一层的完成度由两个正交指标决定：
 

@@ -162,16 +162,16 @@
 - 接口变更：原 AC-01a 因 RQ-10 失效由 AC-10a 取代；`permissionRequester` 保留但不调用、签名不变；字段兼容：无序列化变更；REG-09 保集合
 - 证据：`testLoadDoesNotRequestPermission` / `testNotDeterminedStaysEmpty`
 
-## 流程视图（Flow Views）
+## Flow Views
 
 | 视角 | 用不用 | 落点 / 不用原因 |
 |---|---|---|
-| 用户旅程图（UJM） | 不用 | 核对过：夹具模拟的是流程结构校验，未改变旅程阶段、触点与入口，不画体验视图 |
-| 任务流程（TF） | 用 | 见「## 任务流程」TF-01 |
-| 用户流（UF） | 不用 | 核对过：夹具是单入口无权限/条件分支，合法路径就是 TF 主路径 |
-| 屏幕流（SF） | 不用 | 核对过：夹具不涉及屏/浮层/状态的新增或跳转，无需屏幕流节点表 |
+| User Journey Map（UJM） | 不用 | 核对过：夹具模拟的是流程结构校验，未改变旅程阶段、触点与入口，不画体验视图 |
+| Task Flow（TF） | 用 | 见「## Task Flow」TF-01 |
+| User Flow（UF） | 不用 | 核对过：夹具是单入口无权限/条件分支，合法路径就是 TF 主路径 |
+| Screen Flow（SF） | 不用 | 核对过：夹具不涉及屏/浮层/状态的新增或跳转，无需 Screen Flow 节点表 |
 
-## 任务流程
+## Task Flow
 
 ### TF-01 — authorized 下挑图并交付标识
 

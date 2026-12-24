@@ -47,7 +47,7 @@
 | RS-01 | D-DOMAIN | 单元测试 | 自动 |
 | RS-02 | D-DATA | 迁移测试 + 存量兼容 | 自动 + review |
 
-## 任务流程（TF）
+## Task Flow（TF）
 
 ### TF-01 — 到期后把权益接上
 

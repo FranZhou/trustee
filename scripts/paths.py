@@ -218,7 +218,7 @@ PURPOSE_OF = {
     "constraints.md": "不可协商的约束（权限、合规、数据规则），每条带 C-xx；SPEC 必须转成 CON 挂到 RS，审查逐条表态",
     "commands.md": "本次开发的 build / test / lint 取值。与项目级（AGENTS.md）不一致的槽位必须登记偏离，否则 CHARTER 不放行",
     "sources.md": "外部能力接入：可用的 skill / MCP / 工具清单（含 loopctl source 增量登记的用户补充与原话）+ 取用记录（落点、采用/拒绝与理由）+ 冲突裁决",
-    "spec.md": "需求怎么被理解 + 这一趟怎么走完（流程视图 UJM/TF/UF/SF 按改动选用、TF 必用；含从哪几种合法起点出发） + 设计约束。写「必须做成什么」，不写「怎么实现」",
+    "spec.md": "需求怎么被理解 + 这一趟怎么走完（Flow Views UJM/TF/UF/SF 按改动选用、TF 必用；含从哪几种合法起点出发） + 设计约束。写「必须做成什么」，不写「怎么实现」",
     "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
     "requirements-checklist.md": "需求的单元测试：33 条问句逐条自查；逐项勾选不代表功能完成",
     "impact.md": "需求追加后的影响清单：哪些已有工件可能已经不成立，逐项写处置——amend 只保证原文与追溯链，不保证仓库里的文档跟着改",
@@ -237,7 +237,7 @@ PURPOSE_OF = {
     "evidence.md": "实现证据：改了哪些文件、build 与 test 各跑出什么、哪条 AC 由哪条 EV 证明",
     "review.md": "独立上下文的审查结论，每条发现落到 文件:行，P0/P1 必须交代处置",
     "convergence.md": "三视角比对与收敛签字：规格 / 实现 / 证据三方是否对齐",
-    "backcheck.md": "交付前回看需求原文与任务流程，把未完成项登记为 L0 欠账",
+    "backcheck.md": "交付前回看需求原文与 Task Flow，把未完成项登记为 L0 欠账",
     # 不在五层工件表里（它不参与任何门禁），但确实落在 `.trustee/` 根下，
     # 所以要有一句说明——否则用户看到它只能猜。
     "feedback.md": "执行建议：改 loop 本身，不改交付物（append-only）。不进门禁，是写给维护者的",

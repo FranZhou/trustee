@@ -5,12 +5,12 @@
 > **第四种类型：`REG-xx` 回归不变式**——证明"老行为没被改坏"，来自 SURVEY 阶段的影响半径，与功能验收同等重要。
 > 每条验收契约建议带变更维度标签（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION）：维度决定证据要观察到什么——
 > D-VISUAL/D-INTERACTION 的证据必须来自渲染或交互结果（人工走查、截图/快照、UI 自动化、样式/DOM 断言等，方式随项目）；D-DATA 必须有存量/迁移样例。见 `references/L1/change-dimensions.md`。
-> **起始状态（S）**：`spec.md` 的任务流程里列了多个合法起点时（`S-01` 基准之外还有 `S-02…`），
+> **起始状态（S）**：`spec.md` 的 Task Flow 里列了多个合法起点时（`S-01` 基准之外还有 `S-02…`），
 > 验其中某一条的 AC 加一行 `- 起始状态：S-02`。`check_units.py` 双向核对：引用的 S 必须在
 > spec 里存在，每个非基准 S 至少被一条 AC 引用。只验主路径的 AC 不用写这一行。
 >
-> **流程视图（UF / SF）**：`spec.md` 的「流程视图」里声明用了用户流 `UF-xx` 或屏幕流 `SF-xx` 时，
-> 验它的 AC 加一行 `- 用户流：UF-01` 或 `- 屏幕：SF-02`（可并列）。`check_units.py` 双向核对：
+> **Flow Views（UF / SF）**：`spec.md` 的「Flow Views」里声明用了 User Flow `UF-xx` 或 Screen Flow `SF-xx` 时，
+> 验它的 AC 加一行 `- User Flow：UF-01` 或 `- Screen Flow：SF-02`（可并列）。`check_units.py` 双向核对：
 > 引用的必须在 spec 里存在，spec 里每个声明「用」的 UF / SF 至少被一条 AC 引用；没有的补一条 AC。
 >
 > **契约边与端到端（链式交付必填）**：本轮改动触及的每条契约边 `CT-xx`，生产侧与消费侧

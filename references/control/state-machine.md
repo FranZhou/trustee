@@ -99,7 +99,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 - 模糊词 Hunting 清单已清空，无残留 [NEEDS CLARIFICATION]
 - 每条需求有唯一 ID、EARS/GWT 验收标准与**维度标签**；各维度强制 AC 齐全（DATA→显式 `- 迁移：` / `- 查询范围：`；VISUAL/INTERACTION→能观察到渲染/交互结果的证据，方式随项目；DOMAIN→失败路径；X-NFR→量化阈值）；模糊词/维度词表只作 `[WARN]` 提示，语义由模型写在字段里
 - 异常/边界/并发/权限场景已列举
-- **流程视图**：`## 流程视图（Flow Views）` 四行声明表齐全（UJM / TF / UF / SF，TF 必用），用则结构落地（UJM 阶段表与 TF 收敛、UF 多路径挂回、SF 节点出口；无悬空 ID），不用写清核对过什么；由 `check_spec.py` 校验。声明用的 UF / SF 在 G2 由 `check_units.py` 与 AC 双向核对（`- 用户流：UF-xx` / `- 屏幕：SF-xx`）
+- **Flow Views**：`## Flow Views` 四行声明表齐全（UJM / TF / UF / SF，TF 必用），用则结构落地（UJM 阶段表与 TF 收敛、UF 多路径挂回、SF 节点出口；无悬空 ID），不用写清核对过什么；由 `check_spec.py` 校验。声明用的 UF / SF 在 G2 由 `check_units.py` 与 AC 双向核对（`- User Flow：UF-xx` / `- Screen Flow：SF-xx`）
 - `check_spec.py` 通过，L0 覆盖缺口=0
 > 三视角交叉比对不在此处作门禁：SPEC 产出 `convergence.md` 的「理解视角比对」表，未消解分叉由 VERIFY 的 `check_convergence.py` 裁决（G3）。
 

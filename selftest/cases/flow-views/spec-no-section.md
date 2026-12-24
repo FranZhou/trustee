@@ -162,7 +162,7 @@
 - 接口变更：原 AC-01a 因 RQ-10 失效由 AC-10a 取代；`permissionRequester` 保留但不调用、签名不变；字段兼容：无序列化变更；REG-09 保集合
 - 证据：`testLoadDoesNotRequestPermission` / `testNotDeterminedStaysEmpty`
 
-## 任务流程
+## Task Flow
 
 ### TF-01 — authorized 下挑图并交付标识
 

@@ -2,20 +2,20 @@
   "why": "四个原始流程概念按改动选用：声明表四行齐全、TF 必用、不用写清核对过什么；用则结构落地（UJM 阶段表与 TF 收敛、UF 多路径与挂回/承接、SF 节点出口与挂回），并与 GWT 验收契约双向一致。正例钉住「全用也不误报」，负例钉住每类结构缺口、声明用却缺结构、声明不用却留节、悬空引用都会具体报错；带交互/视觉维度却把 UF/SF 都写不用只给 [WARN] 不拦。",
   "checks": [
     {"script": "check_spec.py", "args": ["spec-ok.md"], "exit": 0, "contains": []},
-    {"script": "check_spec.py", "args": ["spec-no-section.md"], "exit": 1, "contains": ["缺少「## 流程视图"]},
+    {"script": "check_spec.py", "args": ["spec-no-section.md"], "exit": 1, "contains": ["缺少「## Flow Views"]},
     {"script": "check_spec.py", "args": ["spec-tf-off.md"], "exit": 1, "contains": ["TF 必用"]},
     {"script": "check_spec.py", "args": ["spec-bare-reason.md"], "exit": 1, "contains": ["理由「不需要」没写清"]},
-    {"script": "check_spec.py", "args": ["spec-ujm-tf-miss.md"], "exit": 1, "contains": ["TF-01 没有落在任何用户旅程阶段里"]},
+    {"script": "check_spec.py", "args": ["spec-ujm-tf-miss.md"], "exit": 1, "contains": ["TF-01 没有落在任何 User Journey Map 阶段里"]},
     {"script": "check_spec.py", "args": ["spec-uf-one-path.md"], "exit": 1, "contains": ["UF-01 只有 1 条路径"]},
     {"script": "check_spec.py", "args": ["spec-uf-dangling.md"], "exit": 1, "contains": ["承接了不存在的 RS-99"]},
     {"script": "check_spec.py", "args": ["spec-sf-dangling.md"], "exit": 1, "contains": ["出口指向了不存在的 SF-99"]},
-    {"script": "check_spec.py", "args": ["spec-decl-no-uf.md"], "exit": 1, "contains": ["用户流（UF）声明「不用」，却还写着用户流小节"]},
-    {"script": "check_spec.py", "args": ["spec-decl-used-missing.md"], "exit": 1, "contains": ["用户旅程图（UJM）声明「用」，但", "用户流（UF）声明「用」，但", "屏幕流（SF）声明「用」，但"]},
-    {"script": "check_spec.py", "args": ["spec-sf-unused-with-section.md"], "exit": 1, "contains": ["屏幕流（SF）声明「不用」，却还写着屏幕流小节"]},
-    {"script": "check_spec.py", "args": ["spec-warn-ui-without-flows.md"], "exit": 0, "contains": ["[WARN]", "用户流与屏幕流都声明「不用」"]},
+    {"script": "check_spec.py", "args": ["spec-decl-no-uf.md"], "exit": 1, "contains": ["User Flow（UF）声明「不用」，却还写着 User Flow 小节"]},
+    {"script": "check_spec.py", "args": ["spec-decl-used-missing.md"], "exit": 1, "contains": ["User Journey Map（UJM）声明「用」，但", "User Flow（UF）声明「用」，但", "Screen Flow（SF）声明「用」，但"]},
+    {"script": "check_spec.py", "args": ["spec-sf-unused-with-section.md"], "exit": 1, "contains": ["Screen Flow（SF）声明「不用」，却还写着 Screen Flow 小节"]},
+    {"script": "check_spec.py", "args": ["spec-warn-ui-without-flows.md"], "exit": 0, "contains": ["[WARN]", "User Flow 与 Screen Flow 都声明「不用」"]},
     {"script": "check_units.py", "args": ["gwt/gwt-ok.md"], "exit": 0, "contains": []},
-    {"script": "check_units.py", "args": ["gwt/gwt-uf-unref.md"], "exit": 1, "contains": ["用户流 UF-01", "没有任何验收契约引用"]},
-    {"script": "check_units.py", "args": ["gwt/gwt-sf-unref.md"], "exit": 1, "contains": ["屏幕流 SF-01", "没有任何验收契约引用"]},
-    {"script": "check_units.py", "args": ["gwt/gwt-sf-fake.md"], "exit": 1, "contains": ["引用了屏幕流 SF-09"]}
+    {"script": "check_units.py", "args": ["gwt/gwt-uf-unref.md"], "exit": 1, "contains": ["User Flow UF-01", "没有任何验收契约引用"]},
+    {"script": "check_units.py", "args": ["gwt/gwt-sf-unref.md"], "exit": 1, "contains": ["Screen Flow SF-01", "没有任何验收契约引用"]},
+    {"script": "check_units.py", "args": ["gwt/gwt-sf-fake.md"], "exit": 1, "contains": ["引用了 Screen Flow SF-09"]}
   ]
 }

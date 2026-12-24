@@ -162,16 +162,16 @@
 - 接口变更：原 AC-01a 因 RQ-10 失效由 AC-10a 取代；`permissionRequester` 保留但不调用、签名不变；字段兼容：无序列化变更；REG-09 保集合
 - 证据：`testLoadDoesNotRequestPermission` / `testNotDeterminedStaysEmpty`
 
-## 流程视图（Flow Views）
+## Flow Views
 
 | 视角 | 用不用 | 落点 / 不用原因 |
 |---|---|---|
-| 用户旅程图（UJM） | 用 | 见下方 UJM-01 |
-| 任务流程（TF） | 用 | 见「## 任务流程」TF-01、TF-02 |
-| 用户流（UF） | 用 | 见下方 UF-01、UF-02 |
-| 屏幕流（SF） | 用 | 见下方 SF-01～SF-05 |
+| User Journey Map（UJM） | 用 | 见下方 UJM-01 |
+| Task Flow（TF） | 用 | 见「## Task Flow」TF-01、TF-02 |
+| User Flow（UF） | 用 | 见下方 UF-01、UF-02 |
+| Screen Flow（SF） | 用 | 见下方 SF-01～SF-05 |
 
-## 任务流程
+## Task Flow
 
 ### TF-01 — authorized 下挑图并交付标识
 

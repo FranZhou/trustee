@@ -1,5 +1,5 @@
 #!/bin/sh
-# 分母来源锚点（任务流程 / 交付面控件清单）与回看目标复核。
+# 分母来源锚点（Task Flow / 交付面控件清单）与回看目标复核。
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 ROOT="$ROOT" python3 - <<'PY'
@@ -63,7 +63,7 @@ def set_goal(path: Path, value: str | None, handle: str | None = None) -> None:
 with tempfile.TemporaryDirectory() as td:
     tmp = Path(td)
 
-    # ── A. 任务流程来源锚点 ─────────────────────────────────────────
+    # ── A. Task Flow 来源锚点 ─────────────────────────────────────────
     proj = tmp / "specproj"
     spec = proj / ".trustee/L1/SPEC/spec.md"
     spec.parent.mkdir(parents=True)

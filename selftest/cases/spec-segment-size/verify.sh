@@ -2,7 +2,7 @@
 # 两条「形状对、结论错」的回归：
 #
 # 1) 段切分。RS 段原来只认「下一个 RS 标题」为边界，于是最后一条 RS 一路吃到
-#    文件末尾——写在 `## 任务流程` 里的 `改动位置：Sources/App/View.swift` 被
+#    文件末尾——写在 `## Task Flow` 里的 `改动位置：Sources/App/View.swift` 被
 #    算成 L1 泄漏，报在最后一条 RS 头上。真项目上就是这么误报的。
 # 2) 规格字数。加了「交互闭环」五列表之后，一条交互需求约 180 字，六七条就吃掉
 #    上限的一半，于是「按门禁补齐」和「≤ 2000 字」互斥。表格是结构化条目，
@@ -19,8 +19,8 @@ import re, sys
 from pathlib import Path
 p = Path(sys.argv[1]); text = p.read_text(encoding="utf-8")
 
-# 1) 把「## 任务流程」整节挪到文件末尾，并在「改动位置」写一个源码路径。
-m = re.search(r"^## 任务流程[^\n]*\n.*?(?=^##\s)", text, flags=re.M | re.S)
+# 1) 把「## Task Flow」整节挪到文件末尾，并在「改动位置」写一个源码路径。
+m = re.search(r"^## Task Flow[^\n]*\n.*?(?=^##\s)", text, flags=re.M | re.S)
 tflow = m.group(0)
 text = text[:m.start()] + text[m.end():]
 tflow = tflow.replace(
