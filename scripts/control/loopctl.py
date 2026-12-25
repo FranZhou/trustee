@@ -3162,7 +3162,13 @@ def cmd_brief(args) -> int:
     print(f"   禁读（独立性）：{spec['forbidden']}")
     print(f"4 产物与契约：{spec['outputs']}")
     hrel = handoff_rel(key, unit)
-    print(f"   交接单（必写，{'gate 逐单元核' if spec.get('unit') else 'gate 会核'}）：{hrel}")
+    if key == "acceptor":
+        hcheck = "accept 登记时核"
+    elif spec.get("unit"):
+        hcheck = "gate 逐单元核"
+    else:
+        hcheck = "gate 会核"
+    print(f"   交接单（必写，{hcheck}）：{hrel}")
     print(f"   四节固定：{' / '.join(HANDOFF_SECTIONS)}"
           + ("；另含 `## 理解条目` 表（| P-xx | … |）" if key.startswith("perspective-") else ""))
     print(f"   校验器：{spec['validators']}")
@@ -4573,7 +4579,9 @@ def cmd_next(args) -> int:
               "独立角色产物写「- 独立性：降级 — 原因：单 agent 模式」")
     cards = paths.role_card_paths(current)
     if cards:
-        if mode == "multi":
+        if current == "DONE":
+            print(f"       角色卡：{'、'.join(cards)} — 独立验收者始终另起未参与实现的上下文（与 mode 无关）")
+        elif mode == "multi":
             print(f"       角色卡：{'、'.join(cards)} — 派给独立 subagent 前先让它读卡；"
                   "brief 固定五段（角色卡 / 目标 / 输入 / 产物契约 / 完成判据），不得口头改写职责")
         else:
@@ -4585,7 +4593,9 @@ def cmd_next(args) -> int:
         else:
             hs = [handoff_rel(k) for k in keys]
         hdesc = " · ".join(hs)
-        print(f"       交接单（必写，gate 会核）: {hdesc}")
+        hcheck = ("accept 登记时核" if current == "DONE"
+                  else "gate 逐单元核" if current == "IMPLEMENT" else "gate 会核")
+        print(f"       交接单（必写，{hcheck}）: {hdesc}")
         print(f"       派单（生成五段 brief 并卡顺序/前置交接单）: "
               f"loopctl.py brief <角色键> — 本阶段角色键：{' / '.join(keys)}")
     if current == "IMPLEMENT":

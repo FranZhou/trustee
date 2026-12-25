@@ -66,7 +66,7 @@
 
 这条规则来自一次真实事故：某个 agent 为了保住上一轮的工件，自己发明了 `.trustee/_previous_run_v2/`，把 12 个旧文件挪了进去。人打开 `.trustee/` 看到 30 份文件，分不清哪些算数——**归档不是错，「归档了但没人知道它不是本轮、该放哪」才是**。
 
-只点名不够：没有固定去处的规则，下一个人还会发明第三个目录名。所以 `.trustee/` 根下只允许六项——`state.json`、`README.md`、`feedback.md`、层目录、`archive/<label>/`、`.snapshots/`（非 git 项目的文件快照基线，不算工件）。上一轮的一整套产物用 `loopctl.py archive <路径>` 收进归档位：仍在 `.trustee` 一处，但不混在运行目录里；层目录或 `层/阶段/` 目录、状态文件、越界路径与重名一律拒绝。
+只点名不够：没有固定去处的规则，下一个人还会发明第三个目录名。所以 `.trustee/` 根下只允许七项——`state.json`、`README.md`、`feedback.md`、层目录、`archive/<label>/`、`.snapshots/`（非 git 项目的文件快照基线，不算工件）、`handoff/`（角色之间的交接单，不算工件，不进覆盖/追溯矩阵）。上一轮的一整套产物用 `loopctl.py archive <路径>` 收进归档位：仍在 `.trustee` 一处，但不混在运行目录里；层目录或 `层/阶段/` 目录、状态文件、越界路径与重名一律拒绝。
 
 ## 五层工件在视图上露出什么
 
@@ -152,7 +152,7 @@ L4 实现证据 ──── 完成度/异常/回看 ──> 视图「现在在�
 
 ```
 主循环（脚本裁决、AI 执行）：
-  SPEC(L1) → SURVEY(AS-IS) → DESIGN(L2 实施设计 + L3 验收契约) → IMPLEMENT(L4)
+  CHARTER(L0) → SPEC(L1) → SURVEY(AS-IS) → DESIGN(L2 实施设计 + L3 验收契约) → IMPLEMENT(L4)
      → ①自主 diff → ②独立 review → ③验证
      → 有问题？ → ④回写(L2/L1，必要时升级) → ⑤重新 loop
      → 无问题 → 收敛判据 → DONE

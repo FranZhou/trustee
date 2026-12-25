@@ -4,7 +4,7 @@
 
 > **顺序与阈值不在这里定义。** 状态怎么转以 `control/state-machine.md` 为准；失败预算只在 `control/loop-controller.md`「三个外置」写一次；每阶段要逐项做完什么，由 `next` 打印。本文只补一件别处没有的事：**每一步的输入、输出、失败路径**。
 
-> 文档结构（谁看什么、每层怎么继承）见 `crosscut/document-architecture.md`；理解保真与审查可信度的原理见 `L4/understanding-fidelity.md`；**代码现状勘察（SURVEY）是 DESIGN 的前置阶段，五流程之前的"第 0 步"，见 `AS-IS/codebase-reality.md`**。本文件只讲**怎么执行**。
+> 文档结构（谁看什么、每层怎么继承）见 `crosscut/document-architecture.md`；理解保真与审查可信度的原理见 `L4/understanding-fidelity.md`；**代码现状勘察（SURVEY）是 DESIGN 的强制前置阶段（CHARTER → SPEC → SURVEY → DESIGN），勘察范围、能力地图与需求现状盘查见 `AS-IS/codebase-reality.md` 与 `AS-IS/survey-card.md`**。本文件只讲**怎么执行**。
 
 ## 总览：五流程如何串成一个 loop
 

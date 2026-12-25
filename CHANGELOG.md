@@ -135,7 +135,10 @@
   「用户要改模式或验收选择」；`state-machine.md` 补执行模式、角色卡与派单五段、验收选择与
   跨身份比对 / 上报、DONE 的验收走法；`loop-controller.md` 命令表与门禁绑定表补
   `mode` / `accept` / DONE 行；`one-shot.md`、`verify-card.md`、`acceptance-card.md`、各阶段操作卡、
-  `README.md` 同步；重生成 `ARTIFACT-MAP.md` 与 `DOC-MAP.md`。
+  `README.md` 同步；重生成 `ARTIFACT-MAP.md` 与 `DOC-MAP.md`。发布前再通读精简全部文档（统一
+  操作卡与角色卡的「两种模式同一规则」措辞、对齐五步法 Step 编号、`document-architecture.md`
+  根目录清单补 `handoff/`），并重绘 `assets/images/` 四张配图（修正全貌图「六阶段」与七个阶段
+  节点不符，纳入 brief 顺序闸、四节交接单、`state.units` 逐单元进度与勘察范围 / 现状盘查）。
 
 ### 升级要做什么
 

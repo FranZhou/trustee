@@ -37,13 +37,13 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 完整方法论（推导链、风险优先、自主决策与升级边界、完成与失败判据、反模式）见 `references/crosscut/methodology.md`——**开工前先对齐这一篇**。下面十条是底线；门禁、词表与阈值只是它们的近似检查，不是目标函数，不得为通过检查而堆砌关键词、删除步骤、篡改数字或填写占位符。
 
 1. **规格是唯一事实来源，且必须可验证。** 不可验证等于没有规格；变更先改规格，再改代码。
-2. **写的人与验的人必须分离。** 各角色由独立上下文承担，执行模式**由用户在启动时选定、不预设推荐**：选 `multi`——Perspective Writer ×3、Spec Writer、Surveyor、独立挑战者、Designer、Coder、Reviewer、Verifier、回看者各由一个独立 subagent 身份执行，互不可见输入、互相交叉比对，发现问题写进本角色产物或 `escalate` 上报；选 `single`（或无法问时的保守侧）——同一个 agent 依次承担全部角色。产物头部写 `- 独立性：独立 — 载体：<subagent/会话标识>`（`single` 下写 `降级 — 原因：单 agent 模式`）；脚本只核声明格式，`multi` 下降级 / 缺声明会被标「独立性未保证」，`single` 下声明独立因与模式不符被标出——矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。每个 subagent 角色有一张角色卡（`references/roles/`），派单按卡、不得口头改写职责。验证只看规格与 diff，不看作者推理。
+2. **写的人与验的人必须分离。** 各角色由独立上下文承担，执行模式**由用户在启动时选定、不预设推荐**：选 `multi`——各角色由独立 subagent 身份执行，互不可见输入、交叉比对，问题写进本角色产物或 `escalate` 上报；选 `single`（或无法问时的保守侧）——同一个 agent 依次承担全部角色。产物头部写 `- 独立性：独立 — 载体：<subagent/会话/模型标识>` 或 `降级 — 原因：<…>`（`single` 下写 `降级 — 原因：单 agent 模式`）；脚本只核声明格式，`multi` 下降级 / 缺声明会被标「独立性未保证」，`single` 下声明独立因与模式不符被标出——矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。每个 subagent 角色有一张角色卡（`references/roles/`），派单按卡、不得口头改写职责。验证只看规格与 diff，不看作者推理。
 3. **返工必须归桶回流，不许在对话里临时修补。** 同类错误回到它该去的那一层，只犯一次（见 `references/L4/rework-routing.md`）。
-4. **完成度必须可反推，分母不能由自己写。** 覆盖率与兑现率的分母只来自原文句子（条款账本，由脚本从 `raw.md` 切句）与上一层追溯节点（`RQ→RS→DS→AC`），不来自 AI 刚写的 RQ 表。Task Flow（`TF-xx`）、交付面控件清单与 Flow Views 是**需求发现锚点**，不进覆盖率分母，但每一条流程与控件清单每一行都必须写清 `- 来源：`（`原文 — "<原句>"` 反查 raw.md 逐字命中 / `现有 <清单> — <位置>` / `推导 — <依据 + 锚点>`），脚本只核形式与锚点。Flow Views 的四个视角各管一件事：UJM（User Journey Map，角色×阶段×触点×想法/感受×痛点/机会，写明改哪一环并收敛到 TF/RS/BR）、TF（Task Flow，一趟正常走完的一条 Happy Path）、UF（User Flow，挂回 TF 的合法多路径、条件与回退落点）、SF（Screen Flow，屏/浮层/状态节点与出口）；TF 必用，其余不用要写清核对过什么，用则结构落地，UJM 每个 TF 必须落进某阶段，UF/SF 至少被一条 AC 引用（`- User Flow：UF-xx` / `- Screen Flow：SF-xx`）。
+4. **完成度必须可反推，分母不能由自己写。** 覆盖率与兑现率的分母只来自原文句子（条款账本，由脚本从 `raw.md` 切句）与上一层追溯节点（`RQ→RS→DS→AC`），不来自 AI 刚写的表。Task Flow（`TF-xx`）、交付面控件清单与 Flow Views 是**需求发现锚点**，不进覆盖率分母，但每条流程与控件清单每一行都必须写清 `- 来源：`（`原文 — "<原句>"` 反查 `raw.md` 逐字命中 / `现有 <清单> — <位置>` / `推导 — <依据 + 锚点>`）。Flow Views 四视角：UJM（User Journey Map，角色×阶段×触点×想法/感受×痛点/机会，写明改哪一环并收敛到 TF/RS/BR）、TF（Task Flow，一趟正常走完的 Happy Path，必用）、UF（User Flow，挂回 TF 的合法多路径、条件与回退落点）、SF（Screen Flow，屏/浮层/状态节点与出口）；UJM 每个 TF 必须落进某阶段，UF/SF 至少被一条 AC 引用（`- User Flow：UF-xx` / `- Screen Flow：SF-xx`），不用的视角写清核对过什么；定义与字段见 `references/L1/spec-card.md`。
 5. **验证左移，人工只在异常时介入。** 默认自动放行，仅机制检测出的异常升级；人的成本随需求积累单调下降。
 6. **loop 不得用自己的输出当验证基准。** 理解须经三视角交叉比对，审查须换没有实现者推理的上下文，交付前须拿 `raw.md` 回看一遍。
 7. **每层都是上一层的解释与补充。** 新增必须先回写上层，禁止静默扩大需求。
-8. **完成必须三重闭合：需求 + 行为 + 现状，并做目标复核。** 覆盖缺口为零不够，还要证明没有重复实现、没有破坏既有功能（SURVEY 先写 `## 勘察范围`（按 SL 的 `本轮改动` 片圈定；大需求跨轮片在 SL 标 `另一轮`，本轮只深挖改动片）、`## 现有能力地图` 与 `## 需求现状盘查`，每条 RS 明确 已实现 / 可复用 / 需开发；每个新增项由独立挑战者换词反证；每个 DS 有 `复用检查`）；交付前回看要对照 charter 的 goal 回答「最初要的那个结果现在成立吗」（`- 目标复核：成立/部分成立/不成立 — <证据锚点>`，非成立必须写处理去向）。
+8. **完成必须三重闭合：需求 + 行为 + 现状，并做目标复核。** 覆盖缺口为零不够，还要证明没有重复实现、没有破坏既有功能：SURVEY 先写 `## 勘察范围`（按 SL 的 `本轮改动` 片；`本轮沿用` 只查接口面，`另一轮` / `不做` 不盘），再写 `## 现有能力地图`、`## 需求现状盘查`（每条 RS 明确 已实现 / 可复用 / 需开发）与 `C-xx` 现状语义；每个新增项由独立挑战者换词反证，每个 DS 有 `复用检查`。交付前回看对照 charter 的 goal 回答「最初要的那个结果现在成立吗」（`- 目标复核：成立/部分成立/不成立 — <证据锚点>`，非成立必须写处理去向）。
 9. **文档声称的事实必须回译核对，不能只验格式。** 「命中 3 处」「基线 128 passed」都要能被机器核对。
 10. **提案权与批准权分离。** AI 可起草修复与回写文档，但写回契约/长期记忆前必须由独立重放闸门裁决。
 
@@ -89,8 +89,8 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 选完再走固定六步：
 
 1. `kickoff.py --from <原文> --goal ... --not-do ... --accept ... --mode <single|multi> --acceptance <yes|no>`——条件表由脚本生成，**不要手工复制模板**。`--mode` / `--acceptance` 取自第 0 步用户的选择（未问人就省略会被记为保守侧 `single` / `no`，等于替用户做了决定）。
-2. 缺项则 exit 1，只列出真缺的那几项；齐备则生成 `charter.md` + `raw.md` + `intake.md`，并由 state 渲染 `.trustee/README.md`。
-3. 把 `.trustee/README.md` 的「我读到了什么」一节念给人（约十秒）。这是通知与否决窗口，不是签字门禁：人不回复则按当前条件表继续，有误随时 `amend` 或 `veto`。
+2. 缺项则 exit 1，只列真缺的；齐备则生成 `charter.md` + `raw.md` + `intake.md`，并渲染 `.trustee/README.md`。
+3. 把 `.trustee/README.md` 的「我读到了什么」念给人（约十秒）；这是通知与否决窗口，不是签字门禁——有误随时 `amend` / `veto`，不回复就按当前条件表继续。
 4. 按 `loopctl.py next` 逐层推进；每层记一次 `gate`——**门禁自己跑裁决脚本**，不需要先手跑一遍再报告。
 5. 门禁 fail → 归桶 → 自修 → 重跑；同层连败到上限才升级。
 6. VERIFY 全过 → 给出收敛结论：`.trustee/README.md` 那一页 + 一句话说清交付了什么、哪里没做到。交付后按第 0 步选定的验收选择走：选了 `yes` → 让未参与实现的独立 subagent 按 `references/L4/acceptance-card.md` 产出 `.trustee/L4/DONE/acceptance.md` 后 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`；选了 `no` → `enter DONE` 已记为跳过（也可 `loopctl.py accept --skip --note '<理由>'`）。启动时没选或运行中改了主意用 `loopctl.py mode --acceptance yes|no`。不阻塞交付。
@@ -152,7 +152,7 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 | VERIFY | 回看者 | `references/roles/backchecker.md` | 标准 |
 | DONE | 独立验收者 | `references/roles/acceptor.md` | 高推理 |
 
-**`multi` 下派单固定五段 brief**，不许用一句「你是资深审核」代替卡：
+**派单固定五段 brief（两种模式同一规则）**，不许用一句「你是资深审核」代替卡：
 
 1. **角色卡**：`references/roles/<角色>.md`——先读它，按卡执行；主 Agent 不得口头改写职责。
 2. **本次目标**：一句话 + 当前阶段 / 设计单元（如 `DS-02`）。
@@ -160,9 +160,9 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 4. **产物与契约**：落点、模板 / 校验器（`check_*.py`）、要求返回什么。
 5. **完成判据**：卡上的完成判据 + 通过后交回主 Agent 记门禁 / 发现问题走哪条上报路径（写进本角色产物或 `loopctl.py escalate`）。
 
-`loopctl.py brief <角色键> [--unit DS-xx]` 按上表直接生成这五段，**不手写 brief**；角色键：`perspective-a/b/c`、`spec-writer`、`surveyor`、`challenger`、`designer`、`coder`、`reviewer`、`verifier`、`backchecker`、`acceptor`。它同时卡顺序——阶段不对、或前置角色（三视角→Spec Writer、Surveyor→挑战者、Designer→Coder、Coder 依赖单元）的交接单未落盘时拒绝吐 brief（两种模式同一规则）；`coder --unit` 拒绝已完成单元与依赖未完成单元，并把当前单元记进 `state.units`；`next` 每阶段打印角色键、交接单落点与单元进度。
+`loopctl.py brief <角色键> [--unit DS-xx]` 按上表直接生成这五段，**不手写 brief**；角色键：`perspective-a/b/c`、`spec-writer`、`surveyor`、`challenger`、`designer`、`coder`、`reviewer`、`verifier`、`backchecker`、`acceptor`。它同时卡顺序：阶段不符、`BLOCKED`、当前门禁已过，或前置角色的交接单（三视角→Spec Writer、Surveyor→挑战者、Designer→Coder）未落盘时拒绝；`coder --unit` 必填，拒绝已完成单元与依赖未完成单元，并把当前单元记进 `state.units`；`next` 每阶段打印角色键、交接单落点与单元进度。
 
-**交接单（角色之间的信息通道，不能漏）**：每个角色交回前自己写 `.trustee/handoff/<文件>.md`（四节固定：`## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；Perspective Writer 另含 `## 理解条目` 表；Coder 每个 `DS-xx` 一份 `IMPLEMENT-<DS>.md`）。关键发现、未决风险、对下游约束只认交接单，不认主 Agent 的对话转述；下游 brief 的输入清单带出上游交接单，必须先读并逐条承接。**两种模式同一规则**：`gate` 核本阶段交接单齐全且四节完整（SPEC 4 份、SURVEY 2 份、DESIGN 1 份、IMPLEMENT 每个 `DS-xx` 一份、VERIFY 3 份），缺一份不放行；DONE 的 `.trustee/handoff/DONE-acceptor.md` 由 `accept` 登记时核；`mode` 只决定谁承担角色与独立性声明怎么写。三视角条目由各自写进自己的交接单，Spec Writer 直读三份文件归一；主 Agent 不做「返回文本合并」的中间人。
+**交接单（角色之间的信息通道，不能漏）**：每个角色交回前自己写 `.trustee/handoff/<文件>.md`（四节固定：`## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；Perspective Writer 另含 `## 理解条目` 表；Coder 每个 `DS-xx` 一份 `IMPLEMENT-<DS>.md`）。关键发现、未决风险、对下游约束只认交接单，不认主 Agent 的对话转述；下游 brief 的输入清单带出上游交接单，必须先读并逐条承接。**两种模式同一规则**：`gate` 核本阶段交接单齐全且四节完整（SPEC 4 份、SURVEY 2 份、DESIGN 1 份、IMPLEMENT 每个 `DS-xx` 一份、VERIFY 3 份），缺一份不放行；DONE 的 `.trustee/handoff/DONE-acceptor.md` 由 `accept` 登记时核；`mode` 只决定谁承担角色与独立性声明怎么写。三视角条目各写进自己的交接单，Spec Writer 直读三份文件归一。
 
 专业性不靠人设，靠**角色边界 + 最小工具权限 + 可校验产物**：平台的 subagent 定义按卡的「工具权限」「建议模型档位」映射（如 Claude Code 的 `name / description / tools / model / prompt`）；平台不支持指定模型时忽略档位，不影响角色边界与输出契约。`single` 下同一个 agent 依次按本阶段角色卡执行并如实写降级声明；主 Agent 自身不派卡，职责见本文件与 `references/control/state-machine.md`「角色划分」。
 
@@ -205,7 +205,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 ## 持久化 loop：让状态活过上下文
 
-状态外置在 `.trustee/state.json`，新会话从 `loopctl.py status` / `next` 接上，不靠对话记忆。日常只用四个：`init <feature>` → `next` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`；全量命令：`init` / `next` / `status` / `view` / `mode` / `gate` / `enter` / `accept` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule` / `source` / `archive`。
+状态外置在 `.trustee/state.json`，新会话从 `loopctl.py status` / `next` 接上，不靠对话记忆。日常最常用五条：`init <feature>` → `next` → `brief <角色键> [--unit DS-xx]` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`；全量命令：`init` / `next` / `status` / `view` / `mode` / `brief` / `gate` / `enter` / `accept` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule` / `source` / `archive`。
 
 `$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`），**不要写成 `scripts/control/loopctl.py`**（cwd 是你的项目）。`escalate` 必须表态 `--reversible` 或 `--one-way`。完整语义、失败预算（同层连续 fail 3 次 / 记 pass 被拦 5 次 / 整轮自驱回退 6 次）、状态封印与命令表见 `references/control/loop-controller.md`。`status` / `view` 固定露出四个度量数（门禁次数 · 一次通过层数 · 升级次数 · 回退分布）与独立性状态；`brief <角色键> [--unit DS-xx]` 生成派单、`accept` / `skip` 记交付验收。
 
@@ -221,9 +221,9 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 ## 文档与脚本导航
 
-**45 篇文档里没有「通读」这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段那页操作卡（`L1/spec-card.md` / `AS-IS/survey-card.md` / `L2/design-card.md` / `L4/verify-card.md`；IMPLEMENT 读 `L3/implement.md`，DONE 后的可选验收读 `L4/acceptance-card.md`），完整方法按需再读（缺陷修复/重构/依赖升级/性能优化等非新功能任务读 `L3/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次把清单与已沉淀的规矩打出来，那是唯一权威。`multi` 下派单只让 subagent 读本角色卡（`references/roles/<角色>.md`），不读全量文档。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
+**45 篇文档里没有「通读」这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段那页操作卡（`L1/spec-card.md` / `AS-IS/survey-card.md` / `L2/design-card.md` / `L4/verify-card.md`；IMPLEMENT 读 `L3/implement.md`，DONE 后的可选验收读 `L4/acceptance-card.md`），完整方法按需再读（缺陷修复/重构/依赖升级/性能优化等非新功能任务读 `L3/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次把清单与已沉淀的规矩打出来，那是唯一权威。派单只让承担者读本角色卡（`references/roles/<角色>.md`），不读全量文档。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
 
-**27 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 17 个是被 `gate` 自动调用的裁决器；剩下 6 个是库与维护工具（`paths.py` / `cli.py` / `lexicon.py` / `check_release.py` / `check_doc_commands.py` / `agents_hook.py`）。
+**27 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 17 个是被 `gate` 自动调用的裁决器（含 `runtests.py`）；剩下 6 个是库与维护工具（`paths.py` / `cli.py` / `lexicon.py` / `agents_hook.py` / `check_release.py` / `check_doc_commands.py`）。
 
 两个容易误判的地方：日志的来源与内容分开判（`runtests.py` 写 `.meta.json`；单跑 `replay_gate.py` 只比内容、不认来源，要放行走 `gate`）；豁免只能从 REG 来（`--allow-changed` 只能由 `gwt.md` 的 REG 块登记，不接受命令行临时给）。其余参数看 `--help`；脚本成功静默、失败才输出。
 

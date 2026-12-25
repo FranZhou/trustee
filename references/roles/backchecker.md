@@ -1,6 +1,6 @@
 # 角色卡：回看者
 
-> 读者：AI（`mode=multi` 时派给承担本角色的 subagent；`single` 时同一 agent 依次按本卡自查）。
+> 读者：AI（本角色承担者：`multi` 下是派出的 subagent，`single` 下是同一 agent 依次按本卡执行）。
 > 本卡是该角色的唯一权威：派单方只传本卡路径 + 本次目标 + 输入清单 + 产物契约 + 完成判据，
 > 不得口头改写职责。
 
@@ -54,7 +54,7 @@
 ## 输出契约
 
 - 交接单（必写，gate 会核）：`.trustee/handoff/VERIFY-backchecker.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
-- `backcheck.md`：按 `assets/L4/backcheck.template.md`；头部含 `- 独立性：`（`multi` 下 `独立 — 载体：<subagent 身份>`）。
+- `backcheck.md`：按 `assets/L4/backcheck.template.md`；头部含 `- 独立性：`（`独立 — 载体：<subagent 身份>` 或 `降级 — 原因：<…>`，写法见 `references/control/state-machine.md`「独立性声明（两级）」）。
 - 全部 RQ 一节不缺；原文锚点逐字命中；成立与有缺口不得并存；部分 / 不成立必带回写去向；流程回放每行 `TF-xx` 与 spec 对齐。
 - 交回时附：预检命令与结果、发现的缺口与回写数量、未承接句数。
 

@@ -1,6 +1,6 @@
 # 角色卡：Perspective Writer（三视角之一）
 
-> 读者：AI（`mode=multi` 时派给承担本角色的 subagent；`single` 时同一 agent 依次按本卡自查）。
+> 读者：AI（本角色承担者：`multi` 下是派出的 subagent，`single` 下是同一 agent 依次按本卡执行）。
 > 本卡是该角色的唯一权威：派单方只传本卡路径 + 本次目标 + 输入清单 + 产物契约 + 完成判据，
 > 不得口头改写职责。三份 Writer 互不可见，分别承担 A 功能 / B 场景 / C 约束反例视角。
 

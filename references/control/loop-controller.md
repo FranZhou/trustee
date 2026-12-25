@@ -61,7 +61,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `init <feature> [--mode multi\|single] [--acceptance yes\|no]` | 建状态文件，初始 CHARTER；`--mode` / `--acceptance` 记录启动时用户选择（未显式选择取保守侧 `single` / `no`） |
 | `status [--json]` | 当前状态、**执行模式（mode）**、**启动验收选择（plan）**、尝试次数、整轮回退计数、四个度量数（门禁次数 / 一次通过层数 / 升级次数 / 回退分布）、独立性未保证项、交付验收记录（DONE 后）、门禁结果、待答问题、已沉淀规则 |
 | `mode [multi\|single] [--acceptance yes\|no] [--note ...]` | 查看或设置工作方式：执行模式（`multi` 多身份 subagent，各角色独立上下文、互相比对、发现问题上报 / `single` 单 agent，保守默认）与 DONE 后独立验收（`yes` 要 / `no` 不做，保守默认）。可只传其一；改动记 history，决定独立性声明怎么算与 DONE 后验收走法 |
-| `brief <角色键> [--unit DS-xx]` | 按 `TASK_SPECS` 生成固定五段派单 brief（角色卡 / 目标 / 输入清单含上游交接单 / 产物与契约 / 完成判据）与交接单落点；阶段不符、`BLOCKED`、或前置角色交接单未落盘时拒绝（顺序闸，两种模式同一规则）；`coder --unit` 还会拒绝已完成单元/依赖未完成单元，并把当前单元记进 `state.units`（`status` / `next` 显示单元进度）；`--help` 列全部角色键 |
+| `brief <角色键> [--unit DS-xx]` | 按 `TASK_SPECS` 生成固定五段派单 brief（角色卡 / 目标 / 输入清单含上游交接单 / 产物与契约 / 完成判据）与交接单落点；阶段不符、`BLOCKED`、当前门禁已过、或前置角色交接单未落盘时拒绝（顺序闸，两种模式同一规则）；`coder --unit` 还会拒绝已完成单元/依赖未完成单元，并把当前单元记进 `state.units`（`status` / `next` 显示单元进度）；`--help` 列全部角色键 |
 | `next` | **恢复入口**：输出下一步该跑什么、卡在哪，并打印当前模式与阶段角色、本阶段清单、已沉淀的规矩、`sources.md` 里可用的外部能力与「中途补充先分类再落盘」的归位入口 |
 | `view` | 打印人那一页视图（`.trustee/README.md`，现算），并顺带重写它；不用记路径 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass。`enter DONE` 时结算未到期默认值；启动选择 `--acceptance no` 则直接记为跳过，`yes` 则提示做独立验收 |

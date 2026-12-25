@@ -2,8 +2,8 @@
 
 > 这是 SURVEY 阶段的**操作卡**：照它写出能过门禁的 `reality-audit.md`、`survey-ledger.md` 与逐仓基线日志。
 > 理由、平台形态示例、失败模式与完整判据见按需文档 `references/AS-IS/codebase-reality.md`。
-> `multi` 模式下本阶段角色按角色卡执行：Surveyor 见 `references/roles/surveyor.md`、
-> 独立挑战者见 `references/roles/challenger.md`（角色卡是角色职责的唯一权威）。
+> 两种模式同一规则：本阶段由各角色按角色卡执行——Surveyor 见 `references/roles/surveyor.md`、
+> 独立挑战者见 `references/roles/challenger.md`（角色卡是角色职责的唯一权威；`single` 下同一 agent 依次按卡自查）。
 
 ## 产出三件
 
@@ -15,7 +15,7 @@
 
 记门禁：`loopctl.py gate SURVEY pass --artifact .trustee/AS-IS/SURVEY/reality-audit.md --artifact .trustee/AS-IS/SURVEY/survey-ledger.md --run-checks`（`--run-checks` 逐仓跑 build/lint/test 并写基线日志与来源戳；拿不准先 `--dry-run`；两份产物都要带 `--artifact`，缺一份 `enter` 会拒）。
 
-## 五步法
+## 五步法（Step 编号与 `codebase-reality.md` 一致，能力地图并入 Step 2 之后）
 
 0. **圈勘察范围**——`## 勘察范围` 节必填（`check_reality.py` 核存在且带锚点）：
    先读 `spec.md` 的 `SL` 表，按 `本轮状态` 决定盘查到哪：
