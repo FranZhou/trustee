@@ -43,6 +43,8 @@ import re
 import sys
 from pathlib import Path
 
+import lexicon  # noqa: E402
+
 # ---------- 层识别 ----------
 NAME_LAYER = {
     "spec.md": "L1", "top-spec.md": "L1",
@@ -58,11 +60,15 @@ LAYER_NAME = {
 }
 
 # ---------- 词汇表 ----------
-# 未决词：任何层的条目里出现都意味着"这一项还没人拍板"
+# 未决词：任何层的条目里出现都意味着"这一项还没人决定"
 UNDECIDED = [
     "待定", "TBD", "tbd", "待确认", "待补充", "后续补充", "视情况",
     "根据实际情况", "参考现有实现", "类似现有", "参照已有", "自行决定",
     "酌情", "看情况", "再议",
+    "to be decided", "to be determined", "pending confirmation", "pending",
+    "to be confirmed", "as appropriate", "depending on", "it depends",
+    "decide later", "decided later", "will be decided", "follow existing implementation", "same as existing",
+    "similar to existing", "as needed", "case by case", "revisit later",
 ]
 
 # 判据不可判定词：只在 L3 是硬错误（L2 出现则是串层提示）
@@ -70,6 +76,10 @@ VAGUE_JUDGEMENT = [
     "功能正常", "符合预期", "正常工作", "无异常", "显示正确", "正确显示",
     "没问题", "跑通即可", "能跑就行", "体验流畅", "性能良好", "响应迅速",
     "表现正确", "结果正确", "无报错即可",
+    "works as expected", "works normally", "functions correctly", "functions normally",
+    "normal operation", "no errors", "no error", "looks right", "displays correctly",
+    "correct result", "fast enough", "smooth experience", "acceptable performance",
+    "responds quickly", "meets expectations",
 ]
 
 # 实现级符号
@@ -80,7 +90,9 @@ IMPL_TYPES = re.compile(
 IMPL_SIGNATURE = re.compile(
     r"\b[a-z][A-Za-z0-9_]*\([^)\n]{0,80}:\s*[A-Z][A-Za-z0-9_\[\]<>?, ]{0,40}\)"
     r"\s*(?:->|throws|async)")
-IMPL_PATH = re.compile(r"\b[\w./-]+\.(?:swift|m|mm|h|kt|java|ts|tsx|js|py|rs|go)\b")
+IMPL_PATH = re.compile(
+    r"\b[\w./-]+\.(?:swift|m|mm|h|kt|kts|java|ts|tsx|js|jsx|mjs|py|rs|go|rb|cs|cpp|cc|c|hpp|"
+    r"php|dart|scala|lua|ex|exs|clj|vue|svelte)\b")
 IMPL_DDL = re.compile(r"\b(CREATE\s+TABLE|ALTER\s+TABLE|ADD\s+COLUMN|DROP\s+COLUMN)\b",
                       re.I)
 
@@ -90,9 +102,13 @@ ASSERT_CODE = re.compile(
 
 # 质量属性词（需量化）
 NFR_WORDS = ["性能", "耗时", "延迟", "响应时间", "内存占用", "包体积",
-             "功耗", "冷启动", "流畅", "响应快", "并发", "吞吐"]
+             "功耗", "冷启动", "流畅", "响应快", "并发", "吞吐",
+             "performance", "latency", "response time", "memory", "bundle size",
+             "power", "cold start", "startup", "throughput", "concurrent"]
 QUANTIFIED = re.compile(
-    r"\d+(?:\.\d+)?\s*(?:ms|毫秒|s\b|秒|MB|KB|GB|%|次|个|fps|行|台|人日)")
+    r"\d+(?:\.\d+)?\s*(?:ms\b|毫秒|milliseconds?\b|s\b|秒|seconds?\b|secs?\b|"
+    r"min\b|minutes?\b|分钟|h\b|hours?\b|小时|MB\b|KB\b|GB\b|bytes?\b|"
+    r"%|fps\b|px\b|次|个|行|台|人日|times?\b|items?\b|requests?\b|rps\b|QPS\b)", re.I)
 
 EXEMPT = ("约束", "不可协商", "CON-")
 
@@ -111,28 +127,25 @@ def pick_layer(path: Path, forced, text=""):
     if by_name:
         return by_name
 
-    score = {"L1": 0, "L2": 0, "L3": 0, "CHK": 0}
-    signals = {
-        "L1": [r"#\s*SPEC\b", r"需求规格", r"非目标", r"^###\s*RS-", r"验收映射表"],
-        "L2": [r"#\s*WORKORDER", r"实施设计", r"接口契约", r"改动边界",
-               r"^##\s*DS-", r"验收契约指针"],
-        "L3": [r"#\s*ACCEPTANCE", r"#\s*GWT", r"验收契约", r"^##\s*AC-",
-               r"^\s*Given\s", r"^\s*When\s", r"^\s*Then\s", r"失败样例"],
-        "CHK": [r"-\s*\[[ xX]\]\s*CHK\d{3}", r"需求质量清单"],
-    }
-    for layer, pats in signals.items():
-        for pat in pats:
-            score[layer] += len(re.findall(pat, text, re.M))
-
-    best = max(score, key=lambda k: score[k])
-    return best if score[best] > 0 else None
+    # 层位只认声明式标记：模板一级标题（`# SPEC` / `# WORK ORDERS` / `# ACCEPTANCE
+    # CONTRACTS`）或 CHK 清单标记。原先靠正文里零星出现「非目标 / 接口契约 / 失败样例」
+    # 这类词来嗅探层位——那是脚本替模型猜语义，一篇提到这些词的别种文档就会被判错层。
+    # 嗅探不到就要求 --layer 显式声明，而不是继续猜。
+    heads = (
+        ("L1", re.compile(r"^#\s+SPEC\b", re.M)),
+        ("L2", re.compile(r"^#\s+WORK\s*ORDERS?\b", re.M)),
+        ("L3", re.compile(r"^#\s+(?:ACCEPTANCE(?:\s+CONTRACTS?)?|GWT)\b", re.M)),
+        ("CHK", re.compile(r"^\s*-\s*\[[ xX]\]\s*CHK\d{3}", re.M)),
+    )
+    hits = [layer for layer, pat in heads if pat.search(text)]
+    return hits[0] if len(hits) == 1 else None
 
 
 def blocks_with_lines(text):
     """按 ID 标题切块，返回 [(id, [(lineno, line), ...]), ...]；无 ID 时给一个整篇块。
 
     块尾取「下一个 ID」与「下一个章标题」中更早的那个。只认下一个 ID 会让最后一条
-    需求的块一路吃到文件末尾——于是写在 `## 用户旅程` 里的 `改动位置：
+    需求的块一路吃到文件末尾——于是写在 `## Task Flow` 里的 `改动位置：
     ImagePickerViewModel.swift` 被算成 L1 泄漏，报在 RS-10 头上。
 
     边界只认一级/二级标题，不认三级：`### DS-01` 段内部本来就有 `### 接口契约`
@@ -158,7 +171,7 @@ def blocks_with_lines(text):
 
 
 def hit(words, line):
-    return [w for w in words if w in line]
+    return [w for w in words if lexicon.term_in(line, w)]
 
 
 def check(uid, lines, layer):
@@ -172,7 +185,9 @@ def check(uid, lines, layer):
     for lineno, line in lines:
         if line.startswith("## "):
             # 『门禁』是自检清单，『失败样例』是缺陷写法示例——两处都会引用坏写法本身
-            in_gate = ("门禁" in line) or ("失败样例" in line)
+            low = line.lower()
+            in_gate = any(k in line for k in ("门禁", "失败样例")) \
+                or "gate" in low or "failure example" in low
             continue
         if in_gate:
             continue
@@ -204,7 +219,7 @@ def check(uid, lines, layer):
                 add(f"未决词 {hit(UNDECIDED, line)} — 结构不确定性残留，"
                     "L3 将无法写出可测判据", lineno)
             if hit(VAGUE_JUDGEMENT, line):
-                add(f"判据词 {hit(VAGUE_JUDGEMENT, line)} — 验收标准属 L3，"
+                add(f"判据词 {hit(VAGUE_JUDGEMENT, line)} — Acceptance Criteria 属 L3，"
                     "请改为指向 AC-xx", lineno)
             if ASSERT_CODE.search(line):
                 add("出现断言代码 — 测试实现属 L4", lineno)
@@ -238,7 +253,7 @@ def check(uid, lines, layer):
                     "门禁会退化为自我评价", lineno)
             if hit(UNDECIDED, line):
                 add(f"未决词 {hit(UNDECIDED, line)} — 判据未定，不得进入 L4", lineno)
-            nfr_hit = [w for w in NFR_WORDS if w in line]
+            nfr_hit = hit(NFR_WORDS, line)
             if nfr_hit and not QUANTIFIED.search(line):
                 add(f"含质量属性词 {nfr_hit} 但无数字+单位 — 不可判定", lineno)
 
@@ -247,7 +262,9 @@ def check(uid, lines, layer):
 
 def check_doc_level(text, layer):
     """文档级检查：反例是整篇文档的性质，不能按条目切块判。"""
-    if layer == "L3" and not re.search(r"(不算通过|反例|失败样例|不得|禁止)", text):
+    if layer == "L3" and not re.search(
+            r"(不算通过|反例|失败样例|不得|禁止|does not count as pass|not a pass|"
+            r"counterexample|failure example|must not|prohibited|never)", text, re.I):
         return ["整篇：缺少反例表述（什么情况不算通过）— "
                 "只写正例的验收，实现怎么写都能过"]
     return []

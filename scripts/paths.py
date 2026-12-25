@@ -2,7 +2,7 @@
 """trustee 工件路径解析：所有输出只有一个家 —— 项目根的 `.trustee/`。
 
 为什么只有这一个模块能定义路径：
-  - 布局改过一次就失联一次。v1 全堆项目根、v2 按层号分目录、v3 按阶段分目录，
+  - 布局改过一次就失联一次。v1 全部堆在项目根、v2 按层号分目录、v3 按阶段分目录，
     v4 按「层 / 阶段」两级，每代都有存量项目；读写路径若散在 19 个脚本里，改一次
     就要对 19 处，漏一处就是静默失联（门禁读不到 = 门禁放行）。因此这里是唯一权威。
   - 检索轴与写入轴不是一回事，但**这一版起两者合一**：目录先分层、再分阶段
@@ -16,7 +16,7 @@
              把这个事实显式化——`L0/CHARTER/` 与 `L0/VERIFY/` 说明 L0 被读过两次。
   GATE_OF    阶段 → 门禁脚本。用于 next/status 与 README 索引表，不再各处手抄。
   READER_OF  工件 → 读者（human / machine / ai）。用于回答"这份文档到底谁看"：
-             没有这一列，AI 每轮都在写没人读的文件，而且没人发现。
+             没有这一列，AI 每轮都在写无人阅读的文件，而且没人发现。
 
 **目录 = `<层>/<阶段>`，两级缺一不可。** 只按阶段（v3）会丢掉"这份工件管哪一层"；
 只按层（v2）会让 `L0/` 和 `AS-IS/` 各自混着两个阶段的产物，看目录说不出"现在走到哪"。
@@ -24,8 +24,8 @@
 
 **人没有自己的工件。** 给人看的东西是 `loopctl.py view` 渲染的 `.trustee/README.md`
 ——它是 state.json 的投影，删掉会自动重建。这一版之前有一份手工维护的
-`human-cards.md`（H1/H2/H3 三张卡），内容与视图逐格重复，却没人刷新它：
-跑通到 enter DONE 的夹具里它一次都没被生成过。手写的人读文档必然腐烂，所以
+`human-cards.md`（H1/H2/H3 三张卡），内容与视图逐格重复，却无人更新它：
+跑通到 enter DONE 的夹具里它一次都没被生成过。手工维护的人读文档必然过时，所以
 human 这一档只剩那份投影（见 artifact_rows 的首行），没有第二份要同步的文件。
 """
 
@@ -86,6 +86,7 @@ STAGE_OF = {
     "requirements-checklist.md": "SPEC",
     # SURVEY：AS-IS 事实锚（不属于 L0–L4，故层号体系下它本无家可归）
     "reality-audit.md": "SURVEY",
+    "survey-ledger.md": "SURVEY",
     "baseline_tests.txt": "SURVEY",
     # 当前日志是"改动之后"的产物，属 VERIFY；1.2.0 曾把它也记在 SURVEY，
     # 于是同一个阶段目录里同时躺着基线与当前两份互斥的日志。
@@ -136,6 +137,7 @@ LAYER_OF = {
     "traceability.md": "L1",
     "requirements-checklist.md": "L1",
     "reality-audit.md": "AS-IS",
+    "survey-ledger.md": "AS-IS",
     "baseline_tests.txt": "AS-IS",
     "current_tests.txt": "AS-IS",
     "build.txt": "L4",
@@ -162,7 +164,7 @@ DIR_OF_LAYER = {
 # ── 读者轴：工件 → 谁真的会读它 ──────────────────────────────────
 # 为什么必须有这一列：工件一多，最容易长出来的是"看起来该交"的文档——脚本不读、
 # 人也不看，AI 每轮照写。这一版之前正是如此：20 份工件里 11 份没有任何读者，其中
-# convergence-spec.md 连模板都没有。读者不进表，"没人读"就只能靠感觉发现。
+# convergence-spec.md 连模板都没有。读者不进表，"无人阅读"就只能靠感觉发现。
 #   machine  脚本读内容并据此拒绝。check_release 会核对确实有脚本提到它。
 #   ai       下一轮 AI 落笔前要读。必须在 loopctl.STAGE_READS 里被 next 点名——
 #            "AI 会记得翻文档"不是机制，next 的输出才是。
@@ -180,7 +182,8 @@ READER_OF = {
     "traceability.md": "machine",      # check_units / check_l0 / check_backcheck
     "requirements-checklist.md": "ai",  # SPEC 自检清单，写完备查一遍
     "impact.md": "machine",            # check_backcheck：需求变更后已有工件逐项处置
-    "reality-audit.md": "machine",     # check_reality
+    "reality-audit.md": "machine",     # check_reality / check_survey
+    "survey-ledger.md": "machine",     # check_survey
     "baseline_tests.txt": "machine",   # runtests 与当前日志逐条比对
     "current_tests.txt": "machine",
     "build.txt": "machine",
@@ -206,34 +209,35 @@ READERS = ("human", "machine", "ai")
 # 用户在 `.trustee/` 里看到十几份文件，最常问的不是"谁读"而是"这份是干嘛的、
 # 不要行不行"。答案只能有一份，所以放这里：`loopctl.py view` 把它渲染进
 # `.trustee/README.md` 的第四节——人打开目录时看的正是那一页。
-# 一句话就够，写长了没人读；判据是"读了这句能不能决定要不要打开它"。
+# 一句话就够，写长了无人阅读；判据是"读了这句能不能决定要不要打开它"。
 PURPOSE_OF = {
-    "raw.md": "需求原文的快照。只读锚：条款账本按句子核对它，任何人不改写它",
+    "raw.md": "需求原文的快照（保留原文结构，便于人工复核）。只读锚：条款账本按句子核对它，任何人不改写它",
     "intake.md": "一句话启动的条件表（目标 / 不做 / 验收 / 已知现状），kickoff 的输入",
-    "change-log.md": "对话里追加或改动过的需求与约束，每条都带来源与依据；没进这里的改动等于没发生",
+    "change-log.md": "对话里追加或改动过的需求与约束，每条都带来源与依据；未登记在此的改动视为未发生",
     "charter.md": "这次运行的边界：目标、验收口径、不做清单、已知现状、授权红线",
     "constraints.md": "不可协商的约束（权限、合规、数据规则），每条带 C-xx；SPEC 必须转成 CON 挂到 RS，审查逐条表态",
     "commands.md": "本次开发的 build / test / lint 取值。与项目级（AGENTS.md）不一致的槽位必须登记偏离，否则 CHARTER 不放行",
     "sources.md": "外部能力接入：可用的 skill / MCP / 工具清单（含 loopctl source 增量登记的用户补充与原话）+ 取用记录（落点、采用/拒绝与理由）+ 冲突裁决",
-    "spec.md": "需求怎么被理解 + 这一趟怎么走完（含从哪几种合法起点出发） + 设计约束。写「必须做成什么」，不写「怎么实现」",
+    "spec.md": "需求怎么被理解 + 这一趟怎么走完（Flow Views UJM/TF/UF/SF 按改动选用、TF 必用；含从哪几种合法起点出发） + 设计约束。写「必须做成什么」，不写「怎么实现」",
     "traceability.md": "五层追溯矩阵 RQ → RS → DS → AC → EV，回答「这条需求最后被谁兑现了」",
-    "requirements-checklist.md": "需求的单元测试：30 条问句逐条自查，打勾不等于功能做完",
+    "requirements-checklist.md": "需求的单元测试：33 条问句逐条自查；逐项勾选不代表功能完成",
     "impact.md": "需求追加后的影响清单：哪些已有工件可能已经不成立，逐项写处置——amend 只保证原文与追溯链，不保证仓库里的文档跟着改",
     "reality-audit.md": "代码现状的快照与差距矩阵（C-xx）：动手前先说清哪里已经不一样",
-    "baseline_tests.txt": "动手前的基线测试日志（带执行来源戳），用于证明旧行为没被弄坏",
+    "survey-ledger.md": "现状勘察的候选账本：检索记录与落盘原始输出、候选命中逐条处置、行为证据锚点、独立挑战",
+    "baseline_tests.txt": "动手前的基线测试日志（带执行来源戳），用于证明旧行为没被破坏",
     "current_tests.txt": "交付时的测试日志（带来源戳），与基线逐条比对",
     "build.txt": "本轮 build 的输出与来源戳：测试绿不代表工程能编译，这一份才是能编出产物的证据",
     "build-baseline.txt": "动手前的 build 基线（带来源戳）：编译器告警是未来的错误，没有它「本轮新增 0 条」就没有分母",
     "lint.txt": "本轮 lint 的输出与来源戳：与基线比的是新增了几条告警，不是总数",
     "lint-baseline.txt": "动手前的 lint 基线（带来源戳）：没有它，「新增 0 条」就没有分母",
-    "changed.txt": "IMPLEMENT 出口现算的改动文件清单（git 仓 git diff / 非 git 项目文件快照，带来源戳）：与 evidence 的边界表对账，差集就是夹带或谎报",
+    "changed.txt": "IMPLEMENT 出口现算的改动文件清单（git 仓 git diff / 非 git 项目文件快照，带来源戳）：与 evidence 的边界表对账，差集即夹带或虚报",
     "review-input.md": "审查外部输入：测试缺口 / 返工热点 / 声明符号的实际出现次数，脚本现算，供 review 逐条处置",
     "workorders.md": "实施设计：模块、接口、状态机、设计单元 DS、实施顺序",
     "gwt.md": "验收契约：每个设计单元的可观测行为与失败样例，验收照它执行",
     "evidence.md": "实现证据：改了哪些文件、build 与 test 各跑出什么、哪条 AC 由哪条 EV 证明",
     "review.md": "独立上下文的审查结论，每条发现落到 文件:行，P0/P1 必须交代处置",
-    "convergence.md": "三视角比对与收敛签字：规格 / 实现 / 证据三方对齐了吗",
-    "backcheck.md": "交付前回看需求原文与用户旅程，把没做的记成 L0 的欠账",
+    "convergence.md": "三视角比对与收敛签字：规格 / 实现 / 证据三方是否对齐",
+    "backcheck.md": "交付前回看需求原文与 Task Flow，把未完成项登记为 L0 欠账",
     # 不在五层工件表里（它不参与任何门禁），但确实落在 `.trustee/` 根下，
     # 所以要有一句说明——否则用户看到它只能猜。
     "feedback.md": "执行建议：改 loop 本身，不改交付物（append-only）。不进门禁，是写给维护者的",
@@ -253,12 +257,12 @@ LAYER_RANK = {"L0": 0, "L1": 1, "AS-IS": 2,
 GATE_OF = {
     "CHARTER": ["toolchain-probe.py", "check_sources.py"],
     "SPEC": ["check_spec.py", "check_granularity.py", "check_l0.py"],
-    "SURVEY": ["check_reality.py", "verify_evidence.py"],
+    "SURVEY": ["check_reality.py", "check_survey.py", "verify_evidence.py"],
     "DESIGN": ["check_units.py", "check_granularity.py"],
     "IMPLEMENT": ["replay_gate.py"],
     "VERIFY": ["check_evidence.py", "check_review.py", "rollup_coverage.py",
-               "check_convergence.py", "check_backcheck.py", "replay_gate.py",
-               "verify_evidence.py"],
+               "check_convergence.py", "check_backcheck.py", "check_survey.py",
+               "replay_gate.py", "verify_evidence.py"],
 }
 
 # ── 阶段 → 状态级裁决（没有独立工件，只在 gate / enter 时刻执行） ──────
@@ -278,7 +282,7 @@ STATE_GATE_EXTRA = {
 # 而 loopctl 反向依赖 paths，常量只能住在上游。
 GATE_REQUIRED_ARTIFACTS = {
     "SPEC": ["spec.md"],
-    "SURVEY": ["reality-audit.md"],
+    "SURVEY": ["reality-audit.md", "survey-ledger.md"],
     "DESIGN": ["workorders.md", "gwt.md"],
     # VERIFY 由四份产物共同担保：证据、独立审查、收敛判定、交付前拿原文的回看。
     # 前三份都建立在「spec 已经把原文说全了」这个前提上；回看是唯一回到原文的检查。
@@ -328,37 +332,37 @@ GUIDE_OF = {
 # ── 跨阶段文档：路径（相对 references/） → (层, 什么时候读) ──────────
 # 目录名就是这道分界线：**能落到单一层的进 L0–L4/，落不进去的必须有个诚实的名字**。
 #
-#   crosscut/  跨层规则。一篇 hand 管 L0–L4，塞进任何一层都是错的：`layer-model.md`
+#   crosscut/  跨层规则。一篇文档同时适用于 L0–L4，归入任何单一层都不正确：`layer-model.md`
 #              管 L1–L3 的边界，`granularity-ladder.md` 判全链下沉程度。
-#   control/   跑流程。服务的是 loop 这台机器，不是某一层工件——硬给层号，才会
+#   control/   跑流程。服务的是流程本身，不是某一层工件——强行标注层号，才会
 #              出现"一半文档无法分层"的假象。
 #   meta/      维护方法。改 skill 的人才读。
 #
-# 这三组不是"分层失败的残渣"，是层轴不适用时的三个正当归属。判据只有一条：
+# 这三组不是"分层失败的剩余项"，而是层轴不适用时的三个正当归属。判据只有一条：
 # 这篇文档教人写**某一层**的产物吗？是 → 进那一层；不是 → 进上面三个桶之一。
 CROSS_DOCS = {
     "crosscut/methodology.md": ("全层", "开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下"),
     "crosscut/naming-system.md": ("全层", "命名、ID 前缀、owns / does-not-own 有分歧"),
-    "crosscut/document-architecture.md": ("全层", "拿不准某内容给谁看、落在哪一层"),
-    "crosscut/granularity-ladder.md": ("L0–L4", "觉得写完了，但下游还是没法执行"),
+    "crosscut/document-architecture.md": ("全层", "不确定某内容给谁看、落在哪一层"),
+    "crosscut/granularity-ladder.md": ("L0–L4", "怀疑已经写完，但下游仍无法执行"),
     "crosscut/layered-traceability.md": ("L0–L4", "要算完成度反推、质疑覆盖缺口"),
     "crosscut/layer-model.md": ("L1–L3", "争 L2 与 L3 的边界：结构 vs 验收"),
-    "crosscut/execution-flows.md": ("L2–L4", "不知道五流程现在走到第几步"),
-    "control/one-shot.md": ("—", "第一次用本 skill，只读这一篇"),
-    "control/state-machine.md": ("—", "状态能不能推进/跳过、角色职责怎么分"),
+    "crosscut/execution-flows.md": ("L2–L4", "需要确认五流程当前所处步骤"),
+    "control/one-shot.md": ("—", "首次使用本 skill，只需读这一篇"),
+    "control/state-machine.md": ("—", "状态能否推进或跳过、角色职责如何划分"),
     "control/loop-controller.md": ("—", "loopctl 子命令语义、状态怎么落盘"),
     "control/autonomous-loop.md": ("—", "无人值守的边界、什么时候必须找人"),
-    "control/metrics.md": ("—", "要度量流程是不是真的变好了"),
+    "control/metrics.md": ("—", "需要度量流程是否确实改善"),
     "meta/methodology-map.md": ("—", "每层对标谁、下一步往哪演进"),
     "meta/tooling-map.md": ("—", "某项检查该自建还是用现成工具"),
-    "meta/harness-survey.md": ("—", "调研能借的 harness 轮子，别自己造"),
-    "meta/e2e-validation-findings.md": ("—", "查两轮实证踩过的坑，避免重复"),
+    "meta/harness-survey.md": ("—", "调研可复用的 harness 组件，避免重复实现"),
+    "meta/e2e-validation-findings.md": ("—", "查阅两轮实证中的失败案例，避免重复"),
 }
 
 # 非层桶的读者含义：打开文件前先知道这一桶是给谁的。
 DIR_GLOSS = {
     "crosscut": "跨层规则（写工件）",
-    "control": "跑流程（这台机器）",
+    "control": "流程控制（状态机与门禁）",
     "meta": "维护方法（改 skill 的人）",
 }
 DIR_ORDER = ("crosscut", "control", "meta")
@@ -384,6 +388,7 @@ TEMPLATE_OF = {
     "convergence.md": "assets/L4/convergence.template.md",
     "backcheck.md": "assets/L4/backcheck.template.md",
     "reality-audit.md": "assets/AS-IS/reality-audit.template.md",
+    "survey-ledger.md": "assets/AS-IS/survey-ledger.template.md",
 }
 
 # ── 脚本的层归属：只服务单一层门禁的进层目录，其余进四个桶 ─────────────
@@ -407,9 +412,11 @@ SCRIPT_LAYER = {
     "replay_gate.py": "L4",
     # AS-IS：第二只读锚
     "check_reality.py": "AS-IS",
+    "check_survey.py": "AS-IS",
     "verify_evidence.py": "AS-IS",
     # 跨层：判的是层间关系，不属于任何单层
     "check_granularity.py": "crosscut",
+    "lexicon.py": "crosscut",
     # 流程控制：状态机与启动
     "kickoff.py": "control",
     "loopctl.py": "control",
@@ -622,7 +629,7 @@ def artifact_rows(existing_only: bool = False, root: Path | None = None) -> list
 
     这一版起目录就是 `<层>/<阶段>`，因此「按层找」与「按阶段找」走同一个路径：
     同一个阶段出现在多个层（VERIFY 在 L4/L0/AS-IS），每层的产物不同，两级都写进
-    路径后这个事实才可见，而不是藏在索引表的一句注解里。
+    路径后这个事实才可见，而不是位于索引表的一句注解里。
     """
     rows: list[dict] = [{
         "reader": "human", "layer": "横切", "stage": "全阶段",
@@ -659,7 +666,7 @@ def index_table() -> str:
     `check_release.py` 再逐行比对，手改会被门禁挡回。
 
     「读者」列同理：没有这一列，"这份文档到底谁看"只能靠人猜，而猜错的代价是
-    AI 每轮白写一份没人读的文件。
+    AI 每轮都会产出一份无人阅读的文件。
     """
     # 列名是「阶段门禁」不是「门禁」：这一列是 GATE_OF[阶段] 与
     # STATE_GATE_EXTRA[阶段] 的并集，一份产物通常只由其中一个裁决。写成「门禁」
@@ -784,7 +791,7 @@ def stage_read_table() -> str:
             # 一个阶段可能落进多个 `层/阶段/` 目录（VERIFY 三个、DESIGN 两个），
             # 所以按目录分组写：`L4/VERIFY/` 里是 evidence/review/convergence，
             # `L0/VERIFY/` 里只有 backcheck——同一个阶段在不同层的产物不一样，
-            # 这正是两级目录要表达的东西，压成一行会把它藏起来。
+            # 这正是两级目录要表达的东西，压成一行会把它掩盖。
             by_dir: dict[str, list[str]] = {}
             for a in arts:
                 d = "/".join(pair_of(a) or (TRUSTEE_DIR, stage))

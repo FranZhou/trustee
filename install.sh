@@ -1,5 +1,5 @@
 #!/bin/sh
-# trustee 安装程序 —— 把技能放进客户端会扫描的目录，并在装完前自证可用。
+# trustee 安装程序 —— 把技能放进客户端会扫描的目录，并在装完前自我证明可用。
 #
 # 设计约束（写给以后改它的人）:
 #   1. 不写死解释器路径。按 python3.13 → python3 → python 顺序探测，只要求 >= 3.8。
@@ -14,7 +14,7 @@ set -eu
 SKILL_NAME="trustee"
 # 版本号以 SKILL.md frontmatter 为唯一基准，这一行必须与它一致（check_release.py 会拦）。
 # 装上去的技能报出一个比真实版本旧的号，用户就会按旧版本的行为预期新版本。
-VERSION="2.1.0"
+VERSION="2.2.0"
 PY_FLOOR_MINOR=8
 
 SRC_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -267,7 +267,7 @@ fi
 
 # ---------- 常驻入口的目标目录 ----------
 # 安装通常是在 trustee 克隆目录里跑的，$(pwd) 是克隆目录而不是用户项目。
-# 在这种情况下注入等于往一个没人读的地方写指引——比不做更糟，因为看起来做了。
+# 在这种情况下注入等于往一个无人阅读的地方写指引——比不做更糟，因为看起来做了。
 if [ "$WITH_AGENTS" -eq 1 ]; then
     [ -n "$AGENTS_DIR" ] || AGENTS_DIR="$(pwd)"
     if [ "$(CDPATH= cd -- "$AGENTS_DIR" && pwd)" = "$SRC_DIR" ]; then
@@ -368,7 +368,7 @@ info "已就位: $TARGET"
 
 # ---------- 常驻入口（显式开启）----------
 # 卸载/移动技能后，AGENTS.md 里的入口会指向空处，所以注入的块里记录绝对路径，
-# 由 agents_hook.py check 兜底：路径失效时明确报错，而不是留一段死的指引。
+# 由 agents_hook.py check 后备：路径失效时明确报错，而不是留一段死的指引。
 
 if [ "$WITH_AGENTS" -eq 1 ]; then
     step "写入常驻入口"

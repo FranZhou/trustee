@@ -1,0 +1,2 @@
+# 检索原始输出
+Tests/BillingCoreTests/BillingCoreTests.swift:1: final class BillingCoreTests: XCTestCase

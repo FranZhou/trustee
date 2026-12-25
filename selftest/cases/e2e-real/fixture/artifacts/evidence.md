@@ -2,12 +2,13 @@
 
 - 关联规格：spec.md（G1 通过）
 - 验证者：独立 Verifier（新上下文，不看实现过程）
+- 独立性：独立 — 载体：夹具-新上下文
 - 验证环境：python3 / unittest
 - 生成时间：2026-12-15T00:00+08:00
 
 ## 逐条验收证据
 
-| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+| 需求 ID | Acceptance Criteria 摘要 | 证据 | 结果 | 可复现命令 |
 |---|---|---|---|---|
 | RS-01 | 相接与重叠合并为一段 | test_merge_touching / test_merge_nested 通过（current_tests.txt） | PASS | `python3 -m unittest tests.test_merge` |
 | RS-01 | 空档保持断开 | test_merge_gap_stays_split 通过（current_tests.txt） | PASS | `python3 -m unittest tests.test_merge` |
@@ -51,9 +52,9 @@
 - [x] 无 P0/P1 未解决
 - [x] G3 放行：`loopctl.py gate VERIFY pass`
 
-## 契约边验证
+## Contract Edge 验证
 
-- 无契约边：本轮没有需要验证的跨片契约边
+- 无 Contract Edge：本轮没有需要验证的跨片 Contract Edge
 
 ## 端到端验收
 
@@ -61,3 +62,6 @@
 |---|---|---|---|
 | E2E-01 | 用户完成全部可观察结果 | PASS | 端到端测试输出摘录 |
 
+## 回归裁决
+
+- 结果：通过（受保护行为零回归，无新增失败）

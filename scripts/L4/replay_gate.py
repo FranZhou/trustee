@@ -2,7 +2,7 @@
 """重放闸门：把『提案权』与『批准权』分离——AI 可改代码/回写文档，但能否转正由本闸门裁决。
 
 依据：UIC + Capital One AI Lab (2026) 在 AppWorld / Terminal-Bench / τ²-Bench 上
-对 383 个自我修复提案的裁决中，211 个（55%）属于『触发失败修好了，但原本正常的功能被弄坏』。
+对 383 个自我修复提案的裁决中，211 个（55%）属于『触发失败修好了，但原本正常的功能被破坏』。
 没有独立重放闸门，这些回归会被写进长期记忆，成为之后所有任务的隐形前提。
 
 用法:
@@ -23,7 +23,7 @@
     从日志里消失 → 否决（既有失败不是留给消掉的）
   - baseline PASS 但 current 被 skip → 单列为『证据缺口』，否决（跳过等于不再验证）
   - --require-green：当前不允许出现「不在基线既有失败中」的失败（新增用例挂红灯也不许）；
-    基线既有失败是动手前就存在的债，不要求本轮顺手清零——逼人清零只会逼出删用例
+    基线既有失败是动手前就存在的债，不要求本轮顺带清零——逼人清零只会逼出删用例
   - 两侧都解析不到 case，或两边 case 交集为空 → 报错退出（拒绝在无可比证据时放行）
 
 已知盲点（无法从日志发现，必须靠人）:
@@ -277,7 +277,7 @@ def unparsable(path: Path) -> int:
     print("        这不是'没有回归'，而是'无法判断'。")
     print(f"        文件：{path}")
     print(f"        可用格式：{', '.join(FORMAT_NAMES)}")
-    print("        框架不在列表里时，用自定义正则兜底：")
+    print("        框架不在列表里时，用自定义正则补充匹配：")
     print("          --pattern '(?P<name>[\\w.:/\\\\-]+)\\s+(?P<status>PASS|FAIL)'")
     return 2
 
@@ -333,7 +333,7 @@ def main() -> int:
     # --allow-changed：登记为"按新规则应当改变"的基线用例。
     # 没有这个出口时，规格与基线真的冲突（封顶 30% vs 免单 100%）就只有两条路：
     # 偷偷改基线测试（篡改），或永远过不了门禁。登记位在 gwt.md 的 REG 块里，
-    # loopctl 从那里读出来传进来——所以它不可能是一次顺手夹带，必须写进验收契约。
+    # loopctl 从那里读出来传进来——所以它不可能是一次附带夹带，必须写进验收契约。
     allowed: set[str] = set()
     if "--allow-changed" in args:
         idx = args.index("--allow-changed")
@@ -381,7 +381,7 @@ def main() -> int:
         if after[name] == "FAIL":
             newfails.append(name)
 
-    # --require-green：不只是"没弄坏旧的"，还要"相对基线不新增失败"。
+    # --require-green：不只是"没破坏旧的"，还要"相对基线不新增失败"。
     # 基线既有失败（known_red）不要求本轮清零：存量债务是现状，逼清零只会逼出删用例。
     # 但基线之外出现的任何失败——新增用例挂红灯、原通过项变红——都不算实现完成。
     all_fails = sorted(n for n, st in after.items() if st == "FAIL")
@@ -397,7 +397,7 @@ def main() -> int:
         return 1
 
     if regressions:
-        print(f"[REPLAY GATE: 否决] {len(regressions)}/{len(scope)} 个受保护行为被弄坏:")
+        print(f"[REPLAY GATE: 否决] {len(regressions)}/{len(scope)} 个受保护行为被破坏:")
         for i, r in enumerate(regressions, 1):
             print(f"  {i}. {r}")
         if skipped:

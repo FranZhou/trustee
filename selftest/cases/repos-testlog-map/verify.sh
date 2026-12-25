@@ -65,7 +65,7 @@ cat > .trustee/L1/SPEC/spec.md <<'EOF_MD'
 | SL-01 | 服务端计算 | 服务端 @ server/ | calc | 本轮改动 | 本轮改 |
 | SL-02 | 客户端展示 | 客户端 @ app/ | view | 本轮改动 | 本轮改 |
 
-## 契约边（CT）
+## Contract Edge（CT）
 
 | ID | 生产片 | 消费片 | 交互形态 | 契约源 | 兼容/版本 | 验证方式 |
 |---|---|---|---|---|---|---|
@@ -73,9 +73,9 @@ cat > .trustee/L1/SPEC/spec.md <<'EOF_MD'
 
 ## 端到端验收（E2E）
 
-| ID | 用户可观察结果 | 涉及片/边 | 验证方式 | 覆盖 J |
+| ID | 用户可观察结果 | 涉及片/边 | 验证方式 | 覆盖 TF |
 |---|---|---|---|---|
-| E2E-01 | 用户看到结果 | SL-01、CT-01、SL-02 | 单测 | J-01 |
+| E2E-01 | 用户看到结果 | SL-01、CT-01、SL-02 | 单测 | TF-01 |
 
 ### RS-01 — 合计算对
 - 链片：SL-01
@@ -107,7 +107,53 @@ cat > .trustee/AS-IS/SURVEY/reality-audit.md <<'EOF_MD'
 - 行为证据：基线测试 test_add 覆盖该入口；`grep -rn "needle" server` 命中 0 处确认无其他实现
 - 意图判定：有意（依据：test_add 锁定该入口语义，直接复用不改口径）
 - 复用位置：server/calc.py:1 — 语义吻合理由：同一入口
+- 账本依据：H-01
 EOF_MD
+
+python3 - <<'PY'
+from pathlib import Path
+base = Path(".trustee/AS-IS/SURVEY")
+ev = base / "evidence"
+ev.mkdir(parents=True, exist_ok=True)
+cats = ["符号实现", "契约实现", "扩展/混入", "状态传播", "隐式通知", "持久化",
+        "构建边界", "现有测试", "配置与开关", "跨进程契约与序列化",
+        "任务与调度", "权限与安全边界", "可观测性与运维资产"]
+rows = []
+for i, cat in enumerate(cats, 1):
+    (ev / f"q-{i:02d}.txt").write_text("# no hits\n", encoding="utf-8")
+    rows.append(f"| Q-{i:02d} | 检查与「{cat}」相关的现状 | `grep -rn \"needle\" .` "
+                f"| `evidence/q-{i:02d}.txt` | 0 | {cat} |")
+ledger = """# SURVEY LEDGER — 多仓日志归属
+
+## 检索记录
+
+| Q | 假设 | 检索方式 | 原始输出 | 命中数 | 覆盖类别 |
+|---|---|---|---|---|---|
+""" + "\n".join(rows) + """
+
+## 候选命中
+
+| H | 位置 | 来源 | 处置 | 依据/落点 |
+|---|---|---|---|---|
+| H-01 | `server/calc.py:1` | Q-01 | 改 | C-01 |
+
+## 行为证据
+
+| C | 锚点 | 说明 |
+|---|---|---|
+| C-01 | test_add | 基线日志中的用例，固定该变更项涉及的现状行为 |
+
+## 独立挑战
+
+- 挑战者：新上下文子代理（独立审查）
+- 独立性：独立 — 载体：夹具-新上下文
+- 挑战方式：抽查 Q-01 原始输出并重跑 `grep -rn "needle" .`
+- 抽查条目：Q-01、H-01、C-01
+- 结论：抽查一致，原始输出与命中数对得上
+- 缺口与回写：无 — 抽查未发现缺口
+"""
+(base / "survey-ledger.md").write_text(ledger, encoding="utf-8")
+PY
 
 export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 fail=0
@@ -121,7 +167,8 @@ s["state"] = "SURVEY"
 loopctl.save(s)
 PY
 python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass \
-  --artifact .trustee/AS-IS/SURVEY/reality-audit.md --run-checks >/dev/null
+  --artifact .trustee/AS-IS/SURVEY/reality-audit.md \
+  --artifact .trustee/AS-IS/SURVEY/survey-ledger.md --run-checks >/dev/null
 
 # ---- 单元：归属规则 ----
 python3 - <<'PY' || fail=1

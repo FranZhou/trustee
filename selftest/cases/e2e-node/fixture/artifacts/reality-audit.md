@@ -10,6 +10,9 @@
 - 勘察时间：2026-12-18
 
 ## C-01 — 区间表示与闭区间语义
+- 账本依据：H-01
+
+
 
 - parent：RS-01
 - 对应设计单元：DS-01
@@ -20,14 +23,17 @@
 - 判定依据：闭区间语义已在类型与测试中固化，合并逻辑必须对齐它，不需要重新定义
 - 现状语义：src/intervals.js:3 `class Interval`，构造时两端赋值且冻结；start > end 构造期抛错 → 经现有调用方触发 class Interval → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
 - 行为证据：`grep -n "class Interval" src/intervals.js` 命中 1 处；3 条基线测试中 overlaps touching endpoints co…；基线日志 baseline_tests.txt 逐 case 核对
-- 意图判定：有意（依据：现有实现与基线测试锁定该行为，复用位语义吻合见上）
+- 意图判定：有意（依据：基线日志 baseline_tests.txt 的 3 条用例锁定该行为，复用位语义吻合见上）
 - 复用位置：src/intervals.js:3 — 语义吻合理由：同一份区间定义，避免合并层自造半开区间语义
 - 搜索记录：不适用（复用项）
-- 影响半径：不适用（复用项不改符号）
+- Blast Radius：不适用（复用项不改符号）
 - 回归契约：不适用（复用项不改既有符号）
 - 回归验证：基线测试 overlaps touching endpoints count 为 PASS
 
 ## C-02 — 区间合并能力缺失
+- 账本依据：H-02
+
+
 
 - parent：RS-01
 - 对应设计单元：DS-01
@@ -41,11 +47,14 @@
 - 意图判定：缺失（搜索记录已确认不存在现成实现）
 - 搜索记录：`grep -rn "merge|union|combine" src/ test/` — 命中 0；`ls src/ test/` 仅 `intervals.js` 与 `core.test.js`
 - 复用位置：不适用（新增项）
-- 影响半径：不适用（新增项）
+- Blast Radius：不适用（新增项）
 - 回归契约：不适用（新增不改既有行为）
 - 回归验证：新测试 merge touching intervals / merge nested / merge gap stays split / merge empty
 
 ## C-03 — 公开导出面
+- 账本依据：H-03
+
+
 
 - parent：RS-02
 - 对应设计单元：DS-02
@@ -56,15 +65,15 @@
 - 判定依据：需要在公开面增加一个导出项；既有三项必须原样保留，属既有接口面的扩展
 - 现状语义：src/intervals.js:22 `module.exports = { Interval, contains, overlaps }… → 经现有调用方触发 module.exports = { Interval, contains, overlaps } → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
 - 行为证据：`grep -n "module.exports" src/intervals.js` 命中 1 处；源码只有单文件，无其它模块；基线日志 baseline_tests.txt 逐 case 核对
-- 意图判定：有意（依据：现有实现与基线测试锁定该行为，取舍见影响半径）
-- 活跃性：活跃 — 当前入口仍在调用链上（见现状语义与影响半径 R1）
+- 意图判定：有意（依据：基线日志 baseline_tests.txt 的 3 条用例锁定该行为，取舍见 Blast Radius）
+- 活跃性：活跃 — 当前入口仍在调用链上（见现状语义与 Blast Radius R1）
 - 搜索记录：不适用（调整项）
 - 复用位置：不适用（调整项）
-- 影响半径：不适用
+- Blast Radius：不适用
 - 回归契约：REG-01（既有导出项与行为不变）
 - 回归验证：基线 3 条测试须仍 PASS（interval rejects inverted bounds / contains inclusive bounds / overlaps touching endpoints count）
 
-### 影响半径（调整项必填，六层逐层写）
+### Blast Radius（调整项必填，六层逐层写）
 
 - R1 直接调用方：0 处内部调用 — 依据：`grep -rn "require(" test/` 仅 test/core.test.js 引用 ../src/intervals.js — 回归点：REG-01
 - R2 协议 / 继承：无 — 依据：无类继承或接口实现 — 回归点：不需
@@ -75,7 +84,7 @@
 
 ---
 
-## 回归不变式清单
+## Regression Invariant 清单
 
 | REG | 变更项 | 保护的老行为 | 证据钩子 | 证据强度要求 |
 |---|---|---|---|---|
@@ -85,7 +94,7 @@
 
 - [x] 全量测试命令与基线快照一致
 - [x] 全量测试结果：9 passed, 0 failed，与基线对比无新增 FAIL
-- [x] 每个调整项的影响半径六层齐全，每层有依据
-- [x] 影响半径内所有"有"的点都有 REG 或既有测试引用
+- [x] 每个调整项的 Blast Radius 六层齐全，每层有依据
+- [x] Blast Radius 内所有"有"的点都有 REG 或既有测试引用
 - [x] 每个 REG 在 evidence.md 中有 auto/review 强度的证据
 - [x] `check_reality.py reality-audit.md gwt.md` 通过

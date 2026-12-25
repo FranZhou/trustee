@@ -2,12 +2,13 @@
 
 - 关联规格：spec.md（G1 通过）
 - 验证者：独立 Verifier（新上下文，不看实现过程）
+- 独立性：独立 — 载体：夹具-新上下文
 - 验证环境：Python 3.12 / macOS
 - 生成时间：2026-12-18T09:00+08:00
 
 ## 逐条验收证据
 
-| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+| 需求 ID | Acceptance Criteria 摘要 | 证据 | 结果 | 可复现命令 |
 |---|---|---|---|---|
 | RS-01 | 宽限期内续费顺延 30 天且幂等 | test_extend_within_grace / test_duplicate_callback 均通过 | PASS | `python3 -m unittest discover -v` |
 | RS-02 | 客户端存量到期时间可读 | test_legacy_expiry_read 通过 | PASS | `python3 -m unittest discover -v` |
@@ -25,9 +26,9 @@
 - [x] lint/format@server：不适用（样例未接 lint）
 - [x] lint/format@app：不适用（样例未接 lint）
 
-## 契约边验证
+## Contract Edge 验证
 
-| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
+| Contract Edge | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
 |---|---|---|---|---|
 | CT-01 | PASS | PASS | 生产侧：server 单测 test_extend_within_grace 断言响应字段 expires_at；消费侧：app 契约测试 test_show_expiry_contract 断言展示值 | PASS |
 | CT-02 | PASS | PASS | 生产侧：server 查询接口测试 test_support_query_contract；消费侧：客服后台既有回归测试 test_support_display_contract | PASS |
@@ -59,3 +60,7 @@
 - [x] `check_evidence.py` 通过
 - [x] 每条验收有对应证据
 - [x] 无 P0/P1 未解决
+
+## 回归裁决
+
+- 结果：通过（受保护行为零回归，无新增失败）

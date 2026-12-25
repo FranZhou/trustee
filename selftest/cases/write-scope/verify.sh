@@ -13,7 +13,7 @@ set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 W=work; rm -rf "$W"; mkdir -p "$W"; cd "$W"
 
-# 预置一份 AGENTS.md：既证明我们不去改它，也证明它存在时不会被顺手追加。
+# 预置一份 AGENTS.md：既证明我们不去改它，也证明它存在时不会被顺带追加。
 cat > AGENTS.md <<'EOF'
 # AGENTS
 

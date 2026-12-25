@@ -1,5 +1,5 @@
 {
-  "why": "多仓工作区不等于本轮所有端仓都交付：SPEC 里只有「本轮改动」的片算交付仓，其余沿用片不要求基线/证据行。这条钉住三件事：只有 server 被要求跑基线并落 baseline_tests.server.txt（app 不该被跑）；仓名不因只有一个交付仓就退化成 `.`（证据仍按 build@server，写裸 build 必须拦）；被触及契约边的另一侧虽属沿用片，仍须给出消费侧结果。",
+  "why": "多仓工作区不等于本轮所有端仓都交付：SPEC 里只有「本轮改动」的片算交付仓，其余沿用片不要求基线/证据行。这条钉住三件事：只有 server 被要求跑基线并落 baseline_tests.server.txt（app 不该被跑）；仓名不因只有一个交付仓就退化成 `.`（证据仍按 build@server，写裸 build 必须拦）；被触及 Contract Edge 的另一侧虽属沿用片，仍须给出消费侧结果。",
   "isolate": true,
   "checks": [
     {

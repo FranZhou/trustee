@@ -4,9 +4,9 @@
 
 - parent：DS-01
 - 对应需求：RS-01
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-DOMAIN
-- 契约边：CT-01
+- Contract Edge：CT-01
 - 验证侧：生产侧
 - 端到端：E2E-01
 - Given：会员到期日为 D，当前时间在 D 后第 3 天

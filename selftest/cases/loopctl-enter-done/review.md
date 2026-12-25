@@ -1,6 +1,7 @@
 # REVIEW — 排班区间合并
 
 - 审查者：独立 Reviewer（未参与实现，只看产物与 diff）
+- 独立性：独立 — 载体：夹具-新上下文
 - 审查时间：2026-12-04T21:40:00+08:00
 
 ## 审查输入
@@ -30,7 +31,7 @@
 |---|---|---|
 | 并发与时序 | OK(tool: test_overlaps_touching_endpoints_count) | `src/schedule.py` 是被调用方传入区间的纯函数，不持有状态，也没有回调 |
 | 资源生命周期 | OK(code: src/schedule.py:8) | 全文件无句柄、连接、缓存；`_normalize()` 只分配局部列表 |
-| 错误处理 | OK(code: src/schedule.py:22) | `src/schedule.py:22` 对空输入与单区间有显式分支，不依赖异常兜底 |
+| 错误处理 | OK(code: src/schedule.py:22) | `src/schedule.py:22` 对空输入与单区间有显式分支，不依赖异常回退处理 |
 | 数据与状态边界 | 见 P1-1 | `src/schedule.py:41` 的相等端点就是边界判定写错 |
 | 安全 | N/A：纯内存区间计算，没有外部输入解析与权限判定 | — |
 | 性能 | 见 P2-1 | `src/schedule.py:55` 的循环内重复排序 |
@@ -55,7 +56,7 @@
 | 发现 | 处置 | 依据 |
 |---|---|---|
 | P1-1 | 已改 | `src/schedule.py:41` 改为 `<=`，`tests/test_merge.py:19` 覆盖 [0,5]+[5,9] |
-| P2-1 | 关掉：该行只在 `_normalize()` 里，被测用例直接构造数据时才会走到，主路径不经过 | `src/schedule.py:55` 的调用点仅 `tests/test_merge.py:26` |
+| P2-1 | 关掉：该行只在 `_normalize()` 里，被测用例直接构造数据时才会走到，Happy Path 不经过 | `src/schedule.py:55` 的调用点仅 `tests/test_merge.py:26` |
 
 ## 裁决
 

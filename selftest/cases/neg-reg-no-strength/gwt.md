@@ -1,10 +1,10 @@
-# ACCEPTANCE — 回归不变式缺项样例
+# ACCEPTANCE — Regression Invariant 缺项样例
 
 ## AC-01a — 相接区间必须合并
 
 - parent：DS-01
 - 对应需求：RS-01
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-DOMAIN
 - 证据钩子：`test_merge_touching`
 
@@ -16,7 +16,7 @@ Then 输出一个区间 [0,9]
 
 - parent：DS-02
 - 对应需求：RS-02
-- 类型：回归不变式
+- 类型：Regression Invariant
 - 维度：D-DOMAIN
 - 证据钩子：`test_contains_inclusive_bounds`
 

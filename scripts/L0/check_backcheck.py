@@ -18,6 +18,10 @@
      发现的问题只停在文档里，进度条照样绿。
   4. 「验证方式」必须有具体指针（真实存在的路径或命令），「已实现/符合需求」
      不算 —— 那只是把结论换个说法再说一遍。
+  5. 「回看结论」必须回答「目标复核」：charter 的一句话 goal 现在成立吗——
+     「成立 / 部分成立 / 不成立 — <证据锚点>」；非「成立」必须写处理去向
+     （`处理：回写 <位置>` 或 `处理：升级 <问题>`）—— 逐条 RQ 成立只证明需求
+     做到了，回答不了「最初要的那个结果发生了吗」。
 
 不判断结论对不对：判断诚实与否是人的事，脚本只保证它没法空手过关。
 失败才输出，成功静默。
@@ -39,11 +43,21 @@ sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
 import argparse
 import re
 import paths  # noqa: E402
+import lexicon  # noqa: E402
 
 FIELDS = ("原文锚点", "现在成立吗", "验证方式", "缺口", "回写")
 VERDICTS = {"成立", "部分", "不成立"}
-NONE_WORDS = {"", "-", "—", "–", "无", "none", "n/a", "na", "无缺口", "待补", "tbd", "…", "..."}
-PLACEHOLDERS = {"", "-", "—", "待补", "tbd", "todo", "…", "...", "无"}
+# 正文结论的中英写法 → 内部规范值；语义判断由模型做，脚本只认它落到哪一档。
+VERDICT_ALIASES = {
+    "成立": ("成立", "true", "holds", "holds true", "met", "passed", "yes"),
+    "部分": ("部分", "partial", "partially", "partly", "partially holds"),
+    "不成立": ("不成立", "false", "fails", "failed", "does not hold",
+               "doesn't hold", "not met", "no"),
+}
+NONE_WORDS = {"", "-", "—", "–", "无", "none", "n/a", "na", "无缺口",
+              "待补", "tbd", "…", "...", "no gap", "not applicable"}
+PLACEHOLDERS = {"", "-", "—", "待补", "tbd", "todo", "…", "...", "无",
+                "none", "n/a", "na"}
 
 # 回写必须落到 SPEC 的某个具体位置：条目升版、需求条目、或变更记录。
 # 只写「已回写」不行 —— 那和「已实现」是同一句空话。
@@ -127,7 +141,7 @@ def pointer_problems(uid: str, line: str) -> list[str]:
     ticks = [t for t in ticks if t.lower() not in PLACEHOLDERS]
     if not ticks:
         return [f"{uid} 的『验证方式』没有具体指针 — 写『已实现 / 符合需求』"
-                "等于把结论再说一遍，回看就退回成自证"]
+                "等于把结论再说一遍，回看就退回成自我证明"]
     problems = []
     for t in ticks:
         if "/" in t or PATH_EXT_RE.search(t):
@@ -137,6 +151,26 @@ def pointer_problems(uid: str, line: str) -> list[str]:
 
 
 ASSUME_VERDICTS = {"确认", "推翻"}
+ASSUME_ALIASES = {"确认": ("确认", "confirmed", "confirm", "verified"),
+                  "推翻": ("推翻", "overturned", "refuted", "rejected", "disproved")}
+
+
+def _alias_prefix(value: str, alias: str) -> bool:
+    """英文别名按词头匹配：`no` 匹配 `no` / `no (reason)`，不匹配 `not sure` / `none`。"""
+    if not value.startswith(alias):
+        return False
+    if len(value) == len(alias):
+        return True
+    nxt = value[len(alias)]
+    return not (nxt.isalnum() or nxt in "_'")
+
+
+def norm_verdict(value: str) -> str:
+    v = (value or "").strip().strip("`").lower()
+    for canon, aliases in VERDICT_ALIASES.items():
+        if any(v == a or _alias_prefix(v, a) for a in aliases):
+            return canon
+    return (value or "").strip().strip("`")
 
 
 def assumption_problems(spec_path: Path | None, text: str) -> list[str]:
@@ -184,9 +218,12 @@ def assumption_problems(spec_path: Path | None, text: str) -> list[str]:
         bid = (r.get("枝干") or "").strip("` ")
         verdict = (r.get("核对结论") or "").strip("` ")
         basis = (r.get("依据") or "").strip()
-        if bid in assumed and verdict not in ASSUME_VERDICTS:
-            problems.append(f"{bid} 的核对结论是『{verdict}』— 只接受 确认/推翻，"
-                            "不接受「大概」「应该」")
+        canon_verdict = next(
+            (k for k, aliases in ASSUME_ALIASES.items()
+             if any(_alias_prefix(verdict.strip().lower(), a) for a in aliases)), None)
+        if bid in assumed and canon_verdict is None:
+            problems.append(f"{bid} 的核对结论是『{verdict}』— 只接受 确认/推翻"
+                            "（confirmed / overturned），不接受「大概」「应该」")
         if bid in assumed and (is_none(basis) or len(basis) < 6):
             problems.append(f"{bid} 的核对依据太短 — 写清用了什么数据/调用/谁的答复，"
                             "否则「确认」只是换个字再猜一次")
@@ -210,12 +247,17 @@ def check_impact(problems: list[str]) -> None:
         if len(cells) < 3 or not cells[0].startswith("`"):
             continue
         doc, todo = cells[0].strip("`"), cells[2]
-        if todo in ("", "待确认", "-", "—", "无"):
+        low_todo = (todo or "").strip().lower()
+        if todo in ("", "待确认", "-", "—", "无") or low_todo in (
+                "tbd", "pending", "none", "todo", "n/a"):
             bad.append(doc)
-        elif "无需同步" in todo:
+        elif "无需同步" in todo or re.search(r"\bno (?:update|sync|change)s? needed\b",
+                                              todo, re.I):
             # 理由按非空白字符数算：「无需同步：这次只动 L1」里有空格，
             # 用 \S{6,} 会把一条合格的理由判成没写。
-            reason = re.sub(r"\s", "", todo.split("无需同步", 1)[-1].lstrip("：: "))
+            reason = re.split(r"无需同步|\bno (?:update|sync|change)s? needed\b",
+                              todo, maxsplit=1, flags=re.I)[-1]
+            reason = re.sub(r"\s", "", reason.lstrip("：: "))
             if len(reason) < 6:
                 bad.append(doc)
     if bad:
@@ -225,10 +267,100 @@ def check_impact(problems: list[str]) -> None:
             "写「已更新：<改了哪里>」或「无需同步：<理由>」")
 
 
+GOAL_VERDICTS = ("成立", "部分成立", "不成立")
+GOAL_ALIASES = {
+    "成立": ("成立", "met", "holds", "holds true", "true", "passed", "yes"),
+    "部分成立": ("部分成立", "部分", "partial", "partially", "partly",
+                 "partially holds", "partly holds"),
+    "不成立": ("不成立", "not met", "failed", "fails", "fail", "false",
+               "does not hold", "doesn't hold"),
+}
+
+
+def norm_goal_verdict(value: str) -> str:
+    """把目标复核的结论归一成 成立 / 部分成立 / 不成立（中英都认）。"""
+    v = (value or "").strip().strip("`").lower()
+    if not v:
+        return ""
+    if v.startswith("部分") or any(_alias_prefix(v, a) for a in GOAL_ALIASES["部分成立"]):
+        return "部分成立"
+    if v.startswith("不") or any(_alias_prefix(v, a) for a in GOAL_ALIASES["不成立"]):
+        return "不成立"
+    if any(_alias_prefix(v, a) for a in GOAL_ALIASES["成立"]):
+        return "成立"
+    return (value or "").strip().strip("`")
+
+
+def split_goal(value: str) -> tuple[str, str]:
+    """拆「成立 / 部分成立 / 不成立 — <证据>」为 (结论, 证据)。"""
+    v = (value or "").strip().strip("`").strip()
+    m = re.match(r"^(.+?)\s*(?:[—–]|\s-\s|[:：])\s*(.+)$", v)
+    if not m:
+        return v, ""
+    return m.group(1).strip(), m.group(2).strip()
+
+
+def goal_problems(conclusion: list[str]) -> list[str]:
+    """「回看结论」的目标复核：goal 不是需求条目，逐条 RQ 复核不到它。
+
+    逐条 RQ 成立只说明原文说了的做到了；最初要的那个结果（charter 的 goal）
+    现在是否成立是另一问。脚本只核格式、证据锚点与处置去向，不判结论真假。
+    """
+    raw = field_of(conclusion, "目标复核")
+    if raw is None:
+        return ["「回看结论」缺『目标复核：』一栏 — 对照 charter 的 goal 回答现在"
+                "成不成立：`- 目标复核：成立 | 部分成立 | 不成立 — <证据锚点>`；"
+                "逐条 RQ 成立回答不了「最初要的那个结果发生了吗」"]
+    verdict_raw, evidence = split_goal(raw)
+    verdict = norm_goal_verdict(verdict_raw)
+    problems: list[str] = []
+    if verdict not in GOAL_VERDICTS:
+        return [f"『目标复核』的结论是『{verdict_raw}』— 只接受 "
+                f"{' / '.join(GOAL_VERDICTS)}（英文可用 met / partial / not met），"
+                "不接受模糊判断"]
+    if (is_none(evidence) or len(re.sub(r"\s", "", evidence)) < 6
+            or not lexicon.has_anchor(evidence)):
+        problems.append(
+            "『目标复核』没给可核对的证据锚点 — 写成 "
+            "`目标复核：成立 — <证据锚点>`（指向 evidence.md 的 AC、可核对事实或"
+            "测试/命令输出），只有结论没有锚点等于换一句表态")
+    if verdict != "成立":
+        handle = field_of(conclusion, "处理")
+        if is_none(handle):
+            problems.append(
+                f"『目标复核』是「{verdict}」却没写『处理：』— 目标不成立只停在"
+                "文档里等于没发现；写 `处理：回写 <RS-xx@N / change-log 第 N 条>` "
+                "或 `处理：升级 <问题>`")
+        else:
+            low = (handle or "").lower()
+            is_writeback = any(w in low for w in ("回写", "writeback", "write back"))
+            is_escalate = any(w in low for w in ("升级", "escalat", "ask"))
+            if is_writeback:
+                if not (WRITEBACK_RE.search(handle)
+                        or "change-log" in low or "变更记录" in handle):
+                    problems.append(
+                        f"『目标复核』的处理「{handle}」写的是回写但没有指向具体位置 — "
+                        "要写 RS-xx@N、RQ-xx 或 change-log 第 N 条")
+            elif is_escalate:
+                if len(re.sub(r"[\s，。；,.;]", "", handle)) < 6:
+                    problems.append(
+                        "『目标复核』的处理写的是升级，但没写清要问什么 — "
+                        "写成 `处理：升级 <问题>`")
+            else:
+                problems.append(
+                    f"『目标复核』的『处理』是『{handle}』— 只能写 "
+                    "`回写 <位置>`（回到 spec / change-log）或 `升级 <问题>`"
+                    "（需要由人决定）；目标不成立不能就这么交付")
+    return problems
+
+
 def check(backcheck: Path, traceability: Path, source: Path | None,
           spec: Path | None = None) -> list[str]:
     problems: list[str] = []
     text = backcheck.read_text(encoding="utf-8")
+    level, detail = lexicon.parse_independence(text)
+    if level in ("missing", "invalid"):
+        problems.append(detail)
     # 需求追加过就必须交代已有工件：漏了它，回看会把"原文覆盖了"当成"文档同步了"。
     check_impact(problems)
 
@@ -272,13 +404,14 @@ def check(backcheck: Path, traceability: Path, source: Path | None,
             problems.append(f"{uid} 缺字段: {'、'.join(missing)}")
             continue
 
-        verdict = (field_of(body, "现在成立吗") or "").strip().strip("`")
+        verdict = norm_verdict(field_of(body, "现在成立吗") or "")
         gap = field_of(body, "缺口")
         writeback = field_of(body, "回写")
 
         if verdict not in VERDICTS:
             problems.append(f"{uid} 的『现在成立吗』是『{verdict}』— "
-                            f"只接受 {'/'.join(sorted(VERDICTS))}，不接受模糊判断")
+                            f"只接受 {'/'.join(sorted(VERDICTS))}"
+                            "（英文可用 holds / partial / fails），不接受模糊判断")
             continue
 
         problems += raw_anchor_problems(uid, field_of(body, "原文锚点") or "", raw_norm)
@@ -309,27 +442,28 @@ def check(backcheck: Path, traceability: Path, source: Path | None,
             if field_of(conclusion, key) is None:
                 problems.append(f"「回看结论」缺『{key}：』一栏 — "
                                 "允许写无，但不能不回答")
+        problems += goal_problems(conclusion)
 
-    problems += journey_problems(blocks, conclusion)
+    problems += task_flow_problems(blocks, conclusion)
     problems += assumption_problems(spec, text)
     return problems
 
 
-def journey_problems(blocks: list[tuple[str, list[str]]],
-                     conclusion: list[str] | None) -> list[str]:
-    """旅程回放：逐条 RQ 回答「这条需求做到了吗」，回答不了「用户这一趟走得通吗」。
+def task_flow_problems(blocks: list[tuple[str, list[str]]],
+                       conclusion: list[str] | None) -> list[str]:
+    """流程回放：逐条 RQ 回答「这条需求做到了吗」，回答不了「用户这一趟走得通吗」。
 
-    两者不等价，而且不等价的方向很固定：每条 RQ 都成立，旅程仍可能断在中间——
+    两者不等价，而且不等价的方向很固定：每条 RQ 都成立，流程仍可能断在中间——
     点了没反应（那一步没有终点）、回来了发现要重选（那一步的起点没保住）。
     上一版的「点一下就回调」正是这样：每条 RQ 拿出来看都做到了，用户那一趟是断的。
 
-    这一节要求从 raw 自己写一遍路（不看 spec：看 spec 会照抄它的旅程，那就成了
+    这一节要求从 raw 自己写一遍路（不看 spec：看 spec 会照抄它的流程，那就成了
     自己核自己），再逐步给交付物里的落点。
     """
-    found = next(((t, b) for t, b in blocks if "旅程回放" in t), None)
+    found = next(((t, b) for t, b in blocks if "流程回放" in t), None)
     if found is None:
-        return ["缺少「旅程回放」小节 — 逐条 RQ 回答的是「这条需求做到了吗」，"
-                "回答不了「用户这一趟走得通吗」。每条 RQ 都成立，旅程仍可能断在中间"
+        return ["缺少「流程回放」小节 — 逐条 RQ 回答的是「这条需求做到了吗」，"
+                "回答不了「用户这一趟走得通吗」。每条 RQ 都成立，流程仍可能断在中间"
                 "（点了没反应、回来发现要重选）。从 raw 自己写一遍这一趟："
                 "起点 → 怎么走 → 在哪结束，逐步给交付物里的落点"]
     _, body = found
@@ -340,31 +474,34 @@ def journey_problems(blocks: list[tuple[str, list[str]]],
         return bool(cells) and all(re.fullmatch(r":?-{2,}:?", c) for c in cells)
 
     # 表头 + 分隔行都要跳过：分隔行 `|---|---|` 剥掉 | 之后仍是 `---`，
-    # 早先的 strip("-: ") 只看首尾，会把它当成一行数据，报出「--- 的旅程结论」。
+    # 早先的 strip("-: ") 只看首尾，会把它当成一行数据，报出「--- 的流程结论」。
     data = [l for l in lines[1:] if not is_sep(l)]
     if not data:
-        return ["「旅程回放」是空表 — 至少走一趟（三步也行），空表等于没走"]
+        return ["「流程回放」是空表 — 至少走一趟（三步也行），空表等于没走"]
 
     problems: list[str] = []
     broken: list[str] = []
     for row in data:
         cells = [c.strip() for c in row.strip().strip("|").split("|")]
         if len(cells) < 3:
-            problems.append(f"「旅程回放」有一行缺列（{row.strip()[:36]}）— "
-                            "要写 旅程 / 走通了吗 / 依据")
+            problems.append(f"「流程回放」有一行缺列（{row.strip()[:36]}）— "
+                            "要写 流程 / 走通了吗 / 依据")
             continue
-        jid, verdict, basis = cells[0], cells[1], " ".join(cells[2:])
+        uid, verdict, basis = cells[0], cells[1], " ".join(cells[2:])
         if len(basis) < 4:
-            problems.append(f"{jid} 的旅程结论没有依据 — 写清看了哪个文件:行、"
+            problems.append(f"{uid} 的流程结论没有依据 — 写清看了哪个文件:行、"
                             "跑了什么命令、或哪张截图；没有落点的「走通了」不算回过看")
-        if any(w in verdict for w in ("断", "不通", "失败", "没走通", "缺")):
-            broken.append(jid)
+        if any(w in verdict for w in ("断", "不通", "失败", "没走通", "缺")) \
+                or lexicon.any_term(verdict, ("broken", "does not work", "doesn't work",
+                                              "failed", "fails", "fail", "failure",
+                                              "missing", "not working")):
+            broken.append(uid)
 
     if broken and conclusion is not None:
         new = field_of(conclusion, "新增需求") or ""
         if is_none(new):
             problems.append(
-                f"旅程在 {'、'.join(broken)} 断了，但『回看结论』的新增需求写的是无 — "
+                f"流程在 {'、'.join(broken)} 断了，但『回看结论』的新增需求写的是无 — "
                 "断点就是「原文没说但必须有」的东西，至少回写一条并说明去向")
     return problems
 
@@ -388,6 +525,9 @@ def main() -> int:
 
     problems = check(bc, tr, Path(args.source) if args.source else None,
                      Path(args.spec) if args.spec else None)
+    level, detail = lexicon.parse_independence(bc.read_text(encoding="utf-8"))
+    if level == "degraded":
+        print(f"[BACKCHECK] {bc} — 提醒（不阻塞）：{lexicon.independence_warning(detail)}")
     if not problems:
         return 0
     print(f"[BACKCHECK FAILED] {bc} — {len(problems)} 项需要修复:")

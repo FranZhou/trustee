@@ -1,0 +1,3 @@
+test_alpha (tests.test_app.AppTest.test_alpha) ... ok
+test_beta (tests.test_app.AppTest.test_beta) ... ok
+test_gamma (tests.test_app.AppTest.test_gamma) ... ok

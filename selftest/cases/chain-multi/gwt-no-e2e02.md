@@ -4,9 +4,9 @@
 
 - parent：DS-01
 - 对应需求：RS-01
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-DOMAIN
-- 契约边：CT-01
+- Contract Edge：CT-01
 - 验证侧：生产侧
 - 端到端：E2E-01
 - Given：会员到期日为 D，当前时间在 D 后第 3 天
@@ -19,9 +19,9 @@
 
 - parent：DS-02
 - 对应需求：RS-02
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-INTERFACE
-- 契约边：CT-01
+- Contract Edge：CT-01
 - 验证侧：消费侧
 - 端到端：E2E-01
 - 起始状态：S-02
@@ -35,9 +35,9 @@
 
 - parent：DS-01
 - 对应需求：RS-01
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-DOMAIN
-- 契约边：CT-02
+- Contract Edge：CT-02
 - 验证侧：生产侧
 - 端到端：E2E-01
 - Given：会员完成续费并写入新到期日
@@ -52,7 +52,7 @@
 - 对应需求：RS-01
 - 类型：边界
 - 维度：D-DOMAIN
-- 契约边：CT-02
+- Contract Edge：CT-02
 - 验证侧：消费侧
 - 端到端：E2E-01
 - Given：客服后台读到的到期日字段为新值

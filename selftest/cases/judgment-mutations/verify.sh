@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as td:
          "端到端验收"),
         ("删一条 AC", lambda s: s.replace(
             "- AC：When 会员在到期后 7 天内完成续费，the system shall 把有效期设为原到期日加 30 天\n", ""),
-         "验收标准"),
+         "Acceptance Criteria"),
         ("把 AC 改成模糊说法", lambda s: s.replace(
             "When 会员在到期后 7 天内完成续费，the system shall 把有效期设为原到期日加 30 天",
             "尽快把有效期延长，大约两周左右"), "模糊词"),
@@ -105,9 +105,11 @@ with tempfile.TemporaryDirectory() as td:
          "改动边界"),
         ("删必要检查", lambda s: re.sub(r"## 必要检查.*?(?=\n## )", "", s, flags=re.S),
          "必要检查"),
-        ("必要检查全改未勾选", lambda s: re.sub(
+        # 勾选状态本身不再是被判的对象（模板里的自检勾选已退役）：一条「待补」之所以被拦，
+        # 是因为它顶掉了 build / test-log / lint 槽位——沉默等于没人想过这件事。
+        ("必要检查只剩一条未勾选的占位", lambda s: re.sub(
             r"## 必要检查\n\n(?:- \[x\] .*\n)+", "## 必要检查\n\n- [ ] 待补\n", s),
-         "未勾选"),
+         "没有 build 这一行"),
         ("清空验收结果列", lambda s: s.replace("| PASS |", "|  |"), "结果无效"),
         ("删残余风险", lambda s: re.sub(r"## 残余风险.*?(?=\n## )", "", s, flags=re.S),
          "残余风险"),
@@ -192,8 +194,8 @@ with tempfile.TemporaryDirectory() as td:
         ("部分回写不指向具体位置", lambda s: s.replace(
             "- 回写：RS-02@2 已补「无分组视为公共」；change-log 第 2 条", "- 回写：已回写"),
          "没有指向具体位置"),
-        ("删掉旅程回放整节", lambda s: re.sub(
-            r"## 旅程回放.*?(?=\n## )", "", s, flags=re.S), "缺少「旅程回放」小节"),
+        ("删掉流程回放整节", lambda s: re.sub(
+            r"## 流程回放.*?(?=\n## )", "", s, flags=re.S), "缺少「流程回放」小节"),
         ("删掉 assumed 枝干核对", lambda s: re.sub(
             r"\| BR-02 \|.*?\n", "", s), "BR-02 是 assumed 枝干但没有核对结论"),
     ]

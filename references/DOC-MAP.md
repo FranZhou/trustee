@@ -15,9 +15,9 @@
 - 是 → 进 `references/L0..L4/`。`spec.md` 教 L1、`design.md` 教 L2、`verify.md` 教 L4，一对一，不含糊。
 - 不是 → 进三个桶之一，而且必须是诚实的桶名：
   - `crosscut/` 管多层。`layer-model.md` 管 L1–L3 的边界、`granularity-ladder.md` 判全链下沉——
-    塞进任何单层都会把另一层的读者挡在外面。
-  - `control/` 管流程。状态机、loop、度量服务的是这台机器，给它标层号才是错。
-  - `meta/` 管方法自身。对标谁、自建还是用现成、踩过什么坑——改 skill 的人才读。
+    归入任何单层都会把另一层的读者挡在外面。
+  - `control/` 管理流程控制。状态机、loop 与度量服务的是流程本身，为其标注层号并不成立。
+  - `meta/` 管方法自身。对标谁、自建还是用现成、遇到过哪些问题——改 skill 的人才读。
 - `AS-IS/` 是第四种：它不属 L0–L4，是与 L0 并列的第二只读锚（代码现状）。
 
 **目录第一级按层、第二级按阶段。** `references/` 按层建目录，因为方法文档问的是
@@ -31,17 +31,17 @@
 
 ## 表 A：项目侧——一个阶段读什么、写什么
 
-一行就是一个完整闭环：读这几篇方法 → 抄这份模板 → 写这几份工件 → 落在那个目录 → 由这些脚本裁决。
+一行就是一个完整闭环：读这几篇方法 → 使用这份模板 → 写这几份工件 → 落在对应目录 → 由这些脚本裁决。
 
 <!-- table:a:begin 由 paths.py --write-doc-map 生成 -->
 | 层 | 阶段 | 开工必读（`references/`） | 按需（触发才读） | 产出 → 落点 | 模板 | 门禁 |
 |---|---|---|---|---|---|---|
 | L0、横切 | **CHARTER** | `crosscut/methodology.md`<br>`L0/agents-contract.md` | `control/one-shot.md`<br>`L0/command-contract.md` | `.trustee/L0/CHARTER/`<br>`intake.md`<br>`raw.md`<br>`change-log.md`<br>`impact.md`<br>`.trustee/crosscut/CHARTER/`<br>`charter.md`<br>`constraints.md`<br>`commands.md`<br>`sources.md` | `assets/L0/intake.template.md`<br>`assets/L0/commands.template.md`<br>`assets/L0/sources.template.md` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
 | L1 | **SPEC** | `crosscut/methodology.md`<br>`L1/spec-card.md` | `L1/spec.md`<br>`L1/change-dimensions.md`<br>`crosscut/layer-model.md`<br>`crosscut/granularity-ladder.md` | `.trustee/L1/SPEC/`<br>`spec.md`<br>`traceability.md`<br>`requirements-checklist.md` | `assets/L1/spec.template.md`<br>`assets/L1/traceability.template.md`<br>`assets/L1/requirements-checklist.template.md` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
-| AS-IS | **SURVEY** | `crosscut/methodology.md`<br>`AS-IS/survey-card.md` | `AS-IS/codebase-reality.md`<br>`crosscut/layered-traceability.md`<br>`AS-IS/harness-discipline.md` | `.trustee/AS-IS/SURVEY/`<br>`reality-audit.md`<br>`baseline_tests.txt`<br>`build-baseline.txt`<br>`lint-baseline.txt` | `assets/AS-IS/reality-audit.template.md` | `check_reality.py` + `verify_evidence.py` |
+| AS-IS | **SURVEY** | `crosscut/methodology.md`<br>`AS-IS/survey-card.md` | `AS-IS/codebase-reality.md`<br>`crosscut/layered-traceability.md`<br>`AS-IS/harness-discipline.md` | `.trustee/AS-IS/SURVEY/`<br>`reality-audit.md`<br>`survey-ledger.md`<br>`baseline_tests.txt`<br>`build-baseline.txt`<br>`lint-baseline.txt` | `assets/AS-IS/reality-audit.template.md`<br>`assets/AS-IS/survey-ledger.template.md` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
 | L2、L3 | **DESIGN** | `crosscut/methodology.md`<br>`L2/design-card.md` | `L2/design.md`<br>`crosscut/granularity-ladder.md`<br>`crosscut/document-architecture.md` | `.trustee/L2/DESIGN/`<br>`workorders.md`<br>`.trustee/L3/DESIGN/`<br>`gwt.md` | `assets/L2/workorders.template.md`<br>`assets/L3/gwt.template.md` | `check_units.py` + `check_granularity.py` |
 | — | **IMPLEMENT** | `crosscut/methodology.md`<br>`L3/implement.md` | `crosscut/execution-flows.md`<br>`L3/debug-fix.md` | 项目里的代码与测试（不落 `.trustee/`） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查（git 仓）` + `git 红线（git 仓）` + `生成 review-input.md` |
-| L0、AS-IS、L4 | **VERIFY** | `crosscut/methodology.md`<br>`L4/verify-card.md` | `L4/verify.md`<br>`L4/rework-routing.md`<br>`L4/understanding-fidelity.md`<br>`control/metrics.md` | `.trustee/L0/VERIFY/`<br>`backcheck.md`<br>`.trustee/AS-IS/VERIFY/`<br>`current_tests.txt`<br>`.trustee/L4/VERIFY/`<br>`build.txt`<br>`lint.txt`<br>`changed.txt`<br>`review-input.md`<br>`evidence.md`<br>`review.md`<br>`convergence.md` | `assets/L4/evidence.template.md`<br>`assets/L4/review.template.md`<br>`assets/L4/convergence.template.md`<br>`assets/L4/backcheck.template.md` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` + `verify_evidence.py` |
+| L0、AS-IS、L4 | **VERIFY** | `crosscut/methodology.md`<br>`L4/verify-card.md` | `L4/verify.md`<br>`L4/rework-routing.md`<br>`L4/understanding-fidelity.md`<br>`control/metrics.md` | `.trustee/L0/VERIFY/`<br>`backcheck.md`<br>`.trustee/AS-IS/VERIFY/`<br>`current_tests.txt`<br>`.trustee/L4/VERIFY/`<br>`build.txt`<br>`lint.txt`<br>`changed.txt`<br>`review-input.md`<br>`evidence.md`<br>`review.md`<br>`convergence.md` | `assets/L4/evidence.template.md`<br>`assets/L4/review.template.md`<br>`assets/L4/convergence.template.md`<br>`assets/L4/backcheck.template.md` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
 
 <!-- table:a:end -->
 
@@ -51,26 +51,26 @@
 `control/` 与 `meta/` 整列是「—」——那不是缺失，是它们本就不在层的坐标系里。
 
 <!-- table:b:begin 由 paths.py --write-doc-map 生成 -->
-**`crosscut/`** 跨层规则（写工件） 7 篇 · **`control/`** 跑流程（这台机器） 5 篇 · **`meta/`** 维护方法（改 skill 的人） 4 篇
+**`crosscut/`** 跨层规则（写工件） 7 篇 · **`control/`** 流程控制（状态机与门禁） 5 篇 · **`meta/`** 维护方法（改 skill 的人） 4 篇
 
 | 文档（`references/`） | 层 | 什么时候读 |
 |---|---|---|
 | `crosscut/methodology.md` | 全层 | 开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下 |
 | `crosscut/naming-system.md` | 全层 | 命名、ID 前缀、owns / does-not-own 有分歧 |
-| `crosscut/document-architecture.md` | 全层 | 拿不准某内容给谁看、落在哪一层 |
-| `crosscut/granularity-ladder.md` | L0–L4 | 觉得写完了，但下游还是没法执行 |
+| `crosscut/document-architecture.md` | 全层 | 不确定某内容给谁看、落在哪一层 |
+| `crosscut/granularity-ladder.md` | L0–L4 | 怀疑已经写完，但下游仍无法执行 |
 | `crosscut/layered-traceability.md` | L0–L4 | 要算完成度反推、质疑覆盖缺口 |
 | `crosscut/layer-model.md` | L1–L3 | 争 L2 与 L3 的边界：结构 vs 验收 |
-| `crosscut/execution-flows.md` | L2–L4 | 不知道五流程现在走到第几步 |
-| `control/one-shot.md` | — | 第一次用本 skill，只读这一篇 |
-| `control/state-machine.md` | — | 状态能不能推进/跳过、角色职责怎么分 |
+| `crosscut/execution-flows.md` | L2–L4 | 需要确认五流程当前所处步骤 |
+| `control/one-shot.md` | — | 首次使用本 skill，只需读这一篇 |
+| `control/state-machine.md` | — | 状态能否推进或跳过、角色职责如何划分 |
 | `control/loop-controller.md` | — | loopctl 子命令语义、状态怎么落盘 |
 | `control/autonomous-loop.md` | — | 无人值守的边界、什么时候必须找人 |
-| `control/metrics.md` | — | 要度量流程是不是真的变好了 |
+| `control/metrics.md` | — | 需要度量流程是否确实改善 |
 | `meta/methodology-map.md` | — | 每层对标谁、下一步往哪演进 |
 | `meta/tooling-map.md` | — | 某项检查该自建还是用现成工具 |
-| `meta/harness-survey.md` | — | 调研能借的 harness 轮子，别自己造 |
-| `meta/e2e-validation-findings.md` | — | 查两轮实证踩过的坑，避免重复 |
+| `meta/harness-survey.md` | — | 调研可复用的 harness 组件，避免重复实现 |
+| `meta/e2e-validation-findings.md` | — | 查阅两轮实证中的失败案例，避免重复 |
 
 <!-- table:b:end -->
 
@@ -104,8 +104,10 @@
 | AS-IS | 文档 | `harness-discipline.md` | `references/AS-IS/harness-discipline.md` |
 | AS-IS | 文档 | `survey-card.md` | `references/AS-IS/survey-card.md` |
 | AS-IS | 脚本 | `check_reality.py` | `scripts/AS-IS/check_reality.py` |
+| AS-IS | 脚本 | `check_survey.py` | `scripts/AS-IS/check_survey.py` |
 | AS-IS | 脚本 | `verify_evidence.py` | `scripts/AS-IS/verify_evidence.py` |
 | AS-IS | 模板 | `reality-audit.template.md` | `assets/AS-IS/reality-audit.template.md` |
+| AS-IS | 模板 | `survey-ledger.template.md` | `assets/AS-IS/survey-ledger.template.md` |
 | L2 | 文档 | `design-card.md` | `references/L2/design-card.md` |
 | L2 | 文档 | `design.md` | `references/L2/design.md` |
 | L2 | 脚本 | `check_units.py` | `scripts/L2/check_units.py` |
@@ -138,6 +140,7 @@
 | crosscut | 文档 | `methodology.md` | `references/crosscut/methodology.md` |
 | crosscut | 文档 | `naming-system.md` | `references/crosscut/naming-system.md` |
 | crosscut | 脚本 | `check_granularity.py` | `scripts/crosscut/check_granularity.py` |
+| crosscut | 脚本 | `lexicon.py` | `scripts/crosscut/lexicon.py` |
 | control | 文档 | `autonomous-loop.md` | `references/control/autonomous-loop.md` |
 | control | 文档 | `loop-controller.md` | `references/control/loop-controller.md` |
 | control | 文档 | `metrics.md` | `references/control/metrics.md` |
@@ -175,10 +178,10 @@
    `assets/` 下每个 `.template.md` 必须挂在某个工件上，或登记为独立模板。
    理由：索引一旦落后，按索引加载的人永远读不到新文档——那篇文档等于没写。
 2. **索引不领先于目录**：表里点到的路径必须真实存在（死链检查覆盖）。
-3. **声明与目录一致**：`SCRIPT_LAYER` 写 L1，文件就必须躺在 `scripts/L1/`；
+3. **声明与目录一致**：`SCRIPT_LAYER` 写 L1，文件就必须位于 `scripts/L1/`；
    `scripts/` 根只允许 `paths.py` 与 `cli.py`。搬了文件忘了改表、或改了表忘了搬，都会红。
 4. **层目录不许混**：`references/` 的每个子目录名必须是 `L0`–`L4`、`AS-IS`、`crosscut`、
-   `control`、`meta` 之一——新的桶要显式加进 `DIR_GLOSS`，不许随手建一个"其他"。
+   `control`、`meta` 之一——新的桶要显式加进 `DIR_GLOSS`，不得随意建立"其他"分类。
 
 所以新增一篇文档的正常动作是三步：写文件 → 在 `scripts/paths.py` 的对应 dict 里加一行 →
 跑 `python3 scripts/paths.py --write-doc-map`。漏了第二步，自检会告诉你漏了哪一篇。

@@ -15,11 +15,13 @@ Spec Kit / Kiro 这类 SDD 工具把流程拆得很清楚（constitution → spe
 |---|---|---|
 | 流程状态 | `.trustee/state.json` | 断点续跑：新会话跑 `next` 即恢复 |
 | 门禁结论 | 脚本 exit code（`gate pass/fail`） | 许可不需要人：脚本过即放行 |
-| 尝试预算 | `attempts[state]` 上限 3（记 pass 被拦另有 `deny`，上限 5） | 防止无限自愈烧上下文；到顶强制升级 |
+| 尝试预算 | `attempts[state]` 上限 3（记 pass 被拦另有 `deny`，上限 5）；上次人介入后 AI 自驱 `rework` 总数上限 6 | 防止无限自愈烧上下文；到顶强制升级 / 整轮止损 |
 
 **关键纪律：状态只能由 `loopctl.py` 改，门禁结果只能来自脚本。** AI 可以写代码、写文档、跑脚本，但不能手改 `state.json` 把 `fail` 改成 `pass`——那等于自己给自己发许可证。
 
 **失败预算**：同层连续 `fail` 3 次，或记 `pass` 被门禁拦下 5 次 → `BLOCKED`；两条路径各自计数，任一次 `gate pass` 通过都清零，同一层反复换归因不重置（计的是「这一层卡了多久」）。这两个数字是当前校准值，不是方法论——约束是「连续到上限就停、把决策交还给人」。
+
+**整轮止损**：层间来回 `rework` 会把目标层及下游的连败计数清零，同层预算管不住整轮打转。所以另计「上次人介入（`answer` / `veto` / `amend` / `constrain`）之后 AI 自驱回退」次数，上限 `MAX_REWORKS = 6`；到顶后下一次 `rework` 被拒并进 `BLOCKED`（`escalation.kind=budget`），打出「未完成交付」失败面（卡在哪层 / 未通过的验收项 / 已试回退与失败次数 / 下一步），`next` 与 `.trustee/README.md` 同步露出；人 `answer` 给新方向后回到原层、预算重新计。同样，6 是当前校准值，不是方法论。
 
 **预检不计数**：`gate <STATE> pass --dry-run` 跑与正式 `gate` 相同的一套裁决，但不写 state、不计 `attempts` / `deny`、不落 `changed.txt` / `review-input.md`——通过 exit 0，会被拦 exit 1 并列出原因。拿不准产物过不过就先预检，修到预检通过再去掉 `--dry-run` 正式记——连败预算是留给「真试过还不过」的，不是用来赌的。
 
@@ -57,9 +59,9 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | 命令 | 作用 |
 |---|---|
 | `init <feature>` | 建状态文件，初始 CHARTER |
-| `status [--json]` | 当前状态、尝试次数、门禁结果、待答问题、已沉淀规则 |
+| `status [--json]` | 当前状态、尝试次数、整轮回退计数、四个度量数（门禁次数 / 一次通过层数 / 升级次数 / 回退分布）、独立性未保证项、门禁结果、待答问题、已沉淀规则 |
 | `next` | **恢复入口**：输出下一步该跑什么、卡在哪，并打印本阶段清单、已沉淀的规矩、`sources.md` 里可用的外部能力与「中途补充先分类再落盘」的归位入口 |
-| `view` | 打印人那一页视图（`.trustee/README.md`，现算），并顺手重写它；不用记路径 |
+| `view` | 打印人那一页视图（`.trustee/README.md`，现算），并顺带重写它；不用记路径 |
 | `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
 | `gate <STATE> pass\|fail [--artifact] [--test-log] [--repo] [--run-checks] [--run-tests] [--trust-log] [--note] [--dry-run]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-checks` 先真跑 build 与 test 并各盖来源戳（`--run-tests` 是它的子集，只跑测试）；测试命令非零退出不直接拒：日志照样留下并登记，打 WARN 交给 `replay_gate` 相对基线裁决（只放过基线既有失败）；`--trust-log --note` 是显式降级；`--repo`（可重复）限定本轮端仓，`--test-log`（可重复）可写 `<仓>=<路径>`。fail 累计尝试，连败超限进 BLOCKED。`--dry-run` 预检：同一套裁决但不写 state、不计 `attempts` / `deny`、不落 `changed.txt` / `review-input.md`（`--run-checks` 仍真跑测试并留日志，只是不记状态）；通过 exit 0，会被拦 exit 1 并逐条列出原因 |
 | `escalate "问题" --one-way --option "A\|做法（含代价）\|rework" [--recommend A]` | 不可逆取舍：进 `BLOCKED` 停下等人。第三段 `action` = stay / rework / handoff |
@@ -67,7 +69,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `veto <Q-01> --choose B [--reason ...]` | 推翻可逆取舍的默认值：回到提出它的那一层，该层及之后的门禁全部作废（默认值已被下游用过） |
 | `confirm <Q-01> [--note ...]` | 提前确认默认值，关掉窗口；不阻塞、不改状态 |
 | `answer <字母\|序号> --rule "..."` | 回答 `BLOCKED` 的选择题并执行该选项绑定的动作，答案可沉淀为规则 |
-| `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 门禁 fail 后定向回退，**清空该层及之后每一层的门禁**（一次 pass 是对当时那一版上游的裁决，上游改了就得逐层重跑）；`--reason` 即归桶结论 |
+| `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 门禁 fail 后定向回退，**清空该层及之后每一层的门禁**（一次 pass 是对当时那一版上游的裁决，上游改了就得逐层重跑）；`--reason` 即归桶结论；自驱回退到整轮上限（6）时拒绝并整轮止损进 BLOCKED |
 | `amend "新需求" [--reason ...]` | 把追加的需求写进 `.trustee/L0/CHARTER/change-log.md`，并强制回到 SPEC 重跑门禁；同时生成 `impact.md`（已有工件清单），VERIFY 的回看要求逐项处置 |
 | `rule "项目规范" [--scope commands]` | 项目/工具约定沉淀到 state，并出现在 `.trustee/README.md`。不写项目根 AGENTS.md，不回退状态 |
 | `constrain "新约束" [--reason ...]` | 约束变化写入 `.trustee/crosscut/CHARTER/constraints.md`，**发一个 `C-xx` 编号**，并回到 SPEC 重跑。编号是后来能否被裁决的唯一抓手：SPEC 必须转成 CON 挂到 RS，审查必须逐条表态 |
@@ -86,7 +88,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 最后一段可写 `stay` / `rework` / `handoff` 绑定选后行为（省略即 `stay`）；
 `"改|代价一"` 这种中文短标签会被当成说明文字并自动分配 A/B，界面上不会出现第二套编号。
 `answer A`、`answer 1` 等价；`--recommend` 必须指向一个真实选项，越界直接报错；
-`answer` 越界会列出可用选项，且状态留在 BLOCKED 等人重答，不吞掉这次中断。
+`answer` 越界会列出可用选项，且状态留在 BLOCKED 等人重答，不忽略这次中断。
 
 ## 一个新会话怎么续跑
 
@@ -115,11 +117,11 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 | 状态 | 产物校验器（按 `--artifact`） | 状态级裁决（无条件执行） | 额外硬性要求 |
 |---|---|---|---|
 | CHARTER | — | `check_l0_anchor`（`raw.md` 指纹未变）+ `check_sources.py sources.md`（外部能力清点与取用记录，没有可用能力也要显式写）+ `toolchain-probe.py --root .`（五槽位各实测一遍，`test` 还要求能解析出用例） | 空项目 `exit 2` → 警告后放行，硬门槛留给 SURVEY |
-| SPEC | `check_spec`（含链路分片 / 契约边 / 端到端验收三表与 RS 归属）+ `check_granularity`（spec.md） | `check_l0_anchor` + `check_l0.py traceability.md --source <raw.md> --spec spec.md`（条款覆盖与 L0 承接；情态/量词缺失只打 `[WARN]` 不阻断） | `--artifact spec.md`，且 `traceability.md` 必须已产出 |
-| SURVEY | `check_reality`（reality-audit.md：格式 + 现状语义 / 行为证据 / 意图判定 / 活跃性） | `verify_evidence.py reality-audit.md . --test-log <基线>`（声称的行号/命中数/基线数字回译核对） | 必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state；基线日志来源戳的 `git_head` 记为 `survey_base`（git 仓记 commit，非 git 项目记文件快照 `snap-…`；SURVEY 门禁复核与 VERIFY 的 `verify_evidence --at` 绑定这个基线） |
+| SPEC | `check_spec`（含链路分片 / Contract Edge / 端到端验收三表与 RS 归属、D-DATA 显式 `- 迁移：` / `- 查询范围：`、`## 歧义狩猎记录`）+ `check_granularity`（spec.md） | `check_l0_anchor` + `check_l0.py traceability.md --source <raw.md> --spec spec.md`（条款覆盖与 L0 承接；情态/量词缺失只打 `[WARN]` 不阻断） | `--artifact spec.md`，且 `traceability.md` 必须已产出 |
+| SURVEY | `check_reality`（reality-audit.md：格式 + 现状语义 / 行为证据 / 意图判定 / 活跃性）+ `check_survey`（survey-ledger.md：13 类覆盖 / 原始输出行数 / 100% 处置 / 行为证据锚点 / 独立挑战 / 与 reality-audit 双向对账） | `verify_evidence.py reality-audit.md . --test-log <基线>`（声称的行号/命中数/基线数字回译核对） | 两份产物都要记 pass（`reality-audit.md` + `survey-ledger.md`）；必须有基线日志（`--run-checks` 或带来源戳的 `--test-log`），路径+指纹钉进 state；基线日志来源戳的 `git_head` 记为 `survey_base`（git 仓记 commit，非 git 项目记文件快照 `snap-…`；SURVEY 门禁复核与 VERIFY 的 `verify_evidence --at` 绑定这个基线） |
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
 | IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写 `changed.txt`（git 仓用 `git diff --name-only <implement_base>` + 未跟踪文件，非 git 项目用 `snap-…` 文件快照与当前文件清单比对，带来源戳；`implement_base` 在 `enter IMPLEMENT` 时钉住为 `survey_base`，git 仓回退当前 HEAD，使实现轮内的修复提交仍计入清单）与 workorders 声明的文件对账（源码改了没声明 → 拒；测试/文档/工程文件不在源码对账里，但提交时仍须在「改动边界」或「测试分层」里申报，否则暂存区核对会拒），并生成 `review-input.md`（改动规模按 200/400 分档；测试缺口；返工热点；申报偏差；已有同名实现；结构原语分散；本轮约束 `C-xx`） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
-| VERIFY | 每份产物各跑对应校验器：`check_evidence`（evidence.md，含与 `changed.txt` 双向对账）、`check_review`（review.md，`OK(tool: …)` 要能在本轮日志里找到）、`check_convergence`（convergence.md）、`check_backcheck`（backcheck.md） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` | 四份产物全要记 pass，缺一份 `enter` 即拒；`--run-checks` 跑 `build`、`test-log`（契约配置了 `lint` 时加跑 `lint`）并写 `build.txt` / `current_tests.txt` / `lint.txt` 及来源戳——`evidence.md` 的 build/test-log/lint 结论按来源戳与 SURVEY 基线判新增（build 告警新增 0、lint 新增 0），不能靠手写 PASS |
+| VERIFY | 每份产物各跑对应校验器：`check_evidence`（evidence.md，含与 `changed.txt` 双向对账）、`check_review`（review.md，`OK(tool: …)` 要能在本轮日志里找到）、`check_convergence`（convergence.md）、`check_backcheck`（backcheck.md） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` + `check_survey`（候选账本与 reality-audit 存在时复核双向对账） | 四份产物全要记 pass，缺一份 `enter` 即拒；`--run-checks` 跑 `build`、`test-log`（契约配置了 `lint` 时加跑 `lint`）并写 `build.txt` / `current_tests.txt` / `lint.txt` 及来源戳——`evidence.md` 的 build/test-log/lint 结论按来源戳与 SURVEY 基线判新增（build 告警新增 0、lint 新增 0），不能靠手写 PASS |
 
 **多端 / 多仓（需求工作区根下 `server/`、`app/` 各一个代码仓，可以是 git、其他版本管理工具或不带版本管理的普通目录）**：
 
@@ -127,7 +129,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 - **`--run-checks` 逐仓跑**：外层端仓、内层槽位，写出的日志按仓带键——`build.<仓>.txt`、`baseline_tests.<仓>.txt`、`current_tests.<仓>.txt`、`lint.<仓>.txt`（同一阶段目录；来源戳 `.meta.json` 里记 `repo`）。逐仓的 build/test 独立跑，命令取该端仓节的命令契约、cwd 是该端仓目录。
 - **全仓日志门槛**：SURVEY / IMPLEMENT / VERIFY 记 pass 时，每个交付仓都要有一份当前日志——只交一个仓的会被拒并点名「还缺端仓: …」，不能拿一个仓的回归裁决顶另一个仓。`--test-log` 可重复；日志归属依次认 `<仓>=<路径>`、来源戳的 `repo`、按位置与 `--repo` 一一对应。
 - **state 按仓记**：`baseline_log` / `current_log` 为 `{"repos": {"<仓>": {path, sha}}}`，`survey_base` / `implement_base` 为 `{"<仓>": "<基线标识>"}`（git 仓是 commit sha，非 git 项目是 `snap-…`）；provenance 多仓同样收在 `repos` 下（顶层 `verified` 为各仓全通过）。单仓仍写老格式，`status` 多仓时逐仓打印来源（`[server] 日志来源: 已验证`）。
-- **VERIFY 多仓产物**：`evidence.md` 的「必要检查」按端仓各一行（`build@server` / `build@app`）、契约边按侧给结果；`verify_evidence.py` 用 `--at server=<基线标识> --at app=<基线标识>` 逐仓铺快照叠成需求根视图、`--test-log` 可重复并按各仓通过数之和核对基线总数；`review-input.md` 的改动清单与热点逐仓算。
+- **VERIFY 多仓产物**：`evidence.md` 的「必要检查」按端仓各一行（`build@server` / `build@app`）、Contract Edge 按侧给结果；`verify_evidence.py` 用 `--at server=<基线标识> --at app=<基线标识>` 逐仓铺快照叠成需求根视图、`--test-log` 可重复并按各仓通过数之和核对基线总数；`review-input.md` 的改动清单与热点逐仓算。
 
 **暂存区检查、提交范围检查与「上游祖先」检查只对 git 仓生效。** 非 git 项目（hg / jj / svn / 无版本管理目录）没有暂存区与可改写的历史——`check_commit_scope` 在没有 git 仓时直接跳过，基线靠 `.trustee/.snapshots/<snap-…>/` 文件快照（见下节「版本管理红线」）；改动清单、申报对账、review-input 里除历史返工外的一切照常工作。
 
@@ -136,7 +138,7 @@ AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.tr
 设计未申报的文件，一律拒——diff 只证明工作区改过什么，暂存区才决定哪些行进历史。
 
 **暂存区为空时不拦，但也不装作查过**：只要这一轮真有改动（workorders 声明过文件，或 `changed.txt` 非空），
-就报一句「此刻没有可核对象」。空集恒真的检查给出的绿灯是假绿——实测现场全程没 `git add`，
+就报一句「此刻没有可核对象」。空集恒真的检查给出的绿灯是虚假通过——实测现场全程没 `git add`，
 十几次门禁一路全绿，而那正是最需要看一眼的情形。
 
 **技能自己的家目录不算这一轮改动**：`.workbuddy/`、`.claude/`、`.codex/`、`.cursor/`、`.agents/`
@@ -217,15 +219,14 @@ AI 先过门禁、事后再 `git add`，检查就永远看不到那一步。`.tr
 
 ## 度量（证明 loop 真的在收敛）
 
-从 `state.json` 可直接算：
+从 `state.json` 的 `history` 现算，`status` 与 `view` 固定输出其中四个（`metrics :` 行）：
 
-- **轮次**：每个 feature 的总 `enter` 次数
-- **一次通过率**：`gate_pass` 中首次即通过的比例
-- **升级率**：`blocked` 次数 / feature 数
-- **规则沉淀率**：带 `--rule` 的 `answer` / 总 `answer`
-- **返工分布**：`rework` 目标层分布（SPEC 多＝理解问题；DESIGN 多＝拆解问题；IMPLEMENT 多＝实现问题）
+- **门禁次数**：`gate_pass` + `gate_fail` + `gate_deny` 事件总数
+- **一次通过率**：首次门禁事件即 `gate_pass` 的层数 / 有过 `gate_pass` 的层数
+- **升级次数**：`blocked` + `escalate`（不可逆提问）事件数
+- **回退分布**：`rework` 事件的目标层分布（含 `amend` / `constrain` 触发的强制重跑；SPEC 多＝理解问题；DESIGN 多＝拆解问题；IMPLEMENT 多＝实现问题）
 
-这五个数比"感觉顺畅了"可靠。规则沉淀率持续走低，说明升级机制在退化；返工集中在某一层，说明该层的门禁太松。
+`status` 另有 `reworks : k/6`——整轮止损计数（上次人介入后 AI 自驱回退）。还没落进自动输出的：规则沉淀率（带 `--rule` 的 `answer` / 总 `answer`）、跨 feature 的升级率、五维评分——这些是人工采集/评审口径（见 `control/metrics.md`），别当成已自动统计。
 
 ## 与 state-machine.md 的分工
 

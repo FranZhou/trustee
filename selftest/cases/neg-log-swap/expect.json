@@ -7,7 +7,7 @@
     {"script": "loopctl.py", "args": ["enter", "SPEC"], "exit": 0, "contains": ["进入 SPEC"]},
     {"script": "loopctl.py", "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"], "exit": 0, "contains": ["SPEC 门禁通过"]},
     {"script": "loopctl.py", "args": ["enter", "SURVEY"], "exit": 0, "contains": ["进入 SURVEY"]},
-    {"script": "loopctl.py", "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md", "--test-log", "baseline_tests.txt"], "exit": 0, "contains": ["日志来源已验证", "SURVEY 门禁通过"]},
+    {"script": "loopctl.py", "args": ["gate", "SURVEY", "pass", "--artifact", "reality-audit.md", "--artifact", "survey-ledger.md", "--test-log", "baseline_tests.txt"], "exit": 0, "contains": ["日志来源已验证", "SURVEY 门禁通过"]},
     {"script": "loopctl.py", "args": ["enter", "DESIGN"], "exit": 0, "contains": ["进入 DESIGN"]},
     {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "workorders.md"], "exit": 0, "contains": ["还差 gwt.md"]},
     {"script": "loopctl.py", "args": ["gate", "DESIGN", "pass", "--artifact", "gwt.md"], "exit": 0, "contains": ["DESIGN 门禁通过"]},

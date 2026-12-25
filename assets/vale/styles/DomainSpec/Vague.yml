@@ -40,7 +40,7 @@ tokens:
   - 常见
   - 较好
   - 高效
-  # 英文同义词：check_spec.py 内置词表保留它们作兜底，此处同步以免 Vale 可用时漏检
+  # 英文同义词：check_spec.py 内置词表保留它们作后备，此处同步以免 Vale 可用时漏检
   - as soon as possible
   - user-friendly
   - good enough

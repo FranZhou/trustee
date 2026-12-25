@@ -1,7 +1,7 @@
 extends: existence
 # 中文没有空格词边界，必须关闭 nonword 断词，否则『尽量快速』这类连写词永不命中
 nonword: true
-message: "未决标记『%s』：这一项还没人拍板。下沉不足会让 AI 用『看起来合理』填空。"
+message: "未决标记『%s』：这一项还没人决定。下沉不足会让 AI 用『看起来合理』填空。"
 level: error
 ignorecase: true
 tokens:

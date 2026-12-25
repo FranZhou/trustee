@@ -1,5 +1,5 @@
 {
-  "why": "全仓此前没有一条真实工程 E2E：444 条 selftest 全是作者自己的夹具，CI 只跑夹具自检。这条用例用最小 Python 工程从 kickoff 真走到 DONE（真改代码、真跑 unittest、真过六道门），再把仓库 clone 到锁定 commit 上重跑全部门禁裁决与测试命令、并做一次负向变异自证——补的是「门禁串起来是否真通」与「CI 里的独立门禁重跑」两个空洞",
+  "why": "全仓此前没有一条真实工程 E2E：444 条 selftest 全是作者自己的夹具，CI 只跑夹具自检。这条用例用最小 Python 工程从 kickoff 真走到 DONE（真改代码、真跑 unittest、真过六道门），再把仓库 clone 到锁定 commit 上重跑全部门禁裁决与测试命令、并做一次负向变异验证——补的是「门禁串起来是否真通」与「CI 里的独立门禁重跑」两个空洞",
   "checks": [
     {
       "script": "selftest/cases/e2e-real/verify.sh",

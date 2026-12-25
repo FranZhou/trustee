@@ -4,7 +4,7 @@
 用法: python3 check_review.py <review.md>
 
 为什么值得一道门禁（而不是让它继续只活在文档里）：
-  `review.md` 是 VERIFY 唯一「不是作者自己写」的产物。evidence 是作者自证，
+  `review.md` 是 VERIFY 唯一「不是作者自己写」的产物。evidence 是作者自我证明的产物，
   backcheck 是作者回看，convergence 是作者的闭合账——三者都可能有同一种偏差：
   按自己的理解验收自己。独立审查是唯一可能不同频的一路，所以它不能是可选项。
 
@@ -43,6 +43,7 @@ import sys
 from pathlib import Path
 
 import paths
+import lexicon
 
 # 日志来源戳的后缀与 runtests 一致（`<日志>.meta.json`）。
 META_SUFFIX = ".meta.json"
@@ -75,7 +76,7 @@ REQUIRED_SECTIONS = {
 QUALITY_DIMENSIONS = (
     ("并发与时序", "共享状态 / 锁粒度 / 原子性 / 回调与重试的先后 / 主线程阻塞"),
     ("资源生命周期", "句柄、连接、监听器、临时文件、缓存——谁释放、有没有上限"),
-    ("错误处理", "异常被吞 / 没有超时 / 重试无退避 / 部分失败没回滚 / 错误当成功返回"),
+    ("错误处理", "异常被忽略 / 没有超时 / 重试无退避 / 部分失败没回滚 / 错误当成功返回"),
     ("数据与状态边界", "空值、越界、精度、编码、时区、重复执行（幂等）、旧数据迁移"),
     ("安全", "输入未校验、越权、凭据进日志或代码、路径穿越、反序列化"),
     ("性能", "循环里发请求、无界遍历、热点分配、同步阻塞 IO"),
@@ -99,18 +100,20 @@ DEFECT_TYPES = (
 
 # `- 级别依据：…`。P0/P1 必须给：分级不是形容词，是判据。
 LEVEL_RE = re.compile(r"级别依据[:：]\s*(.+)$")
+IRREVERSIBLE_LINE_RE = re.compile(r"不可逆(?:步骤|依据)[:：]\s*(.+)$")
 
-# P0 的判据是「不可逆」——这一步错了回不来。词表覆盖数据、权限、崩溃、资金四类，
-# 它们共同的形状是「事后无法靠改代码或重跑补上」。
-IRREVERSIBLE_RE = re.compile(
-    r"数据(?:丢失|损坏|不一致|被覆盖)|丢失|损坏|覆盖写|越权|提权|权限绕过|"
-    r"泄露|注入|崩溃|crash|死锁|卡死|anr|资损|扣款|重复扣|余额|金额错|"
-    r"不可逆|无法回滚|回滚不了|不可恢复|脏数据|误删|删除不可撤销",
-    re.I)
+# P0 的判据是「不可逆」——这一步错了回不来。是不是不可逆由审查者判定，
+# 但必须写在显式字段 `- 不可逆步骤：…` 里（模板写明要求）；脚本不靠词表
+# 猜「级别依据」里像不像不可逆——同一句话换个措辞不该翻结论。
+IRREVERSIBLE_MIN_CHARS = 8
 
 # P1 的判据是「本迭代内产生可观测错误」——要能指到契约条款或一个阈值。
-CONTRACT_RE = re.compile(r"RS[-_ ]?\d|AC[-_ ]?[\w]+|GWT|BR[-_ ]?\d|条款|验收")
-THRESHOLD_RE = re.compile(r"[<>≤≥]\s*\d|\d+\s*(?:ms|毫秒|秒|s\b|%|MB|KB|GB|QPS|倍|条|次|行)")
+CONTRACT_RE = re.compile(
+    r"RS[-_ ]?\d|AC[-_ ]?[\w]+|GWT|BR[-_ ]?\d|条款|验收|clause|acceptance|requirement", re.I)
+THRESHOLD_RE = re.compile(
+    r"[<>≤≥]\s*\d|\d+\s*(?:ms\b|毫秒|milliseconds?\b|s\b|秒|seconds?\b|secs?\b|"
+    r"%|MB\b|KB\b|GB\b|bytes?\b|QPS\b|fps\b|times?\b|items?\b|requests?\b|"
+    r"倍|条|次|行)", re.I)
 
 # 维度结论里的 OK 必须标注证据类型。二者不是一回事，而这个区别正是"审查覆盖度"
 # 唯一能落到地面的地方：
@@ -121,7 +124,9 @@ THRESHOLD_RE = re.compile(r"[<>≤≥]\s*\d|\d+\s*(?:ms|毫秒|秒|s\b|%|MB|KB|G
 OK_RE = re.compile(r"^OK\s*[（(]\s*([A-Za-z\u4e00-\u9fff]+)\s*[:：]?\s*([^）)]*)[）)]",
                    re.S | re.I)
 OK_KINDS = {"tool": "tool", "命令": "tool", "测试": "tool", "跑过": "tool",
-            "code": "code", "读码": "code", "代码": "code", "读过": "code"}
+            "command": "tool", "test": "tool", "ran": "tool", "executed": "tool",
+            "code": "code", "读码": "code", "代码": "code", "读过": "code",
+            "read": "code", "source": "code"}
 
 
 def parse_ok(verdict: str) -> tuple[str, str] | None:
@@ -146,7 +151,7 @@ def certified_texts(rev_dir: Path) -> str:
     失效在自测里看不见。
 
     现在按 `paths.resolve()` 取权威位置（含 v3 / v2 / v1 回退），同目录只作为旧布局
-    的兜底：v3 项目里 VERIFY 本来就只有 `.trustee/VERIFY/` 一级。
+    的回退处理：v3 项目里 VERIFY 本来就只有 `.trustee/VERIFY/` 一级。
 
     多仓工作区里日志按端仓命名（`build.<仓>.txt` / `current_tests.<仓>.txt`）：
     只认两个裸文件名会一份都读不到，多仓项目的这一维核对就静默失效——所以按
@@ -241,7 +246,9 @@ def evidence_mix(path: Path) -> tuple[int, int]:
 
 # `- spec 没写的需求：2` / `：0`。这个数字不必是真的，但必须存在——
 # 存在就必须回答"为什么是 0"，而回答本身会迫使人回头看一眼原文。
-REQ_GAP_RE = re.compile(r"spec\s*没写[^：:\n]*[：:]\s*(\d+)")
+REQ_GAP_RE = re.compile(
+    r"(?:spec\s*没写|missing from spec|spec\s*missing)[^：:\n]*[：:]\s*(\d+)|"
+    r"requirements?\s+missing[^：:\n]*[：:]\s*(\d+)", re.I)
 
 
 def parse_sections(text: str) -> list[tuple[str, list[str]]]:
@@ -320,7 +327,8 @@ def parse_findings(lines: list[str]) -> list[dict]:
         m = FINDING_RE.match(line.strip())
         if m:
             cur = {"id": f"{m.group(1)}-{m.group(2)}", "sev": m.group(1),
-                   "title": m.group(3).strip(), "file": "", "facts": [], "level": ""}
+                   "title": m.group(3).strip(), "file": "", "facts": [], "level": "",
+                   "irreversible": ""}
             items.append(cur)
             continue
         if cur is None:
@@ -328,10 +336,13 @@ def parse_findings(lines: list[str]) -> list[dict]:
         s = strip_marks(line)
         fm = re.match(r"文件[:：]\s*(.+)$", s)
         lm = LEVEL_RE.match(s)
+        im = IRREVERSIBLE_LINE_RE.match(s)
         if fm:
             cur["file"] = fm.group(1).strip()
+        elif im:
+            cur["irreversible"] = im.group(1).strip()
         elif lm:
-            # 级别依据单列：混进 facts 会让「有没有事实」被它顺手满足。
+            # 级别依据单列：混进 facts 会让「有没有事实」被它顺带满足。
             cur["level"] = lm.group(1).strip()
         elif s and not s.startswith(">"):
             cur["facts"].append(s)
@@ -473,12 +484,12 @@ def check_defect_types(sections, findings: list[dict], problems: list[str],
                                 "「这一类在这一片不存在」本身是个判断，要说清凭什么")
         elif is_placeholder(verdict):
             problems.append(f"「{label}」的结论是占位符「{verdict}」— 空着的类型等于没查这一类")
-        elif re.match(r"见\s*P[012]-\d", verdict):
-            ref = re.match(r"见\s*(P[012]-\d+)", verdict).group(1)
+        elif re.match(r"(?:见|see)\s*P[012]-\d", verdict, re.I):
+            ref = re.match(r"(?:见|see)\s*(P[012]-\d+)", verdict, re.I).group(1)
             if ref not in ids:
                 problems.append(f"「{label}」指向 {ref}，但『发现』里没有这一条 — "
                                 "凭空的引用会让这一格看起来查过")
-        elif verdict.startswith("覆盖"):
+        elif verdict.startswith("覆盖") or verdict.lower().startswith("covered"):
             if len(_after_colon(verdict)) < 6:
                 problems.append(f"「{label}」只写了「覆盖」，没说覆盖的是什么 — "
                                 "核查点不写出来，这一格和 N/A 没有区别")
@@ -503,6 +514,13 @@ def check(path: Path) -> tuple[list[str], list[str]]:
         problems.append(f"模板占位符未替换（{len(left)} 处，如 {shown}）— 这份文件还是模板")
         return problems, warnings    # 后面的检查没有意义，直接返回
 
+    # 独立性两级声明：格式由脚本核（写载体/原因），降级不阻断但记提醒。
+    level, detail = lexicon.parse_independence(text)
+    if level in ("missing", "invalid"):
+        problems.append(detail)
+    elif level == "degraded":
+        warnings.append(lexicon.independence_warning(detail))
+
     sections = parse_sections(text)
     # 日志与 review.md 同目录（.trustee/L4/VERIFY/）：OK(tool: …) 要拿它们对账。
     rv_dir = path.parent
@@ -526,9 +544,9 @@ def check(path: Path) -> tuple[list[str], list[str]]:
         saw, unseen = "", ""
         for line in lines:
             s = strip_marks(line)
-            if s.startswith("看了"):
+            if s.startswith(("看了", "read", "seen", "reviewed")):
                 saw = s
-            elif s.startswith("没看"):
+            elif s.startswith(("没看", "not read", "not reviewed", "unread", "skipped")):
                 unseen = s
         if not saw or is_placeholder(saw.split("：", 1)[-1].split(":", 1)[-1]):
             problems.append("『审查输入』没写看了什么 — 没列输入就下的结论是猜")
@@ -553,7 +571,7 @@ def check(path: Path) -> tuple[list[str], list[str]]:
             problems.append("『需求侧发现』没写「spec 没写的需求：N 条」— "
                             "这一节存在的唯一目的就是这个数字；不写等于没看原文")
         else:
-            n = int(m.group(1))
+            n = int(m.group(1) or m.group(2))
             # 计数行本身也是 `- ` 开头，必须排掉，否则「说有 N 条」这句话自己就充当了清单。
             bullets = [b for b in body
                        if b.lstrip().startswith(("-", "*"))
@@ -575,7 +593,8 @@ def check(path: Path) -> tuple[list[str], list[str]]:
         body = [strip_marks(ln) for ln in found["发现"][1] if strip_marks(ln)]
         if not findings:
             # 允许「无发现」，但必须是明确声明，而不是留空
-            said_none = any(b in ("无", "无发现", "无实质问题") for b in body)
+            said_none = any(b.lower() in ("无", "无发现", "无实质问题", "none",
+                                          "no findings", "no issues") for b in body)
             if not said_none:
                 problems.append("『发现』里既没有 `### [P0-1]` 形式的条目，也没有写「无」"
                                 "— 空着不等于审过了")
@@ -598,11 +617,13 @@ def check(path: Path) -> tuple[list[str], list[str]]:
                         + ("P0 要说清哪一步不可逆" if f["sev"] == "P0"
                            else "P1 要指到违反的 RS/AC 或超出的阈值"))
                 elif f["sev"] == "P0":
-                    if not IRREVERSIBLE_RE.search(lv):
+                    step = f["irreversible"]
+                    if len(step) < IRREVERSIBLE_MIN_CHARS:
                         problems.append(
-                            f"{f['id']} 标为 P0，但级别依据「{lv}」里没有不可逆的那一步 — "
-                            "P0 的门槛是「错了回不来」（数据丢失或损坏、越权、凭据泄露、崩溃、资损、"
-                            "回滚不了）。达不到就降 P1：分级错了，处置的优先级也跟着错")
+                            f"{f['id']} 标为 P0，但缺 `- 不可逆步骤：…`（或太短）— "
+                            "P0 的门槛是「错了回不来」：写清哪一步不可逆"
+                            "（数据丢失或损坏、越权、凭据泄露、崩溃、资损、回滚不了）。"
+                            "写不出这一步就降 P1：分级错了，处置的优先级也跟着错")
                 else:
                     if not (CONTRACT_RE.search(lv) or THRESHOLD_RE.search(lv)):
                         problems.append(
@@ -613,7 +634,7 @@ def check(path: Path) -> tuple[list[str], list[str]]:
     # ---- 3.5 通用质量维度：逐个维度表态，不许只对着需求看 ----
     #
     # 为什么这一节必须单列：审查者的注意力被 spec 吸走是必然的——输入里有需求、有
-    # 验收契约，逐条对着看，看完就 APPROVED。而需求里没写的（竞态、泄漏、吞异常、
+    # 验收契约，逐条对着看，看完就 APPROVED。而需求里没写的（竞态、泄漏、忽略异常、
     # N+1），门禁不问，注意力也不会去。这不是「审得不够细」，是**分母由需求定义**：
     # 需求之外的东西没有分母，就等于不存在。
     #
@@ -645,13 +666,13 @@ def check(path: Path) -> tuple[list[str], list[str]]:
                 basis = (row.get(col_why) or "").strip() if col_why else ""
                 if not verdict:
                     problems.append(f"「{label}」没给结论 — 不表态的维度等于没查")
-                elif verdict.startswith("N/A") or verdict.startswith("不适用"):
+                elif verdict.lower().startswith(("n/a", "不适用")):
                     reason = verdict.split("：", 1)[-1].split(":", 1)[-1].strip()
                     if len(reason) < 8 and len(basis) < 8:
                         problems.append(f"「{label}」判了 N/A，但没给理由 — "
                                         "为什么这个维度在这份 diff 上不存在，本身要说清")
-                elif re.match(r"见\s*P[012]-\d+", verdict):
-                    ref = re.match(r"见\s*(P[012]-\d+)", verdict).group(1)
+                elif re.match(r"(?:见|see)\s*P[012]-\d+", verdict, re.I):
+                    ref = re.match(r"(?:见|see)\s*(P[012]-\d+)", verdict, re.I).group(1)
                     if ref not in ids:
                         problems.append(f"「{label}」指向 {ref}，但『发现』里没有这一条 — "
                                         "凭空的引用会让这一格看起来查过")
@@ -706,7 +727,8 @@ def check(path: Path) -> tuple[list[str], list[str]]:
             action, basis = got
             if is_placeholder(action):
                 problems.append(f"{f['id']} 的处置是空的 — 写「已改」或「关掉：理由」")
-            elif not action.startswith(("已改", "改掉", "关掉")):
+            elif not (action.startswith(("已改", "改掉", "关掉"))
+                      or action.lower().startswith(("fixed", "closed", "addressed", "resolved"))):
                 problems.append(f"{f['id']} 的处置「{action}」不成形 — "
                                 "只认「已改」或「关掉：理由」")
             if is_placeholder(basis):
@@ -741,7 +763,7 @@ def main() -> int:
         return 2
 
     problems, warnings = check(path)
-    # 提醒也要打出来：只写在代码里、被 exit 0 吞掉的警告等于没有。
+    # 提醒也要打出来：只写在代码里、被 exit 0 忽略的警告等于没有。
     if warnings:
         print(f"[REVIEW CHECK] {path} — {len(warnings)} 项提醒（不阻塞）:")
         for w in warnings:

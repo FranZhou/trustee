@@ -22,7 +22,7 @@
 - 判定依据：支付校验逻辑与本次需求完全一致，直接调用即可；延长逻辑另立 C-02
 - 现状语义：Sources/BillingCore/CheckoutFlow.swift:24 `checkout()` 已完成支付状态校验 → 经现有调用方触发 checkout() → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
 - 行为证据：`grep -rn "func checkout" Sources/` 命中 1 处；阅读实现确认已含状态与签名校验；基线日志 baseline_tests.txt 逐 case 核对
-- 意图判定：有意（依据：现有实现与基线测试锁定该行为，复用位语义吻合见上）
+- 意图判定：有意（依据：基线测试 test_legacy_expiry_read 锁定该行为，复用位语义吻合见上）
 - 复用位置：Sources/BillingCore/CheckoutFlow.swift:24（校验段），语义吻合理由：同样校验订阅状态与回调签名
 
 ## C-02 — 有效期延长方法
@@ -50,12 +50,12 @@
 - 判定依据：既有字段可用但读取口径不同，属既有行为改变，必须证明老数据仍可读
 - 现状语义：Sources/BillingCore/LegacyAdapter.swift:18 以秒级时间戳存 expiry，新代码需按 Date 读 → 经现有调用方触发 现有入口 → 产生现状侧描述的可观察行为与副作用（失败分支保持现状）
 - 行为证据：`grep -rn "expiry" Sources/` 命中 4 处；`sed -n '1,40p' Sources/BillingCore/LegacyAdapter.swif…；基线日志 baseline_tests.txt 逐 case 核对
-- 意图判定：有意（依据：现有实现与基线测试锁定该行为，取舍见影响半径）
-- 活跃性：活跃 — 当前入口仍在调用链上（见现状语义与影响半径 R1）
+- 意图判定：有意（依据：基线测试 test_legacy_expiry_read 锁定该行为，取舍见 Blast Radius）
+- 活跃性：活跃 — 当前入口仍在调用链上（见现状语义与 Blast Radius R1）
 - 回归契约：REG-01
 - 回归验证：新增 test_legacy_expiry_read + 基线测试 test_legacy_adapter 须仍 PASS
 
-### 影响半径（调整项必填，六层逐层写）
+### Blast Radius（调整项必填，六层逐层写）
 
 - R1 直接调用方：2 处 — 依据：`grep -rn "expiry" Sources/` 命中行 — 回归点：REG-01
 - R2 协议/继承：1 个 Codable 实现 — 依据：LegacyAdapter.swift:18 的 decode 分支 — 回归点：REG-01
@@ -64,7 +64,7 @@
 - R5 构建/接口：无 public API 变化 — 依据：类型为 internal，见声明行 — 回归点：全量构建
 - R6 测试：test_legacy_adapter / test_legacy_expiry_read — 依据：Tests/BillingCoreTests/BillingCoreTests.swift — 回归点：基线测试须仍 PASS
 
-## 回归不变式清单
+## Regression Invariant 清单
 
 | REG | 变更项 | 保护的老行为 | 证据钩子 | 证据强度要求 |
 |---|---|---|---|---|
@@ -74,7 +74,7 @@
 
 - [x] 全量测试命令与基线快照一致
 - [x] 全量测试结果：14 passed, 0 failed，与基线对比无新增 FAIL
-- [x] 每个调整项的影响半径六层齐全，每层有依据
-- [x] 影响半径内所有"有"的点都有 REG 或既有测试引用
+- [x] 每个调整项的 Blast Radius 六层齐全，每层有依据
+- [x] Blast Radius 内所有"有"的点都有 REG 或既有测试引用
 - [x] 每个 REG 在 evidence.md 中有 auto/review 强度的证据
 - [x] `check_reality.py reality-audit.md gwt.md` 通过

@@ -7,7 +7,7 @@
 
 - parent：DS-01
 - 对应需求：RS-01
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-DOMAIN
 - 证据钩子：`merge touching intervals`
 
@@ -44,7 +44,7 @@ Then 输出为空列表，且不抛任何异常；stderr 无输出
 
 - parent：DS-02
 - 对应需求：RS-02
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-DOMAIN
 - 证据钩子：`merge unsorted input`
 
@@ -56,7 +56,7 @@ Then 输出三个区间的起点序列恰为 0、5、10，逐项相等
 
 - parent：DS-02
 - 对应需求：RS-02
-- 类型：回归不变式
+- 类型：Regression Invariant
 - 维度：D-DOMAIN
 - 变更项：C-03
 - 保护的老行为：`contains` 与 `overlaps` 的闭区间判定语义、以及模块公开面原有三项导出

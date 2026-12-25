@@ -1,0 +1,2 @@
+# 运行 `python3 -c "from app import App; print(App().value)"` 的输出
+App().value == 42

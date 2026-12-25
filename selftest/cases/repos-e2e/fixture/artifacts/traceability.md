@@ -31,16 +31,16 @@
 
 ## L3 验收契约
 
-| ID | parent | 类型 | 验收标准（Given-When-Then） | 证据钩子 |
+| ID | parent | 类型 | Acceptance Criteria（Given-When-Then） | 证据钩子 |
 |---|---|---|---|---|
-| AC-01a | DS-01 | 主路径 | Given [0,5] 与 [5,9] When 合并 Then 输出一段 [0,9] 且 start=0、end=9 | test_merge_touching |
+| AC-01a | DS-01 | Happy Path | Given [0,5] 与 [5,9] When 合并 Then 输出一段 [0,9] 且 start=0、end=9 | test_merge_touching |
 | AC-01b | DS-01 | 边界 | Given [0,5] 与 [6,9] When 合并 Then 两段不合并 | test_merge_gap_stays_split |
 | AC-01c | DS-01 | 异常 | Given 空输入 When 合并 Then 空列表不抛错 | test_merge_empty |
-| AC-02a | DS-02 | 主路径 | Given 契约形状的有序区间对象 When 渲染 Then 输出按列表顺序连接的展示文本 | test_render_contract |
+| AC-02a | DS-02 | Happy Path | Given 契约形状的有序区间对象 When 渲染 Then 输出按列表顺序连接的展示文本 | test_render_contract |
 | AC-02b | DS-02 | 边界 | Given 空列表 When 渲染 Then 返回空字符串 | test_render_empty |
 | AC-02c | DS-02 | 边界 | Given 有序区间列表 When 渲染 Then 保持输入顺序 | test_render_schedule |
-| REG-01 | DS-01 | 回归不变式 | Given 基线三条判定用例 When 公开面扩展 Then 仍 PASS | test_core.py 三条 |
-| REG-02 | DS-02 | 回归不变式 | Given 基线格式化用例 When 公开面扩展 Then 仍 PASS | test_format_span |
+| REG-01 | DS-01 | Regression Invariant | Given 基线三条判定用例 When 公开面扩展 Then 仍 PASS | test_core.py 三条 |
+| REG-02 | DS-02 | Regression Invariant | Given 基线格式化用例 When 公开面扩展 Then 仍 PASS | test_format_span |
 
 ## L4 实现证据
 
@@ -82,11 +82,11 @@
 
 | L2 | L3 | 类型 | 说明 |
 |---|---|---|---|
-| DS-01 | AC-01a | 主路径 | 相接合并且字段符合契约 |
+| DS-01 | AC-01a | Happy Path | 相接合并且字段符合契约 |
 | DS-01 | AC-01b | 边界 | 空档断开 |
 | DS-01 | AC-01c | 异常 | 空输入 |
-| DS-01 | REG-01 | 回归不变式 | 保护既有判定与导出 |
-| DS-02 | AC-02a | 主路径 | 契约形状渲染 |
+| DS-01 | REG-01 | Regression Invariant | 保护既有判定与导出 |
+| DS-02 | AC-02a | Happy Path | 契约形状渲染 |
 | DS-02 | AC-02b | 边界 | 空列表渲染 |
 | DS-02 | AC-02c | 边界 | 保持输入顺序 |
-| DS-02 | REG-02 | 回归不变式 | 保护既有格式化 |
+| DS-02 | REG-02 | Regression Invariant | 保护既有格式化 |

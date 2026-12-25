@@ -1,0 +1,538 @@
+{
+  "why": "SURVEY 候选账本门禁只做机械核对：13 类覆盖、原始输出落盘且行数=命中数、候选 100% 处置且落点可核对、行为证据锚点能落回基线 PASS 用例或落盘非空文件、账本依据双向对账、独立挑战字段齐全且抽查条目存在。正例含平台无关锚点（探针文件而非测试名）与非 grep 检索方式；独立性声明缺/非法要拦、降级放行并出提醒。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "check_survey.py",
+      "args": [
+        "--help"
+      ],
+      "exit": 0,
+      "contains": [
+        "check_survey.py survey-ledger.md reality-audit.md"
+      ]
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "no-such-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 2,
+      "contains": [
+        "文件不存在"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "no-q"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "缺少『检索记录』节"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "no-h"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "缺少『候选命中』节"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "no-beh"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "缺少『行为证据』节"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "no-chal"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "缺少『独立挑战』节"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "raw-missing"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "原始输出"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "count-wrong"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "命中数声称 1，原始输出实际 2 行"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "cat-missing"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "未覆盖类别『可观测性与运维资产』"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "cat-bad"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "不在登记集"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "disp-empty"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "『处置』为空或非法"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "change-no-c"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "处置『改』必须落到 C-xx"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "src-missing"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "来源 Q-99 不在检索记录里"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "basis-missing"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "C-01 缺『账本依据』"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "basis-mismatch"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "C-01 的『账本依据』没有落到指向它的 H-xx（处置=改）或 Q-xx"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "beh-bad-anchor"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "无法核对"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "beh-fail-anchor"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "状态是 FAIL，不是 PASS"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "beh-missing"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "C-02 没有可执行的行为证据锚点"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "chal-sample-bad"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "抽查条目 C-99 不存在"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "chal-sample-bad"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "至少要有 2 个真实条目"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "chal-method-flat"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "缺『挑战方式』的可核对锚点"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "chal-writeback-no-anchor"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "缺可核对锚点"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "chal-conclusion-empty"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "[SURVEY LEDGER FAILED]",
+        "缺『结论』"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "ind-missing"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "独立挑战：缺『独立性』声明"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "ind-bad"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "没写『载体：』"
+      ]
+    },
+    {
+      "script": "selftest/cases/survey-ledger/mutate.sh",
+      "runner": "sh",
+      "args": [
+        "ind-degraded"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_survey.py",
+      "args": [
+        "survey-ledger.md",
+        "reality-audit.md"
+      ],
+      "exit": 0,
+      "contains": [
+        "[SURVEY LEDGER]",
+        "独立性为降级"
+      ]
+    }
+  ]
+}

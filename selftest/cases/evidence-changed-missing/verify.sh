@@ -39,7 +39,7 @@ cp "$HERE/evidence.md" "$HERE/spec.md" "$HERE/build.txt" "$HERE/build.txt.meta.j
 expect "$G" 1 "项目在 git 仓库里" "in-git"
 rm -rf "$T"
 
-# 2) 不在 git 仓库、也不交代：判据整轮不存在，而这句缺口没人看得见
+# 2) 不在 git 仓库、也不交代：判据整轮不存在，而这句缺口无人可见
 W=$(mktemp -d)/proj
 mkdir -p "$W"
 cp "$HERE/evidence.md" "$HERE/spec.md" "$HERE/build.txt" "$HERE/build.txt.meta.json" "$W/"

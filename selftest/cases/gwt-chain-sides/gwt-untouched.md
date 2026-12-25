@@ -4,9 +4,9 @@
 
 - parent：DS-01
 - 对应需求：RS-01
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-DOMAIN
-- 契约边：CT-01
+- Contract Edge：CT-01
 - 验证侧：生产侧
 - 端到端：E2E-01
 - Given：会员到期日为 D，当前时间在 D 后第 3 天
@@ -19,9 +19,9 @@
 
 - parent：DS-01
 - 对应需求：RS-01
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-INTERFACE
-- 契约边：CT-01
+- Contract Edge：CT-01
 - 验证侧：消费侧
 - Given：接口返回 expires_at 为新到期日
 - When：用户回到 App 刷新页面
@@ -29,13 +29,13 @@
 - 证据钩子：`pytest -k test_show_expiry_contract`
 - 证据强度：auto
 
-## AC-02a — 未被本轮触及的契约边也来挂 AC
+## AC-02a — 未被本轮触及的 Contract Edge 也来挂 AC
 
 - parent：DS-01
 - 对应需求：RS-02
-- 类型：主路径
+- 类型：Happy Path
 - 维度：D-INTERFACE
-- 契约边：CT-02
+- Contract Edge：CT-02
 - 验证侧：生产侧
 - Given：客服后台读取到期日
 - When：后台刷新查询

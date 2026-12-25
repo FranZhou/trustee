@@ -4,7 +4,7 @@
 检查三件事：
 1. 三视角理解有无未消解的分叉点
 2. 每次回写是否四要素齐全（L0 只读，回写只到 L1/L2）
-3. loop 是否有信息增量，是否连续空转
+3. loop 是否有信息增量，是否连续无信息增量
 
 「有信息增量」不采信它自己的 yes/no：模板给了五项计数（新增 GWT / 改设计 /
 新发现 P0P1 / 消解分叉 / 新增 auto 证据），结论必须与计数一致。同理，三视角
@@ -13,7 +13,7 @@
 
 不再检查「金丝雀召回率」与「A/B/C 三类审查齐全」：
   前者要求注入已知缺陷再统计召回，但注入者、审查者、统计者是同一个上下文，
-  它自证；后者与 `review.md` + `backcheck.md` 职责重复——审查有没有发现、发现
+  它由作者自我证明；后者与 `review.md` + `backcheck.md` 职责重复——审查有没有发现、发现
   有没有被处置，`check_review.py` 判得更死（每条必须落到 file:line）。一份产物
   一个职责，比同一件事在四份文件里各写一遍可靠。
 
@@ -39,12 +39,14 @@ import re
 import sys
 from pathlib import Path
 
+import lexicon
+
 PLACEHOLDERS = {"", "-", "—", "tbd", "n/a", "待定", "无记录", "…", "..."}
 
 # ── 「有信息增量」是结论，五个计数是它的证据 ─────────────────────────────
 # 模板一直写着「一轮有信息增量 = 新增/改 GWT、改设计、发现新 P0/P1、消解分叉、
 # 新增 auto 证据，至少一项」，五个可数的格子就在表里。而旧脚本只读最后那个 yes/no：
-# 「五项全 0 + 有信息增量=yes」一路放行——于是空转被记成了收敛，而
+# 「五项全 0 + 有信息增量=yes」一路放行——于是无进展被记成了收敛，而
 # 「连续 2 轮 no」这条判据永远触发不了，因为它要等的那两个 no 不会有人写。
 # 这里让结论与计数对账，两个方向都判：写反了、以及干脆没填，都拦得住。
 LOOP_COUNT_COLS = ("新增GWT", "改设计", "新发现P0P1", "消解分叉", "新增auto证据")
@@ -139,6 +141,9 @@ def is_no(value):
 
 def check(text):
     errors = []
+    level, detail = lexicon.parse_independence(text)
+    if level in ("missing", "invalid"):
+        errors.append(detail)
     sections = parse_sections(text)
 
     # 1. 理解分叉
@@ -180,10 +185,10 @@ def check(text):
         if is_blank(impact):
             errors.append(f"回写 {change_id}：缺少影响面（哪些 RS / AC / EV 需重验）")
 
-    # 3. 信息增量 / 空转检测：结论必须与五项计数对账
+    # 3. 信息增量 / 无进展轮次检测：结论必须与五项计数对账
     loop_rows = parse_table(find_section(sections, "Loop 轮次"))
     if not loop_rows:
-        errors.append("Loop 轮次：无记录，无法判断是否空转")
+        errors.append("Loop 轮次：无记录，无法判断是否无信息增量")
     else:
         flags = []
         for row in loop_rows:
@@ -210,7 +215,7 @@ def check(text):
 
             flag_key = col_key(row, LOOP_FLAG_COL)
             if not flag_key:
-                errors.append(f"第 {rnd} 轮没有「{LOOP_FLAG_COL}」列 — 空转检测读的就是这一列，"
+                errors.append(f"第 {rnd} 轮没有「{LOOP_FLAG_COL}」列 — 信息增量检测读的就是这一列，"
                               "缺了它「连续 2 轮 no」无从判断")
                 continue
             flag = (row.get(flag_key) or "").strip()
@@ -225,15 +230,15 @@ def check(text):
             if is_yes(flag) and total == 0:
                 errors.append(
                     f"第 {rnd} 轮写了有信息增量=yes，但五项计数全是 0 — 模板里「有信息增量」"
-                    "的定义就是这五项至少一项 > 0；全 0 的一轮是空转，记成 yes 之后"
+                    "的定义就是这五项至少一项 > 0；全 0 的一轮没有信息增量，记成 yes 之后"
                     "「连续 2 轮 no」这条判据再也触发不了")
             if is_no(flag) and total > 0:
                 errors.append(f"第 {rnd} 轮写了 no，但五项计数合计 {total} — 这一轮明明有产出，"
-                              "写成 no 会把有效轮次算成空转")
+                              "写成 no 会把有效轮次算成无进展轮次")
         if not any(is_yes(flag) for flag in flags):
-            errors.append("全程无信息增量：loop 在自证，未真正收敛")
+            errors.append("全程无信息增量：loop 未产生新信息，未真正收敛")
         if len(flags) >= 2 and all(is_no(flag) for flag in flags[-2:]):
-            errors.append("连续 2 轮无信息增量：判定为自洽空转，强制换视角重审或升级")
+            errors.append("连续 2 轮无信息增量：判定为无信息增量的循环，须更换视角重审或升级")
 
     # 4. 签字：三侧都表过态，才叫「收敛签字」
     sign = find_section(sections, "收敛签字")
@@ -261,7 +266,11 @@ def main():
         print(f"文件不存在：{path}")
         sys.exit(2)
 
-    errors = check(path.read_text(encoding="utf-8"))
+    text = path.read_text(encoding="utf-8")
+    level, detail = lexicon.parse_independence(text)
+    if level == "degraded":
+        print(f"[CONVERGENCE] {path} — 提醒（不阻塞）：{lexicon.independence_warning(detail)}")
+    errors = check(text)
     if errors:
         print("CONVERGENCE 未通过：")
         for error in errors:

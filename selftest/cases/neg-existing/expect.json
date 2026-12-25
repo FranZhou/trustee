@@ -4,7 +4,7 @@
     {"script": "check_units.py", "args": ["wo-missing-exist.md"], "exit": 1, "contains": ["没有『既有符号』表", "被改坏的那些永远不在分母里"]},
     {"script": "check_units.py", "args": ["wo-bad-action.md"], "exit": 1, "contains": ["动作『优化一下』不在枚举里", "回归范围就无从确定"]},
     {"script": "check_units.py", "args": ["wo-no-caller.md"], "exit": 1, "contains": ["调用方数『多个』不是数字"]},
-    {"script": "check_units.py", "args": ["wo-vague-why.md"], "exit": 1, "contains": ["『以后』", "现在不改会坏"]},
+    {"script": "check_units.py", "args": ["wo-vague-why.md"], "exit": 1, "contains": ["没给出可核对锚点", "现在不改会坏"]},
     {"script": "check_units.py", "args": ["wo-opinion-unpinned.md"], "exit": 1, "contains": ["钉在『整体结构』上", "没有可改的东西"]},
     {"script": "check_units.py", "args": ["wo-opinion-nodeal.md"], "exit": 1, "contains": ["『记录待议』不是有效结论", "只能写「已改」"]},
     {"script": "check_units.py", "args": ["wo-opinion-many.md"], "exit": 0, "contains": ["设计意见 4 条 > 3", "不要攒意见"]},

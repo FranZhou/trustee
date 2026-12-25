@@ -8,14 +8,14 @@
   删掉/跳过那条旧测试，或把判据改成「无视失败」。这正是门禁演变成反模式的样子。
 
 这条用例用一个小型 Python 工程（基线 3 passed + 1 failed 既有失败）从 kickoff
-真走到 DONE，再在副本上做四次负向自证：
+真走到 DONE，再在副本上做四次负向验证：
   1. 基线数字说谎（3 passed, 0 failed / 漏写 failed）→ verify_evidence 必拦；
   2. 弄坏基线通过用例 → replay_gate 判回归必拦；
   3. 本轮新增失败 → replay_gate --require-green 必拦；
   4. 删掉基线既有失败用例让日志变绿 → replay_gate 必拦（修好只能是 FAIL→PASS）。
 
 运行: python3 selftest/cases/e2e-known-fail/e2e.py
-退出码: 0 = 全流程与负向自证都成立；1 = 任一环节失败
+退出码: 0 = 全流程与负向验证都成立；1 = 任一环节失败
 """
 
 from __future__ import annotations
@@ -118,7 +118,7 @@ def walk_to_done(proj: Path) -> str:
         sys.executable, str(KICKOFF),
         "--from", "docs/requirements/scheduling.md",
         "--goal", "排班列表把同一人的重叠或首尾相接班次合并成一段",
-        "--not-do", "不合并不同人的班次；不顺手修基线既有失败用例",
+        "--not-do", "不合并不同人的班次；不顺带修基线既有失败用例",
         "--accept", "python3 -m unittest discover -v 无新增失败（基线既有失败 1 条保持原样）",
     ], proj, want="CHARTER")
 
@@ -148,6 +148,10 @@ def walk_to_done(proj: Path) -> str:
         target = paths.target(name, proj)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(FIXTURE / "artifacts" / name, target)
+    ledger = paths.target("survey-ledger.md", proj)
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(FIXTURE / "artifacts" / "survey-ledger.md", ledger)
+    copy_fixture(FIXTURE / "artifacts" / "evidence", ledger.parent / "evidence")
 
     loop("gate", "SPEC", "pass", "--artifact",
          str(paths.target("spec.md", proj).relative_to(proj)), want="SPEC 门禁通过")
@@ -155,6 +159,7 @@ def walk_to_done(proj: Path) -> str:
     # 关键点 1：基线测试命令 exit 1（1 条既有失败），SURVEY 门禁仍须放行并登记红色基线。
     survey = loop("gate", "SURVEY", "pass", "--artifact",
                   str(paths.target("reality-audit.md", proj).relative_to(proj)),
+                  "--artifact", str(ledger.relative_to(proj)),
                   "--run-checks", want="SURVEY 门禁通过")
     if "基线测试 exit 1" not in survey.stdout and "基线测试 exit 1" not in survey.stderr:
         print("[FAIL] SURVEY 没有如实提示基线测试 exit 1")
@@ -259,7 +264,7 @@ def negative_checks(proj: Path, survey_base: str) -> None:
          "--out", str(bad_log)], c, expect=1)
     run([sys.executable, script("replay_gate.py"), rel(c, "baseline_tests.txt"),
          str(bad_log.relative_to(c)), "--require-green"], c, expect=1,
-        want=["被弄坏", "test_contains_inclusive_bounds"])
+        want=["被破坏", "test_contains_inclusive_bounds"])
     print("[NEG] 弄坏基线通过用例被拦：replay_gate 判回归")
 
     # 3) 本轮新增失败 → --require-green 必须拦（基线既有失败不算新增）。

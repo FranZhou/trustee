@@ -1,0 +1,7 @@
+{
+  "why": "raw.md 是人工复核的原文锚：内联 Markdown 原文的 ## 标题、列表、表格、代码围栏必须原样保留，不能被 intake 字段解析截断或压平；二进制来源（PDF/DOCX 等）必须明确拒绝，不能读成乱码写进 raw.md。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/kickoff-inline/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["原文结构保留", "二进制来源已拒绝"]}
+  ]
+}

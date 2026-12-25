@@ -34,23 +34,24 @@
 | machine | L0 | CHARTER | `impact.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
 | machine | L0 | CHARTER | `intake.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
 | machine | L0 | CHARTER | `raw.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| machine | L0 | VERIFY | `backcheck.md` | `.trustee/L0/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` + `verify_evidence.py` |
+| machine | L0 | VERIFY | `backcheck.md` | `.trustee/L0/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
 | machine | L1 | SPEC | `spec.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
 | machine | L1 | SPEC | `traceability.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
-| machine | AS-IS | SURVEY | `baseline_tests.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
-| machine | AS-IS | SURVEY | `build-baseline.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
-| machine | AS-IS | SURVEY | `lint-baseline.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
-| machine | AS-IS | SURVEY | `reality-audit.md` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `verify_evidence.py` |
-| machine | AS-IS | VERIFY | `current_tests.txt` | `.trustee/AS-IS/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` + `verify_evidence.py` |
+| machine | AS-IS | SURVEY | `baseline_tests.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
+| machine | AS-IS | SURVEY | `build-baseline.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
+| machine | AS-IS | SURVEY | `lint-baseline.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
+| machine | AS-IS | SURVEY | `reality-audit.md` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
+| machine | AS-IS | SURVEY | `survey-ledger.md` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
+| machine | AS-IS | VERIFY | `current_tests.txt` | `.trustee/AS-IS/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
 | machine | L2 | DESIGN | `workorders.md` | `.trustee/L2/DESIGN/` | `check_units.py` + `check_granularity.py` |
 | machine | L3 | DESIGN | `gwt.md` | `.trustee/L3/DESIGN/` | `check_units.py` + `check_granularity.py` |
-| machine | L4 | VERIFY | `build.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `changed.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `convergence.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `evidence.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `lint.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `review-input.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `review.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `replay_gate.py` + `verify_evidence.py` |
+| machine | L4 | VERIFY | `build.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
+| machine | L4 | VERIFY | `changed.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
+| machine | L4 | VERIFY | `convergence.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
+| machine | L4 | VERIFY | `evidence.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
+| machine | L4 | VERIFY | `lint.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
+| machine | L4 | VERIFY | `review-input.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
+| machine | L4 | VERIFY | `review.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
 | machine | 横切 | CHARTER | `commands.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
 | machine | 横切 | CHARTER | `sources.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
 | ai | L1 | SPEC | `requirements-checklist.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
@@ -75,7 +76,7 @@
 `check_backcheck.py` 判，验收时却要和同阶段其它产物一起过整组门禁。逐份对应关系见
 `DOC-MAP.md` 表 A 与各层方法文档，不在这张表里重复。
 
-出现一份"脚本不读、`next` 也不点名"的工件，就是该删的：
+出现一份"脚本不读、`next` 也不点名"的工件，即应删除：
 
 - `convergence-spec.md` → 并进 `convergence.md` 的三视角比对；
 - `diff-audit.md` → 并进 `evidence.md` 的「改动边界」一节；
@@ -93,7 +94,7 @@
 
 为什么要两级：层回答「出问题回哪一层改」，阶段回答「谁产出的」。同一个阶段跨层时
 产物不同（`VERIFY` 在 L4 留证据、在 L0 记欠账、在 AS-IS 存测试日志），所以目录必须是
-`层/阶段/` 两级——只按阶段分目录会把这个事实藏进索引表的注解里。
+`层/阶段/` 两级——只按阶段分目录会使这个事实被隐藏在索引表的注解里。
 
 读取顺序固定为 v4 → v3 → v2 → v1（`paths.resolve()`），因此"新布局优先"是确定的：
 不会因为旧位置存在一份副本，就静默改变 loop 的输入。

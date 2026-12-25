@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
-      # 非 Python E2E（node:test）依赖 Node >= 18；--strict-tools 把缺工具导致的
+      # 非 Python E2E（node:test）依赖 Node >= 18.15；--strict-tools 把缺工具导致的
       # SKIP 当失败，避免「CI 上悄悄跳过」被当成通过。
       - uses: actions/setup-node@v4
         with:

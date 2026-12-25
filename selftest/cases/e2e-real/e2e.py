@@ -139,12 +139,17 @@ def walk_to_done(proj: Path) -> str:
         target = paths.target(name, proj)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(FIXTURE / "artifacts" / name, target)
+    ledger = paths.target("survey-ledger.md", proj)
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(FIXTURE / "artifacts" / "survey-ledger.md", ledger)
+    copy_fixture(FIXTURE / "artifacts" / "evidence", ledger.parent / "evidence")
 
     loop("gate", "SPEC", "pass", "--artifact",
          str(paths.target("spec.md", proj).relative_to(proj)), want="SPEC 门禁通过")
     loop("enter", "SURVEY")
     loop("gate", "SURVEY", "pass", "--artifact",
          str(paths.target("reality-audit.md", proj).relative_to(proj)),
+         "--artifact", str(ledger.relative_to(proj)),
          "--run-checks", want="SURVEY 门禁通过")
     loop("enter", "DESIGN")
     loop("gate", "DESIGN", "pass",
@@ -191,6 +196,7 @@ def rerun_gates(proj: Path, locked: str, survey_base: str) -> None:
         ["check_spec.py", rel("spec.md")],
         ["check_granularity.py", rel("spec.md")],
         ["check_reality.py", rel("reality-audit.md")],
+        ["check_survey.py", rel("survey-ledger.md"), rel("reality-audit.md")],
         ["check_units.py", rel("workorders.md"), rel("traceability.md")],
         ["check_granularity.py", rel("workorders.md")],
         ["check_units.py", rel("gwt.md"), rel("traceability.md")],
@@ -220,7 +226,7 @@ def rerun_gates(proj: Path, locked: str, survey_base: str) -> None:
     run([sys.executable, script("replay_gate.py"), str(fresh_log), recorded,
          "--require-green"], rerun)
 
-    # 负向自证：重跑不是空转。把相接判定改坏，重放必须拦住
+    # 负向验证：重跑并非无效重复。把相接判定改坏，重放必须拦住
     core = rerun / "src" / "intervals" / "core.py"
     broken = core.read_text(encoding="utf-8").replace(
         "if cur.start <= last.end:", "if cur.start < last.end:")
@@ -232,9 +238,9 @@ def rerun_gates(proj: Path, locked: str, survey_base: str) -> None:
     run([sys.executable, script("runtests.py"), "--root", ".", "--slot", "test-log",
          "--out", str(bad_log)], rerun, expect=1)
     run([sys.executable, script("replay_gate.py"), recorded, str(bad_log),
-         "--require-green"], rerun, expect=1, want="被弄坏")
+         "--require-green"], rerun, expect=1, want="被破坏")
 
-    print(f"[RERUN] 门禁重跑通过：15 项产物裁决 + 1 次测试命令重放（锁定 {locked[:7]}）")
+    print(f"[RERUN] 门禁重跑通过：16 项产物裁决 + 1 次测试命令重放（锁定 {locked[:7]}）")
 
 
 def main() -> int:

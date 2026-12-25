@@ -2,12 +2,13 @@
 
 - 关联规格：spec.md（G1 通过）
 - 验证者：独立 Verifier（新上下文，不看实现过程）
+- 独立性：独立 — 载体：夹具-新上下文
 - 验证环境：macOS / Swift 6.4 / iPhone 16 模拟器
 - 生成时间：2026-12-02T02:10+08:00
 
 ## 逐条验收证据
 
-| 需求 ID | 验收标准摘要 | 证据 | 结果 | 可复现命令 |
+| 需求 ID | Acceptance Criteria 摘要 | 证据 | 结果 | 可复现命令 |
 |---|---|---|---|---|
 | RS-01 | 宽限期内续费顺延 30 天且幂等 | test_extend_within_grace / test_duplicate_callback 均通过 | PASS | `pytest -k RenewalTests` |
 | RS-01 | 超期续费从当前时间起算 | test_extend_after_grace 通过 | PASS | `pytest -k RenewalTests` |
@@ -26,9 +27,9 @@
 - [x] test：14 passed, 0 failed
 - [x] lint/format：不适用（样例仓库未接 lint）
 
-## 契约边验证
+## Contract Edge 验证
 
-| 契约边 | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
+| Contract Edge | 生产侧结果 | 消费侧结果 | 证据 | 结论 |
 |---|---|---|---|---|
 | CT-01 | PASS | BLOCKED | 生产侧：服务端单测 test_extend_within_grace 断言响应字段 expires_at；消费侧：客户端契约测试环境未就绪 | BLOCKED |
 
@@ -58,3 +59,7 @@
 - [x] 每条验收有对应证据
 - [x] 无 P0/P1 未解决
 - [x] G3 放行：`loopctl.py gate VERIFY pass`（H3 卡片无人异议）
+
+## 回归裁决
+
+- 结果：通过（受保护行为零回归，无新增失败）

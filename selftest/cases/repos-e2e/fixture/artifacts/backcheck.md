@@ -1,5 +1,7 @@
 # BACKCHECK — 拿原文回看交付物
 
+- 独立性：独立 — 载体：夹具-新上下文
+
 > 只看 raw.md 与能跑的交付物，不看 spec.md：对着自己的解释回看，只会看出解释自洽。
 
 ## RQ-01 — 同一人的重叠或首尾相接班次合并成一段并按开始时间展示
@@ -10,11 +12,11 @@
 - 缺口：无
 - 回写：无
 
-## 旅程回放
+## 流程回放
 
-| 旅程 | 走通了吗 | 依据（逐步落点，或断在第几步） |
+| 流程 | 走通了吗 | 依据（逐步落点，或断在第几步） |
 |---|---|---|
-| J-01 | 走通 | 起点：`server/src/intervals/core.py:22` 读到原始班次列表 → 中段：`merge_intervals` 单次扫描合并并按 start 排序，test_merge_touching 通过 → 终点：`app/src/render.py:11` 的 render_schedule 渲染成展示文本，test_render_contract 通过 → 中断：空列表在 server 返回 [] 并在 app 渲染为空串，test_merge_empty 与 test_render_empty 通过 |
+| TF-01 | 走通 | 起点：`server/src/intervals/core.py:22` 读到原始班次列表 → 中段：`merge_intervals` 单次扫描合并并按 start 排序，test_merge_touching 通过 → 终点：`app/src/render.py:11` 的 render_schedule 渲染成展示文本，test_render_contract 通过 → 中断：空列表在 server 返回 [] 并在 app 渲染为空串，test_merge_empty 与 test_render_empty 通过 |
 
 ## 假设核对
 
@@ -23,6 +25,7 @@
 | BR-05 | 空列表渲染为空字符串而不是报错或 None | 确认 | 实跑 test_render_empty，render_schedule([]) 返回 ""；列表页按空串渲染不会崩 |
 
 ## 回看结论
+- 目标复核：成立 — 见 RQ-01 的验证方式与证据记录
 
 - 新增需求：无
 - 未承接：无

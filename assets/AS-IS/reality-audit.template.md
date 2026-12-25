@@ -8,20 +8,25 @@
 > 因此每条 C 必须写清 触发 → 入口/调用方 → 可观察行为与副作用（`- 现状语义`），给出可回溯的 `- 行为证据`，
 > 并对现状性质做 `- 意图判定`（`有意` / `遗留` / `不确定` / `缺失`）；`调整` 项还必须交代 `- 活跃性`。
 > 涉及存量数据时补一行 `- 数据现实`（脱敏后可复现的统计，如空值率、重复、旧 schema 占比）。
+> 每条 C 还必须写 `- 账本依据`：挂到 `survey-ledger.md` 里指向它的 `H-xx`（处置=改）或 `Q-xx`
+> （纯新增的 0 命中搜索），由 `check_survey.py` 做双向对账——检索记录不能形同虚设。
 >
 > **本文示例取材于一个「订阅续费」需求，只为演示每个字段该填到什么形态。**
 > 其中的路径、符号命名、搜索命令、构建清单一律按本项目替换——本方法不预设任何语言或平台。
 > 命令必须来自 CHARTER 的命令契约或实测可用：示例里的 `rg` 在部分环境不可用，那就换 `grep -rn`，
-> 写了跑不了的命令，等于给 `verify_evidence.py` 埋一条必然对不上的回译断言。
+> 写了跑不了的命令，等于给 `verify_evidence.py` 留下一条必然对不上的回译断言。
 > 勘察证据写**实际用到的检索方式与命中摘要**即可（命令、LSP/IDE find-references、codegraph、MCP 等皆可），
 > 不要求每种工具都写；示例只是演示写法。
+> 判定由你写在字段里，脚本只核两件事：字段存在且非空，以及内容带**可核对锚点**
+> （`文件:行号`、反引号命令/符号、稳定 ID、commit、测试名、计数/结果数字之一）。
+> 「已阅读源码确认」这类没有落点的叙述不算证据；语义对不对由独立审查与 `verify_evidence.py` 回译裁决。
 
 ## 基线快照
 
 > 改动前记录，事后才能证明"没改坏"。命令必须来自 CHARTER，不得现编。
 
 - 分支 / commit：abc123def
-- 全量测试命令：{从 AGENTS.md 的命令契约抄 test 槽位，例：`pytest -v` / `npm test` / `go test ./...` / `cargo test` / `make test`——以探针实测输出为准，不手抄}
+- 全量测试命令：{从 AGENTS.md 的命令契约抄 test 槽位，例：`pytest -v` / `npm test` / `go test ./...` / `cargo test` / `make test`——以探针实测输出为准，不手工复制}
 - 基线日志：baseline_tests.txt（128 个 case）
 - 基线结果：128 passed, 0 failed
 - 基线构建：PASS
@@ -39,7 +44,6 @@
 ## C-01 — 续费状态机复用
 
 - parent：RS-01
-- 对应设计单元：DS-01
 - 需求侧：RQ-01 会员续费主流程
 - 现状侧：{文件:行号} {符号} — {现在能做什么、不能做什么}
   示例：`billing/renewal_service:42` `renew()` — 支持单次续期，不支持到期后延长
@@ -48,17 +52,17 @@
 - 判定依据：RenewalService 的支付调用与校验逻辑语义完全吻合，可直接复用；延长期限部分另立 C-02
 - 现状语义：续费请求进入 `renew()` → 读取订阅状态并校验支付回调签名 → 通过后进入结算；校验失败抛错并终止（不写状态）
 - 行为证据：基线测试 test_renewal_basic 断言校验通过路径；`billing/renewal_service:42` 的失败分支由现有用例覆盖
+- 账本依据：H-01
 - 意图判定：有意（依据：现有实现与 test_renewal_basic 锁定该语义，复用不得改口径）
 - 复用位置：`billing/renewal_service:42`（支付校验段），语义吻合理由：同样校验订阅状态与支付回调签名
 - 搜索记录：不适用（复用项）
-- 影响半径：不适用（复用项不改符号）
+- Blast Radius：不适用（复用项不改符号）
 - 回归契约：不适用（复用项不改既有符号，既有测试 test_renewal_basic 覆盖）
 - 回归验证：基线测试 test_renewal_basic 为 PASS
 
 ## C-02 — 有效期延长逻辑
 
 - parent：RS-01
-- 对应设计单元：DS-01
 - 需求侧：RQ-01 到期后延长 30 天
 - 现状侧：`billing/subscription:88` `expiresAt` 为只读计算属性，无延长方法
 - 勘察证据：`grep -rnE "expiresAt|extend|renew" <计费目录>` 命中 7 处；LSP find-references `expiresAt` 命中 11 处，均只读，无写入点
@@ -66,18 +70,18 @@
 - 判定依据：代码库不存在延期方法，且 `expiresAt` 无外部写入路径，确为新增能力（「不存在」必须靠搜索证明，不能靠没找到）
 - 现状语义：到期时间只由支付状态推导 → 读取 `expiresAt` 只读属性 → 页面展示当前到期日；不存在任何写入/延长路径
 - 行为证据：搜索 `grep -rniE "extend|renew|expire" <源码目录> <测试目录>` 无写入点；基线测试 test_expiry_display 只断言展示
+- 账本依据：H-02、Q-01（0 命中）
 - 意图判定：缺失（搜索记录已确认没有现成延长能力）
 - 搜索记录：`grep -rniE "extend|renew|expire" <源码目录> <测试目录>` — 命中均为展示逻辑与上述只读属性，无同类实现；按文件名找 `find . -iname '*renew*'` 仅命中 renewal_service
 - 查询路径：`grep -rniE "select|fetch|query|where|session\.|cursor\." <源码目录> <测试目录>` — 写明新增字段/模型会影响哪些查询与读取点；若有不确定项，写 `[NEEDS CONFIRMATION: 具体查询路径]` 并升级给人，禁止自行填空
 - 复用位置：不适用（新增项）
-- 影响半径：不适用（新增项）
+- Blast Radius：不适用（新增项）
 - 回归契约：不适用（新增不改既有行为）
 - 回归验证：新测试 test_renewal_extends_30d（本设计单元测试）
 
 ## C-03 — 支付回调签名变更
 
 - parent：RS-02
-- 对应设计单元：DS-02
 - 需求侧：RQ-02 幂等回调
 - 现状侧：`billing/payment_delegate:30` `handleCallback(callback)` 当前无幂等键参数
 - 勘察证据：LSP find-references `handleCallback` 命中 6 处；`grep -rn "PaymentDelegate" <源码目录> <测试目录>` 命中 9 处
@@ -85,14 +89,15 @@
 - 判定依据：现有签名能收回调但无法判重，必须扩展参数；属既有行为改变
 - 现状语义：支付网关回调 → `handleCallback(callback)` → 验签后直接写回调日志并触发业务处理；重复回调会再走一遍处理（无幂等键）
 - 行为证据：基线测试 test_payment_delegate_legacy 覆盖老回调解析；`grep -rn "PaymentDelegate" <源码目录> <测试目录>` 命中 9 处调用点
+- 账本依据：H-03、H-04
 - 意图判定：有意（依据：现有实现与 test_payment_delegate_legacy 保留无幂等键的老回调兼容，见 ADR-0003）
-- 活跃性：活跃 — 支付回调主路径必经该入口（R1 命中 6 处调用方）
+- 活跃性：活跃 — 支付回调 Happy Path 必经该入口（R1 命中 6 处调用方）
 - 搜索记录：不适用（调整项）
 - 复用位置：不适用（调整项）
 - 回归契约：REG-01（调用方兼容）/ REG-02（老回调日志可读）
 - 回归验证：新增 test_callback_no_duplicate + 基线测试 test_payment_delegate_legacy
 
-### 影响半径（调整项必填，六层逐层写）
+### Blast Radius（调整项必填，六层逐层写）
 
 - R1 直接调用方：6 处（见勘察证据）— 依据：LSP find-references — 回归点：REG-01
 - R2 协议/继承（interface · protocol · 基类 · ABC 实现者）：2 个实现类型 — 依据：`grep -rn "PaymentDelegate" <源码目录> <测试目录>` 命中 — 回归点：REG-01
@@ -105,20 +110,11 @@
 
 ---
 
-## 回归不变式清单
+## Regression Invariant 清单
 
-> REG-xx 同步写入 gwt.md（类型：回归不变式），此处只列索引与对应变更项。
+> REG-xx 同步写入 gwt.md（类型：Regression Invariant），此处只列索引与对应变更项。
 
 | REG | 变更项 | 保护的老行为 | 证据钩子 | 证据强度要求 |
 |---|---|---|---|---|
 | REG-01 | C-03 | 老回调签名调用方仍能收到回调 | test_payment_delegate_legacy | auto |
 | REG-02 | C-03 | 老回调日志数据可读 | test_legacy_callback_log | auto |
-
-## 改动后核对
-
-- [ ] 全量测试命令与基线快照一致
-- [ ] 全量测试结果：{__ passed, __ failed}，与基线对比无新增 FAIL
-- [ ] 每个调整项的影响半径六层齐全，每层有依据
-- [ ] 影响半径内所有"有"的点都有 REG 或既有测试引用
-- [ ] 每个 REG 在 evidence.md 中有 auto/review 强度的证据
-- [ ] `check_reality.py reality-audit.md gwt.md` 通过

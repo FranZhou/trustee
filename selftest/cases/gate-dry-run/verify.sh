@@ -111,6 +111,11 @@ with tempfile.TemporaryDirectory(prefix="trustee-dryrun-") as tmp:
         target = paths.target(name, proj)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(FIXTURE / "artifacts" / name, target)
+    ledger = paths.target("survey-ledger.md", proj)
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(FIXTURE / "artifacts" / "survey-ledger.md", ledger)
+    shutil.copytree(FIXTURE / "artifacts" / "evidence",
+                    ledger.parent / "evidence", dirs_exist_ok=True)
     before = snap_state()
     rc, out = loop("gate", "SPEC", "pass", "--artifact", spec_rel, "--dry-run")
     if rc != 0 or "[DRY-RUN] 预检通过" not in out:
@@ -123,6 +128,7 @@ with tempfile.TemporaryDirectory(prefix="trustee-dryrun-") as tmp:
     loop("enter", "SURVEY", expect=0)
     loop("gate", "SURVEY", "pass", "--artifact",
          str(paths.target("reality-audit.md", proj).relative_to(proj)),
+         "--artifact", str(ledger.relative_to(proj)),
          "--run-checks", expect=0)
     loop("enter", "DESIGN", expect=0)
     loop("gate", "DESIGN", "pass", "--artifact",

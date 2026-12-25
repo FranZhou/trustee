@@ -65,14 +65,14 @@
 
 ## L3 验收契约
 
-| ID | parent | 类型 | 验收标准（Given-When-Then） | 证据钩子 |
+| ID | parent | 类型 | Acceptance Criteria（Given-When-Then） | 证据钩子 |
 |---|---|---|---|---|
-| AC-01a | DS-01 | 主路径 | Given... When... Then... | test_renewal() |
+| AC-01a | DS-01 | Happy Path | Given... When... Then... | test_renewal() |
 | AC-01b | DS-01 | 边界 | Given 重复... When 再次... Then 不叠加 | test_idempotent() |
 | AC-01c | DS-01 | 异常 | Given 支付超时 When 回调重试 Then 不重复发放 | test_timeout() |
 | AC-02a | DS-02 | 异常 | Given 权益更新失败... Then 待补偿 | test_compensation() |
-| AC-02b | DS-02 | 主路径 | Given {页面} When 四态 Then 状态呈现+设计稿标注一致 | {界面/交互证据：UI 自动化 / 走查 / 快照比对等} |
-| REG-01 | DS-01 | 回归不变式 | Given 旧版缓存v1 When 升级后读取 Then 与升级前一致 | test_legacy_cache_read() |
+| AC-02b | DS-02 | Happy Path | Given {页面} When 四态 Then 状态呈现+设计稿标注一致 | {界面/交互证据：UI 自动化 / 走查 / 快照比对等} |
+| REG-01 | DS-01 | Regression Invariant | Given 旧版缓存v1 When 升级后读取 Then 与升级前一致 | test_legacy_cache_read() |
 
 ## L4 实现证据
 
@@ -82,7 +82,7 @@
 | EV-02 | AC-01b | PARTIAL | manual | {人工观察/走查产物，边界未覆盖} |
 
 结果: PASS / PARTIAL / FAIL / BLOCKED　强度: auto / manual / review / self
-BLOCKED 只用于「依赖未就绪、这一轮证明不了」（`BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`，目标必须是「另一轮/不做」链片或不在本轮交付面内的契约边，同时要在 evidence.md 的「残余风险」里逐条登记）；0 分，与 FAIL 区分开是因为处置方向不同。
+BLOCKED 只用于「依赖未就绪、这一轮证明不了」（`BLOCKED: 依赖 <SL-xx|CT-xx> 未就绪（说明）`，目标必须是「另一轮/不做」链片或不在本轮交付面内的 Contract Edge，同时要在 evidence.md 的「残余风险」里逐条登记）；0 分，与 FAIL 区分开是因为处置方向不同。
 关联 AC 若已升版，须写成 `AC-01a@2`；仍写旧版会被判 `outdated` 而不计分。
 
 
@@ -114,22 +114,9 @@ BLOCKED 只用于「依赖未就绪、这一轮证明不了」（`BLOCKED: 依�
 
 | L2 | L3 | 类型 | 说明 |
 |---|---|---|---|
-| DS-01 | AC-01a | 主路径 | {设计单元目标的主路径验收} |
+| DS-01 | AC-01a | Happy Path | {设计单元目标的 Happy Path 验收} |
 | DS-01 | AC-01b | 边界 | {补幂等边界，来自验收发现} |
 | DS-01 | AC-01c | 异常 | {失败路径验收} |
 | DS-02 | AC-02a | 异常 | {失败补偿路径} |
-| DS-02 | AC-02b | 主路径 | {D-VISUAL+D-INTERACTION 四态与视觉验收，能观察渲染/交互结果的证据} |
-| DS-01 | REG-01 | 回归不变式 | {保护老行为，来自 C-01 影响半径} |
-
-## 门禁记录
-
-- [ ] L0 覆盖缺口 = 0（每条干系人需求有 L1 承接）
-- [ ] L1 覆盖缺口 = 0（每条需求规格条目有设计单元承接）
-- [ ] L2 覆盖缺口 = 0（每个设计单元有验收契约承接）
-- [ ] 无孤儿节点（反向追溯：每条 RS/DS/AC 都有上层来源，`rollup_coverage.py`）
-- [ ] 无 `predated` 链接、无 `outdated` 证据（升版后旧绿不得为新版背书）
-- [ ] 无 `duplicate` 重复定义、无 `unwanted` 挂错上层、无 `transitive defect`（上游未定稿）
-- [ ] 每个调整类变更项（C-xx）有 REG 回归不变式承接（`check_reality.py`）
-- [ ] 全量测试结果与基线快照一致，无新增 FAIL
-- [ ] 完成度报告已审阅，无冲突证据
-
+| DS-02 | AC-02b | Happy Path | {D-VISUAL+D-INTERACTION 四态与视觉验收，能观察渲染/交互结果的证据} |
+| DS-01 | REG-01 | Regression Invariant | {保护老行为，来自 C-01 Blast Radius} |

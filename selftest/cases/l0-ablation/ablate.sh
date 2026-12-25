@@ -2,7 +2,7 @@
 # 消融验证：一次移除一个检查，证明每个检查都是 load-bearing。
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
-export PYTHONPATH="$ROOT/scripts${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/crosscut${PYTHONPATH:+:$PYTHONPATH}"
 cp "$ROOT/scripts/L0/check_l0.py" check_l0_ablated.py
 python3 - <<'PY'
 from pathlib import Path

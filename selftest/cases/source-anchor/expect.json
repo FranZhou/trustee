@@ -1,0 +1,7 @@
+{
+  "why": "完成度的分母不能由 AI 自己写：TF-xx 每一趟流程、交付面每个控件都必须写清来源锚点（原文 — \"原句\" / 现有 <清单> — <位置> / 推导 — <依据 + 锚点>），原文型反查 raw.md 逐字命中；回看结论必须回答「目标复核」（charter 的 goal 现在成立吗），非成立要写处理去向。脚本只核形式、锚点与一致性，不判断结论真假、不要求列全。",
+  "isolate": true,
+  "checks": [
+    {"script": "selftest/cases/source-anchor/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["来源锚点与目标复核"]}
+  ]
+}

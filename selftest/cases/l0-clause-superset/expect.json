@@ -1,0 +1,12 @@
+{
+  "why": "条款账本的覆盖判定以前只认「引文 ⊂ 原文句子」：AI 把原文整行（含多个句子）逐字抄进「原文片段」——这是更忠实的引用——却因为引文比切句更长，被反向判成「这句没进条款账本」，于是被逼着把忠实引用拆碎重抄。calcure #178 实跑踩到。引用更完整只能更合规，不能更违规：整行引用必须放行，且不得再出现「漏句」提示；而真正的半句引用（bad_clause 那种）仍由 l0-ablation 拦。",
+  "checks": [
+    {
+      "script": "check_l0.py",
+      "args": ["traceability.md", "--source", "docs/requirements/scheduling.md"],
+      "exit": 0,
+      "contains": [],
+      "not_contains": ["没进条款账本"]
+    }
+  ]
+}

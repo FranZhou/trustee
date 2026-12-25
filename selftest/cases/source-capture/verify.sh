@@ -20,7 +20,7 @@ echo "$out" | grep -Fq "外部能力/信息源→source" || { echo "[FAIL] next 
 echo "$out" | grep -Fq "不静默丢弃" || { echo "[FAIL] next 没提示拿不准要问人而不是静默丢弃"; fail=1; }
 
 # 1) 还没有 sources.md 时用户途中想起一句能力：当场建文件登记（原话留痕、缺省边界、自动 SRC-01）
-o=$(lc source "可以用 codegraph 查调用链" --name codegraph --provides "查调用链与影响半径") \
+o=$(lc source "可以用 codegraph 查调用链" --name codegraph --provides "查调用链与 Blast Radius") \
   || { echo "[FAIL] 首次 source 登记失败"; fail=1; }
 echo "$o" | grep -Fq "[OK] 外部能力 SRC-01 已登记" || { echo "[FAIL] 首次未登记 SRC-01"; fail=1; }
 grep -Fq "SRC-01" "$SRC" || { echo "[FAIL] sources.md 缺 SRC-01"; fail=1; }

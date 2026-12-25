@@ -1,0 +1,14 @@
+{
+  "why": "门禁的回显本身也是门禁：拒绝时原因被截掉，AI 只能猜。calcure #178 实跑里 rollup_coverage 的拒绝结论在输出最后一行，而 gate 只回显前 12 行——现在保留头尾、中间标明省略。另一头钉住放行时的原样透传：replay_gate 通过时仍列出「基线既有失败 N 项仍在（不算本轮回归，但也不是全绿）」，按关键词只留提醒行的过滤曾把这句滤掉。",
+  "checks": [
+    {
+      "script": "selftest/cases/gate-output/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "拒绝保留头尾 / 放行原样透传"
+      ]
+    }
+  ]
+}

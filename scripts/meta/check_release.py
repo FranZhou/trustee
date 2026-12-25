@@ -143,7 +143,7 @@ def changelog_sections(text: str, version: str) -> list[str]:
     """CHANGELOG 最新条目必须有固定四段，缺哪个报哪个。
 
     为什么值得一道门禁：CHANGELOG 的读者只有一种——从上一版升上来的人。他要的是
-    「我要动什么」，而写起来最顺手的永远是「当时怎么想的」。1.4.0 曾经 520 行讲设计
+    「我要动什么」，而写起来最顺带的永远是「当时怎么想的」。1.4.0 曾经 520 行讲设计
     推导，升级清单一个字没有，而那些推导在 references/ 里全都有第二份。没有裁决者的
     文档，形状一定会漂回写起来最省力的那个。
     """
@@ -270,7 +270,7 @@ def main() -> int:
             problems.append(
                 f"description 未含技能名『{SKILL_NAME}』— "
                 "用户显式点名时无法命中，只剩语义检索一条路")
-        # 独立判定，不藏在上面那个 if 的 else 里：两个问题要一次报全，
+        # 独立判定，不位于上面那个 if 的 else 里：两个问题要一次报全，
         # 否则修掉一个才看得见另一个，人要多跑一轮。
         hit_cases, miss_cases = entry_cases(root)
         if not hit_cases:
@@ -300,14 +300,14 @@ def main() -> int:
                     problems.append(
                         f"「{say}」在 description 里没有任何落点（{probes}）— "
                         "用户这样说时检索不到，skill 静默降级成普通编码")
-        # 反方向：琐碎任务不该被这套协议接住。硬套比不加载更糟——改个文案也要五层工件，
+        # 反方向：琐碎任务不该被这套协议接住。机械套用比不加载更糟——改个文案也要五层工件，
         # 用户第一次就把它关掉了。语料里标 miss 的说法，一个探针都不许出现在 description。
         for case in miss_cases:
             leaked = [k for k in (case.get("probes") or []) if k and k in desc]
             if leaked:
                 problems.append(
                     f"description 含了琐碎任务的触发词 {leaked}（{case.get('say', '')}）— "
-                    "改文案、写正则这类事不该被本协议接住；硬套会让门禁变成噪音")
+                    "改文案、写正则这类事不该被本协议接住；机械套用会让门禁变成噪音")
 
     # 4. 名字跨文件一致
     # 改名时最容易漏的不是正文，是这三个地方：脚本常量、文档标题、安装脚本里的名字。
@@ -492,7 +492,7 @@ def main() -> int:
                 problems.append(
                     f"工件 {name} 没声明读者 — 写进 paths.py 的 READER_OF"
                     f"（{'/'.join(legal) or 'machine/ai'}），"
-                    "否则它就是你每轮白写、没人打开的那种文件")
+                    "否则它就是你每轮无效、无人打开的那种文件")
             for name in sorted(set(readers) - artifacts):
                 problems.append(f"READER_OF 里的 {name} 不在 STAGE_OF 中 — 读者表指向了不存在的工件")
             for name, who in sorted(readers.items()):
@@ -567,7 +567,7 @@ def main() -> int:
     #    这一版起索引是 DOC-MAP.md（表 A 阶段必读/按需 + 表 B 横切登记），SKILL.md
     #    只留四条导航——逐篇列举 28 篇会把入口撑成目录，而"手抄一份清单"本身就是
     #    漂移源：曾经重写布局节时删掉对 harness-survey.md 的唯一引用，它当场变孤儿。
-    #    所以查的是「任一索引提到」，不是「SKILL.md 提到」；反向的漏登由第 12 条兜底
+    #    所以查的是「任一索引提到」，不是「SKILL.md 提到」；反向的漏登由第 12 条后备
     #    （那条比名字匹配强：它比对的是登记表与真实目录）。
     refs_dir = root / "references"
     if refs_dir.is_dir():
@@ -706,7 +706,7 @@ def main() -> int:
     #    漏了 escalate 与 reset——按文档找命令的人会以为它们不存在，而"手抄一份清单"
     #    这个动作本身就是漂移源。argparse 是唯一权威，从代码读，不从文档读。
     # 同样按名字找：脚本按层分目录后 loopctl.py 在 scripts/control/，写死根路径会让
-    # 整条第 9 项变成空转——它不报错、也不检查，看起来一切正常。
+    # 整条第 9 项形同虚设——它不报错、也不检查，看起来一切正常。
     scripts_root = root / "scripts"
     # 没有 scripts/ 的夹具（负向用例里常见）不该被报"loopctl 失踪"——那不是它的缺陷。
     loopctl = by_name.get("loopctl.py")
@@ -714,7 +714,7 @@ def main() -> int:
         loopctl = None
     if loopctl is None and scripts_root.is_dir():
         problems.append(
-            "scripts 下找不到 loopctl.py — 第 9 项（命令清单覆盖）会空转，"
+            "scripts 下找不到 loopctl.py — 第 9 项（命令清单覆盖）会形同虚设，"
             "文档漏掉子命令也不会有人报")
     elif loopctl is not None:
         subs = sorted(set(re.findall(r'add_parser\(\s*"([a-z][a-z\-]*)"',

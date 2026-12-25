@@ -8,10 +8,10 @@
 | 难度 | 工程 | 技术栈 | 变更 |
 |---|---|---|---|
 | 简单 | `textkit` | 单文件 Python CLI，零第三方依赖 | 加 `--wrap` 折行 |
-| 中等 | `pricing` | src 布局 Python，pytest | 折扣总额封顶 30%，含一次三振 + 人工回写 |
+| 中等 | `pricing` | src 布局 Python，pytest | 折扣总额封顶 30%，含一次连败触顶 + 人工回写 |
 | 困难 | `order-events` | Node ESM + Jest | `order.created` v1/v2，金额改整数分 |
 
-问题按「性质」归桶，而不是按发现顺序。**假绿**一类最危险：它让绿灯看起来在工作。
+问题按「性质」归桶，而不是按发现顺序。**虚假通过**一类最危险：它让绿灯看起来在工作。
 
 ## A. 声明存在，机制缺失
 
@@ -23,7 +23,7 @@
 | F13 | 规格说封顶 30%、基线说券 9999 免单，两条规则在极端输入上真的不相容；框架只有「基线必须仍 PASS」，没有「这条用例按新规则应当改变」的登记位 | `gwt.md` REG 块增加 `基线变更：<case> — 理由`，`loopctl` 每次读出传 `--allow-changed` |
 | F10 | `enter` 只验最后一份产物：`gate DESIGN pass --artifact workorders.md` 就能进 IMPLEMENT，gwt.md 从没被裁决过 | `GATE_REQUIRED_ARTIFACTS` 逐份核对 |
 
-## B. 假绿 / 自报数字
+## B. 虚假通过 / 自报数字
 
 | ID | 现象 | 修法 |
 |---|---|---|
@@ -47,7 +47,7 @@
 
 | ID | 现象 | 修法 |
 |---|---|---|
-| F1 | 单个 `.py` 文件被判「未识别出任何已支持的平台信号」，建议「新增适配包」——误诊 | 先加了源码后缀兜底；**1.3.0 整个平台层已删**，这个洞连同它的补丁一起消失 |
+| F1 | 单个 `.py` 文件被判「未识别出任何已支持的平台信号」，建议「新增适配包」——误诊 | 先加入源码后缀作为后备判断；**1.3.0 整个平台层已删**，这个缺陷连同它的补丁一起消失 |
 | F4 | 无 pytest 时 test 槽位直接死路；即便有 unittest 日志也没有解析器 | 回退 `python -m unittest discover -v`；`replay_gate` 加 unittest 解析器（第 9 种） |
 
 ## E. 重跑时才暴露的新问题（不在初版清单里）
@@ -80,9 +80,9 @@
 但它们只属于这一轮的那个载体，放在方法论正文里会让读者误以为这套流程是给 iOS 写的。
 
 **载体**：一个 iOS / Swift 工程 · Xcode 27.2 + Swift 6.4.2 · 本机环境（含进程沙箱）。
-**结论的适用范围**：三条洞的机制在任何平台都会重现，只是命令形态不同。
+**结论的适用范围**：三类缺陷的机制在任何平台都会重现，只是命令形态不同。
 
-### 原始记录 · 洞 1：格式完美但事实造假的文档全部放行
+### 原始记录 · 缺陷 1：格式完美但事实造假的文档全部放行
 
 构造的勘察文档声称：
 
@@ -96,7 +96,7 @@
 旧的 `check_reality.py` 对以上四项**全部放行（exit=0）**——它只校验字段格式。
 `verify_evidence.py` 上线后抓出全部 5 项造假，诚实文档静默放行。
 
-### 原始记录 · 洞 2：工具链隐性边界与一次自我误判
+### 原始记录 · 缺陷 2：工具链隐性边界与一次自我误判
 
 ```
 # ① 默认沙箱下失败，必须显式关沙箱
@@ -118,7 +118,7 @@ which rg                          → 不可用（grep 可用）
   → 之前写进 reality-audit 的每条 rg 命令，实际一条都没执行过。
 ```
 
-### 原始记录 · 洞 3：回写缺批准权，闸门抓到的那次回归
+### 原始记录 · 缺陷 3：回写缺批准权，闸门抓到的那次回归
 
 故意破坏 `saveRenewalDate`（缓存写入方法）后：
 
@@ -127,7 +127,7 @@ replay_gate.py: testCacheRoundTrip — 基线 PASS → 当前 FAIL ⇒ 否决回
 恢复后：放行
 ```
 
-这一次否决正是 55% 那个数字的具体形态：修好了触发失败的那条，弄坏了原本正常的那条。
+这一次否决正是 55% 那个数字的具体形态：修好了触发失败的那条，破坏了原本正常的那条。
 
 ### 完整工具能力矩阵（本机实测，2026-12-02）
 
@@ -139,7 +139,7 @@ replay_gate.py: testCacheRoundTrip — 基线 PASS → 当前 FAIL ⇒ 否决回
 | iOS 模拟器 | `xcrun simctl list devices available` | **可用 11 台**（iPhone 18 Pro / iPhone 17 / iPad Pro 等） | auto，UI 走查可做 |
 | 符号引用 | LSP find-references / `grep -rn "\.renew("` | 可用，但只覆盖符号，覆盖不到字符串耦合 | auto（有限） |
 | 字符串耦合 | `grep -rn "billing.didRenew" Sources/` | 可用，实证发现通知名跨 2 文件、UserDefaults key 跨 2 处 | auto |
-| 隐式遵循者 | `grep -rn ": PaymentHandling\|extension.*PaymentHandling"` | 可用，实证发现第三个遵循藏在 extension 里 | auto |
+| 隐式遵循者 | `grep -rn ": PaymentHandling\|extension.*PaymentHandling"` | 可用，实证发现第三个遵循位于 extension 里 | auto |
 | `rg` 搜索工具 | `which rg` | **不可用** — 勘察证据里写 rg 命令实际跑不了 | 改用 grep |
 
 这张表是**本机快照**，换机器或换 Xcode 版本必须重跑，不能照抄。它的价值不在具体行，

@@ -27,13 +27,13 @@
 
 ## L3 验收契约
 
-| ID | parent | 类型 | 验收标准（Given-When-Then） | 证据钩子 |
+| ID | parent | 类型 | Acceptance Criteria（Given-When-Then） | 证据钩子 |
 |---|---|---|---|---|
-| AC-01a | DS-01 | 主路径 | Given [0,5] 与 [5,9] When 合并 Then 一段 [0,9] | test_merge_touching |
+| AC-01a | DS-01 | Happy Path | Given [0,5] 与 [5,9] When 合并 Then 一段 [0,9] | test_merge_touching |
 | AC-01b | DS-01 | 边界 | Given [0,5] 与 [6,9] When 合并 Then 两段不合并 | test_merge_gap_stays_split |
 | AC-01c | DS-01 | 异常 | Given 空输入 When 合并 Then 空列表不抛错 | test_merge_empty |
-| AC-02a | DS-02 | 主路径 | Given 乱序输入 When 合并 Then 起点升序 | test_merge_unsorted_input |
-| REG-01 | DS-02 | 回归不变式 | Given 基线三条判定用例 When 公开面扩展 Then 仍 PASS | test_core.py 三条 |
+| AC-02a | DS-02 | Happy Path | Given 乱序输入 When 合并 Then 起点升序 | test_merge_unsorted_input |
+| REG-01 | DS-02 | Regression Invariant | Given 基线三条判定用例 When 公开面扩展 Then 仍 PASS | test_core.py 三条 |
 
 ## L4 实现证据
 
@@ -72,8 +72,8 @@
 
 | L2 | L3 | 类型 | 说明 |
 |---|---|---|---|
-| DS-01 | AC-01a | 主路径 | 相接合并 |
+| DS-01 | AC-01a | Happy Path | 相接合并 |
 | DS-01 | AC-01b | 边界 | 空档断开 |
 | DS-01 | AC-01c | 异常 | 空输入 |
-| DS-02 | AC-02a | 主路径 | 有序输出 |
-| DS-02 | REG-01 | 回归不变式 | 保护既有判定 |
+| DS-02 | AC-02a | Happy Path | 有序输出 |
+| DS-02 | REG-01 | Regression Invariant | 保护既有判定 |

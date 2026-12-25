@@ -46,7 +46,11 @@ def main():
     return UserRepeatedEvent()
 PY
 cat > calcure/data.py <<'PY'
-class UserRepeatedEvent:
+class Event:
+    def __init__(self):
+        self.title = ""
+
+class UserRepeatedEvent(Event):
     def __init__(self):
         self.count = 0
 
@@ -58,6 +62,9 @@ cat > calcure/tui.py <<'PY'
 class Tui:
     def __init__(self):
         self.view = None
+
+class EventView:
+    pass
 PY
 cat > tests/test_ics_event_description.py <<'PY'
 from calcure.data import UserRepeatedEvent
@@ -97,7 +104,11 @@ from calcure.main import main
 raise SystemExit(main())
 PY
 cat > calcure/data.py <<'PY'
-class UserRepeatedEvent:
+class Event:
+    def __init__(self):
+        self.title = ""
+
+class UserRepeatedEvent(Event):
     def __init__(self):
         self.count = 1
 
@@ -122,11 +133,12 @@ cat > .trustee/L2/DESIGN/workorders.md <<'MD'
 
 ### 新增符号（对外形态）
 
-| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
+| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的代价 |
 |---|---|---|---|---|---|
 | `UserRepeatedEvent.__init__` | 构造 | `calcure/data.py` | internal | 2 | 没有唯一计数入口，重复事件会按次重复计 |
 | `OtherThing.__init__` | 构造 | `calcure/data.py` | internal | 0 | 设计低估了调用方，写完才会发现还有别处在构造 |
 | `Status.__init__` | 构造 | `calcure/status.py` | internal | 1 | 泛用类名的归属名探针不该把配置里的同名词算成调用点 |
+| `Event.__init__` | 构造 | `calcure/data.py` | internal | 1 | 子类名与同前缀类名里的 Event 不算成 Event 的出现 |
 | `UserRepeatedEvent.__rich_console__` | 协议方法 | `calcure/data.py` | internal | 1 | 协议钩子由框架隐式调用，grep 数不到调用点 |
 | `shot.png` | file | `docs/evidence/shot.png` | artifact | 1 | 空态需要截图佐证 |
 | `index.html` | file | `index.html` | internal | 1 | 页面挂载点需要调整 |
@@ -163,6 +175,13 @@ if grep -q 'UserRepeatedEvent.__init__.*申报少' "$OUT"; then
 fi
 if ! grep -q '| `UserRepeatedEvent.__init__` | 2 | 3 | UserRepeatedEvent（归属名） | — |' "$OUT"; then
   echo "[FAIL] dunder 点号符号没有按归属名给出可核对的数"; fail=1
+fi
+# 2a. 归属名按整词数：Event 只数独立的 Event，不把 UserRepeatedEvent / EventView 算进来
+if grep -q 'Event\.__init__.*申报少' "$OUT"; then
+  echo "[FAIL] 归属名仍按子串匹配，把子类名算成 Event 的出现"; fail=1
+fi
+if ! grep -q '| `Event.__init__` | 1 | 1 | Event（归属名） | — |' "$OUT"; then
+  echo "[FAIL] 归属名整词计数不对（应只命中定义文件 data.py）"; fail=1
 fi
 # 2b. 非构造 dunder（协议钩子）不按文本计调用方，不报「申报少 N 处」
 if grep -q 'UserRepeatedEvent.__rich_console__.*申报少' "$OUT"; then

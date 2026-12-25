@@ -24,16 +24,16 @@
 ### 片内结构
 
 - 归属与触达：本片的状态与幂等键归 `Subscription` 唯一持有，入口是 `extendIfNeeded(byDays:paymentId:)`；调用方只经它触达，不自算到期日、不自建队列
-- 不在这一层做：调用方不做幂等判断、不重试、不直接改存储
+- 不在这一层做：调用方不做幂等判断、不重试、不直接改存储（见 `DS-01`）
 - 函数与错误：每个函数 ≤ 40 行；错误在存储边界转成 `RenewalError`，以返回值上报，不打日志
 - 依赖方向：调用方 → `Subscription` → 存储，单向；存储不反向引用调用方
 
 ### 新增符号（对外形态）
 
-| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的话谁会疼 |
+| 符号 | 形态 | 文件 | 可见性 | 调用方数 | 不做的代价 |
 |---|---|---|---|---|---|
-| `extendIfNeeded(byDays:paymentId:)` | func | `Sources/BillingCore/Subscription.swift` | internal | 2 | 支付回调与后台补单两条路径都要自己算到期日，口径一分叉就会出现同一笔回调延长两次 |
-| `lastAppliedPaymentId` | type | `Sources/BillingCore/Subscription.swift` | internal | 3 | 幂等键没有落点时，重复回调只能靠时间窗口猜，补单与回滚对不上账 |
+| `extendIfNeeded(byDays:paymentId:)` | func | `Sources/BillingCore/Subscription.swift` | internal | 2 | 支付回调与后台补单两条路径都要自己算到期日，口径一分叉就会出现同一笔回调延长两次（见 `DS-01`） |
+| `lastAppliedPaymentId` | type | `Sources/BillingCore/Subscription.swift` | internal | 3 | 幂等键没有落点时，重复回调只能靠时间窗口猜，补单与回滚对不上账（见 `DS-01`） |
 
 
 
@@ -55,7 +55,7 @@
 ### 验收契约指针
 
 - 对应 GWT：AC-01a、AC-01b
-- 对应回归不变式：无（本单元不含调整项）
+- 对应 Regression Invariant：无（本单元不含调整项）
 
 ### 现状勘察（来自 SURVEY，强制前置）
 
@@ -85,7 +85,7 @@
 ### 片内结构
 
 - 归属与触达：解码分支归 `LegacyAdapter.decodeExpiry(_:)` 唯一持有；调用方只读已解码结果，不自行兼容旧格式
-- 不在这一层做：调用方不写兼容分支、不猜缺失字段
+- 不在这一层做：调用方不写兼容分支、不猜缺失字段（见 `DS-01`）
 - 函数与错误：每个函数 ≤ 40 行；解码失败抛 `DecodingError`，由 `LegacyAdapter` 统一转译
 - 依赖方向：调用方 → `LegacyAdapter` → 模型，单向
 

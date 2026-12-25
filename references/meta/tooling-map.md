@@ -10,10 +10,10 @@
 | 类型 | 例子 | 该用现成的吗 | 理由 |
 |---|---|---|---|
 | **规则内容** | 模糊词表、INCOSE 42 条、Gherkin 语法、Clean Architecture 分层 | **是** | 这些是行业几十年沉淀的共识，我们重写只会更差、更漏 |
-| **判定机制** | linter 引擎、解析器、SARIF/JSON 输出、CI 集成、pre-commit | **是** | 引擎的边界处理（跳过代码块、区分表格单元格）极其琐碎，自建必踩坑 |
-| **工件结构与层间契约** | 五层模型、降熵阶梯、`CON-xx`、`REG` 回归不变式、层位错配判定 | **否** | 现成工具都假设"传统规格文档 + 人工评审"，没有面向"AI 逐层执行、逐层验收"的模型 |
+| **判定机制** | linter 引擎、解析器、SARIF/JSON 输出、CI 集成、pre-commit | **是** | 引擎的边界处理（跳过代码块、区分表格单元格）极其琐碎，自建必出现问题 |
+| **工件结构与层间契约** | 五层模型、降熵阶梯、`CON-xx`、`REG` Regression Invariant、层位错配判定 | **否** | 现成工具都假设"传统规格文档 + 人工评审"，没有面向"AI 逐层执行、逐层验收"的模型 |
 
-第三类没人做，是因为它针对的是 **AI 生成文档特有的失败模式**：自证式验证、幻觉复用、"功能正常"式假验收。传统需求工程默认作者是人，不会出现"AI 自己写验收又自己判通过"的问题。
+第三类没人做，是因为它针对的是 **AI 生成文档特有的失败模式**：自我验证、幻觉复用、"功能正常"式假验收。传统需求工程默认作者是人，不会出现"AI 自己写验收又自己判通过"的问题。
 
 所以本文件第一件事，是把现有脚本按这三类重新定位：哪些该让位、哪些该保留、哪些该调用别人。
 
@@ -67,6 +67,10 @@ Vale 的 `existence` 规则**默认对 token 加词边界断言**。中文没有
 
 其余限制：`occurrence`（词频）、`spelling`、句长类规则**对中文无效**（依赖空格分词）。因此 Vale 在我们这套里的定位是**"中文禁用词与替换规则的可维护载体"**，不是"更强的分析器"。
 
+另外，Vale 规则集本身以中文词条为主；`check_spec.py` 等脚本内置词表同时覆盖中英常见说法，并只做近似提示
+（语言理解由模型负责，脚本不假设工件正文是中文）。换语言或写法时，提示类信号漏检可接受、误报不阻断；
+不要为了消提示去改原文。
+
 **语法感知能力（已实测，这是它真正比我们强的地方）**。同一份文件同时含正文、围栏代码块、行内代码、表格：
 
 ```
@@ -85,18 +89,18 @@ Vale 的 `existence` 规则**默认对 token 加词边界断言**。中文没有
 
 这不是实现水平差异，是**有没有 Markdown 解析器**的差异。自己补一个解析器不划算，直接让 Vale 接管。
 
-**分工**（这条很关键，别搞混）：
+**分工**（这条很关键，别混淆）：
 
 | 谁管 | 管什么 |
 |---|---|
 | **Vale** | 词表：模糊词、逃生条款、开放结尾、未决词、替换建议 |
 | `check_spec.py` | 结构：需求 ID 齐备、维度标签、`CON` 双向一致性、验收映射、`[NEEDS CLARIFICATION]` 残留 |
-| `check_units.py` | 结构：parent、规模、依赖、改动边界、AC 指针、维度×证据兼容、**新增符号表（调用方数 / 不做的话谁会疼）** |
+| `check_units.py` | 结构：parent、规模、依赖、改动边界、AC 指针、维度×证据兼容、**新增符号表（调用方数 / 不做的代价）** |
 | `check_granularity.py` | 位置：沉过头 / 没沉够 |
 
 一个只查词，三个查结构，互补不重叠。**Vale 不能替代任何一个脚本**，因为"这条需求有没有挂 parent"不是散文问题。
 
-**安装踩坑（本机实证，2026-12-02）**：`brew install vale` 在受限沙箱环境下失败于解压阶段——`sandbox-exec: sandbox_apply: Operation not permitted`。这是 brew 的 bottle 解压再用一层 sandbox，与本机进程沙箱嵌套冲突，和 SwiftPM 需要 `--disable-sandbox` 是同一类问题。bottle 其实已下载完成，绕过方式：
+**安装问题（本机实证，2026-12-02）**：`brew install vale` 在受限沙箱环境下失败于解压阶段——`sandbox-exec: sandbox_apply: Operation not permitted`。这是 brew 的 bottle 解压再用一层 sandbox，与本机进程沙箱嵌套冲突，和 SwiftPM 需要 `--disable-sandbox` 是同一类问题。bottle 其实已下载完成，绕过方式：
 
 ```bash
 # 方式一：手动解压 brew 已下载的 bottle
@@ -150,9 +154,9 @@ OpenFastTrace（OFT）是 Java 写的需求追溯套件，2026-08 发布 4.7.0�
 **为什么不直接换掉**：
 1. 工件格式要大改（`type~name~rev` + `Covers:` 列表），现有 `traceability.md` 与模板全部重写；
 2. OFT 是 JVM 工具：非 JVM 技术栈（iOS / Go / Node / Rust 等）要为它引入 JVM 运行时与构建集成，成本不低；
-3. 我们还需要 OFT 没有的层位检查（`check_granularity`）与自证防护（`verify_evidence` / `replay_gate`），换掉反而要拼两套。
+3. 我们还需要 OFT 没有的层位检查（`check_granularity`）与自我验证防护（`verify_evidence` / `replay_gate`），换掉反而要拼两套。
 
-**决策**：轻量/单人项目继续用 `rollup_coverage.py`；**多人协作、需要交付审计或进入受监管行业的项目，直接整接 OFT**，我们只保留层位与自证两道自建闸门。已在 `toolchain-probe.py` 加入探测，装了就在 `.trustee/crosscut/CHARTER/commands.md` 里登记。
+**决策**：轻量/单人项目继续用 `rollup_coverage.py`；**多人协作、需要交付审计或进入受监管行业的项目，直接整接 OFT**，我们只保留层位与自我证明两道自建闸门。已在 `toolchain-probe.py` 加入探测，装了就在 `.trustee/crosscut/CHARTER/commands.md` 里登记。
 
 **立刻可做的借鉴**：把 `duplicate`、`unwanted`、`transitive defect` 三个检查维度补进 `rollup_coverage.py` 的报告段——不需要换引擎，加上检查项即可。三项均已落地，见第七节采纳清单。
 
@@ -199,7 +203,7 @@ Skill 里对 checklist 的定义很锋利：**"Checklists are UNIT TESTS FOR REQ
 
 ```
 toolchain-probe.py 探测 → 装了 → 门禁调用外部工具
-                          → 没装 → 脚本自带规则兜底，不阻塞
+                          → 没装 → 使用脚本内置规则，不阻塞
 ```
 
 外部工具是**增强**，不是依赖。理由很实际：三个工具都没有本地实测命中率之前，把它设成必需项会让整个流水线在新机器上直接跑不起来——这正是我们批评过的"工具链隐性边界"。
@@ -230,7 +234,7 @@ toolchain-probe.py 探测 → 装了 → 门禁调用外部工具
 | `rollup_coverage.py` 补 `unwanted`/`transitive defect` | ✅ 完成（表内 parent 与链接表不一致；上游未 reviewed 则下游证据不计分） |
 | 证据 revision 机制（对齐 OFT 的 `predated`/`outdated`） | ✅ 完成：`RS-01@2` 语法已定；predated 不计覆盖、outdated 不计分 |
 | Muter 接入 `verify_evidence.py`（存活变异体 → 证据降级） | ✅ 完成：`--mutation-report`，兼容 JSON/纯文本两种报告 |
-| Vale 接进 `check_spec.py`（装了则先跑词表，没装则用内置规则兜底） | ✅ 完成：VALE_BIN/PATH/`.tools/vale` 三级查找，不可用时静默退回 |
+| Vale 接进 `check_spec.py`（装了则先跑词表，没装则用以内置规则代替） | ✅ 完成：VALE_BIN/PATH/`.tools/vale` 三级查找，不可用时静默退回 |
 
 **剩余未采纳项**（评估后判定不值得，理由留档）：
 

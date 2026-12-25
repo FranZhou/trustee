@@ -83,11 +83,17 @@ with tempfile.TemporaryDirectory(prefix="trustee-nogit-") as tmp:
             target.write_text(ra_src, encoding="utf-8")
         else:
             shutil.copyfile(FIXTURE / "artifacts" / name, target)
+    ledger = paths.target("survey-ledger.md", proj)
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(FIXTURE / "artifacts" / "survey-ledger.md", ledger)
+    shutil.copytree(FIXTURE / "artifacts" / "evidence",
+                    ledger.parent / "evidence", dirs_exist_ok=True)
     loop("gate", "SPEC", "pass", "--artifact",
          str(paths.target("spec.md", proj).relative_to(proj)), want="SPEC 门禁通过")
     loop("enter", "SURVEY")
     out = loop("gate", "SURVEY", "pass", "--artifact",
                str(paths.target("reality-audit.md", proj).relative_to(proj)),
+               "--artifact", str(ledger.relative_to(proj)),
                "--run-checks", want="SURVEY 门禁通过")
     if "暂存区" in out or "git add" in out:
         fail("非 git 项目的 SURVEY 门禁冒出 git 专属提示（暂存区 / git add）")
