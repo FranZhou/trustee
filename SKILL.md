@@ -26,6 +26,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 | 刚接到一句话启动 | [一句话启动（固定六步）](#一句话启动固定六步) | 本文件；人读版 `references/control/one-shot.md` |
 | 推进阶段、查产物、门禁失败 | [状态机与门禁](#状态机与门禁) | `references/DOC-MAP.md` 表 A + `loopctl.py next` |
 | 多身份 subagent 分工 / 改单 agent 模式 / 交付后再验收 | [执行模式与交付后的可选验收](#执行模式与交付后的可选验收) | `references/control/state-machine.md`「执行模式」 + `references/L4/acceptance-card.md` |
+| 用户要改模式 / 重设独立验收（「换个模式」「改单 agent」「重新选」） | [用户要改模式或验收选择](#用户要改模式或验收选择) | 本文件 |
 | 用户中途补充任何信息（需求 / 约束 / 规范 / 外部能力 / 建议 / 依据） | [运行中补充的话](#运行中补充的话) | 本文件 + `references/control/loop-controller.md` |
 | 连败、升级、无人值守边界 | [自动收敛与异常升级](#自动收敛与异常升级) | `references/control/loop-controller.md` 与 `references/control/autonomous-loop.md` |
 | 找方法文档、脚本、模板 | [文档与脚本导航](#文档与脚本导航) | `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md` |
@@ -35,7 +36,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 完整方法论（推导链、风险优先、自主决策与升级边界、完成与失败判据、反模式）见 `references/crosscut/methodology.md`——**开工前先对齐这一篇**。下面十条是底线；门禁、词表与阈值只是它们的近似检查，不是目标函数，不得为通过检查而堆砌关键词、删除步骤、篡改数字或填写占位符。
 
 1. **规格是唯一事实来源，且必须可验证。** 不可验证等于没有规格；变更先改规格，再改代码。
-2. **写的人与验的人必须分离。** 各角色由独立上下文承担：默认 `multi` 模式——Perspective Writer ×3、Spec Writer、Surveyor、独立挑战者、Designer、Coder、Reviewer、Verifier、回看者各由一个独立 subagent 身份执行，互不可见输入、互相交叉比对，发现问题写进本角色产物或 `escalate` 上报；用户不想多花 agent 时可指定 `single` 模式（`kickoff.py --mode single` 或 `loopctl.py mode single`），单个 agent 依次承担全部角色。产物头部写 `- 独立性：独立 — 载体：<subagent/会话标识>`（`single` 下写 `降级 — 原因：单 agent 模式`）；脚本只核声明格式，`multi` 下降级 / 缺声明会被标「独立性未保证」，`single` 下声明独立因与模式不符被标出——矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。验证只看规格与 diff，不看作者推理。
+2. **写的人与验的人必须分离。** 各角色由独立上下文承担，执行模式**由用户在启动时选定、不预设推荐**：选 `multi`——Perspective Writer ×3、Spec Writer、Surveyor、独立挑战者、Designer、Coder、Reviewer、Verifier、回看者各由一个独立 subagent 身份执行，互不可见输入、互相交叉比对，发现问题写进本角色产物或 `escalate` 上报；选 `single`（或无法问时的保守侧）——同一个 agent 依次承担全部角色。产物头部写 `- 独立性：独立 — 载体：<subagent/会话标识>`（`single` 下写 `降级 — 原因：单 agent 模式`）；脚本只核声明格式，`multi` 下降级 / 缺声明会被标「独立性未保证」，`single` 下声明独立因与模式不符被标出——矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。验证只看规格与 diff，不看作者推理。
 3. **返工必须归桶回流，不许在对话里临时修补。** 同类错误回到它该去的那一层，只犯一次（见 `references/L4/rework-routing.md`）。
 4. **完成度必须可反推，分母不能由自己写。** 覆盖率与兑现率的分母只来自原文句子（条款账本，由脚本从 `raw.md` 切句）与上一层追溯节点（`RQ→RS→DS→AC`），不来自 AI 刚写的 RQ 表。Task Flow（`TF-xx`）、交付面控件清单与 Flow Views 是**需求发现锚点**，不进覆盖率分母，但每一条流程与控件清单每一行都必须写清 `- 来源：`（`原文 — "<原句>"` 反查 raw.md 逐字命中 / `现有 <清单> — <位置>` / `推导 — <依据 + 锚点>`），脚本只核形式与锚点。Flow Views 的四个视角各管一件事：UJM（User Journey Map，角色×阶段×触点×想法/感受×痛点/机会，写明改哪一环并收敛到 TF/RS/BR）、TF（Task Flow，一趟正常走完的一条 Happy Path）、UF（User Flow，挂回 TF 的合法多路径、条件与回退落点）、SF（Screen Flow，屏/浮层/状态节点与出口）；TF 必用，其余不用要写清核对过什么，用则结构落地，UJM 每个 TF 必须落进某阶段，UF/SF 至少被一条 AC 引用（`- User Flow：UF-xx` / `- Screen Flow：SF-xx`）。
 5. **验证左移，人工只在异常时介入。** 默认自动放行，仅机制检测出的异常升级；人的成本随需求积累单调下降。
@@ -75,14 +76,23 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 
 触发说法：`按 trustee 跑` / `交给 trustee` / `照 trustee 来` / `走整套流程`。三种入口最终都落到同一个状态机。
 
-AI 收到后固定六步：
+**启动第 0 步：先问用户两项，不预设默认**（用当前平台的选择题工具，如 `AskUserQuestion`；没有就用编号选项文本）。两题都问完、用户选完才开始下一步：
 
-1. `kickoff.py --from <原文> --goal ... --not-do ... --accept ...`——条件表由脚本生成，**不要手工复制模板**。默认 `--mode multi`（多身份 subagent）；用户想省 agent 就加 `--mode single`（单 agent）。
+| 问题 | 选项 | 不预设推荐；用户没选 / 无法问时 |
+|---|---|---|
+| 执行模式？ | `multi` 多身份 subagent（各角色独立上下文、互相比对上报） / `single` 单 agent（依次承担全部角色） | `single` |
+| DONE 后要不要让未参与实现的独立 subagent 再做一次工作验收？ | `yes` 要（交付后产出 `acceptance.md` 并登记） / `no` 不做（交付后记为跳过） | `no` |
+
+把用户的选择原样带入 `--mode` 与 `--acceptance`；中途用户要改就按「[用户要改模式或验收选择](#用户要改模式或验收选择)」重出选择框。
+
+选完再走固定六步：
+
+1. `kickoff.py --from <原文> --goal ... --not-do ... --accept ... --mode <single|multi> --acceptance <yes|no>`——条件表由脚本生成，**不要手工复制模板**。`--mode` / `--acceptance` 取自第 0 步用户的选择（未问人就省略会被记为保守侧 `single` / `no`，等于替用户做了决定）。
 2. 缺项则 exit 1，只列出真缺的那几项；齐备则生成 `charter.md` + `raw.md` + `intake.md`，并由 state 渲染 `.trustee/README.md`。
 3. 把 `.trustee/README.md` 的「我读到了什么」一节念给人（约十秒）。这是通知与否决窗口，不是签字门禁：人不回复则按当前条件表继续，有误随时 `amend` 或 `veto`。
 4. 按 `loopctl.py next` 逐层推进；每层记一次 `gate`——**门禁自己跑裁决脚本**，不需要先手跑一遍再报告。
 5. 门禁 fail → 归桶 → 自修 → 重跑；同层连败到上限才升级。
-6. VERIFY 全过 → 给出收敛结论：`.trustee/README.md` 那一页 + 一句话说清交付了什么、哪里没做到。交付后**可选**：问用户要不要用未参与实现的独立 subagent 再做一次工作验收（按 `references/L4/acceptance-card.md` 产出 `.trustee/L4/DONE/acceptance.md`，`loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`；不做则 `loopctl.py accept --skip --note '<理由>'`），不阻塞交付。
+6. VERIFY 全过 → 给出收敛结论：`.trustee/README.md` 那一页 + 一句话说清交付了什么、哪里没做到。交付后按第 0 步选定的验收选择走：选了 `yes` → 让未参与实现的独立 subagent 按 `references/L4/acceptance-card.md` 产出 `.trustee/L4/DONE/acceptance.md` 后 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`；选了 `no` → `enter DONE` 已记为跳过（也可 `loopctl.py accept --skip --note '<理由>'`）。启动时没选或运行中改了主意用 `loopctl.py mode --acceptance yes|no`。不阻塞交付。
 
 **必答项只有四个**：需求原文、目标、不做清单、验收口径——恰好是代码库里读不出来的东西。其余四项（范围边界 / 约束 / 已知现状 / 授权红线）由 SURVEY 勘察推默认值。参数全表见 `kickoff.py --help` 与 `references/control/one-shot.md`。
 
@@ -112,16 +122,33 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 
 ## 执行模式与交付后的可选验收
 
-**执行模式**（`state.mode`，封印字段；`kickoff.py --mode` 指定，`loopctl.py mode` 查看 / 切换）决定「一个角色由谁承担」：
+**执行模式**（`state.mode`，封印字段）与 **DONE 后独立验收选择**（`state.acceptance_plan`，封印字段）都在**启动时由用户选定，不预设推荐**；`loopctl.py mode` 可查看 / 重设，`kickoff.py` / `init` 用 `--mode` 与 `--acceptance` 记录。未明确选择（或无法问用户、旧 state 缺字段）取保守侧 `single` / `no`。
 
 | 模式 | 谁承担角色 | 独立性声明 | 什么时候用 |
 |---|---|---|---|
-| `multi`（默认） | 每个角色一个独立 subagent 身份（Perspective Writer ×3 互不可见；Surveyor / 独立挑战者 / Designer / Coder / Reviewer / Verifier / 回看者各自上下文） | `独立 — 载体：<subagent 身份>`；写降级或缺声明在 `status` / `next` / `view` 标「独立性未保证」 | 默认：不同身份互相交叉比对，发现的问题写进本角色产物或 `escalate` 上报 |
-| `single` | 同一个 agent 依次承担全部角色（本流程原先的模式） | `降级 — 原因：单 agent 模式`（如实记录，不告警）；声明独立会因与模式不符被标出 | 用户不想多花 agent 时指定 |
+| `multi` | 每个角色一个独立 subagent 身份（Perspective Writer ×3 互不可见；Surveyor / 独立挑战者 / Designer / Coder / Reviewer / Verifier / 回看者各自上下文） | `独立 — 载体：<subagent 身份>`；写降级或缺声明在 `status` / `next` / `view` 标「独立性未保证」 | 用户选择：不同身份互相交叉比对，发现的问题写进本角色产物或 `escalate` 上报 |
+| `single` | 同一个 agent 依次承担全部角色（本流程原先的模式） | `降级 — 原因：单 agent 模式`（如实记录，不告警）；声明独立会因与模式不符被标出 | 保守侧：用户没选或不想多花 agent |
 
-**交付后的可选验收**：`enter DONE` 完成交付后，可选择要不要让未参与实现的独立 subagent 按 `references/L4/acceptance-card.md` 再做一次工作验收：
-- 要做：产出 `.trustee/L4/DONE/acceptance.md` → `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`（`check_acceptance.py` 裁决；结论 `通过 / 有保留 / 不通过` 与 artifact + sha 记进 state）；
-- 不做：`loopctl.py accept --skip --note '<理由>'` 显式跳过。它不阻塞交付、不写 `gates`；结论 `不通过` 时按提示 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 回到回退回合（返工作废对应层及下游放行并清掉旧验收记录）。
+**交付后的可选验收**（启动时选定 `--acceptance`）：
+- 启动时选 `yes`：`enter DONE` 完成交付后，让未参与实现的独立 subagent 按 `references/L4/acceptance-card.md` 产出 `.trustee/L4/DONE/acceptance.md` → `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`（`check_acceptance.py` 裁决；结论 `通过 / 有保留 / 不通过` 与 artifact + sha 记进 state）；
+- 启动时选 `no`（或未选）：`enter DONE` 直接记为跳过（`acceptance.result=skipped`），不阻塞交付；仍可随时 `loopctl.py accept --artifact …` 补做；
+- 它不写 `gates`；结论 `不通过` 时按提示 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 回到回退回合（返工作废对应层及下游放行并清掉旧验收记录）。
+
+## 用户要改模式或验收选择
+
+用户在 loop 过程中表达想改工作方式时——命中任意一句即触发，不按「是否明确说『模式』二字」卡死：
+
+- 词面命中：`换/改/切模式`、`改成单 agent` / `用单 agent` / `换回单 agent`、`换多 agent` / `用 subagent 跑`、`重新选` / `重选模式`、`重设 trustee`、`要不要独立验收改一下` / `不用独立验收了` / `要独立验收`、`关掉验收`；
+- 语义命中：用户对成本有顾虑（「太费 agent / 少用点 agent」）或对独立性有要求（「要独立验收」）且上下文是在说 trustee 这一轮怎么跑。
+
+命中后**停下手上的推进**（不 `gate`、不 `enter`、不写代码），用与启动第 0 步同一个选择框把两项重新问一遍（当前值标出但不预设推荐），再把结果记进 state：
+
+```bash
+python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <yes|no> --note "用户切换：<原话>"
+# 只改一项就只传那一项：loopctl.py mode --acceptance yes / loopctl.py mode single
+```
+
+改完不重跑已过的门禁、不清已有产物（模式只影响此后独立性声明怎么判与 DONE 的验收走法；`acceptance_plan` 只影响 DONE 之后的行为）。匹配不上但像是在说 trustee 设置时，也重出选择框确认，不静默忽略。确认后按 `loopctl.py next` 继续。
 
 ## 运行中补充的话（先识别归类，再当场归位）
 

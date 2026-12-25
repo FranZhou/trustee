@@ -27,8 +27,8 @@ def loopctl(proj: Path, *args: str) -> tuple[int, str]:
     return run([str(ROOT / "scripts/control/loopctl.py"), *args], proj)
 
 
-def make_done(proj: Path, feature: str) -> None:
-    rc, out = loopctl(proj, "init", feature)
+def make_done(proj: Path, feature: str, *extra: str) -> None:
+    rc, out = loopctl(proj, "init", feature, *extra)
     if rc != 0:
         raise AssertionError(f"init 失败：{out[:200]}")
     code = (
@@ -117,7 +117,7 @@ with tempfile.TemporaryDirectory() as td:
     # 1) 到达 DONE：next / status 露出可选验收入口
     proj = tmp / "proj"
     proj.mkdir()
-    make_done(proj, "acceptcase")
+    make_done(proj, "acceptcase", "--acceptance", "yes")
     rc, out = loopctl(proj, "next")
     if rc != 0 or "[DONE] 已收敛" not in out or "accept --artifact" not in out:
         fail(f"DONE 后 next 应提示可选验收：rc={rc} out={out[:300]}")
@@ -221,7 +221,7 @@ with tempfile.TemporaryDirectory() as td:
     # 8) skip 路径与 gate DONE 被拒
     proj2 = tmp / "proj2"
     proj2.mkdir()
-    make_done(proj2, "skipped")
+    make_done(proj2, "skipped", "--acceptance", "yes")
     rc, out = loopctl(proj2, "accept", "--skip", "--note", "用户选择跳过")
     if rc != 0 or "已跳过" not in out:
         fail(f"accept --skip 失败：rc={rc} out={out[:300]}")
@@ -238,6 +238,23 @@ with tempfile.TemporaryDirectory() as td:
     if rc != 1 or "DONE 是终态" not in out:
         fail(f"gate DONE 应被拒并提示用 accept：rc={rc} out={out[:300]}")
 
-print("[OK] 交付验收：accept 登记 / skip / 失效 / 结论自洽 / rework 回退"
+    # 9) 启动选择：plan=no 时 next 引导 --skip；startup 选择 yes 但记录被跳过时提示可补做
+    proj3 = tmp / "proj3"
+    proj3.mkdir()
+    make_done(proj3, "plan-no", "--acceptance", "no")
+    rc, out = loopctl(proj3, "next")
+    if rc != 0 or "启动时选择不做独立验收" not in out or "accept --skip" not in out:
+        fail(f"plan=no 时 next 应引导显式 skip：rc={rc} out={out[:300]}")
+    rc, out = loopctl(proj3, "status")
+    if "plan    : 启动选择 独立验收=no" not in out:
+        fail(f"plan=no 时 status 应露出选择：{out[:300]}")
+    rc, out = loopctl(proj3, "mode", "--acceptance", "yes")
+    if rc != 0 or "no → yes" not in out:
+        fail(f"DONE 后把选择改为 yes 失败：rc={rc} out={out[:200]}")
+    rc, out = loopctl(proj3, "next")
+    if "启动时选择要独立验收" not in out or "accept --artifact" not in out:
+        fail(f"改为 yes 后 next 应提示做验收：{out[:300]}")
+
+print("[OK] 交付验收：accept 登记 / skip / 失效 / 结论自洽 / rework 回退 / 启动选择"
       if not FAILS else f"[FAIL] 交付验收用例 {len(FAILS)} 项失败")
 sys.exit(1 if FAILS else 0)

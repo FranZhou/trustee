@@ -81,8 +81,8 @@
 | **三重闭合** | 需求闭合 + 行为闭合 + 现状闭合，缺一项不算完成；交付前回看对照 charter 的 goal 做目标复核（不成立必写处理去向） | 覆盖反推 + 证据强度 + 重放闸门 + `backcheck.md` |
 | **证据强度** | `auto` > `review`/`manual` > `self`；自报不是证据 | `evidence.md` 逐条 AC 对账 |
 | **独立验证** | 写的人与验的人分离：独立审查、回看原文、独立重放；产物头部声明 `- 独立性：独立 — 载体：…`，做不到就如实 `降级 — 原因：…`（`multi` 下不阻断但标「独立性未保证」） | `review.md` · `backcheck.md` · `replay_gate.py` · `loopctl.py status` |
-| **执行模式** | 默认多身份 subagent：各角色独立上下文、互相比对、发现问题上报；不想多花 agent 可指定单 agent 一人完成（独立性如实写降级） | `kickoff.py --mode` · `loopctl.py mode` · `state.mode` |
-| **交付后可选验收** | DONE 后可由未参与实现的独立 subagent 再做一次工作验收，或显式跳过；不阻塞交付 | `acceptance.md` · `loopctl.py accept` · `references/L4/acceptance-card.md` |
+| **执行模式** | 启动时由用户选择：多身份 subagent（各角色独立上下文、互相比对、发现问题上报）或单 agent 一人完成（独立性如实写降级）；话没说完随时可重选 | `kickoff.py --mode` · `loopctl.py mode` · `state.mode` |
+| **交付后可选验收** | 启动时选择 DONE 后要不要由未参与实现的独立 subagent 再做一次工作验收；不做记为跳过；不阻塞交付 | `acceptance.md` · `loopctl.py accept` · `references/L4/acceptance-card.md` |
 | **返工归桶** | 同类错误回到它该去的那一层，只犯一次 | `references/L4/rework-routing.md` |
 | **任务类型起手式** | 新功能 / 缺陷修复 / 重构 / 依赖升级 / 性能优化各有做法与完成口径 | `implement.md` · `debug-fix.md` |
 | **零散补充归位** | 用户途中补充的任何一句，先分类再当场落盘 | `loopctl.py amend / constrain / rule / source / advice` |
@@ -177,16 +177,17 @@ export TRUSTEE="$(./install.sh --where)"
 python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.md \
   --goal "付费用户在宽限期内续费后能拿回完整 30 天" \
   --not-do "不动发票流程" \
-  --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天"
+  --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天" \
+  --mode single --acceptance no
 # → .trustee/L0/CHARTER/{intake,raw}.md + .trustee/crosscut/CHARTER/charter.md
 #   + .trustee/state.json + .trustee/README.md
 ```
 
 必答只有四项，恰好是代码库里读不出来的：**原文、目标、不做清单、验收口径**。范围边界、约束、已知现状、授权红线由 SURVEY 勘察补——能搜出来的不问人。缺项时 `kickoff.py` exit 1，不往下走：`--from` 会先落一份空条件表，补齐参数重跑即覆盖；`kickoff.py intake.md` 则一个文件都不写。
 
-执行模式默认 `--mode multi`：各角色由独立 subagent 身份承担、独立上下文、互相比对并把发现上报；用户不想多花 agent 时加 `--mode single`（或运行中 `loopctl.py mode single`），同一个 agent 依次承担全部角色，独立角色产物如实写 `降级 — 原因：单 agent 模式`。
+AI 先问用户两项、不预设推荐：**执行模式**（`--mode multi` 多身份 subagent 各自独立上下文、互相比对并上报 / `--mode single` 单 agent 依次承担全部角色）和 **DONE 后要不要独立验收**（`--acceptance yes|no`）。用户没选或无法问时取保守侧 `single` / `no`。运行中想改说一句（「换成单 agent」「要独立验收」），AI 会重出选择框并用 `loopctl.py mode <single|multi> --acceptance <yes|no>` 重设。
 
-AI 收到后固定六步：`kickoff.py` 生成起点 → 念 `.trustee/README.md` 的「我读到了什么」十秒查看（不阻塞，有误可 `amend`/`veto`） → 按 `loopctl.py next` 逐层推进、每层记一次 `gate` → 门禁 fail 就归桶自修重跑，同层连败或整轮自驱回退到上限才升级 → VERIFY 全过给出收敛结论 → 交付后可选一次独立验收（`loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`，或 `--skip` 跳过）。
+AI 收到后先问上面两项，选完再走六步：`kickoff.py` 生成起点 → 念 `.trustee/README.md` 的「我读到了什么」十秒查看（不阻塞，有误可 `amend`/`veto`） → 按 `loopctl.py next` 逐层推进、每层记一次 `gate` → 门禁 fail 就归桶自修重跑，同层连败或整轮自驱回退到上限才升级 → VERIFY 全过给出收敛结论 → 交付后按启动时的验收选择走（要独立验收：`loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`；不做：`enter DONE` 直接记为跳过）。
 
 > [!IMPORTANT]
 > 加载不是命令，是检索：没命中不会报错，只会悄悄退化成一次普通编码任务——没有门禁，也没有证据。显式说「按 trustee 跑」命中率最高；进入协议后 AI 第一句会自报当前阶段，没自报就是没命中。
@@ -380,7 +381,7 @@ gate-formats      replay_gate.py ...           1     PASS(拦截)
 <details>
 <summary><b>能和自动模型路由 / 多模型混用吗？</b></summary>
 
-能。状态外置在 `.trustee/state.json`，门禁是确定性脚本，换模型或压缩上下文后从 `loopctl next` 重入并重读当前阶段操作卡即可；审查/验证由独立上下文甚至另一个模型执行反而更符合独立性要求。默认 `--mode multi` 就把每个角色放在独立 subagent 身份里执行（互不可见输入、互相交叉比对，发现问题上报）；只用单 agent 时 `--mode single` 如实降级。注意两点：门禁查的是格式、覆盖与可回译事实，浅的语义问题要靠强模型与人工把关——DESIGN / VERIFY / 审查尽量固定强模型，机械修正可交给轻量模型；若路由会按请求切换模型，每个阶段都从 `next` 重新进入，不假设新模型记得上一轮推理。
+能。状态外置在 `.trustee/state.json`，门禁是确定性脚本，换模型或压缩上下文后从 `loopctl next` 重入并重读当前阶段操作卡即可；审查/验证由独立上下文甚至另一个模型执行反而更符合独立性要求。启动时选 `--mode multi` 就把每个角色放在独立 subagent 身份里执行（互不可见输入、互相交叉比对，发现问题上报）；选 `--mode single` 时同一个 agent 依次承担全部角色，独立性如实写降级。注意两点：门禁查的是格式、覆盖与可回译事实，浅的语义问题要靠强模型与人工把关——DESIGN / VERIFY / 审查尽量固定强模型，机械修正可交给轻量模型；若路由会按请求切换模型，每个阶段都从 `next` 重新进入，不假设新模型记得上一轮推理。
 </details>
 
 <details>

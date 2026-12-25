@@ -21,7 +21,7 @@
 > `--dry-run` 预检通过再去掉它正式记——预检不计连败。
 
 > 每份独立角色产物（evidence / review / convergence / backcheck，以及 SURVEY 的 survey-ledger）**头部必须写一行 `- 独立性：`**，二选一：
-> `独立 — 载体：<subagent/会话/模型标识>`（默认 `multi` 模式：每个角色由独立 subagent 身份承担，互相交叉比对）
+> `独立 — 载体：<subagent/会话/模型标识>`（启动时用户选 `multi` 模式：每个角色由独立 subagent 身份承担，互相交叉比对）
 > 或 `降级 — 原因：<为什么只能同上下文>`（用户指定 `single` 单 agent 模式时写 `降级 — 原因：单 agent 模式`）。
 > `multi` 下降级不阻断流程，但校验器打提醒，`status` / `view` / `next` 与 `enter DONE` 标「独立性未保证」；
 > 脚本只核声明格式，不判真假。矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。

@@ -58,12 +58,12 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 | 命令 | 作用 |
 |---|---|
-| `init <feature>` | 建状态文件，初始 CHARTER |
-| `status [--json]` | 当前状态、**执行模式（mode）**、尝试次数、整轮回退计数、四个度量数（门禁次数 / 一次通过层数 / 升级次数 / 回退分布）、独立性未保证项、交付验收记录（DONE 后）、门禁结果、待答问题、已沉淀规则 |
-| `mode [multi\|single] [--note ...]` | 查看或切换执行模式：`multi` 多身份 subagent（默认，各角色独立上下文、互相比对、发现问题上报）/ `single` 单 agent（不想多花 agent 时指定）。切换记 history，决定独立性声明怎么算（`multi` 下降级标未保证；`single` 下降级是如实声明、声明独立反而与模式不符） |
+| `init <feature> [--mode multi\|single] [--acceptance yes\|no]` | 建状态文件，初始 CHARTER；`--mode` / `--acceptance` 记录启动时用户选择（未显式选择取保守侧 `single` / `no`） |
+| `status [--json]` | 当前状态、**执行模式（mode）**、**启动验收选择（plan）**、尝试次数、整轮回退计数、四个度量数（门禁次数 / 一次通过层数 / 升级次数 / 回退分布）、独立性未保证项、交付验收记录（DONE 后）、门禁结果、待答问题、已沉淀规则 |
+| `mode [multi\|single] [--acceptance yes\|no] [--note ...]` | 查看或设置工作方式：执行模式（`multi` 多身份 subagent，各角色独立上下文、互相比对、发现问题上报 / `single` 单 agent，保守默认）与 DONE 后独立验收（`yes` 要 / `no` 不做，保守默认）。可只传其一；改动记 history，决定独立性声明怎么算与 DONE 后验收走法 |
 | `next` | **恢复入口**：输出下一步该跑什么、卡在哪，并打印当前模式与阶段角色、本阶段清单、已沉淀的规矩、`sources.md` 里可用的外部能力与「中途补充先分类再落盘」的归位入口 |
 | `view` | 打印人那一页视图（`.trustee/README.md`，现算），并顺带重写它；不用记路径 |
-| `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass。`enter DONE` 时结算未到期默认值，并提示可选的交付后独立验收 |
+| `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass。`enter DONE` 时结算未到期默认值；启动选择 `--acceptance no` 则直接记为跳过，`yes` 则提示做独立验收 |
 | `accept --artifact <acceptance.md> [--note ...]` | **DONE 之后**登记可选独立验收：跑 `check_acceptance.py` 裁决记录（独立性、五小节、逐条验收表、独立执行、发现、结论自洽），通过后把结论（通过 / 有保留 / 不通过）与 artifact + sha 记进 state 封印；结论「不通过」也登记并按提示 `rework <SPEC|SURVEY|DESIGN|IMPLEMENT>` 开回退。不阻塞交付、不写 gates |
 | `accept --skip [--note ...]` | 显式跳过可选交付验收并记下理由（不落 `acceptance.md`、不影响交付结论） |
 | `gate <STATE> pass\|fail [--artifact] [--test-log] [--repo] [--run-checks] [--run-tests] [--trust-log] [--note] [--dry-run]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-checks` 先真跑 build 与 test 并各盖来源戳（`--run-tests` 是它的子集，只跑测试）；测试命令非零退出不直接拒：日志照样留下并登记，打 WARN 交给 `replay_gate` 相对基线裁决（只放过基线既有失败）；`--trust-log --note` 是显式降级；`--repo`（可重复）限定本轮端仓，`--test-log`（可重复）可写 `<仓>=<路径>`。fail 累计尝试，连败超限进 BLOCKED。`--dry-run` 预检：同一套裁决但不写 state、不计 `attempts` / `deny`、不落 `changed.txt` / `review-input.md`（`--run-checks` 仍真跑测试并留日志，只是不记状态）；通过 exit 0，会被拦 exit 1 并逐条列出原因 |
@@ -127,9 +127,9 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 | VERIFY | 每份产物各跑对应校验器：`check_evidence`（evidence.md，含与 `changed.txt` 双向对账）、`check_review`（review.md，`OK(tool: …)` 要能在本轮日志里找到）、`check_convergence`（convergence.md）、`check_backcheck`（backcheck.md） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` + `check_survey`（候选账本与 reality-audit 存在时复核双向对账） | 四份产物全要记 pass，缺一份 `enter` 即拒；`--run-checks` 跑 `build`、`test-log`（契约配置了 `lint` 时加跑 `lint`）并写 `build.txt` / `current_tests.txt` / `lint.txt` 及来源戳——`evidence.md` 的 build/test-log/lint 结论按来源戳与 SURVEY 基线判新增（build 告警新增 0、lint 新增 0），不能靠手写 PASS |
 | DONE | `check_acceptance.py`（仅 `accept --artifact` 时执行） | — | 可选：交付后独立 subagent 的验收记录 `acceptance.md`（或 `accept --skip` 显式跳过）；它不是第七道门禁，不阻塞交付、不写 `gates` |
 
-**执行模式（`state.mode`，封印字段）**：`multi`（默认）下各角色由独立 subagent 身份承担，独立角色产物须声明 `独立 — 载体：<subagent 标识>`；`single` 下同一个 agent 依次承担全部角色，声明 `降级 — 原因：单 agent 模式` 是如实记录、不标告警。`kickoff.py --mode` 启动时指定，运行中 `loopctl.py mode` 查看 / 切换（记 history）；`status` / `next` / `view` 都露出当前模式与「本阶段角色」。
+**执行模式（`state.mode`，封印字段）与验收选择（`state.acceptance_plan`，封印字段）**：两项都在启动时由用户选定、不预设推荐（`kickoff.py --mode/--acceptance`、`init` 同名参数）；未选或无法问取保守侧 `single` / `no`，旧 state 缺字段同此。`multi` 下各角色由独立 subagent 身份承担，独立角色产物须声明 `独立 — 载体：<subagent 标识>`；`single` 下同一个 agent 依次承担全部角色，声明 `降级 — 原因：单 agent 模式` 是如实记录、不标告警。运行中 `loopctl.py mode [multi|single] [--acceptance yes|no]` 查看 / 重设（记 history；用户要改时 AI 重出选择框再执行它）；`status` / `next` / `view` 都露出当前模式、验收选择与「本阶段角色」。
 
-**交付后的可选独立验收**：`enter DONE` 之后可选 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`（由未参与实现的 subagent 按 `references/L4/acceptance-card.md` 写，`check_acceptance.py` 裁决）或 `loopctl.py accept --skip --note '<理由>'`。它不阻塞交付、不写 `gates`；结论、artifact 与 sha 记进 `state.acceptance`（封印保护），记录被改动会标失效；结论 `不通过` 时按提示 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 回到回退回合（返工作废对应层及下游放行并清掉旧验收记录）。
+**交付后的可选独立验收**：启动选择 `--acceptance yes` → `enter DONE` 后让未参与实现的 subagent 按 `references/L4/acceptance-card.md` 写 `.trustee/L4/DONE/acceptance.md`，再 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`（`check_acceptance.py` 裁决）；`--acceptance no`（或未选）→ `enter DONE` 直接记为跳过，仍可随时补做成 `accept --artifact`，也可 `accept --skip --note '<理由>'`。它不阻塞交付、不写 `gates`；结论、artifact 与 sha 记进 `state.acceptance`（封印保护），记录被改动会标失效；结论 `不通过` 时按提示 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 回到回退回合（返工作废对应层及下游放行并清掉旧验收记录）。
 
 **多端 / 多仓（需求工作区根下 `server/`、`app/` 各一个代码仓，可以是 git、其他版本管理工具或不带版本管理的普通目录）**：
 

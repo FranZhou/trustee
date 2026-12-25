@@ -88,9 +88,18 @@ REWORK_TARGETS = {"SPEC", "SURVEY", "DESIGN", "IMPLEMENT"}
 #   single 用户不想多花 agent 时指定：单个 agent 依次承担全部角色；独立角色产物如实
 #          声明「降级 — 原因：单 agent 模式」，不再把降级当作未保证告警。
 MODES = ("multi", "single")
+DEFAULT_MODE = "single"
 MODE_LABEL = {
     "multi": "多身份 subagent（各角色独立上下文，互相比对）",
     "single": "单 agent（同一 agent 依次承担全部角色，独立性按降级）",
+}
+# 启动时还要问的一项：DONE 之后要不要让未参与实现的独立 subagent 再做一次验收。
+# 和模式一样不预设推荐；没得选时取保守侧（不做）。值写进 state.acceptance_plan。
+ACCEPTANCE_PLANS = ("yes", "no")
+DEFAULT_ACCEPTANCE_PLAN = "no"
+ACCEPTANCE_PLAN_LABEL = {
+    "yes": "要独立验收（DONE 后由未参与实现的 subagent 验收，或回退重跑）",
+    "no": "不做独立验收（DONE 后记为跳过，不阻塞交付）",
 }
 MODE_ROLES = {
     "CHARTER": "主 Agent",
@@ -103,10 +112,28 @@ MODE_ROLES = {
 }
 
 
+def chosen_mode(state: dict | None) -> str | None:
+    """用户选定的执行模式。旧 state 没有该字段按 single（当时本来就只有单 agent）；
+    新 state 该字段为 null 时返回 None（还没选，调用方应按未选处理）。"""
+    state = state or {}
+    if "mode" not in state:
+        return DEFAULT_MODE
+    m = state.get("mode")
+    return m if m in MODES else None
+
+
 def current_mode(state: dict | None) -> str:
-    """当前执行模式；旧 state 没有该字段时按默认值 multi（与旧口径同义）。"""
-    m = (state or {}).get("mode")
-    return m if m in MODES else "multi"
+    """当前执行模式（显示与判定用）；未选时取保守侧 single。"""
+    return chosen_mode(state) or DEFAULT_MODE
+
+
+def acceptance_plan(state: dict | None) -> str:
+    """DONE 后要不要独立验收：yes / no。旧 state 缺字段按 no（当时没有这一项）。"""
+    state = state or {}
+    if "acceptance_plan" not in state:
+        return DEFAULT_ACCEPTANCE_PLAN
+    v = state.get("acceptance_plan")
+    return v if v in ACCEPTANCE_PLANS else DEFAULT_ACCEPTANCE_PLAN
 MAX_ATTEMPTS = 3
 # 「pass 被拦下」也计入同一套失败预算，否则三次上限在最常见的路径上是死的：
 # next 指挥的是 `gate X pass --run-checks`，检查不过只会打一行 [DENY]，state 一个
@@ -505,6 +532,7 @@ def render_view(state: dict) -> str:
 
     ind = independence_notes(state)
     mode = current_mode(state)
+    plan = acceptance_plan(state)
     if ind:
         ind_text = "⚠ 未保证：" + "；".join(ind)
     elif mode == "single":
@@ -519,7 +547,7 @@ def render_view(state: dict) -> str:
         f"| 整轮回退 | {len(self_reworks(state))}/{MAX_REWORKS}（AI 自驱，上次人介入后） |",
         f"| 度量 | {metrics_line(state)} |",
         f"| 独立性 | {ind_text} |",
-        f"| 交付验收 | {acceptance_text(state)} |",
+        f"| 交付验收 | {acceptance_text(state)}（启动选择：独立验收={plan}） |",
         f"| 已裁决产物 | {arts} |",
         f"| 下一步 | {nxt} |",
     ]
@@ -2550,21 +2578,21 @@ def write_review_input(state: dict, write: bool = True) -> None:
 # 不在本版范围。文档里明说这个边界，不宣称它是密码学保证。
 SEALED_FIELDS = ("version", "feature", "state", "attempts", "deny", "gates",
                  "escalation", "pendings", "rules", "l0", "baseline_log", "current_log",
-                 "survey_base", "mode", "acceptance")
+                 "survey_base", "mode", "acceptance_plan", "acceptance")
 # 1.6.0 及以前的字段集（= 上面去掉 1.7.0 起新增的 survey_base / mode / acceptance）。
 # 只用于**读取**旧状态时认一次旧口径的封印：字段集增长不该让途中的一次运行被判成
 # 篡改。见 verify_chain。
 LEGACY_SEALED_FIELDS = tuple(
-    f for f in SEALED_FIELDS if f not in ("survey_base", "mode", "acceptance"))
+    f for f in SEALED_FIELDS if f not in ("survey_base", "mode", "acceptance_plan", "acceptance"))
 # 2.2.0 及以前写下的状态（有 survey_base，但没有本版新增的 mode / acceptance）。
 # 逐代列出而不是只留最早一版：升级可能跨不止一个版本，漏一档就会把中间版本的
 # 未改状态判成篡改。顺序由新到旧，命中哪档就报哪档的说明。
 LEGACY_SEALED_SETS = (
-    (tuple(f for f in SEALED_FIELDS if f not in ("mode", "acceptance")),
-     "封印按 2.2 的口径核对通过（本版多了 mode、acceptance 字段）；"
+    (tuple(f for f in SEALED_FIELDS if f not in ("mode", "acceptance_plan", "acceptance")),
+     "封印按 2.2 的口径核对通过（本版多了 mode、acceptance_plan、acceptance 字段）；"
      "下一次写入会自动重封，无需 reset"),
     (LEGACY_SEALED_FIELDS,
-     "封印按 1.6.0 的口径核对通过（本版多了 survey_base 字段）；"
+     "封印按 1.6.0 的口径核对通过（本版多了 survey_base、mode、acceptance_plan、acceptance 字段）；"
      "下一次写入会自动重封，无需 reset"),
 )
 # 跨版本核对通过这类"不是问题但要让人知道"的事实，由 load() 打一行 NOTE。
@@ -2721,45 +2749,68 @@ def cmd_init(args) -> int:
         "escalation": None,
         "rules": [],
         "history": [],
-        "mode": getattr(args, "mode", None) or "multi",
+        "mode": getattr(args, "mode", None) or DEFAULT_MODE,
+        "acceptance_plan": getattr(args, "acceptance", None) or DEFAULT_ACCEPTANCE_PLAN,
         "acceptance": None,
     }
-    log(state, "init", feature=args.feature, mode=state["mode"])
+    log(state, "init", feature=args.feature, mode=state["mode"],
+        acceptance_plan=state["acceptance_plan"])
     save(state)
-    print(f"[OK] 初始化 {args.feature} → CHARTER（mode={state['mode']}）；"
+    print(f"[OK] 初始化 {args.feature} → CHARTER（mode={state['mode']}，"
+          f"acceptance={state['acceptance_plan']}）；"
           f"下一步：{gate_hint('CHARTER')}（gate 会自己跑工具链探针）")
     return 0
 
 
 def cmd_mode(args) -> int:
-    """查看或切换执行模式（multi 多身份 subagent / single 单 agent）。"""
+    """查看或设置工作方式：执行模式（multi / single）与 DONE 后独立验收（yes / no）。"""
     state = load_loop()
-    if not args.value:
-        cur = current_mode(state)
-        print(f"mode: {cur} — {MODE_LABEL[cur]}")
-        for m in MODES:
-            mark = " ←当前" if m == cur else ""
-            print(f"  {m}: {MODE_LABEL[m]}{mark}")
-        print("  切换: loopctl.py mode multi|single [--note '为什么换']")
-        return 0
-    target = args.value.lower()
-    if target not in MODES:
+    value = (getattr(args, "value", "") or "").strip().lower()
+    if value and value not in MODES:
         print(f"[ERROR] 未知执行模式 {args.value}；合法值: {', '.join(MODES)}")
         return 1
-    old = current_mode(state)
-    if old == target:
-        print(f"[OK] 已经是 {target}（{MODE_LABEL[target]}）")
+    new_plan = getattr(args, "acceptance", None)
+    if not value and new_plan is None:
+        cur = current_mode(state)
+        plan = acceptance_plan(state)
+        print(f"mode  : {cur} — {MODE_LABEL[cur]}")
+        for m in MODES:
+            print(f"  {m}: {MODE_LABEL[m]}{' ←当前' if m == cur else ''}")
+        print(f"accept: {plan} — {ACCEPTANCE_PLAN_LABEL[plan]}")
+        print("  yes: " + ACCEPTANCE_PLAN_LABEL["yes"])
+        print("  no : " + ACCEPTANCE_PLAN_LABEL["no"])
+        print("  设置: loopctl.py mode multi|single [--acceptance yes|no] [--note '为什么换']")
         return 0
-    state["mode"] = target
-    log(state, "mode", frm=old, to=target, note=args.note or "")
+    note = getattr(args, "note", "") or ""
+    old_mode = current_mode(state)
+    old_plan = acceptance_plan(state)
+    mode_changed = bool(value) and value != old_mode
+    plan_changed = new_plan is not None and new_plan != old_plan
+    if not mode_changed and not plan_changed:
+        msg = f"[OK] 未变化：mode={old_mode}，独立验收={old_plan}"
+        if value and value != old_mode:
+            msg = f"[OK] 执行模式已是 {value}（{MODE_LABEL[value]}）"
+        print(msg)
+        return 0
+    if mode_changed:
+        state["mode"] = value
+        log(state, "mode", frm=old_mode, to=value, note=note)
+    if plan_changed:
+        state["acceptance_plan"] = new_plan
+        log(state, "acceptance-plan", frm=old_plan, to=new_plan, note=note)
     save(state)
-    print(f"[OK] 执行模式：{old} → {target}（{MODE_LABEL[target]}）")
-    if target == "single":
-        print("     独立角色产物写「- 独立性：降级 — 原因：单 agent 模式」；"
-              "status / next / view 不再把降级当作告警")
-    else:
-        print("     各角色改由独立 subagent 身份承担；已有产物若仍是降级声明，"
-              "status / next 会标「独立性未保证」")
+    if mode_changed:
+        print(f"[OK] 执行模式：{old_mode} → {value}（{MODE_LABEL[value]}）")
+        if value == "single":
+            print("     独立角色产物写「- 独立性：降级 — 原因：单 agent 模式」；"
+                  "status / next / view 不再把降级当作告警")
+        else:
+            print("     各角色改由独立 subagent 身份承担；已有产物若仍是降级声明，"
+                  "status / next 会标「独立性未保证」")
+    if plan_changed:
+        print(f"[OK] 交付独立验收：{old_plan} → {new_plan}（{ACCEPTANCE_PLAN_LABEL[new_plan]}）")
+        if state.get("state") == "DONE" and not state.get("acceptance"):
+            print("     DONE 之后按新选择走：要验收就 accept --artifact，不做就 accept --skip")
     return 0
 
 
@@ -2782,6 +2833,8 @@ def cmd_status(args) -> int:
     print(f"state   : {state['state']}")
     mode = current_mode(state)
     print(f"mode    : {mode}（{MODE_LABEL[mode]}）")
+    plan = acceptance_plan(state)
+    print(f"plan    : 启动选择 独立验收={plan}（{ACCEPTANCE_PLAN_LABEL[plan]}）")
     print(f"attempts: {attempts}/{MAX_ATTEMPTS}")
     # pass 被拦下的次数单独列：它和 attempts 一样是"连败"，只是发现者是门禁而不是 AI。
     # 不显示的话，status 会看起来一片正常，而实际上已经快到升级点了。
@@ -2964,11 +3017,21 @@ def cmd_enter(args) -> int:
                 shown = str(fb)
             print(f"[NOTE] 本次记下 {n_fb} 条执行建议（{shown}）——"
                   "只改 loop 本身，要不要沉淀成规则由你决定")
-        print("[NOTE] 交付完成。可选：让未参与实现的独立 subagent 按 references/L4/acceptance-card.md "
-              "再做一次工作验收；")
-        print("       要做 → 产出 .trustee/L4/DONE/acceptance.md 后 "
-              "loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md；")
-        print("       不做 → loopctl.py accept --skip --note '<理由>'（不阻塞交付）")
+        plan = acceptance_plan(state)
+        if plan == "no":
+            if not state.get("acceptance"):
+                state["acceptance"] = {"result": "skipped",
+                                       "note": "启动时选择不做独立验收", "at": now()}
+                log(state, "accept-skip", note="启动时选择不做独立验收")
+                save(state)
+                print("[NOTE] 启动时选择不做独立验收 → 已记为跳过（不影响交付结论）；"
+                      "要补做仍可产出 .trustee/L4/DONE/acceptance.md 后 "
+                      "loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md")
+        elif not state.get("acceptance"):
+            print("[NOTE] 启动时选择要独立验收：让未参与实现的独立 subagent 按 "
+                  "references/L4/acceptance-card.md 产出 .trustee/L4/DONE/acceptance.md，")
+            print("       然后 loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md"
+                  "（改主意用 loopctl.py mode --acceptance no）")
     return 0
 
 
@@ -4147,14 +4210,20 @@ def cmd_next(args) -> int:
         return 1
     if current == "DONE":
         acc = state.get("acceptance") or {}
+        plan = acceptance_plan(state)
         if not acc:
-            print("[DONE] 已收敛。交付完成；可选：让独立 subagent 按 references/L4/acceptance-card.md "
-                  "再做一次工作验收（不阻塞交付）")
-            print("       要做: 产出 .trustee/L4/DONE/acceptance.md 后 "
-                  "loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md")
-            print("       不做: loopctl.py accept --skip --note '用户选择跳过'")
+            if plan == "yes":
+                print("[DONE] 已收敛。启动时选择要独立验收：让未参与实现的独立 subagent 按 "
+                      "references/L4/acceptance-card.md 产出 .trustee/L4/DONE/acceptance.md")
+                print("       然后 loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md")
+            else:
+                print("[DONE] 已收敛。启动时选择不做独立验收："
+                      "loopctl.py accept --skip --note '启动时选择不做独立验收'（不阻塞交付）")
         elif acc.get("result") == "skipped":
             print(f"[DONE] 已收敛；独立验收已跳过 — {acc.get('note', '')}")
+            if plan == "yes":
+                print("       已改为要独立验收：产出 acceptance.md 后 "
+                      "loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md")
         else:
             print(f"[DONE] 已收敛；独立验收：{acceptance_text(state)}")
             if acc.get("result") == "fail":
@@ -5107,14 +5176,20 @@ def main() -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("init"); p.add_argument("feature")
-    p.add_argument("--mode", choices=list(MODES), default="multi",
-                   help="执行模式：multi 多身份 subagent（默认）/ single 单 agent")
+    p.add_argument("--mode", choices=list(MODES), default=DEFAULT_MODE,
+                   help="执行模式：single 单 agent（未显式选择时的保守默认）/ multi 多身份 subagent")
+    p.add_argument("--acceptance", choices=list(ACCEPTANCE_PLANS),
+                   default=DEFAULT_ACCEPTANCE_PLAN,
+                   help="DONE 后是否做独立验收：yes / no（未显式选择时不做）")
     p.add_argument("--force", action="store_true")
     p.set_defaults(func=cmd_init)
 
-    p = sub.add_parser("mode", help="查看或切换执行模式：multi 多身份 subagent / single 单 agent")
-    p.add_argument("value", nargs="?", default="", help="multi 或 single；省略则只打印当前模式")
-    p.add_argument("--note", default="", help="切换原因（记进 history）")
+    p = sub.add_parser("mode", help="查看或设置工作方式：执行模式（multi/single）与独立验收（yes/no）")
+    p.add_argument("value", nargs="?", default="",
+                   help="multi 或 single；省略则只打印当前设置（可只改 --acceptance）")
+    p.add_argument("--acceptance", choices=list(ACCEPTANCE_PLANS),
+                   help="DONE 后是否做独立验收：yes / no")
+    p.add_argument("--note", default="", help="改动原因（记进 history）")
     p.set_defaults(func=cmd_mode)
 
     p = sub.add_parser("status"); p.add_argument("--json", action="store_true")

@@ -17,24 +17,27 @@
 
 ```
 你说一句话（原文 + 范围 + 验收 + 禁区）
-  → kickoff 生成条件表与原文副本（默认 multi：各角色由独立 subagent 身份承担、互相比对）
+  → AI 先问你两项（不预设推荐）：执行模式 single/multi、DONE 后要不要独立验收 yes/no
+  → kickoff 生成条件表与原文副本（把上面的选择带给脚本）
   → 你查看「我读到了什么」（10 秒，通知与否决窗口，不阻塞）
   → 七个阶段自动推进，每层由脚本门禁裁决
       ├─ 卡住？只有四类异常 → 收到选择题（选一个 / 推翻默认值）→ 回答后继续
       ├─ 交付：一页视图 + 可核验证据
-      └─ 可选：让独立 subagent 再做一次工作验收（accept 登记，或 accept --skip 跳过）
+      └─ 交付后按启动时的选择走：要独立验收 → 输验收记录（accept 登记）；不做 → 直接记为跳过
 ```
 
-> 两种执行模式：默认 `multi`（多身份 subagent 各自独立上下文，互相比对、发现问题上报）；
-> 不想多花 agent 就在启动时加 `kickoff.py … --mode single`，由同一个 agent 依次承担全部角色
-> （独立角色产物写 `降级 — 原因：单 agent 模式`）。运行中可用 `loopctl.py mode single` 切换。
-> 交付（DONE）之后可选一次独立验收：按 `references/L4/acceptance-card.md` 产出 `.trustee/L4/DONE/acceptance.md`
-> 后 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`，不做就 `loopctl.py accept --skip --note '<理由>'`；
-> 它不阻塞交付，结论「不通过」时按提示 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 回退重跑。
+> 启动时问两项、不预设推荐（用户没选或无法问取保守侧）：
+> **执行模式**——`multi` 多身份 subagent 各自独立上下文、互相比对、发现问题上报；`single` 同一个 agent
+> 依次承担全部角色（独立角色产物写 `降级 — 原因：单 agent 模式`）。
+> **验收选择**——`yes` 交付后让未参与实现的独立 subagent 按 `references/L4/acceptance-card.md` 产出
+> `.trustee/L4/DONE/acceptance.md` 后 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`；
+> `no` 时 `enter DONE` 直接记为跳过（也可 `loopctl.py accept --skip --note '<理由>'`）。不阻塞交付；
+> 结论「不通过」时按提示 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 回退重跑。
+> 运行中想改说一句（「换成单 agent」「不用独立验收了」），AI 重出选择框并 `loopctl.py mode … --acceptance …` 重设。
 
 ## 接下来会发生什么
 
-`kickoff.py` 收齐四个必答项后生成条件表、章程与原文副本，再由 `loopctl.py next` 逐层推进；固定六步与每步命令见 `SKILL.md`「一句话启动」（唯一权威）。只记录两条只有实际执行才会暴露的问题：
+启动时先答两项工作方式选择（执行模式 / 是否独立验收），再答四个必答项；`kickoff.py` 收齐后生成条件表、章程与原文副本，再由 `loopctl.py next` 逐层推进；步骤与每步命令见 `SKILL.md`「一句话启动」（唯一权威）。只记录两条只有实际执行才会暴露的问题：
 
 1. **脚本在技能根，不在项目里。** 用 `$TRUSTEE` 或项目 `AGENTS.md` 里 `trustee:begin` 块记录的绝对路径，不要猜测 cwd 或客户端目录。
 2. **第 1 步不要手工复制模板。** `--from` 缺项会直接告诉你加哪个参数；条件表标题格式不对时脚本报的是**格式问题**，不是「你缺四项」。

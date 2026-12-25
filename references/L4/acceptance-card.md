@@ -1,15 +1,16 @@
 # DONE 操作卡：交付后的可选独立验收（必读）
 
-> 交付在 `enter DONE` 那一刻已经完成。这一步**可选、不阻塞交付**：做完之后由用户决定
-> 要不要让未参与实现的独立 subagent 再做一次工作验收（`acceptance.md`），或者显式跳过。
+> 交付在 `enter DONE` 那一刻已经完成。这一步**不阻塞交付**：启动时用户已选过
+> 「DONE 后要不要让未参与实现的独立 subagent 再做一次工作验收」（`state.acceptance_plan` = `yes` / `no`）。
 > 它不是第七道门禁，不写 `gates`，不改交付结论——它把「要不要复验」变成一条有记录的显式选择。
 
 ## 什么时候用
 
-- **用户要求 / 默认建议**：交付后问一句「要不要用独立 subagent 再做一次验收？」；
-  要 → 按下面做；不要或无人回答 → `loopctl.py accept --skip --note "用户选择跳过"`。
+- **启动时选了 `yes`**：交付后由独立 subagent 按下面三步做，做完 `loopctl.py accept --artifact …` 登记。
+- **启动时选了 `no`（或未选）**：`enter DONE` 直接记为跳过（`acceptance.result=skipped`），不用再做什么；
+  想补做仍可随时按下面三步做并 `accept --artifact`。运行中改主意：`loopctl.py mode --acceptance yes|no`。
 - **单 agent 模式（`mode=single`）同样适用**：主 agent 全程一个人跑完，这份验收由另起的
-  subagent 承担，它才是这一步唯一的独立上下文；它如实声明 `独立 — 载体：…`。
+  subagent 承担，它才是这一步唯一的独立上下文；它如实声明 `独立 — 载体：…`（与 `mode` 无关）。
 - **验收者不能是**：参与实现、写 `evidence.md` / `review.md` / `backcheck.md` 的那几个上下文。
   它只读用户口径、原文与交付物，自己新跑命令；不看实现者推理，不照抄 `evidence.md` 的自评。
 
@@ -30,7 +31,7 @@
      `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '验收不通过的根因与归桶'`
      —— 返工会作废 VERIFY 及下游放行，也会清掉这条旧验收记录，重跑后重新验收或跳过。
 
-不做就显式跳过：`loopctl.py accept --skip --note "用户选择跳过"`（不落 `acceptance.md`）。
+不做就显式跳过：`loopctl.py accept --skip --note "用户选择跳过"`（不落 `acceptance.md`；启动时已选 `no` 的通常在 `enter DONE` 就已自动记为跳过）。
 
 ## 裁决什么、不裁决什么
 
