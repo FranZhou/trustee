@@ -8,6 +8,8 @@
   - `不确定` 不给待确认问题
   - 调整项删掉「活跃性」/ 只贴 `开关` 不写条件
   - 正向变体（不确定带问题、开关带条件）必须放行
+  - 删掉/写坏「现有能力地图」「需求现状盘查」必须被拦
+  - 传 `--spec` 时 spec.md 的每条 RS 都必须有现状结论
 """
 
 from __future__ import annotations
@@ -29,6 +31,18 @@ BASE = """# REALITY AUDIT — 语义字段回归
 - 基线日志：baseline_tests.txt（2 个 case）
 - 基线结果：2 passed, 0 failed
 - 基线构建：PASS
+
+## 现有能力地图
+
+| 能力 | 代码叫法/别名 | 位置 | 现状语义 | 判定 |
+|---|---|---|---|---|
+| 回调处理（夹具） | handle / callback | `src/app.py:1` | 校验签名后写日志并返回确认（夹具） | 可复用 |
+
+## 需求现状盘查
+
+| 需求 | 需求点 | 结论 | 依据 |
+|---|---|---|---|
+| RS-01 | 回调支持幂等键 | 需开发 | C-01 |
 
 ## C-01 — 回调签名调整
 
@@ -84,20 +98,43 @@ CASES = [
     ("调整项删掉活跃性被拦", [("- 活跃性：活跃 — 回调 Happy Path 入口\n", "")], 1, "缺『活跃性』"),
     ("活跃性开关不写条件被拦", [("活跃性：活跃 — 回调 Happy Path 入口", "活跃性：开关")], 1, "需补条件"),
     ("正例：不确定带待确认问题放行", [("意图判定：有意（依据：test_handle 锁定当前验签语义，保留兼容）", "意图判定：不确定（待确认：是否有旧客户端依赖该签名）"), ("活跃性：活跃 — 回调 Happy Path 入口", "活跃性：开关（默认关闭，仅灰度租户开启）")], 0, None),
+    ("删掉现有能力地图被拦", [("""## 现有能力地图
+
+| 能力 | 代码叫法/别名 | 位置 | 现状语义 | 判定 |
+|---|---|---|---|---|
+| 回调处理（夹具） | handle / callback | `src/app.py:1` | 校验签名后写日志并返回确认（夹具） | 可复用 |
+
+""", "")], 1, "缺少『现有能力地图』"),
+    ("能力地图判定非法被拦", [("| 校验签名后写日志并返回确认（夹具） | 可复用 |", "| 校验签名后写日志并返回确认（夹具） | 也许能用 |")], 1, "判定不合法"),
+    ("删掉需求现状盘查被拦", [("""## 需求现状盘查
+
+| 需求 | 需求点 | 结论 | 依据 |
+|---|---|---|---|
+| RS-01 | 回调支持幂等键 | 需开发 | C-01 |
+
+""", "")], 1, "缺少『需求现状盘查』"),
+    ("需求盘查结论非法被拦", [("| RS-01 | 回调支持幂等键 | 需开发 | C-01 |", "| RS-01 | 回调支持幂等键 | 待定 | C-01 |")], 1, "结论不合法"),
+    ("需求盘查缺依据被拦", [("| RS-01 | 回调支持幂等键 | 需开发 | C-01 |", "| RS-01 | 回调支持幂等键 | 需开发 | 以后再看 |")], 1, "缺可核对依据"),
+]
+
+SPEC_CASES = [
+    ("传 --spec 时未覆盖的 RS 被拦", "### RS-01 — 回调\n\n### RS-02 — 节流\n", 1, "RS-02 未出现在『需求现状盘查』"),
+    ("传 --spec 且全部覆盖放行", "### RS-01 — 回调\n", 0, None),
 ]
 
 
-def run(doc: str) -> subprocess.CompletedProcess[str]:
+def run(doc: str, spec: str | None = None) -> subprocess.CompletedProcess[str]:
     with tempfile.TemporaryDirectory(prefix="trustee-sem-") as td:
         d = Path(td)
         (d / "src").mkdir()
         (d / "src" / "app.py").write_text("def handle(event):\n    return 'ok'\n", encoding="utf-8")
         (d / "baseline_tests.txt").write_text(BASELINE, encoding="utf-8")
         (d / "reality-audit.md").write_text(doc, encoding="utf-8")
-        return subprocess.run(
-            [sys.executable, str(CHECKER), "reality-audit.md"],
-            cwd=d, text=True, capture_output=True, timeout=60,
-        )
+        cmd = [sys.executable, str(CHECKER), "reality-audit.md"]
+        if spec is not None:
+            (d / "spec.md").write_text(spec, encoding="utf-8")
+            cmd += ["--spec", "spec.md"]
+        return subprocess.run(cmd, cwd=d, text=True, capture_output=True, timeout=60)
 
 
 def main() -> int:
@@ -121,6 +158,17 @@ def main() -> int:
                 failed += 1
             else:
                 print(f"[OK] {name}")
+    for name, spec, want_rc, want_sub in SPEC_CASES:
+        proc = run(BASE, spec)
+        out = proc.stdout + proc.stderr
+        if proc.returncode != want_rc:
+            print(f"[FAIL] {name}: exit={proc.returncode} want={want_rc}\n{out[:300]}")
+            failed += 1
+        elif want_sub and want_sub not in out:
+            print(f"[FAIL] {name}: 输出缺少『{want_sub}』\n{out[:300]}")
+            failed += 1
+        else:
+            print(f"[OK] {name}")
     if failed:
         print(f"[FAIL] reality-semantics: {failed} 项不符合期望")
         return 1

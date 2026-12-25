@@ -33,6 +33,8 @@
 | 4 产物与契约 | 落点、模板 / 校验器（`check_*.py`）、要求返回什么 |
 | 5 完成判据 | 卡上的完成判据 + 通过后交回主 Agent 记门禁 / 发现问题走哪条上报路径 |
 
+**派单由脚本生成、交接靠文件**：`loopctl.py brief <角色键> [--unit DS-xx]` 产出固定五段 brief（角色键见 `loopctl.TASK_SPECS`，`next` 每阶段打印）；**multi 下不手写 brief**。`brief` 同时是阶段内的顺序闸：阶段不符，或前置角色的交接单（三视角→Spec Writer、Surveyor→挑战者、Designer→Coder、Coder 依赖单元）未落盘时拒绝吐出。每个角色交回前必须自己写 `.trustee/handoff/<文件>.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`（Perspective Writer 另含 `## 理解条目` 表；Coder 每个 `DS-xx` 一份 `IMPLEMENT-<DS>.md`）；**关键发现、未决风险、对下游的约束只认交接单，不认主 Agent 转述**。下游 brief 必须带出上游交接单并作为必读输入；`gate` 在 `multi` 下核本阶段交接单齐全、四节完整（`check_handoffs`：SPEC 四份、SURVEY 两份、DESIGN 一份、IMPLEMENT 每 DS 一份、VERIFY 三份），缺一份不放行；`single` 下 gate 不核，brief 仍可当顺序清单。三视角条目由 Writer 各自落盘、Spec Writer 直读三份交接单归一，主 Agent 不再合并返回文本。
+
 平台的 subagent 定义（`name / description / tools / model` 等）按卡的「工具权限」与「建议模型档位」映射；平台不支持指定模型时忽略档位，角色边界与输出契约不变。`single` 模式下同一个 agent 依次按本阶段角色卡执行，独立性如实写降级。卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 由 `check_release.py` 三方对拍：少卡、缺节、角色名漂移都会红。
 
 ## 角色划分
@@ -42,7 +44,7 @@
 | 角色 | 职责 | 是否可写 | 上下文 | 角色卡 |
 |---|---|---|---|---|
 | 主 Agent | 维护状态、驱动自检循环、汇总证据、派单（按角色卡给五段 brief）、升级时向人发选择题 | 只写状态文件，不写业务代码 | 核心上下文，全程持有 | —（派单方） |
-| Perspective Writer ×3 | 从 L0 各生成一份独立理解（功能/场景/约束反例） | 写理解条目到 convergence.md | 三个互不可见的上下文，禁止看彼此产出 | `references/roles/perspective-writer.md` |
+| Perspective Writer ×3 | 从 L0 各生成一份独立理解（功能/场景/约束反例） | 写本视角交接单（含 `## 理解条目` 表）到 `.trustee/handoff/SPEC-perspective-{a\|b\|c}.md` | 三个互不可见的上下文，禁止看彼此产出 | `references/roles/perspective-writer.md` |
 | Spec Writer | 交叉比对三视角、歧义狩猎、产出 L1 可验证规格 | 写 spec.md + 消解记录 | 独立，只看 L0 与三份理解，不看作者推理 | `references/roles/spec-writer.md` |
 | Surveyor | 只读盘点代码现状：基线快照、语义字段（现状语义/行为证据/意图判定/活跃性）、差距矩阵、变更三分法、Blast Radius | 写 reality-audit.md | 独立，先看代码再看 L1，禁止假设 | `references/roles/surveyor.md` |
 | 独立挑战者 | 反证主勘察一轮：抽查原始输出与行数、换词重查「不存在」、核对行为证据锚点 | 只写 survey-ledger.md 的 `## 独立挑战` 节 | 新上下文，未参与主勘察；只看落盘产物与代码 | `references/roles/challenger.md` |
@@ -138,14 +140,15 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### SURVEY（AS-IS 现状勘察，DESIGN 强制前置）
 进入：L1 自检通过。
-动作：Surveyor 只读盘点代码 → 记录基线快照（commit + 全量测试命令 + 结果）→ 针对每条 L1 搜索现状并留 `文件:行号` 与命令证据，八类符号 + 五类跨进程耦合逐类检索写进候选账本 `survey-ledger.md`（Q-xx 落盘原始输出、命中数按行数核、H-xx 100% 处置）→ 同时写清行为语义、行为证据、意图判定与调整项活跃性 → 差距归入 C-xx 并标复用/新增/调整、每个 C 挂账本依据 → 对每个调整项做 R1–R6 Blast Radius → 导出 REG-xx 索引 → 新上下文独立挑战一轮并回写缺口 → 门禁复核（`check_reality.py` + `check_survey.py` + `verify_evidence.py`）→ 归桶修复 → 重跑，至失败预算上限。
+动作：Surveyor 只读盘点代码 → 记录基线快照（commit + 全量测试命令 + 结果）→ **先写 `## 现有能力地图`**（相关现有能力、代码叫法/别名、位置、现状语义、判定 已实现/可复用/需调整/无关）→ 针对每条 L1 搜索现状（含别称与入口反查）并留 `文件:行号` 与命令证据，八类符号 + 五类跨进程耦合逐类检索写进候选账本 `survey-ledger.md`（Q-xx 落盘原始输出、命中数按行数核、H-xx 100% 处置）→ **写 `## 需求现状盘查`**（逐条 RS 结论 已实现 / 可复用 / 需开发 + 依据）→ 同时写清行为语义、行为证据、意图判定与调整项活跃性 → 差距归入 C-xx 并标复用/新增/调整、每个 C 挂账本依据 → 对每个调整项做 R1–R6 Blast Radius → 导出 REG-xx 索引 → 新上下文独立挑战一轮（含逐个新增项换词/换入口反证）并回写缺口 → 门禁复核（`check_reality.py --spec` + `check_survey.py` + `verify_evidence.py`）→ 归桶修复 → 重跑，至失败预算上限。
 退出条件（自检通过，默认自动放行）：
 - 基线快照可复现，命令来自 CHARTER（且已被 `toolchain-probe.py` 实测确认可用）
 - 每个 C-xx 有 parent（RS-xx）、需求侧、现状侧定位、勘察证据
+- `## 现有能力地图` 至少一条（绿地写 `- 无现有能力：<依据+锚点>`）；`## 需求现状盘查` 覆盖 spec 每条 RS，结论只能是 已实现 / 可复用 / 需开发 且带依据（C-xx 的 parent 必须被覆盖）
 - 每个 C-xx 有现状语义（带 `→` 的行为链）、行为证据、意图判定（有意/遗留/不确定/缺失），且勘察证据 / 行为证据 / 意图依据均带可核对锚点（`文件:行号` / 反引号命令或符号 / ID / commit / 测试名 / 计数）；调整项有活跃性
 - 复用项有具体位置；新增项有搜索记录；调整项有六层 Blast Radius 与 REG
 - **格式门禁**：`check_reality.py reality-audit.md` 通过（格式 + 语义字段；传 `gwt.md` 时另做 REG 交叉校验，但 SURVEY 阶段还没有 gwt.md，`gate` 只传前者）
-- **账本门禁**：`check_survey.py survey-ledger.md reality-audit.md` 通过——13 类覆盖；Q-xx 原始输出落盘且行数=命中数；H-xx 100% 处置且落点可核对；每个 C-xx 有可执行行为证据锚点（基线 PASS 用例名或落盘非空输出文件）与 `- 账本依据：`；每个 `处置=改` 的 H-xx 与 C 双向对账；独立挑战五字段齐全、抽查条目至少 2 个真实 ID
+- **账本门禁**：`check_survey.py survey-ledger.md reality-audit.md` 通过——13 类覆盖；Q-xx 原始输出落盘且行数=命中数；H-xx 100% 处置且落点可核对；每个 C-xx 有可执行行为证据锚点（基线 PASS 用例名或落盘非空输出文件）与 `- 账本依据：`；每个 `处置=改` 的 H-xx 与 C 双向对账；独立挑战字段齐全、抽查条目至少 2 个真实 ID、有新增项时 `新增项反证` 逐个覆盖所有新增 C
 - **事实门禁**：`verify_evidence.py reality-audit.md <项目根> --test-log <基线日志>` 通过——把文档声称的文件:行号、命中数、可见性、基线数字回译到真实代码库核对。实证中前者放行而后者抓出 5 项造假的案例，说明**两道门必须都过**。多仓时逐仓 `--test-log`（可重复，按各仓通过数之和核对基线总数）、`--at 仓库=<sha>` 逐仓绑勘察快照
 - 基线测试日志落盘（单仓 `baseline_tests.txt`，多仓按端仓 `baseline_tests.<仓>.txt`，都落在 `.trustee/AS-IS/SURVEY/`），供 VERIFY 的 `replay_gate` 使用
 升级条件：现状与需求严重不符（需要重新定义需求边界）、改动会触及安全/资金/不可逆数据且人需决定。**"不知道现状"不是升级理由——去读代码；读不到才升级。****"grep 一下说没有"也不是证据——verify_evidence 会重跑你的搜索命令。**
@@ -155,7 +158,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 进入：SURVEY 自检通过（无 reality-audit 不准写设计单元）。
 动作：Designer 只读浏览代码库，不写代码 → 先产出 workorders.md（模块/接口/状态机/依赖/规模，**引用 C-xx 变更分类与基线快照**）→ 再展开 gwt.md（每条设计单元的 Happy Path / 边界 / 异常 + 失败样例 + **调整项对应的 REG-xx**）→ 门禁自检（`check_units.py` + `check_granularity.py`）→ 归桶修复 → 重跑。
 退出条件（自检通过，默认自动放行）：
-- 设计单元：明确"会改哪些模块/哪些不能动"、接口契约/状态流转/异常恢复写清、规模≤200 行、依赖无环、挂 parent 与关系标记、引用 C-xx 与基线快照
+- 设计单元：明确"会改哪些模块/哪些不能动"、接口契约/状态流转/异常恢复写清、规模≤200 行、依赖无环、挂 parent 与关系标记、引用 C-xx 与基线快照、每个 DS 有带锚点的 `- 复用检查：`（`需求现状盘查` 标「已实现」的只设计验证不重做）
 - GWT：每条设计单元至少一条 GWT，每条有 Given-When-Then + parent + 类型 + 证据钩子，失败样例表已填；每个调整类 C-xx 有 REG 承接
 - `check_units.py workorders.md` 与 `check_units.py gwt.md` 均通过
 - L1→L2 覆盖缺口=0，L2→L3 覆盖缺口=0（每个设计单元都有 GWT 承接）

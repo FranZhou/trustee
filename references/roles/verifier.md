@@ -37,7 +37,7 @@
 ## 工具权限
 
 - 可读：项目代码与测试、规格与契约、`changed.txt`、`review-input.md`、日志
-- 可写：`.trustee/L4/VERIFY/evidence.md`；`.trustee/L1/SPEC/traceability.md` 的 `## L4 实现证据` 段（按 evidence 逐条回填 `EV-xx`）；日志由 `runtests.py` 产生，不手写
+- 可写：`.trustee/L4/VERIFY/evidence.md`；`.trustee/L1/SPEC/traceability.md` 的 `## L4 实现证据` 段（按 evidence 逐条回填 `EV-xx`）；`.trustee/handoff/VERIFY-verifier.md`；日志由 `runtests.py` 产生，不手写
 - 可运行：`commands.md` 的 build / test / lint；`python3 scripts/dev/runtests.py --root . --slot test-log --out .trustee/L4/VERIFY/current_tests.txt`（及 build / lint 槽位）；`check_evidence.py` / `verify_evidence.py` / `rollup_coverage.py` 预检
 - 不可：修改源码、测试、上游产物；`loopctl.py gate` / `enter`
 
@@ -52,6 +52,7 @@
 
 ## 输出契约
 
+- 交接单（`multi` 必写，gate 会核）：`.trustee/handoff/VERIFY-verifier.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
 - `evidence.md`：按 `assets/L4/evidence.template.md`；头部含 `- 独立性：`、验证环境、确定性、基线日志、当前日志。
 - `traceability.md` 的 `## L4 实现证据`：与 `evidence.md` 一致（每 AC/REG 一行 `EV-xx`，结果与强度逐字一致）。
 - 每条 RS 一行且证据非占位；`BLOCKED` 只用于 spec 里「另一轮 / 不做」的依赖并逐条进残余风险；整包不能只有 BLOCKED。

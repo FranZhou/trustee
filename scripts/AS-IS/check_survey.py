@@ -16,7 +16,7 @@ reality-audit.md 回答「差距是什么」；survey-ledger.md 回答「凭什�
   - 账本依据：reality-audit.md 的每个 C-xx 都挂到账本条目（指向它的 H-xx 或 Q-xx），
     双向一致；找不到挂点的 C-xx 说明账本搜索没用到结论里。
   - 独立挑战：新上下文反证一轮，挑战者 / 挑战方式 / 抽查条目 / 结论 / 缺口与回写
-    全部非空，抽查条目指向真实 ID。
+    全部非空，抽查条目指向真实 ID；有新增项时 `新增项反证` 必须逐个覆盖（换词/换入口反查）。
 
 设计原则:
   - 静默即通过；失败才输出。
@@ -511,6 +511,17 @@ def main(argv: list[str] | None = None) -> int:
                     f"{hid} 的处置落点是 {cid}，但 {cid} 的『账本依据』没有列出 {hid} — "
                     "账本与 reality-audit 双向对账不一致")
 
+    # ---- 新增项反证：每个「新增」都要被换词/换入口反查过 ----
+    add_cids: list[str] = []
+    parts_c = re.split(r"^##\s+(C-\d+)[^\n]*$", audit_text, flags=re.M)
+    for i in range(1, len(parts_c), 2):
+        cid, body = parts_c[i], parts_c[i + 1]
+        mcls = re.search(r"^[- \t]*变更分类[：:][ \t]*(.*)$", body, re.M)
+        cls = (mcls.group(1) if mcls else "").strip().lower()
+        if re.search(r"(新增|添加|\badd\b|\badded\b|\bnew\b)", cls) and not re.search(
+                r"(复用|调整|reuse|modify|adjust)", cls):
+            add_cids.append(cid)
+
     # ---- 独立挑战 ----
     chal_body = section(ledger_text, "独立挑战")
     degraded_note = ""
@@ -562,6 +573,25 @@ def main(argv: list[str] | None = None) -> int:
             problems.append(
                 "独立挑战的『缺口与回写』缺可核对锚点 — 写清回写到哪个文件或条目（如 Q-03 / C-02）；"
                 "确无缺口写『无 — <理由>』")
+        if add_cids:
+            recheck = field(chal_body, "新增项反证")
+            if is_blank(recheck):
+                problems.append(
+                    "独立挑战缺『新增项反证』— 本轮有新增项 " + "、".join(add_cids)
+                    + "：每个新增项都要换关键词/从入口反查一遍『真的没有现成能力吗』，"
+                    "写清换了什么词/路径、结果与结论")
+            else:
+                for cid in add_cids:
+                    if cid not in recheck:
+                        problems.append(
+                            f"独立挑战的『新增项反证』未覆盖 {cid} — 每个新增项都要换词/换入口反证，"
+                            "不能只抽查自己挑的条目")
+                probe = re.sub(r"\bC-\d+[a-z]?\b", "", recheck)
+                if not lexicon.has_anchor(probe):
+                    problems.append(
+                        "独立挑战的『新增项反证』缺可核对锚点 — 写清换的词/检索命令/入口路径"
+                        "与结果（如 `grep -rniE \"coupon|discount|promo\"` 命中 0、或命中某文件:行号）；"
+                        "只点 C-xx 编号不算反证")
 
     if degraded_note:
         print(f"[SURVEY LEDGER] {ledger} — 提醒（不阻塞）：{degraded_note}")

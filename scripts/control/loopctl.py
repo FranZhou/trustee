@@ -5,6 +5,7 @@
   python3 loopctl.py init <feature> [--root .]
   python3 loopctl.py status [--json]
   python3 loopctl.py next
+  python3 loopctl.py brief <角色键> [--unit DS-xx]      # 生成派单 brief，卡顺序与前置交接单
   python3 loopctl.py enter <STATE>
   python3 loopctl.py gate <STATE> pass|fail [--note TEXT] [--artifact PATH]
   python3 loopctl.py escalate "问题" --reversible --option "做法A|代价" [--default A] [--window 4h]
@@ -110,6 +111,215 @@ MODE_ROLES = {
     "VERIFY": "Reviewer + Verifier + 回看者（各自独立上下文）",
     "DONE": "独立验收者（可选，未参与实现的 subagent）",
 }
+
+# ── 跨 agent 交接：派单由脚本生成，交回落盘为交接单 ─────────────────────
+# multi 模式下 main Agent 只是一个调度者，不是信息的通道。任何「只在对话里」
+# 的传递都可能丢：角色返回的关键发现、未决风险、对下游的约束必须由该角色自己
+# 写进 `.trustee/handoff/<文件>.md`（四节固定），下游角色先读它再开工。
+# 顺序由两层保证：
+#   - 阶段之间：state 机 + 门禁（未 enter 下一阶段不能派下一阶段的角色）；
+#   - 阶段之内：`loopctl.py brief` 只在前置角色的交接单已落盘时才吐 brief，
+#     且 `gate` 在 multi 下核本阶段每份交接单齐全（缺一份不放行）。
+# 交接单不是新工件（不参与覆盖/追溯矩阵），是角色之间的接口；single 模式下
+# 同一 agent 顺序承担全部角色，gate 不强制交接单，brief 仍可当清单用。
+HANDOFF_DIR = "handoff"
+HANDOFF_SECTIONS = ("产出与落点", "关键发现", "未决与风险", "对下游的约束")
+TASK_SPECS = {
+    "perspective-a": {
+        "stage": "SPEC", "title": "Perspective Writer（A 功能视角）",
+        "card": "references/roles/perspective-writer.md",
+        "inputs": ["raw.md", "charter.md", "constraints.md"],
+        "handoff": "SPEC-perspective-a.md",
+        "forbidden": "其余两份视角的交接单与产出、项目代码库、spec.md 及下游产物",
+        "outputs": "本角色交接单（含 `## 理解条目` 表）",
+        "validators": "交回后由 Spec Writer 归一；check_spec.py / check_l0.py 在 SPEC 门禁裁决",
+    },
+    "perspective-b": {
+        "stage": "SPEC", "title": "Perspective Writer（B 场景视角）",
+        "card": "references/roles/perspective-writer.md",
+        "inputs": ["raw.md", "charter.md", "constraints.md"],
+        "handoff": "SPEC-perspective-b.md",
+        "forbidden": "其余两份视角的交接单与产出、项目代码库、spec.md 及下游产物",
+        "outputs": "本角色交接单（含 `## 理解条目` 表）",
+        "validators": "交回后由 Spec Writer 归一；check_spec.py / check_l0.py 在 SPEC 门禁裁决",
+    },
+    "perspective-c": {
+        "stage": "SPEC", "title": "Perspective Writer（C 约束反例视角）",
+        "card": "references/roles/perspective-writer.md",
+        "inputs": ["raw.md", "charter.md", "constraints.md"],
+        "handoff": "SPEC-perspective-c.md",
+        "forbidden": "其余两份视角的交接单与产出、项目代码库、spec.md 及下游产物",
+        "outputs": "本角色交接单（含 `## 理解条目` 表）",
+        "validators": "交回后由 Spec Writer 归一；check_spec.py / check_l0.py 在 SPEC 门禁裁决",
+    },
+    "spec-writer": {
+        "stage": "SPEC", "title": "Spec Writer",
+        "card": "references/roles/spec-writer.md",
+        "inputs": ["raw.md", "charter.md", "constraints.md"],
+        "prereq": ["perspective-a", "perspective-b", "perspective-c"],
+        "handoff": "SPEC-spec-writer.md",
+        "forbidden": "项目代码库、实现推理与下游产物（evidence/review/backcheck）",
+        "outputs": "spec.md、traceability.md（L1）、convergence.md「理解视角比对」表",
+        "validators": "check_spec.py spec.md · check_granularity.py spec.md · check_l0.py traceability.md",
+    },
+    "surveyor": {
+        "stage": "SURVEY", "title": "Surveyor",
+        "card": "references/roles/surveyor.md",
+        "inputs": ["spec.md", "raw.md", "charter.md", "constraints.md", "commands.md", "sources.md"],
+        "handoff": "SURVEY-surveyor.md",
+        "forbidden": "无强制禁读产物；不得以注释/命名/未运行推断作结论，旧版现实审计只作线索",
+        "outputs": "reality-audit.md（含 `## 现有能力地图`、`## 需求现状盘查`）、survey-ledger.md、逐仓基线日志",
+        "validators": "check_reality.py reality-audit.md --spec spec.md · check_survey.py survey-ledger.md reality-audit.md · verify_evidence.py reality-audit.md . --test-log <基线日志>",
+    },
+    "challenger": {
+        "stage": "SURVEY", "title": "独立挑战者",
+        "card": "references/roles/challenger.md",
+        "inputs": ["spec.md", "reality-audit.md", "survey-ledger.md"],
+        "prereq": ["surveyor"],
+        "handoff": "SURVEY-challenger.md",
+        "forbidden": "主勘察的推理过程、对话上下文、草稿；只认落盘产物与可执行证据",
+        "outputs": "survey-ledger.md 的 `## 独立挑战` 节（含 `新增项反证`），并写本角色交接单",
+        "validators": "check_survey.py survey-ledger.md reality-audit.md",
+    },
+    "designer": {
+        "stage": "DESIGN", "title": "Designer",
+        "card": "references/roles/designer.md",
+        "inputs": ["spec.md", "reality-audit.md", "traceability.md", "constraints.md"],
+        "handoff": "DESIGN-designer.md",
+        "forbidden": "下游 evidence/review 结论；缺现状字段不得在设计里补事实",
+        "outputs": "workorders.md（每个 DS 含 `- 复用检查：`）、gwt.md、traceability.md 的 L1→L2/L2→L3 链接",
+        "validators": "check_units.py workorders.md traceability.md · check_units.py gwt.md traceability.md · check_granularity.py",
+    },
+    "coder": {
+        "stage": "IMPLEMENT", "title": "Coder（单设计单元）",
+        "card": "references/roles/coder.md",
+        "inputs": ["workorders.md", "gwt.md", "spec.md", "reality-audit.md", "commands.md", "constraints.md"],
+        "prereq": ["designer"],
+        "handoff": "IMPLEMENT-<unit>.md",
+        "unit": True,
+        "forbidden": "其他设计单元的实现推理与改动；review.md / evidence.md 的历史自评结论",
+        "outputs": "当前 DS-xx 改动边界内的源码与测试、证据片段（命令/输出/退出码）",
+        "validators": "commands.md 的 build/test；commands.md 的 lint；loopctl.py gate IMPLEMENT pass --dry-run 预检",
+    },
+    "reviewer": {
+        "stage": "VERIFY", "title": "Reviewer",
+        "card": "references/roles/reviewer.md",
+        "inputs": ["raw.md", "spec.md", "gwt.md", "constraints.md", "review-input.md"],
+        "handoff": "VERIFY-reviewer.md",
+        "forbidden": "实现者推理、evidence.md 自评、上一轮 review 结论、convergence/backcheck 结论",
+        "outputs": "review.md、本角色交接单",
+        "validators": "check_review.py review.md",
+    },
+    "verifier": {
+        "stage": "VERIFY", "title": "Verifier",
+        "card": "references/roles/verifier.md",
+        "inputs": ["spec.md", "gwt.md", "constraints.md", "raw.md", "commands.md", "changed.txt", "review-input.md"],
+        "handoff": "VERIFY-verifier.md",
+        "forbidden": "实现过程与实现者自评、上一轮 evidence 结论、review/backcheck 结论",
+        "outputs": "evidence.md、current_tests.txt / build.txt / lint.txt（脚本生成）、traceability.md 的 `## L4 实现证据`、本角色交接单",
+        "validators": "check_evidence.py evidence.md spec.md changed.txt · verify_evidence.py · rollup_coverage.py",
+    },
+    "backchecker": {
+        "stage": "VERIFY", "title": "回看者",
+        "card": "references/roles/backchecker.md",
+        "inputs": ["raw.md", "traceability.md", "charter.md"],
+        "handoff": "VERIFY-backchecker.md",
+        "forbidden": "spec.md、gwt.md、workorders.md、review/evidence/convergence 结论与实现推理",
+        "outputs": "backcheck.md、本角色交接单",
+        "validators": "check_backcheck.py backcheck.md traceability.md spec.md",
+    },
+    "acceptor": {
+        "stage": "DONE", "title": "独立验收者",
+        "card": "references/roles/acceptor.md",
+        "inputs": ["charter.md", "spec.md"],
+        "handoff": "DONE-acceptor.md",
+        "forbidden": "实现过程与实现者推理；对照 charter/spec 与交付物自行重跑",
+        "outputs": "acceptance.md、本角色交接单",
+        "validators": "check_acceptance.py acceptance.md",
+    },
+}
+TASK_ORDER = tuple(TASK_SPECS)
+
+
+def stage_tasks(stage: str) -> list[str]:
+    return [k for k in TASK_ORDER if TASK_SPECS[k]["stage"] == stage]
+
+
+def handoff_rel(key: str, unit: str | None = None) -> str:
+    """交接单相对项目根的路径。coder 每个设计单元一份。"""
+    name = TASK_SPECS[key]["handoff"]
+    if TASK_SPECS[key].get("unit"):
+        name = name.replace("<unit>", unit or "<unit>")
+    return f"{paths.TRUSTEE_DIR}/{HANDOFF_DIR}/{name}"
+
+
+def handoff_path(key: str, unit: str | None = None) -> Path:
+    return run_root() / handoff_rel(key, unit)
+
+
+def workorder_units() -> dict[str, str]:
+    """读 workorders.md 的 DS-xx 块（id → 正文）；读不到返回空 dict。"""
+    p = paths.resolve("workorders.md")
+    if not p.exists():
+        return {}
+    text = p.read_text(encoding="utf-8", errors="ignore")
+    parts = re.split(r"^##\s+((?:DS|W|U|T)-\d+)[^\n]*$", text, flags=re.M)
+    return {parts[i]: parts[i + 1] for i in range(1, len(parts), 2)}
+
+
+def workorder_deps(uid: str, units: dict[str, str]) -> list[str]:
+    body = units.get(uid) or ""
+    m = re.search(r"^-[ \t]*依赖[：:][ \t]*(.*)$", body, re.M)
+    if not m:
+        return []
+    return [d for d in re.findall(r"(?:DS|W|U|T)-\d+", m.group(1)) if d != uid]
+
+
+def _handoff_problems_for(key: str, unit: str | None = None) -> list[str]:
+    rel = handoff_rel(key, unit)
+    p = run_root() / rel
+    label = f"{key}{'(' + unit + ')' if unit else ''}"
+    if not p.exists():
+        return [f"multi 模式缺少交接单 {rel}（{label}）— 角色交回前自己写四节"
+                f"（{' / '.join(HANDOFF_SECTIONS)}），先跑 loopctl.py brief {key}"
+                + (f" --unit {unit}" if unit else "")]
+    try:
+        txt = p.read_text(encoding="utf-8", errors="ignore")
+    except OSError as e:
+        return [f"交接单 {rel} 读取失败：{e}"]
+    probs = []
+    if not txt.strip():
+        probs.append(f"交接单 {rel} 为空 — 写清四节：{' / '.join(HANDOFF_SECTIONS)}")
+    for sec in HANDOFF_SECTIONS:
+        if not re.search(rf"^#{{2,3}}\s+{re.escape(sec)}", txt, re.M):
+            probs.append(f"交接单 {rel} 缺少『## {sec}』节（{label}）")
+    if key.startswith("perspective-"):
+        if not re.search(r"^#{2,3}\s+理解条目", txt, re.M) or not re.search(
+                r"^\|\s*P-\d+", txt, re.M):
+            probs.append(f"交接单 {rel} 缺 `## 理解条目` 表（至少一行 `| P-xx | … |`）— "
+                         "Spec Writer 要直接读三份条目归一，不能由主 Agent 转述")
+    return probs
+
+
+def check_handoffs(target: str, state: dict) -> list[str]:
+    """multi 下门禁核本阶段角色的交接单：缺一份不放行（信息不能靠对话转述）。"""
+    if current_mode(state) != "multi":
+        return []
+    keys = stage_tasks(target)
+    if not keys:
+        return []
+    reasons: list[str] = []
+    units = workorder_units() if target == "IMPLEMENT" else {}
+    for key in keys:
+        if TASK_SPECS[key].get("unit"):
+            if not units:
+                reasons.append("multi 模式无法核对 Coder 交接单：workorders.md 解析不到 DS-xx")
+            else:
+                for uid in units:
+                    reasons.extend(_handoff_problems_for(key, uid))
+        else:
+            reasons.extend(_handoff_problems_for(key))
+    return reasons
 
 
 def chosen_mode(state: dict | None) -> str | None:
@@ -2826,6 +3036,96 @@ def cmd_mode(args) -> int:
     return 0
 
 
+def cmd_brief(args) -> int:
+    """按角色生成派单 brief（固定五段），并卡住「顺序不对 / 前置没交回」。
+
+    为什么不是主 Agent 手写 brief：五段里最容易缺的是「输入清单」与「禁读清单」，
+    而漏一份输入就是漏一条信息；更糟的是阶段内顺序（三视角 → Spec Writer、
+    Surveyor → 挑战者、Designer → Coder 单元）只靠对话约定时，模型会提前开工。
+    这里把角色 spec 表放在脚本里，brief 由表生成；前置角色的交接单没落盘，
+    multi 下拒绝吐 brief——顺序与输入都不再靠记忆。
+    """
+    state = load_loop()
+    cur = state["state"]
+    key = args.task
+    spec = TASK_SPECS[key]
+    mode = current_mode(state)
+    if cur == "BLOCKED":
+        print("[DENY] 当前处于 BLOCKED，等待人工回答；不能派单")
+        print("       先 loopctl.py status 看问题，loopctl.py answer <字母> 回答后再继续")
+        return 1
+    if spec["stage"] != cur:
+        print(f"[DENY] 当前阶段是 {cur}，{key}（{spec['title']}）属于 {spec['stage']} — "
+              "顺序不能跳。先完成当前阶段门禁并 enter。")
+        print(f"       当前阶段角色键：{' / '.join(stage_tasks(cur)) or '—'}")
+        return 1
+    if ((state.get("gates") or {}).get(cur) or {}).get("result") == "pass":
+        nxt = FORWARD.get(cur, "DONE")
+        print(f"[DENY] {cur} 门禁已通过，下一步是 loopctl.py enter {nxt}，不重复派单")
+        return 1
+
+    unit = (getattr(args, "unit", "") or "").strip().upper() or None
+    units: dict[str, str] = {}
+    if spec.get("unit"):
+        units = workorder_units()
+        if not unit:
+            print(f"[DENY] {key} 必须带 --unit DS-xx（一次只做一个设计单元）")
+            print(f"       workorders.md 里的设计单元：{'、'.join(units) or '（解析不到，先检查 DESIGN 产出）'}")
+            return 1
+        if unit not in units:
+            print(f"[DENY] {unit} 不在 workorders.md 的设计单元里：{'、'.join(units) or '（空）'}")
+            return 1
+
+    # 前置交接单：阶段内顺序的项目外化。single 模式同一个 agent 顺序执行，不强制。
+    prereq_files: list[tuple[str, str, bool]] = []      # (label, rel, exists)
+    for pk in spec.get("prereq", []):
+        rel = handoff_rel(pk)
+        prereq_files.append((pk, rel, (run_root() / rel).is_file()
+                             and bool((run_root() / rel).read_text(encoding="utf-8", errors="ignore").strip())))
+    if spec.get("unit") and unit:
+        for dep in workorder_deps(unit, units):
+            rel = handoff_rel(key, dep)
+            prereq_files.append((f"{key}（{dep}）", rel, (run_root() / rel).is_file()
+                                 and bool((run_root() / rel).read_text(encoding="utf-8", errors="ignore").strip())))
+    missing = [(label, rel) for label, rel, ok in prereq_files if not ok]
+    if missing and mode == "multi":
+        print("[DENY] 前置角色尚未交回交接单，不能派单（顺序由交接单保证）：")
+        for label, rel in missing:
+            print(f"  - 缺 {label}：{rel}")
+        print("       先给前置角色派单、按其角色卡完成并写出交接单，再回来跑这条 brief")
+        return 1
+
+    card = str(paths.SKILL_ROOT / spec["card"])
+    print(f"[BRIEF] {key} — {spec['title']}（{cur}{' · ' + unit if unit else ''}）")
+    print(f"1 角色卡：{card}")
+    print("   — 先读卡、按卡执行；主 Agent 不得口头改写职责")
+    print(f"2 本次目标：{cur} · {spec['title']}" + (f" · 只做 {unit}" if unit else ""))
+    print("3 输入清单：")
+    for n in spec["inputs"]:
+        p = paths.resolve(n)
+        mark = "" if p.exists() else ("（可选，未产出）" if n in OPTIONAL_READS else " [缺]")
+        print(f"   · {paths.display(n)}{mark}")
+    if prereq_files:
+        print("   上游交接单（先读，必须逐条承接）：")
+        for label, rel, ok in prereq_files:
+            print(f"   · {rel}{'' if ok else ' [缺]'}")
+    print(f"   禁读（独立性）：{spec['forbidden']}")
+    print(f"4 产物与契约：{spec['outputs']}")
+    hrel = handoff_rel(key, unit)
+    print(f"   交接单（{'multi 必写，gate 会核' if mode == 'multi' else 'single 可省，建议写'}）："
+          f"{hrel}")
+    print(f"   四节固定：{' / '.join(HANDOFF_SECTIONS)}"
+          + ("；另含 `## 理解条目` 表（| P-xx | … |）" if key.startswith("perspective-") else ""))
+    print(f"   校验器：{spec['validators']}")
+    print("5 完成判据：按角色卡「完成判据与上报出口」；预检通过后交回主 Agent 记门禁；"
+          "交回前先把交接单落盘")
+    print("   — 关键发现 / 未决风险 / 对下游的约束必须写进交接单，不能只在对话里说")
+    if mode == "single":
+        print("[NOTE] 当前 single 模式：同一 agent 依次按卡执行；交接单不强制（gate 不核），"
+              "但它是下游与跨会话续跑的唯一落点")
+    return 0
+
+
 def cmd_status(args) -> int:
     # status 用不验链的方式读：状态被改坏时，它恰恰是唯一还能说清"坏在哪"的命令。
     state = load(verify=False)
@@ -3057,7 +3357,7 @@ ARTIFACT_CHECKS = {
     ),
     "reality-audit.md": (
         ["reality-audit.md"],
-        [["check_reality.py", "reality-audit.md"]],
+        [["check_reality.py", "reality-audit.md", "--spec", "spec.md"]],
     ),
     "survey-ledger.md": (
         ["survey-ledger.md", "reality-audit.md"],
@@ -3320,6 +3620,9 @@ def check_l0_anchor(state: dict) -> list[str]:
 def run_state_checks(target: str, state: dict, logs: dict[str, str] | None = None) -> list[str]:
     reasons: list[str] = []
     logs = {paths.norm_repo(k): v for k, v in (logs or {}).items() if v}
+
+    # multi 下先核本阶段各角色的交接单：信息不能只活在对话里，缺一份不放行。
+    reasons.extend(check_handoffs(target, state))
 
     if target in ("CHARTER", "SPEC"):
         reasons.extend(check_l0_anchor(state))
@@ -4203,6 +4506,19 @@ def cmd_next(args) -> int:
                   "brief 固定五段（角色卡 / 目标 / 输入 / 产物契约 / 完成判据），不得口头改写职责")
         else:
             print(f"       角色卡：{'、'.join(cards)} — 同一 agent 依次按卡执行（卡是角色职责唯一权威）")
+    keys = stage_tasks(current)
+    if keys:
+        if current == "IMPLEMENT":
+            hs = [f"{paths.TRUSTEE_DIR}/{HANDOFF_DIR}/IMPLEMENT-<DS-xx>.md（每个设计单元一份）"]
+        else:
+            hs = [handoff_rel(k) for k in keys]
+        hdesc = " · ".join(hs)
+        if mode == "multi":
+            print(f"       交接单（multi 必写，gate 会核）: {hdesc}")
+            print(f"       派单（生成五段 brief 并卡顺序/前置交接单）: "
+                  f"loopctl.py brief <角色键> — 本阶段角色键：{' / '.join(keys)}")
+        else:
+            print(f"       交接单（single 可省，跨会话续跑建议写）: {hdesc}")
     used_rw = len(self_reworks(state))
     if current not in ("DONE", "BLOCKED") and used_rw >= MAX_REWORKS - 1:
         print(f"[BUDGET] 整轮回退已用 {used_rw}/{MAX_REWORKS}；到顶将停止自愈并按未完成交付收尾")
@@ -5211,6 +5527,13 @@ def main() -> int:
                    help="DONE 后是否做独立验收：yes / no")
     p.add_argument("--note", default="", help="改动原因（记进 history）")
     p.set_defaults(func=cmd_mode)
+
+    p = sub.add_parser("brief", help="生成某角色的派单 brief（五段），并卡阶段/前置交接单顺序")
+    p.add_argument("task", choices=list(TASK_ORDER),
+                   help="角色键：perspective-a|perspective-b|perspective-c|spec-writer|surveyor|"
+                        "challenger|designer|coder|reviewer|verifier|backchecker|acceptor")
+    p.add_argument("--unit", default="", help="设计单元 ID（coder 必填，如 DS-01）")
+    p.set_defaults(func=cmd_brief)
 
     p = sub.add_parser("status"); p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_status)

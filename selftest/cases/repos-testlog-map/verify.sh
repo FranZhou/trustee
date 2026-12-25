@@ -94,6 +94,20 @@ cat > .trustee/AS-IS/SURVEY/reality-audit.md <<'EOF_MD'
 - 基线结果：2 passed, 0 failed
 - 基线构建：PASS
 
+## 现有能力地图
+
+| 能力 | 代码叫法/别名 | 位置 | 现状语义 | 判定 |
+|---|---|---|---|---|
+| 服务端加法 | `add` | server/calc.py:1 | 接收两个数返回它们的和，无失败分支 | 可复用 |
+| 客户端展示 | `render` | app/view.py:1 | 把传入值转成字符串用于展示 | 可复用 |
+
+## 需求现状盘查
+
+| 需求 | 需求点 | 结论 | 依据 |
+|---|---|---|---|
+| RS-01 | 计算入口 | 可复用 | server/calc.py:1 `add()` 与 test_add 锁定语义 |
+| RS-02 | 展示结果 | 可复用 | app/view.py:1 `render()` 与 test_render 锁定语义 |
+
 ## C-01 — 计算入口
 
 - parent：RS-01

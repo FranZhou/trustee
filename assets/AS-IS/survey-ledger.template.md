@@ -77,4 +77,5 @@
 - 挑战方式：抽查 Q-01 / Q-06 原始输出；换用 `grep -rn "extend\|prolong" billing/ tests/` 与 `find . -iname '*renew*'` 重查新增项的「不存在」断言；复跑探针 `python3 tools/probe_expiry.py`
 - 抽查条目：Q-01、Q-06、H-01、H-03、C-02、REG-01
 - 结论：抽查一致；重查未发现被遗漏的延长实现；探针输出与 C-03 的重复回调行为相符
+- 新增项反证：C-02（换词 `grep -rniE "extend|prolong|renew|expire" <源码目录> <测试目录>` 与入口反查 `billing/` 写路径，命中仅只读展示，无延长实现 → 维持新增）；无新增项写 `无（本轮无新增项）`
 - 缺口与回写：无 — 抽查 6 条与重查 2 条均未发现缺口

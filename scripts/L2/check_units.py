@@ -1013,6 +1013,22 @@ def main() -> int:
             # 否则设计是凭记忆写的。旧格式无该段时不判，避免存量文档全量误报。
             if "现状勘察" in body and not re.search(r"关联变更项[：:]\s*C-\d+", body):
                 problems.append(f"{uid} 未引用变更项（C-xx）— 设计没有现状来源，属凭空设计")
+            # 复用检查：设计层不能只信 SURVEY 的结论就把新模块造出来。
+            # 每个 DS 必须写明：为这一片的能力在代码/依赖里找过什么（别名、入口、
+            # 既有组件），复用了什么 / 为什么没有可复用的。没有锚点等于没查。
+            if "现状勘察" in body:
+                m_reuse = re.search(r"^-[ \t]*复用检查[：:][ \t]*(.+)$", body, re.M)
+                if not m_reuse:
+                    problems.append(
+                        f"{uid} 缺『复用检查』— 写清本单元要接的能力在代码/依赖里找过什么"
+                        "（别名/入口/既有组件，带 C-xx/Q-xx/文件:行号 锚点）、复用了什么，"
+                        "或为什么没有可复用的实现（防重复造轮子）")
+                else:
+                    val = m_reuse.group(1).strip()
+                    if len(val) < 8 or not lexicon.has_anchor(val):
+                        problems.append(
+                            f"{uid} 的『复用检查』缺可核对锚点 — 指到 C-xx / Q-xx / 文件:行号 / 符号；"
+                            "只写『已确认无重复』不算查过")
 
     # 横向追溯：依赖必须指向存在的单元，且不得成环
     if not is_gwt:

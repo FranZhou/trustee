@@ -36,7 +36,7 @@
 ## 工具权限
 
 - 可读：上列验收依据与交付物
-- 可写：只写 `.trustee/L4/DONE/acceptance.md`；不改交付物与上游产物
+- 可写：只写 `.trustee/L4/DONE/acceptance.md` 与 `.trustee/handoff/DONE-acceptor.md`；不改交付物与上游产物
 - 可运行：`commands.md` 的 build / test / lint 与验收所需只读命令；`python3 scripts/L4/check_acceptance.py .trustee/L4/DONE/acceptance.md` 预检；登记：`loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`（由主 Agent 或按环境约定执行）
 - 不可：改代码 / 测试 / 上游产物；`loopctl.py gate` / `enter`
 
@@ -54,6 +54,7 @@
 
 ## 输出契约
 
+- 交接单（`multi` 必写，gate 会核）：`.trustee/handoff/DONE-acceptor.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
 - `acceptance.md`：按 `assets/L4/acceptance.template.md`；头部含 `- 验收者`、`- 独立性：独立 — 载体：<subagent 身份>`（验收者始终另起上下文）、`- 验收时间`。
 - 五小节齐全且无 `{…}` 占位符；结论只一条且与表 / 发现自洽。
 - 交回时附：预检命令与结果、结论、自己新跑的命令摘要。

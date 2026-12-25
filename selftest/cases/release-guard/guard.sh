@@ -127,8 +127,8 @@ p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
 t = re.sub(r'^    "spec\.md": "machine",.*\n', "", t, count=1, flags=re.M)
 p.write_text(t, encoding="utf-8")
 l = Path(sys.argv[2]); u = l.read_text(encoding="utf-8")
-u = u.replace('"raw.md", "charter.md", "constraints.md"',
-              '"raw.md", "constraints.md"', 1)
+u = u.replace('"raw.md", "charter.md", "constraints.md", "requirements-checklist.md"',
+              '"raw.md", "constraints.md", "requirements-checklist.md"', 1)
 l.write_text(u, encoding="utf-8")
 PY
 out=$(run "$d" || true)

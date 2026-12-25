@@ -2,12 +2,15 @@
 """SURVEY 阶段门禁：检查代码现状勘察是否扎实、无幻觉复用/静默重复/越界破坏。
 
 用法:
-  python3 check_reality.py reality-audit.md [gwt.md]
+  python3 check_reality.py reality-audit.md [gwt.md] [--spec spec.md]
 
 检查:
   - 基线快照：commit / 全量测试命令 / 基线日志 / 基线结果 / 构建状态
   - 基线日志必须真实存在、逐 case 可解析、case 数与声称数字一致
     （它是 VERIFY 阶段 replay_gate.py 的唯一输入，缺了就无回归裁决可言）
+  - 现有能力地图：先列已有什么能力 / 代码里实际叫什么 / 位置 / 判定（已实现·可复用·需调整·无关）
+  - 需求现状盘查：每条 RS 一行结论（已实现 / 可复用 / 需开发）+ 依据；C-xx 的 parent 必须被覆盖
+    （传 --spec 时，spec 里每条 RS 也必须被覆盖 —— 没有结论就不能开工）
   - 每个 C-xx：parent、需求侧、现状侧（文件:行号）、勘察证据、变更分类
   - 语义字段：现状语义（触发 → 入口/调用方 → 行为与副作用）、行为证据（测试/日志/探针）、
     意图判定（有意/遗留/不确定/缺失，其中有意/遗留须给依据，有意还须可追溯）
@@ -117,16 +120,155 @@ def is_blank(value: str) -> bool:
     return not value or value.lower() in {v.lower() for v in BLANK} or value.startswith("{")
 
 
+def md_rows(chunk: str) -> tuple[list[str], list[list[str]]]:
+    """读第一个 markdown 表格，返回 (表头, 数据行)。"""
+    header: list[str] = []
+    rows: list[list[str]] = []
+    for line in chunk.splitlines():
+        s = line.strip()
+        if not s.startswith("|"):
+            continue
+        cells = [c.strip().strip("`").strip() for c in s.strip("|").split("|")]
+        if all(re.fullmatch(r":?-{2,}:?", c.replace(" ", "")) for c in cells):
+            continue
+        if not header:
+            header = cells
+            continue
+        rows.append(cells)
+    return header, rows
+
+
+def _col(header: list[str], *names: str) -> int:
+    for i, h in enumerate(header):
+        if any(n in h for n in names):
+            return i
+    return -1
+
+
+def check_capability_map(text: str, problems: list[str]) -> None:
+    """`## 现有能力地图`：先盘点已有能力再谈差距（否则只按需求词搜，永远漏掉别名的既有能力）。"""
+    sec = section(text, "现有能力地图")
+    if not sec:
+        problems.append("缺少『现有能力地图』— 先盘点项目已有什么能力、代码里实际叫什么、"
+                        "哪些已实现/可复用/需调整（再按 RS 做盘查）；绿地项目写 "
+                        "`- 无现有能力：<检索依据 + 锚点>`")
+        return
+    header, rows = md_rows(sec)
+    if not rows:
+        m = re.search(r"^\s*-[ \t]*无现有能力[：:][ \t]*(.+)$", sec, re.M)
+        if m and len(m.group(1).strip()) >= 10 and lexicon.has_anchor(m.group(1)):
+            return
+        problems.append("『现有能力地图』为空 — 至少列一条现有能力（能力 / 代码叫法 / 位置 / "
+                        "现状语义 / 判定），绿地项目写 `- 无现有能力：<检索依据 + 锚点>`（不能留空）")
+        return
+    if not header:
+        problems.append("『现有能力地图』缺表头 — 列为：能力 | 代码叫法/别名 | 位置 | 现状语义 | 判定")
+        return
+    i_name = _col(header, "能力")
+    i_alias = _col(header, "叫法", "别名", "alias")
+    i_loc = _col(header, "位置", "location")
+    i_sem = _col(header, "现状语义", "语义")
+    i_verdict = _col(header, "判定", "结论")
+    if min(i_name, i_alias, i_loc, i_sem, i_verdict) < 0:
+        problems.append("『现有能力地图』列不全 — 需要：能力 | 代码叫法/别名 | 位置 | 现状语义 | 判定")
+        return
+    max_i = max(i_name, i_alias, i_loc, i_sem, i_verdict)
+    for n, row in enumerate(rows, 1):
+        cells = row + [""] * (max_i + 1 - len(row))
+        name = cells[i_name].strip()
+        loc = cells[i_loc].strip()
+        sem = cells[i_sem].strip()
+        verdict = cells[i_verdict].strip()
+        if len(name) < 2:
+            problems.append(f"现有能力地图第 {n} 行缺能力名")
+            continue
+        if not lexicon.has_anchor(loc):
+            problems.append(f"现有能力地图「{name}」缺可核对位置（文件:行号 / 符号 / commit 等）")
+        if len(sem) < 8:
+            problems.append(f"现有能力地图「{name}」缺现状语义（它现在实际做什么，不能只写名字）")
+        if not any(verdict.startswith(v) for v in ("已实现", "可复用", "需调整", "无关")):
+            problems.append(f"现有能力地图「{name}」判定不合法（{verdict or '空'}）— "
+                            "只能是 已实现 / 可复用 / 需调整 / 无关")
+
+
+def check_requirement_survey(text: str, cases: list[tuple[str, str]],
+                             spec_text: str | None, problems: list[str]) -> None:
+    """`## 需求现状盘查`：把「哪些已实现 / 可继续用 / 要开发」显式写出来，别让下游靠猜。"""
+    sec = section(text, "需求现状盘查")
+    if not sec:
+        problems.append("缺少『需求现状盘查』— 逐条 RS 写清 已实现 / 可复用 / 需开发 与依据，"
+                        "否则需求里已实现的部分会被当成新需求重做")
+        return
+    header, rows = md_rows(sec)
+    if not rows:
+        problems.append("『需求现状盘查』为空 — 每条 RS 至少一行：需求 | 需求点 | 结论 | 依据")
+        return
+    i_rs = _col(header, "需求")
+    i_pt = _col(header, "需求点", "要点")
+    i_concl = _col(header, "结论", "判定")
+    i_basis = _col(header, "依据", "证据")
+    if min(i_rs, i_pt, i_concl, i_basis) < 0:
+        problems.append("『需求现状盘查』列不全 — 需要：需求 | 需求点 | 结论 | 依据")
+        return
+    max_i = max(i_rs, i_pt, i_concl, i_basis)
+    covered: set[str] = set()
+    for n, row in enumerate(rows, 1):
+        cells = row + [""] * (max_i + 1 - len(row))
+        rid = cells[i_rs].strip().strip("`")
+        m = re.search(r"\b((?:RS|R)-\d+)\b", rid)
+        point = cells[i_pt].strip()
+        concl = cells[i_concl].strip()
+        basis = cells[i_basis].strip()
+        if not m:
+            problems.append(f"需求现状盘查第 {n} 行『需求』不是 RS-xx：{rid or '空'}")
+            continue
+        rid = m.group(1)
+        covered.add(rid)
+        if len(point) < 2:
+            problems.append(f"需求现状盘查 {rid} 缺需求点")
+        if not any(concl.startswith(v) for v in ("已实现", "可复用", "需开发")):
+            problems.append(f"需求现状盘查 {rid} 结论不合法（{concl or '空'}）— "
+                            "只能是 已实现 / 可复用 / 需开发")
+        if len(basis) < 4 or not lexicon.has_anchor(basis):
+            problems.append(f"需求现状盘查 {rid} 缺可核对依据（C-xx / 文件:行号 / 命令 / 测试名）")
+    for cid, body in cases:
+        par = re.search(r"parent[：:]\s*((?:RS|R)-\d+)", body)
+        if par and par.group(1) not in covered:
+            problems.append(f"{cid} 的 parent {par.group(1)} 未出现在『需求现状盘查』— "
+                            "变更项挂了需求，但需求层的已实现/可复用/需开发结论缺席")
+    if spec_text:
+        rs_spec = set(re.findall(r"^###\s*((?:RS|R)-\d+)", spec_text, re.M))
+        for rid in sorted(rs_spec - covered):
+            problems.append(f"spec.md 的 {rid} 未出现在『需求现状盘查』— "
+                            "每条需求都要有 已实现 / 可复用 / 需开发 的结论与依据")
+
+
 def main() -> int:
-    if len(sys.argv) < 2:
-        print("用法: python3 check_reality.py reality-audit.md [gwt.md]")
+    argv = sys.argv[1:]
+    spec_path: Path | None = None
+    if "--spec" in argv:
+        i = argv.index("--spec")
+        if i + 1 >= len(argv):
+            print("[ERROR] --spec 缺路径")
+            return 2
+        spec_path = Path(argv[i + 1])
+        del argv[i:i + 2]
+    if not argv:
+        print("用法: python3 check_reality.py reality-audit.md [gwt.md] [--spec spec.md]")
         return 2
-    path = Path(sys.argv[1])
+    path = Path(argv[0])
+    gwt_path = Path(argv[1]) if len(argv) >= 2 else None
     if not path.exists():
         print(f"[ERROR] 文件不存在: {path}")
         return 2
 
     text = path.read_text(encoding="utf-8")
+    spec_text = None
+    if spec_path is not None:
+        if not spec_path.exists():
+            print(f"[ERROR] spec 文件不存在: {spec_path}")
+            return 2
+        spec_text = spec_path.read_text(encoding="utf-8")
     problems: list[str] = []
 
     # ---- 基线快照 ----
@@ -206,8 +348,12 @@ def main() -> int:
                             f"另有 {other} 条跳过/待办/失败不计入；格式 {fmt}）。"
                             "N 的口径是『可执行且已通过』，不是测试框架的 total。")
 
-    # ---- 变更项 ----
+    # ---- 现有能力地图 / 需求现状盘查 ----
+    check_capability_map(text, problems)
     cases = parse_cases(text)
+    check_requirement_survey(text, cases, spec_text, problems)
+
+    # ---- 变更项 ----
     if not cases:
         problems.append("未发现『## C-xx』变更项 — SURVEY 未做任何差距分析")
 
@@ -342,8 +488,8 @@ def main() -> int:
                     f"{cid} 活跃性『{live_kind}』需补条件或判断理由 — 不能只贴标签")
 
     # ---- 与验收契约交叉校验 REG ----
-    if len(sys.argv) >= 3:
-        gp = Path(sys.argv[2])
+    if gwt_path is not None:
+        gp = gwt_path
         if gp.exists():
             gwt = gp.read_text(encoding="utf-8")
             gwt_regs = parse_gwt_regs(gwt)

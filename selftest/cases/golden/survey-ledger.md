@@ -47,4 +47,5 @@
 - 挑战方式：抽查 Q-01 原始输出并重跑 `grep -rn "checkout" Sources/`；换关键词重查 `grep -rn "renew\|extend" Sources/ Tests/`；抽查探针 `evidence/probe-c03.txt`
 - 抽查条目：Q-01、Q-08、H-03、C-02、REG-01
 - 结论：抽查一致：原始输出行数与命中数对得上，重查未发现遗漏的写入入口
+- 新增项反证：C-02（换词 `grep -rniE "alias|legacy"` 与入口反查，未发现现成实现，维持新增）
 - 缺口与回写：无 — 抽查 5 条与重查 2 条均未发现缺口

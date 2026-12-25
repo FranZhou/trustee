@@ -43,7 +43,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 5. **验证左移，人工只在异常时介入。** 默认自动放行，仅机制检测出的异常升级；人的成本随需求积累单调下降。
 6. **loop 不得用自己的输出当验证基准。** 理解须经三视角交叉比对，审查须换没有实现者推理的上下文，交付前须拿 `raw.md` 回看一遍。
 7. **每层都是上一层的解释与补充。** 新增必须先回写上层，禁止静默扩大需求。
-8. **完成必须三重闭合：需求 + 行为 + 现状，并做目标复核。** 覆盖缺口为零不够，还要证明没有重复实现、没有破坏既有功能；交付前回看要对照 charter 的 goal 回答「最初要的那个结果现在成立吗」（`- 目标复核：成立/部分成立/不成立 — <证据锚点>`，非成立必须写处理去向）。
+8. **完成必须三重闭合：需求 + 行为 + 现状，并做目标复核。** 覆盖缺口为零不够，还要证明没有重复实现、没有破坏既有功能（SURVEY 先写 `## 现有能力地图` 与 `## 需求现状盘查`，每条 RS 明确 已实现 / 可复用 / 需开发；每个新增项由独立挑战者换词反证；每个 DS 有 `复用检查`）；交付前回看要对照 charter 的 goal 回答「最初要的那个结果现在成立吗」（`- 目标复核：成立/部分成立/不成立 — <证据锚点>`，非成立必须写处理去向）。
 9. **文档声称的事实必须回译核对，不能只验格式。** 「命中 3 处」「基线 128 passed」都要能被机器核对。
 10. **提案权与批准权分离。** AI 可起草修复与回写文档，但写回契约/长期记忆前必须由独立重放闸门裁决。
 
@@ -160,6 +160,10 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 4. **产物与契约**：落点、模板 / 校验器（`check_*.py`）、要求返回什么。
 5. **完成判据**：卡上的完成判据 + 通过后交回主 Agent 记门禁 / 发现问题走哪条上报路径（写进本角色产物或 `loopctl.py escalate`）。
 
+`loopctl.py brief <角色键> [--unit DS-xx]` 按上表直接生成这五段，**多身份下不手写 brief**；角色键：`perspective-a/b/c`、`spec-writer`、`surveyor`、`challenger`、`designer`、`coder`、`reviewer`、`verifier`、`backchecker`、`acceptor`。它同时卡顺序——阶段不对、或前置角色（三视角→Spec Writer、Surveyor→挑战者、Designer→Coder、Coder 依赖单元）的交接单未落盘时拒绝吐 brief；`next` 每阶段打印角色键与交接单落点。
+
+**交接单（`multi` 的跨 agent 信息通道，不能漏）**：每个角色交回前自己写 `.trustee/handoff/<文件>.md`（四节固定：`## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；Perspective Writer 另含 `## 理解条目` 表）。关键发现、未决风险、对下游约束只认交接单，不认主 Agent 的对话转述；下游 brief 的输入清单带出上游交接单，必须先读并逐条承接。`gate` 在 `multi` 下核本阶段交接单齐全且四节完整（SPEC 4 份、SURVEY 2 份、DESIGN 1 份、IMPLEMENT 每个 `DS-xx` 一份、VERIFY 3 份），缺一份不放行。三视角条目由各自写进自己的交接单，Spec Writer 直读三份文件归一；主 Agent 不做「返回文本合并」的中间人。`single` 下 gate 不核、brief 仍可作顺序清单。
+
 专业性不靠人设，靠**角色边界 + 最小工具权限 + 可校验产物**：平台的 subagent 定义按卡的「工具权限」「建议模型档位」映射（如 Claude Code 的 `name / description / tools / model / prompt`）；平台不支持指定模型时忽略档位，不影响角色边界与输出契约。`single` 下同一个 agent 依次按本阶段角色卡执行并如实写降级声明；主 Agent 自身不派卡，职责见本文件与 `references/control/state-machine.md`「角色划分」。
 
 ## 用户要改模式或验收选择
@@ -223,4 +227,4 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 两个容易误判的地方：日志的来源与内容分开判（`runtests.py` 写 `.meta.json`；单跑 `replay_gate.py` 只比内容、不认来源，要放行走 `gate`）；豁免只能从 REG 来（`--allow-changed` 只能由 `gwt.md` 的 REG 块登记，不接受命令行临时给）。其余参数看 `--help`；脚本成功静默、失败才输出。
 
-**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**616 条检查 / 172 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。
+**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**626 条检查 / 173 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。
