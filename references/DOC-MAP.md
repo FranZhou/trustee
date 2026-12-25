@@ -42,6 +42,7 @@
 | L2、L3 | **DESIGN** | `crosscut/methodology.md`<br>`L2/design-card.md` | `L2/design.md`<br>`crosscut/granularity-ladder.md`<br>`crosscut/document-architecture.md` | `.trustee/L2/DESIGN/`<br>`workorders.md`<br>`.trustee/L3/DESIGN/`<br>`gwt.md` | `assets/L2/workorders.template.md`<br>`assets/L3/gwt.template.md` | `check_units.py` + `check_granularity.py` |
 | — | **IMPLEMENT** | `crosscut/methodology.md`<br>`L3/implement.md` | `crosscut/execution-flows.md`<br>`L3/debug-fix.md` | 项目里的代码与测试（不落 `.trustee/`） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查（git 仓）` + `git 红线（git 仓）` + `生成 review-input.md` |
 | L0、AS-IS、L4 | **VERIFY** | `crosscut/methodology.md`<br>`L4/verify-card.md` | `L4/verify.md`<br>`L4/rework-routing.md`<br>`L4/understanding-fidelity.md`<br>`control/metrics.md` | `.trustee/L0/VERIFY/`<br>`backcheck.md`<br>`.trustee/AS-IS/VERIFY/`<br>`current_tests.txt`<br>`.trustee/L4/VERIFY/`<br>`build.txt`<br>`lint.txt`<br>`changed.txt`<br>`review-input.md`<br>`evidence.md`<br>`review.md`<br>`convergence.md` | `assets/L4/evidence.template.md`<br>`assets/L4/review.template.md`<br>`assets/L4/convergence.template.md`<br>`assets/L4/backcheck.template.md` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
+| L4 | **DONE** | `L4/acceptance-card.md` | `control/state-machine.md` | `.trustee/L4/DONE/`<br>`acceptance.md` | `assets/L4/acceptance.template.md` | `check_acceptance.py` |
 
 <!-- table:a:end -->
 
@@ -115,15 +116,18 @@
 | L3 | 文档 | `debug-fix.md` | `references/L3/debug-fix.md` |
 | L3 | 文档 | `implement.md` | `references/L3/implement.md` |
 | L3 | 模板 | `gwt.template.md` | `assets/L3/gwt.template.md` |
+| L4 | 文档 | `acceptance-card.md` | `references/L4/acceptance-card.md` |
 | L4 | 文档 | `rework-routing.md` | `references/L4/rework-routing.md` |
 | L4 | 文档 | `understanding-fidelity.md` | `references/L4/understanding-fidelity.md` |
 | L4 | 文档 | `verify-card.md` | `references/L4/verify-card.md` |
 | L4 | 文档 | `verify.md` | `references/L4/verify.md` |
+| L4 | 脚本 | `check_acceptance.py` | `scripts/L4/check_acceptance.py` |
 | L4 | 脚本 | `check_convergence.py` | `scripts/L4/check_convergence.py` |
 | L4 | 脚本 | `check_evidence.py` | `scripts/L4/check_evidence.py` |
 | L4 | 脚本 | `check_review.py` | `scripts/L4/check_review.py` |
 | L4 | 脚本 | `replay_gate.py` | `scripts/L4/replay_gate.py` |
 | L4 | 脚本 | `rollup_coverage.py` | `scripts/L4/rollup_coverage.py` |
+| L4 | 模板 | `acceptance.template.md` | `assets/L4/acceptance.template.md` |
 | L4 | 模板 | `backcheck.template.md` | `assets/L4/backcheck.template.md` |
 | L4 | 模板 | `convergence.template.md` | `assets/L4/convergence.template.md` |
 | L4 | 模板 | `evidence.template.md` | `assets/L4/evidence.template.md` |

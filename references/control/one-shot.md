@@ -17,12 +17,20 @@
 
 ```
 你说一句话（原文 + 范围 + 验收 + 禁区）
-  → kickoff 生成条件表与原文副本
+  → kickoff 生成条件表与原文副本（默认 multi：各角色由独立 subagent 身份承担、互相比对）
   → 你查看「我读到了什么」（10 秒，通知与否决窗口，不阻塞）
   → 七个阶段自动推进，每层由脚本门禁裁决
       ├─ 卡住？只有四类异常 → 收到选择题（选一个 / 推翻默认值）→ 回答后继续
-      └─ 交付：一页视图 + 可核验证据
+      ├─ 交付：一页视图 + 可核验证据
+      └─ 可选：让独立 subagent 再做一次工作验收（accept 登记，或 accept --skip 跳过）
 ```
+
+> 两种执行模式：默认 `multi`（多身份 subagent 各自独立上下文，互相比对、发现问题上报）；
+> 不想多花 agent 就在启动时加 `kickoff.py … --mode single`，由同一个 agent 依次承担全部角色
+> （独立角色产物写 `降级 — 原因：单 agent 模式`）。运行中可用 `loopctl.py mode single` 切换。
+> 交付（DONE）之后可选一次独立验收：按 `references/L4/acceptance-card.md` 产出 `.trustee/L4/DONE/acceptance.md`
+> 后 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`，不做就 `loopctl.py accept --skip --note '<理由>'`；
+> 它不阻塞交付，结论「不通过」时按提示 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 回退重跑。
 
 ## 接下来会发生什么
 

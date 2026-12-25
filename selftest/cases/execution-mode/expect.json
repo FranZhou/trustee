@@ -1,0 +1,15 @@
+{
+  "why": "执行模式（state.mode）决定一个角色由谁承担，也决定独立性怎么算：默认 multi（各角色独立 subagent 身份、互相比对、发现问题上报 / escalate）下独立角色产物声明降级或缺声明会标「独立性未保证」；用户指定 single（单 agent 依次承担全部角色）时降级是如实声明、不告警，声明「独立」反而因与模式不符被标出。用例钉住：init / kickoff 默认 multi、--mode single 落 state、运行中 mode 切换记 history、status / next / view 露出模式与本阶段角色，以及两种模式下独立性判定的反转。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/execution-mode/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 执行模式：默认 multi / 切 single 后独立性判定反转 / status·next·view 露模式"
+      ]
+    }
+  ]
+}

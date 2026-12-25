@@ -6,6 +6,62 @@
 这里只写变化与代价。版本号随合并提交递增：一次合并涨一个 minor。
 没做的事不进本文件：未采纳的方案、放弃的选项只留在 commit message 里。
 
+## [2.3.0] — 2026-12-25
+
+加入执行模式与交付后的可选独立验收：默认 `multi` 模式让各角色由独立 subagent 身份承担、
+互相比对并上报问题；不想多花 agent 时可用 `single` 模式由同一个 agent 完成全部角色；
+`enter DONE` 之后可选让未参与实现的独立 subagent 再做一次工作验收，或显式跳过。
+
+### 为什么改
+
+- **角色分工只写在文档里，谁承担没有落点**：`state-machine.md` 列了十来个角色，但「这些角色
+  是不是真的由不同上下文执行」只靠产物头部的独立性声明；没有执行模式可以声明，也就没有
+  依据在 `status` / `next` / `view` 标出「声明降级」与「当前模式」的冲突。
+- **单 agent 模式被当成降级告警**：用户为省成本指定一个 agent 跑完全程时，产物如实写
+  `降级 — 原因：…`，系统却一直标「独立性未保证」；反过来单 agent 下写「独立」也没人发现。
+- **交付后没有复验收口**：VERIFY 的独立审查与回看都在交付前；用户想在跑完之后再让一个
+  没参与实现的 subagent 复核一遍，没有产物、没有校验、也没有「不做」的显式记录。
+
+### 改了什么
+
+- **执行模式（`state.mode`，封印字段）**：`multi`（默认：各角色独立 subagent、互不可见输入、
+  交叉比对、问题写进本角色产物或 `escalate` 上报）/ `single`（单 agent 依次承担全部角色）。
+  `kickoff.py --mode` 启动指定，`loopctl.py init --mode`、`loopctl.py mode [multi|single]`
+  可查看 / 切换（记 history）；`status` / `next` / `view` 露出当前模式与阶段角色。
+- **独立性按模式判定**：`multi` 下独立角色产物声明降级或缺声明 → 标「独立性未保证」；
+  `single` 下降级是如实声明、不告警，声明「独立」因与模式不符被标出；`STAGE_CHECKLIST`
+  与 `verify-card.md` 同步写法。
+- **交付后的可选独立验收**：新增工件 `acceptance.md`（落 `.trustee/L4/DONE/`）、模板
+  `assets/L4/acceptance.template.md`、校验器 `scripts/L4/check_acceptance.py`、操作卡
+  `references/L4/acceptance-card.md`；`loopctl.py accept --artifact <acceptance.md>` 跑校验并
+  把结论（通过 / 有保留 / 不通过）+ artifact + sha 记进 `state.acceptance`（封印字段），
+  `accept --skip --note` 显式跳过。不阻塞交付、不写 `gates`；结论「不通过」按发现
+  `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason` 从 DONE 回到回退回合，返工与 `amend` / `constrain`
+  会清掉旧验收记录；记录被改动在 `status` / `view` / `next` 标失效。
+- **状态封印升级兼容**：新增 `mode` / `acceptance` 两个封印字段；读取 2.2 及更早版本写下的
+  中途状态时按对应旧口径认一次并打 NOTE，下一次写入自动重封。
+- **文档与索引**：`SKILL.md` 新增「执行模式与交付后的可选验收」一节；`state-machine.md`
+  补执行模式与跨身份比对 / 上报、DONE 的可选验收；`loop-controller.md` 命令表与门禁绑定表
+  补 `mode` / `accept` / DONE 行；`one-shot.md`、`README.md` 同步；重生成 `ARTIFACT-MAP.md`
+  与 `DOC-MAP.md`。
+
+### 升级要做什么
+
+- **没有强制动作**：既有项目继续可读，`state.json` 缺 `mode` 字段时按默认 `multi` 处理，
+  旧封印在第一次写入时自动重封（`status` 会打一行 NOTE）。想沿用原来的单 agent 跑法，
+  在启动时加 `--mode single`，或对进行中的运行执行 `loopctl.py mode single`。
+- **想用独立验收**：交付后按 `references/L4/acceptance-card.md` 起一个未参与实现的 subagent
+  写 `.trustee/L4/DONE/acceptance.md`，再 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`；
+  不做就 `loopctl.py accept --skip --note '<理由>'`。
+- **脚本直调**：`gate DONE ...` 现在会被拒并提示改用 `accept`；`rework` 允许从 `DONE` 发起。
+
+### 验证
+
+`selftest.py` 新增执行模式与交付验收用例（默认 multi / 切 single 后独立性判定反转 /
+`accept` 登记通过与跳过 / 结论不通过与记录失效 / `rework` from DONE 清旧记录），
+计数同步到 README 与 SKILL；`check_doc_commands.py` 核对新增文档与命令；`check_release.py`
+核对版本、数字、索引与门禁表一致。
+
 ## [2.2.0] — 2026-12-25
 
 把「语义判断交给模型、脚本只守结构与锚点」落到每一层：词表直拦退役，改为显式字段 + 可核对

@@ -9,6 +9,20 @@
 
 直接让 AI"实现这个功能"，会退化成一个漂移循环：生成 → 偏离 → 临时修补 → 再偏离。根因是缺少三样东西：上下文约束、决策边界、模型对自己产出的确认偏差。状态机用强制的阶段性产物和门禁把这些补上。
 
+## 执行模式：一个角色由谁承担
+
+同一个角色可以由不同数量的上下文承担，这件事记录在 `state.json` 的 `mode` 字段（封印保护，`loopctl.py mode` 可查看 / 运行中切换，`kickoff.py --mode` 在启动时指定）：
+
+| 模式 | 谁承担角色 | 独立性声明口径 | 适用 |
+|---|---|---|---|
+| `multi`（默认） | 每个角色由一个**独立 subagent 身份**承担：Perspective Writer ×3、Spec Writer、Surveyor、独立挑战者、Designer、Coder（单设计单元上下文）、Reviewer、Verifier、回看者各自独立上下文、互不可见输入 | 必须写 `独立 — 载体：<subagent 身份>`；写 `降级` / 缺声明会在 `status` / `next` / `view` 标「独立性未保证」 | 默认：不同 agent 能交叉比对，发现问题及时上报 |
+| `single` | 用户不想多花 agent 时指定：**同一个 agent** 依次承担全部角色（本流程原先的模式） | 如实写 `降级 — 原因：单 agent 模式`；`status` / `next` / `view` 不再把降级当告警，但声明为 `独立` 会因与模式不符被标出 | 成本优先、单会话小任务 |
+
+**跨身份比对与上报**：多身份模式下各 subagent 只看自己该看的输入（见「独立性声明（两级）」的隔离输入矩阵），产出的理解 / 发现由下游身份交叉比对——三视角由 `convergence.md` 比对、审查发现对照 `evidence.md` 与 `review-input.md`、回看对照原文；对不上或越界的问题有两种上报路径：
+
+- 写进本角色的产物（`review.md` 的发现、`convergence.md` 的分叉、`backcheck.md` 的缺口、`survey-ledger.md` 的缺口与回写），由脚本门禁与处置表接住；
+- 需要人拍板的（不可逆取舍、意图冲突）或机制卡死时，交主 Agent 用 `loopctl.py escalate` 升级，不自行决定、不静默丢弃。
+
 ## 角色划分
 
 职责分离是这套流程的骨架。区分"任务组织"与"工作责任"两个维度：
@@ -47,11 +61,12 @@
 | `convergence.md` | 三视角 Writer ×3 | 彼此产出（互不可见） | 同上 |
 | `survey-ledger.md` | 独立挑战者 | 主勘察推理（只看落盘原始输出与代码） | 同上 |
 | `backcheck.md` | 回看者 | `spec.md` 与实现推理（只看 `raw.md`、交付物，以及主 Agent 抄来的 assumed 枝干清单：`BR-xx` + 原假设一句） | 同上 |
+| `acceptance.md`（DONE 后可选） | 独立验收者 | 实现过程与实现者推理（对照 `charter.md` / `spec.md` 与交付物自行重跑） | `- 独立性：独立 — 载体：<subagent 身份>`（`mode=single` 下用 `降级 — 原因：单 agent 模式`） |
 
-- `独立 — 载体：<会话/子代理/模型标识>`：确实另开了上下文（平台无关：换会话、独立子代理、另一模型都行）。
-- `降级 — 原因：<为什么只能同上下文>`：环境不支持时**诚实写**——不阻断流程，但校验器打提醒，`status` / `view` / `next` 与 `enter DONE` 会标「独立性未保证」，交付结论可信度低于独立档。能开新上下文就不要降级。
+- `独立 — 载体：<会话/子代理/模型标识>`：确实另开了上下文（平台无关：换会话、独立子代理、另一模型都行）。`mode=multi` 下每个角色一个 subagent 身份；载体写清是哪个身份（如 `子代理：spec-writer-1`）。
+- `降级 — 原因：<为什么只能同上下文>`：环境不支持或用户指定 `mode=single` 时**诚实写**——不阻断流程，但校验器打提醒；`status` / `view` / `next` 与 `enter DONE` 在 `multi` 下标「独立性未保证」，交付结论可信度低于独立档。`single` 模式下降级是如实声明（不告警），声明「独立」反而因与模式不符被标出。能开新上下文就不要降级。
 - 脚本只核对声明格式（有没有写载体/原因），**不判声明是否属实**；造假声明与伪造证据同罪，靠流程外复核（`review-input.md` 指纹、落盘原始输出、回放日志）。
-- 只有上表五份产物需要独立性声明；门禁脚本的确定性检查与产出者自跑脚本不在此列。
+- 只有上表六份产物需要独立性声明；门禁脚本的确定性检查与产出者自跑脚本不在此列。前五份由 `check_review.py` / `check_evidence.py` / `check_convergence.py` / `check_survey.py` / `check_backcheck.py` 在 VERIFY 核对，`acceptance.md` 由 `check_acceptance.py` 在 `loopctl.py accept` 登记时核对。
 
 ### 角色 → 产物 → 门禁
 
@@ -63,6 +78,7 @@
 | DESIGN | Designer | `workorders.md` · `gwt.md` | `check_units.py` · `check_granularity.py` | — |
 | IMPLEMENT | Coder | 代码 · 测试 · `changed.txt` · `review-input.md` | `replay_gate.py` · 状态级检查（申报对账 / 暂存区 / git 红线） | — |
 | VERIFY | Verifier · Reviewer · 回看者 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` | `check_evidence.py` · `check_review.py` · `rollup_coverage.py` · `check_convergence.py` · `check_backcheck.py` · `check_survey.py` · `replay_gate.py` · `verify_evidence.py` | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` |
+| DONE | 独立验收者（可选，未参与实现的 subagent） | `acceptance.md`（`loopctl.py accept --artifact …`；不做则 `--skip`） | `check_acceptance.py`（登记时裁决，不阻塞交付） | `acceptance.md` |
 
 > `convergence.md` 在 SPEC 写入理解视角比对，随 loop 追加，在 VERIFY 随其余三份产物共同过门禁。原先的 Spec / Reality / Unit Auditor 职责由门禁脚本承担，不再单列角色与报告。
 
@@ -162,6 +178,8 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 动作：本轮产物留在原处作为下次的上下文资产（`.trustee/archive/` 只放**上一轮**整套产物，不由 DONE 自动搬）；若本轮发生过人工升级，把人的回答沉淀到 `charter.md` 的术语表 / 架构决策（ADR）/ 通用边界清单，或 `loopctl.py rule`。
 **沉淀前的批准闸门**：任何候选规则/修复要写回 CHARTER 或长期记忆成为"以后所有任务的隐形前提"之前，必须过 `replay_gate.py`——提案权归 AI，批准权归闸门。实证：UIC+Capital One 数据中 55% 的自我修复是"修好触发失败、破坏原本正常功能"，没有这道闸门，这些回归会被沉淀成污染后续所有任务的错误前提。闸门否决时，本次修复连同其候选规则一并驳回，重新归因后再试。
 注意：归档是"代码数字孪生"的一部分——把隐性知识结构化留存，避免重复思考。沉淀这一步是升级次数单调下降的前提，不可省略；但**未经闸门批准的沉淀比不沉淀更危险**。
+
+**可选交付验收（DONE 之后，不阻塞交付）**：交付完成后可以问用户要不要用未参与实现的独立 subagent 再做一次工作验收。要 → 按 `references/L4/acceptance-card.md` 产出 `.trustee/L4/DONE/acceptance.md`（对照 `charter.md` 验收口径与 `AC-xx` 逐条复核、自己新跑命令、写发现与结论），`loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md` 登记；不要 → `loopctl.py accept --skip --note '<理由>'` 显式跳过。结论 `不通过` 时按发现 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 从 DONE 回到回退回合重跑（返工作废对应层及下游放行，并清掉旧验收记录）；`有保留` 时交付说明必须如实写出未验证项与保留理由。
 
 ## 状态文件
 

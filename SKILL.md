@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 2.2.0
+version: 2.3.0
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现完整功能、一次交付不来回返工、能证明真的做完了。五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，以代码现状为第二只读锚（基线快照、Blast Radius、Regression Invariant），脚本门禁裁决覆盖、证据强度与层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论要能被机器回译、重放、反证。状态外置 .trustee/state.json，门禁 pass 才推进，同层连败到上限强制升级。一句话启动：给原文 + 范围/验收/禁区，自动填表、逐层过门禁，只在意图冲突、不可逆取舍、连败超限或越红线时问人。也用于需求漂移、自我验证、幻觉复用、反复返工。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 user-invocable: true
@@ -25,6 +25,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 | 判断该不该接、有没有被命中 | [何时使用与入口](#何时使用与入口) | 本文件 |
 | 刚接到一句话启动 | [一句话启动（固定六步）](#一句话启动固定六步) | 本文件；人读版 `references/control/one-shot.md` |
 | 推进阶段、查产物、门禁失败 | [状态机与门禁](#状态机与门禁) | `references/DOC-MAP.md` 表 A + `loopctl.py next` |
+| 多身份 subagent 分工 / 改单 agent 模式 / 交付后再验收 | [执行模式与交付后的可选验收](#执行模式与交付后的可选验收) | `references/control/state-machine.md`「执行模式」 + `references/L4/acceptance-card.md` |
 | 用户中途补充任何信息（需求 / 约束 / 规范 / 外部能力 / 建议 / 依据） | [运行中补充的话](#运行中补充的话) | 本文件 + `references/control/loop-controller.md` |
 | 连败、升级、无人值守边界 | [自动收敛与异常升级](#自动收敛与异常升级) | `references/control/loop-controller.md` 与 `references/control/autonomous-loop.md` |
 | 找方法文档、脚本、模板 | [文档与脚本导航](#文档与脚本导航) | `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md` |
@@ -34,7 +35,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 完整方法论（推导链、风险优先、自主决策与升级边界、完成与失败判据、反模式）见 `references/crosscut/methodology.md`——**开工前先对齐这一篇**。下面十条是底线；门禁、词表与阈值只是它们的近似检查，不是目标函数，不得为通过检查而堆砌关键词、删除步骤、篡改数字或填写占位符。
 
 1. **规格是唯一事实来源，且必须可验证。** 不可验证等于没有规格；变更先改规格，再改代码。
-2. **写的人与验的人必须分离。** 验证由全新上下文的独立角色执行，只看规格与 diff，不看作者推理。做不到独立时必须明写代价：产物头部 `- 独立性：独立 — 载体：<新会话/子代理/模型标识>`，只能同上下文则 `- 独立性：降级 — 原因：<…>`；脚本只核声明格式（缺声明阻断，降级不阻断但 `status`/`next`/`view` 标「独立性未保证」），不判真假——矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。
+2. **写的人与验的人必须分离。** 各角色由独立上下文承担：默认 `multi` 模式——Perspective Writer ×3、Spec Writer、Surveyor、独立挑战者、Designer、Coder、Reviewer、Verifier、回看者各由一个独立 subagent 身份执行，互不可见输入、互相交叉比对，发现问题写进本角色产物或 `escalate` 上报；用户不想多花 agent 时可指定 `single` 模式（`kickoff.py --mode single` 或 `loopctl.py mode single`），单个 agent 依次承担全部角色。产物头部写 `- 独立性：独立 — 载体：<subagent/会话标识>`（`single` 下写 `降级 — 原因：单 agent 模式`）；脚本只核声明格式，`multi` 下降级 / 缺声明会被标「独立性未保证」，`single` 下声明独立因与模式不符被标出——矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。验证只看规格与 diff，不看作者推理。
 3. **返工必须归桶回流，不许在对话里临时修补。** 同类错误回到它该去的那一层，只犯一次（见 `references/L4/rework-routing.md`）。
 4. **完成度必须可反推，分母不能由自己写。** 覆盖率与兑现率的分母只来自原文句子（条款账本，由脚本从 `raw.md` 切句）与上一层追溯节点（`RQ→RS→DS→AC`），不来自 AI 刚写的 RQ 表。Task Flow（`TF-xx`）、交付面控件清单与 Flow Views 是**需求发现锚点**，不进覆盖率分母，但每一条流程与控件清单每一行都必须写清 `- 来源：`（`原文 — "<原句>"` 反查 raw.md 逐字命中 / `现有 <清单> — <位置>` / `推导 — <依据 + 锚点>`），脚本只核形式与锚点。Flow Views 的四个视角各管一件事：UJM（User Journey Map，角色×阶段×触点×想法/感受×痛点/机会，写明改哪一环并收敛到 TF/RS/BR）、TF（Task Flow，一趟正常走完的一条 Happy Path）、UF（User Flow，挂回 TF 的合法多路径、条件与回退落点）、SF（Screen Flow，屏/浮层/状态节点与出口）；TF 必用，其余不用要写清核对过什么，用则结构落地，UJM 每个 TF 必须落进某阶段，UF/SF 至少被一条 AC 引用（`- User Flow：UF-xx` / `- Screen Flow：SF-xx`）。
 5. **验证左移，人工只在异常时介入。** 默认自动放行，仅机制检测出的异常升级；人的成本随需求积累单调下降。
@@ -76,12 +77,12 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 
 AI 收到后固定六步：
 
-1. `kickoff.py --from <原文> --goal ... --not-do ... --accept ...`——条件表由脚本生成，**不要手工复制模板**。
+1. `kickoff.py --from <原文> --goal ... --not-do ... --accept ...`——条件表由脚本生成，**不要手工复制模板**。默认 `--mode multi`（多身份 subagent）；用户想省 agent 就加 `--mode single`（单 agent）。
 2. 缺项则 exit 1，只列出真缺的那几项；齐备则生成 `charter.md` + `raw.md` + `intake.md`，并由 state 渲染 `.trustee/README.md`。
 3. 把 `.trustee/README.md` 的「我读到了什么」一节念给人（约十秒）。这是通知与否决窗口，不是签字门禁：人不回复则按当前条件表继续，有误随时 `amend` 或 `veto`。
 4. 按 `loopctl.py next` 逐层推进；每层记一次 `gate`——**门禁自己跑裁决脚本**，不需要先手跑一遍再报告。
 5. 门禁 fail → 归桶 → 自修 → 重跑；同层连败到上限才升级。
-6. VERIFY 全过 → 给出收敛结论：`.trustee/README.md` 那一页 + 一句话说清交付了什么、哪里没做到。
+6. VERIFY 全过 → 给出收敛结论：`.trustee/README.md` 那一页 + 一句话说清交付了什么、哪里没做到。交付后**可选**：问用户要不要用未参与实现的独立 subagent 再做一次工作验收（按 `references/L4/acceptance-card.md` 产出 `.trustee/L4/DONE/acceptance.md`，`loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`；不做则 `loopctl.py accept --skip --note '<理由>'`），不阻塞交付。
 
 **必答项只有四个**：需求原文、目标、不做清单、验收口径——恰好是代码库里读不出来的东西。其余四项（范围边界 / 约束 / 已知现状 / 授权红线）由 SURVEY 勘察推默认值。参数全表见 `kickoff.py --help` 与 `references/control/one-shot.md`。
 
@@ -105,8 +106,22 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | **DESIGN** | `workorders.md`（`DS-`）+ `gwt.md`（`AC-` / `REG-`） | 设计单元粒度、验收契约与失败样例；两份都要记 pass |
 | **IMPLEMENT** | 代码 + 测试；现算 `changed.txt` / `review-input.md` | 改动对账与暂存区；`replay_gate` 相对基线无新增失败（基线既有失败如实登记） |
 | **VERIFY** | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` | 每个产物各有校验器；再加重放闸门、覆盖反推、双向对账 |
+| **DONE**（可选） | `acceptance.md`（或 `accept --skip` 显式跳过） | `check_acceptance.py`：独立性 / 五小节 / 逐条验收表 / 独立执行 / 发现 / 结论自洽——不阻塞交付 |
 
 SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产物逐份记。**内容要求与每道门实际跑的脚本不在本文复述**：抄哪份模板、判据在哪见 `references/DOC-MAP.md` 表 A；门禁与路径绑定以 `references/control/loop-controller.md`「与门禁脚本的绑定」为准。门禁代号 `G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。**人不签字**，只在视图上否决默认值或回答升级问题。L1 不写方案、L2 定怎么拆/做、L3 定怎么证明/失败样例——跳过 L2/L3 直接实现必然遗漏。
+
+## 执行模式与交付后的可选验收
+
+**执行模式**（`state.mode`，封印字段；`kickoff.py --mode` 指定，`loopctl.py mode` 查看 / 切换）决定「一个角色由谁承担」：
+
+| 模式 | 谁承担角色 | 独立性声明 | 什么时候用 |
+|---|---|---|---|
+| `multi`（默认） | 每个角色一个独立 subagent 身份（Perspective Writer ×3 互不可见；Surveyor / 独立挑战者 / Designer / Coder / Reviewer / Verifier / 回看者各自上下文） | `独立 — 载体：<subagent 身份>`；写降级或缺声明在 `status` / `next` / `view` 标「独立性未保证」 | 默认：不同身份互相交叉比对，发现的问题写进本角色产物或 `escalate` 上报 |
+| `single` | 同一个 agent 依次承担全部角色（本流程原先的模式） | `降级 — 原因：单 agent 模式`（如实记录，不告警）；声明独立会因与模式不符被标出 | 用户不想多花 agent 时指定 |
+
+**交付后的可选验收**：`enter DONE` 完成交付后，可选择要不要让未参与实现的独立 subagent 按 `references/L4/acceptance-card.md` 再做一次工作验收：
+- 要做：产出 `.trustee/L4/DONE/acceptance.md` → `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`（`check_acceptance.py` 裁决；结论 `通过 / 有保留 / 不通过` 与 artifact + sha 记进 state）；
+- 不做：`loopctl.py accept --skip --note '<理由>'` 显式跳过。它不阻塞交付、不写 `gates`；结论 `不通过` 时按提示 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 回到回退回合（返工作废对应层及下游放行并清掉旧验收记录）。
 
 ## 运行中补充的话（先识别归类，再当场归位）
 
@@ -131,7 +146,7 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 
 ## 持久化 loop：让状态活过上下文
 
-状态外置在 `.trustee/state.json`，新会话从 `loopctl.py status` / `next` 接上，不靠对话记忆。日常只用四个：`init <feature>` → `next` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`；全量命令：`init` / `next` / `status` / `view` / `gate` / `enter` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule` / `source` / `archive`。
+状态外置在 `.trustee/state.json`，新会话从 `loopctl.py status` / `next` 接上，不靠对话记忆。日常只用四个：`init <feature>` → `next` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`；全量命令：`init` / `next` / `status` / `view` / `mode` / `gate` / `enter` / `accept` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule` / `source` / `archive`。
 
 `$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`），**不要写成 `scripts/control/loopctl.py`**（cwd 是你的项目）。`escalate` 必须表态 `--reversible` 或 `--one-way`。完整语义、失败预算（同层连续 fail 3 次 / 记 pass 被拦 5 次 / 整轮自驱回退 6 次）、状态封印与命令表见 `references/control/loop-controller.md`。`status` / `view` 固定露出四个度量数（门禁次数 · 一次通过层数 · 升级次数 · 回退分布）与独立性状态。
 
@@ -147,10 +162,10 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 
 ## 文档与脚本导航
 
-**34 篇文档里没有「通读」这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段那页操作卡（`L1/spec-card.md` / `AS-IS/survey-card.md` / `L2/design-card.md` / `L4/verify-card.md`；IMPLEMENT 读 `L3/implement.md`），完整方法按需再读（缺陷修复/重构/依赖升级/性能优化等非新功能任务读 `L3/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次把清单与已沉淀的规矩打出来，那是唯一权威。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
+**35 篇文档里没有「通读」这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段那页操作卡（`L1/spec-card.md` / `AS-IS/survey-card.md` / `L2/design-card.md` / `L4/verify-card.md`；IMPLEMENT 读 `L3/implement.md`，DONE 后的可选验收读 `L4/acceptance-card.md`），完整方法按需再读（缺陷修复/重构/依赖升级/性能优化等非新功能任务读 `L3/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次把清单与已沉淀的规矩打出来，那是唯一权威。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
 
-**26 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 16 个是被 `gate` 自动调用的裁决器；剩下 6 个是库与维护工具（`paths.py` / `cli.py` / `lexicon.py` / `check_release.py` / `check_doc_commands.py` / `agents_hook.py`）。
+**27 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 17 个是被 `gate` 自动调用的裁决器；剩下 6 个是库与维护工具（`paths.py` / `cli.py` / `lexicon.py` / `check_release.py` / `check_doc_commands.py` / `agents_hook.py`）。
 
 两个容易误判的地方：日志的来源与内容分开判（`runtests.py` 写 `.meta.json`；单跑 `replay_gate.py` 只比内容、不认来源，要放行走 `gate`）；豁免只能从 REG 来（`--allow-changed` 只能由 `gwt.md` 的 REG 块登记，不接受命令行临时给）。其余参数看 `--help`；脚本成功静默、失败才输出。
 
-**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**614 条检查 / 170 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。
+**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**616 条检查 / 172 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。
