@@ -39,7 +39,7 @@
 
 - 可读：上列原文、RQ 清单、goal、交付物、BR 清单
 - 可写：只写 `.trustee/L0/VERIFY/backcheck.md`；不改交付物与上游产物
-- 可运行：验证交付物的只读 / 测试命令；`python3 scripts/L0/check_backcheck.py .trustee/L0/VERIFY/backcheck.md .trustee/L1/SPEC/traceability.md` 预检
+- 可运行：验证交付物的只读 / 测试命令；`python3 scripts/L0/check_backcheck.py .trustee/L0/VERIFY/backcheck.md .trustee/L1/SPEC/traceability.md .trustee/L1/SPEC/spec.md` 预检（第三个参数是 assumed 枝干的分母；`gate VERIFY` 会自动传，单独预检时得自己给）
 - 不可：修改源码 / 测试 / 上游产物；`loopctl.py gate` / `enter`
 
 ## 作业程序
@@ -59,6 +59,6 @@
 
 ## 完成判据与上报出口
 
-- **完成判据**：`check_backcheck.py <backcheck.md> <traceability.md>` 通过（RQ 全覆盖、锚点逐字、缺口有回写、验证方式有真实指针、目标复核已回答）。
+- **完成判据**：`check_backcheck.py <backcheck.md> <traceability.md> <spec.md>` 通过（RQ 全覆盖、锚点逐字、缺口有回写、验证方式有真实指针、目标复核已回答）。
 - **对不上**：回看发现交付物偏离原文、整条流程断开 → 如实写缺口与回写落点，并在交回时点名，由主 Agent 按归桶 `rework` 或升级。
 - **读不到**：验证方式只能写真实存在的东西；读不到的写明交主 Agent，不编指针。

@@ -37,7 +37,7 @@
 ## 工具权限
 
 - 可读：项目代码与测试、规格与契约、`changed.txt`、`review-input.md`、日志
-- 可写：`.trustee/L4/VERIFY/evidence.md`；日志由 `runtests.py` 产生，不手写
+- 可写：`.trustee/L4/VERIFY/evidence.md`；`.trustee/L1/SPEC/traceability.md` 的 `## L4 实现证据` 段（按 evidence 逐条回填 `EV-xx`）；日志由 `runtests.py` 产生，不手写
 - 可运行：`commands.md` 的 build / test / lint；`python3 scripts/dev/runtests.py --root . --slot test-log --out .trustee/L4/VERIFY/current_tests.txt`（及 build / lint 槽位）；`check_evidence.py` / `verify_evidence.py` / `rollup_coverage.py` 预检
 - 不可：修改源码、测试、上游产物；`loopctl.py gate` / `enter`
 
@@ -46,17 +46,19 @@
 1. **先落当前日志**：用 `runtests.py` 逐槽位生成带来源戳的 `current_tests.txt` / `build.txt` / `lint.txt`；无来源戳的日志不算证据。
 2. 逐条 RS 填 `## 逐条验收证据`：`| 需求 ID | Acceptance Criteria 摘要 | 证据 | 结果 | 可复现命令（槽位） |`；结果 ∈ `PASS` / `PARTIAL` / `FAIL` / `BLOCKED`；验不了的按 `BLOCKED` 四条写，不写 `self`。
 3. 填 `## Contract Edge 验证`（按侧给结果并给结论）、`## 端到端验收`、必要检查（build / test / lint 与基线对比、新增告警为 0）、`## 改动边界`（与 `changed.txt` 双向对账）、`## 残余风险`、`## 证据强度`。
-4. 跑 `check_evidence.py <evidence.md> <spec.md> <changed.txt>`、`verify_evidence.py`、`rollup_coverage.py` 预检到通过；交回主 Agent 记 `gate VERIFY`（含 `replay_gate.py`）。
-5. 发现 FAIL / 回归 / 证据不足时只记录并交回，不自行改代码。
+4. 回填 `traceability.md` 的 `## L4 实现证据`：每个 `AC-xx` / `REG-xx` 一行 `| EV-xx | <AC-id> | 结果 | 强度 | 说明 |`，结果与强度逐字取自 `evidence.md`，不留空。`rollup_coverage.py` 的完成度反推与「兑现缺口」全靠这张表——空着时报 `证据=0、兑现缺口=全部 AC`。
+5. 跑 `check_evidence.py <evidence.md> <spec.md> <changed.txt>`、`verify_evidence.py`、`rollup_coverage.py` 预检到通过；交回主 Agent 记 `gate VERIFY`（含 `replay_gate.py`）。
+6. 发现 FAIL / 回归 / 证据不足时只记录并交回，不自行改代码。
 
 ## 输出契约
 
 - `evidence.md`：按 `assets/L4/evidence.template.md`；头部含 `- 独立性：`、验证环境、确定性、基线日志、当前日志。
+- `traceability.md` 的 `## L4 实现证据`：与 `evidence.md` 一致（每 AC/REG 一行 `EV-xx`，结果与强度逐字一致）。
 - 每条 RS 一行且证据非占位；`BLOCKED` 只用于 spec 里「另一轮 / 不做」的依赖并逐条进残余风险；整包不能只有 BLOCKED。
 - 相对基线无新增失败；基线既有失败如实登记，不写成全绿；证据强度 ≥ 0.7。
 
 ## 完成判据与上报出口
 
-- **完成判据**：`check_evidence.py`（带 `changed.txt`）、`verify_evidence.py`、`rollup_coverage.py` 通过；`replay_gate.py <基线日志> <当前日志>` 退出码 0。
+- **完成判据**：`check_evidence.py`（带 `changed.txt`）、`verify_evidence.py`、`rollup_coverage.py` 通过（`traceability.md` 的 L4 证据段覆盖全部 AC/REG，`兑现缺口` 为空）；`replay_gate.py <基线日志> <当前日志>` 退出码 0。
 - **对不上**：发现 FAIL / 回归 / 测试作弊模式 → 不改代码，写进 `evidence.md` 与残余风险，交主 Agent 归桶 `rework`。
 - **跑不了**：缺依赖、命令不可用 → 如实写 `BLOCKED` 或残余风险，报主 Agent 升级，不伪造通过。

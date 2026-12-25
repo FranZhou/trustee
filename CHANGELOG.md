@@ -64,6 +64,14 @@
   专业性靠角色边界 + 最小工具权限 + 可校验产物，不靠人设：卡与 `loopctl.MODE_ROLES`、
   `paths.ROLE_CARDS` 由 `check_release.py` 三方对拍（缺卡 / 缺固定小节 / 角色名漂移 / 多出未登记卡
   都拦）。`paths.py` 新增 `roles/` 桶并重生成 `DOC-MAP.md`（表 B / 表 C）。
+- **multi 模式实跑一轮暴露并修掉的四处**：`loopctl.py answer --rule` 沉淀的规矩与 `rule` 命令
+  字段不同，`next` / 视图只认 `text`，显示成空文本（`· [general] `）→ 统一按 `text` / `rule` /
+  `choice` 取；`traceability.md` 的 `## L4 实现证据` 段此前没有角色负责回填，`rollup_coverage.py`
+  恒报 `证据=0、兑现缺口=全部 AC` → 归 Verifier（角色卡可写清单 / 作业程序 / 完成判据与
+  `verify-card.md` 同步）；`convergence.md` 的「回写记录 / Loop 轮次 / 收敛签字」归主 Agent
+  （loop 持有者）在记 `gate VERIFY` 前填；回看者卡上的预检命令补 `spec.md` 参数（原先照卡跑必报
+  缺参数）、Perspective Writer 的 `P-xx` 编号改为本视角内序号（三份互不可见不可能彼此对齐，靠
+  锚点对齐、Spec Writer 归一）、Coder 卡明确持久用例归其他设计单元时可用临时探针留红→绿记录。
 - **状态封印升级兼容**：新增 `mode` / `acceptance_plan` / `acceptance` 三个封印字段；读取 2.2
   及更早版本写下的中途状态时按对应旧口径认一次并打 NOTE，下一次写入自动重封。
 - **文档与索引**：`SKILL.md` 启动第 0 步、「执行模式与交付后的可选验收」「角色卡与派单」
@@ -96,6 +104,12 @@
 `rework` from DONE 清旧记录；`release-guard` 增补角色卡负向场景（缺固定小节 / 角色名漂移 /
 多出未登记卡都必须红）；`check_doc_commands.py` 核对新增文档与命令；`check_release.py` 核对
 版本、数字、索引、门禁表与角色卡三方一致。
+
+另：用免费模型在玩具仓库（购物车优惠券，改动 30 行量级）把 `multi` 全流程实跑一轮——16 次
+subagent 派单（3 Perspective Writer、Spec Writer、Surveyor、独立挑战者、Designer、5 Coder、
+Reviewer、Verifier、回看者、独立验收者），6 层门禁一次通过 5 层、1 次升级（改公开 API 红线）、
+0 次回退；主 Agent 在两处补位（`convergence.md` 的轮次与签字、`traceability.md` 的 L4 证据段），
+即上面修掉的缺口。
 
 ## [2.2.0] — 2026-12-25
 

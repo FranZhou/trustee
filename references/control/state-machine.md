@@ -50,7 +50,7 @@
 | Coder | 按单个设计单元实现 | 写业务代码 + 测试 | 单设计单元上下文，用完即弃 | `references/roles/coder.md` |
 | 改动对账（自主 diff） | ① 自主 diff：`gate IMPLEMENT` 现算 `changed.txt` 核对改动范围，`check_evidence.py` 在 VERIFY 把边界表与 `changed.txt` 双向对账；范围/夹带/约定/测试同步自检 | 实现者写 evidence 边界表，对账结论由脚本判 | 确定性改动清单（git diff / 文件快照）+ 独立脚本，不看作者推理 | —（确定性脚本） |
 | Reviewer | ② 独立审查：换上下文看契约与 diff，每条发现落到 `文件:行` | 只读，写 review.md | 与实现者不共享上下文，看不到作者推理与 evidence 自评 | `references/roles/reviewer.md` |
-| Verifier | 执行验收、组装证据包 | 写 evidence.md | 全新上下文，只看规格与产物 | `references/roles/verifier.md` |
+| Verifier | 执行验收、组装证据包；回填 traceability 的 L4 证据段 | 写 evidence.md；`traceability.md` 的 `## L4 实现证据` | 全新上下文，只看规格与产物 | `references/roles/verifier.md` |
 | 回看者 | 交付前拿 `raw.md` 回看交付物（逐条 RQ、流程回放、目标复核），不打开 `spec.md` | 写 backcheck.md | 未参与实现的新上下文，禁读 spec 与实现推理 | `references/roles/backchecker.md` |
 | 独立验收者 | 交付后可选验收：对照验收口径逐条复核、自己新跑命令、写结论 | 写 acceptance.md | 未参与实现的 subagent（与 mode 无关） | `references/roles/acceptor.md` |
 | 闸门（Gatekeeper：`loopctl gate` 调脚本） | **持批准权**：重放基线/当前测试日志，任何受保护行为回归即否决回写转正 | 只读日志，写裁决 | 确定性脚本 `replay_gate.py`，不看 AI 自述、不评路径只看结果 | —（确定性脚本） |
@@ -95,7 +95,7 @@
 | VERIFY | Verifier · Reviewer · 回看者 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` | `check_evidence.py` · `check_review.py` · `rollup_coverage.py` · `check_convergence.py` · `check_backcheck.py` · `check_survey.py` · `replay_gate.py` · `verify_evidence.py` | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` |
 | DONE | 独立验收者（可选，未参与实现的 subagent） | `acceptance.md`（启动时选 `--acceptance yes` 才做；不做时 `enter DONE` 记为跳过，也可 `--skip`） | `check_acceptance.py`（登记时裁决，不阻塞交付） | `acceptance.md` |
 
-> `convergence.md` 在 SPEC 写入理解视角比对，随 loop 追加，在 VERIFY 随其余三份产物共同过门禁。原先的 Spec / Reality / Unit Auditor 职责由门禁脚本承担，不再单列角色与报告。
+> `convergence.md` 在 SPEC 写入理解视角比对，随 loop 追加，在 VERIFY 随其余三份产物共同过门禁；「回写记录 / Loop 轮次 / 收敛签字」由主 Agent（loop 持有者）维护。`traceability.md` 的 `## L4 实现证据` 由 Verifier 按 `evidence.md` 回填（`rollup_coverage.py` 的完成度反推靠它，空着时 `证据=0`）。原先的 Spec / Reality / Unit Auditor 职责由门禁脚本承担，不再单列角色与报告。
 
 ## 状态转换规则
 

@@ -378,7 +378,7 @@ def rules_block(state: dict) -> list[str]:
         "",
         f"**已定 {len(rules)} 条规矩**（落笔前让开，不必再问）：",
         "",
-        *[f"- `{r.get('scope', 'general')}` {r.get('text', '')}" for r in rules],
+        *[f"- `{s}` {x}" for s, x in (rule_view(r) for r in rules)],
         "",
     ]
 
@@ -494,6 +494,18 @@ def stray_block() -> list[str]:
         "python3 scripts/control/loopctl.py archive <上面某个路径>",
         "```",
     ]
+
+
+def rule_view(r: dict) -> tuple[str, str]:
+    """一条已沉淀规矩的 (scope, text)。
+
+    两种来源字段不同：`loopctl rule` 写 scope/text；`loopctl answer --rule` 写
+    question/choice/rule（当时没有 scope）。渲染必须两边都认——只认 text 时，
+    人工回答沉淀的规矩在 next / 视图里显示成空串（`· [general] `）。
+    """
+    scope = (r.get("scope") or "general").strip() or "general"
+    text = (r.get("text") or r.get("rule") or r.get("choice") or "").strip()
+    return scope, text
 
 
 def render_view(state: dict) -> str:
@@ -4324,7 +4336,8 @@ def cmd_next(args) -> int:
     if rules:
         print(f"       已定 {len(rules)} 条规矩（落笔前让开，不必再问）:")
         for r in rules:
-            print(f"         · [{r.get('scope', 'general')}] {r.get('text', '')}")
+            scope, text = rule_view(r)
+            print(f"         · [{scope}] {text}")
     ext = _available_external_capabilities()
     if ext:
         print(f"       外部能力（sources.md 登记 {len(ext)} 项可用；本阶段需要外部上下文/信息时先按边界取用）:")
