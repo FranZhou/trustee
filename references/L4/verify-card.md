@@ -3,6 +3,8 @@
 > 这是 VERIFY 阶段的**操作卡**：照它写出能过 G3 的 `evidence.md`、`review.md`、
 > `convergence.md`、`backcheck.md`。角色隔离的理由、分级判据、反例与完整版见按需文档
 > `references/L4/verify.md`；返工归桶见 `references/L4/rework-routing.md`。
+> `multi` 模式下本阶段角色按角色卡执行：Reviewer 见 `references/roles/reviewer.md`、
+> Verifier 见 `references/roles/verifier.md`、回看者见 `references/roles/backchecker.md`（角色卡是角色职责的唯一权威）。
 
 ## 产出四件套（缺一不可，逐份记 pass）
 

@@ -77,6 +77,32 @@ with tempfile.TemporaryDirectory() as td:
         rc, out = run([*L, sub], p_multi)
         if want not in out:
             fail(f"multi 下 {sub} 没露出「{want}」：{out[:300]}")
+    # 2b) 每阶段角色卡随 next 打印（multi 下派单先读卡；卡是角色职责唯一权威）
+    p_cards = tmp / "pcards"
+    p_cards.mkdir()
+    rc, out = run([*L, "init", "cardfeat", "--mode", "multi"], p_cards)
+    if rc != 0:
+        fail(f"角色卡用例 init 失败：{out[:200]}")
+    code = (
+        "import sys\n"
+        f"sys.path.insert(0, {str(ROOT / 'scripts/control')!r})\n"
+        f"sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
+        "import loopctl\n"
+        f"loopctl.set_root({str(p_cards)!r})\n"
+        "s = loopctl.load()\n"
+        "s['state'] = 'SPEC'\n"
+        "loopctl.log(s, 'enter', target='SPEC')\n"
+        "loopctl.save(s)\n"
+    )
+    rc, out = run(["-c", code], p_cards)
+    if rc != 0:
+        fail(f"置 SPEC 失败：{out[:300]}")
+    rc, out = run([*L, "next"], p_cards)
+    for want in ("references/roles/perspective-writer.md",
+                 "references/roles/spec-writer.md", "brief 固定五段"):
+        if want not in out:
+            fail(f"SPEC 的 multi next 输出缺「{want}」：{out[:400]}")
+
     art = p_multi / ".trustee/L4/VERIFY/review.md"
     art.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / "selftest/cases/golden/review.md", art)

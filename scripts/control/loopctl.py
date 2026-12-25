@@ -4184,6 +4184,13 @@ def cmd_next(args) -> int:
     else:
         print("[MODE] single 单 agent — 全部角色由同一 agent 依次承担；"
               "独立角色产物写「- 独立性：降级 — 原因：单 agent 模式」")
+    cards = paths.role_card_paths(current)
+    if cards:
+        if mode == "multi":
+            print(f"       角色卡：{'、'.join(cards)} — 派给独立 subagent 前先让它读卡；"
+                  "brief 固定五段（角色卡 / 目标 / 输入 / 产物契约 / 完成判据），不得口头改写职责")
+        else:
+            print(f"       角色卡：{'、'.join(cards)} — 同一 agent 依次按卡执行（卡是角色职责唯一权威）")
     used_rw = len(self_reworks(state))
     if current not in ("DONE", "BLOCKED") and used_rw >= MAX_REWORKS - 1:
         print(f"[BUDGET] 整轮回退已用 {used_rw}/{MAX_REWORKS}；到顶将停止自愈并按未完成交付收尾")

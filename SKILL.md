@@ -26,6 +26,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 | 刚接到一句话启动 | [一句话启动（固定六步）](#一句话启动固定六步) | 本文件；人读版 `references/control/one-shot.md` |
 | 推进阶段、查产物、门禁失败 | [状态机与门禁](#状态机与门禁) | `references/DOC-MAP.md` 表 A + `loopctl.py next` |
 | 多身份 subagent 分工 / 改单 agent 模式 / 交付后再验收 | [执行模式与交付后的可选验收](#执行模式与交付后的可选验收) | `references/control/state-machine.md`「执行模式」 + `references/L4/acceptance-card.md` |
+| 派 subagent 干某个角色 / 角色职责与输入边界 | [角色卡与派单](#角色卡与派单) | 唯一权威 `references/roles/`（10 张角色卡） |
 | 用户要改模式 / 重设独立验收（「换个模式」「改单 agent」「重新选」） | [用户要改模式或验收选择](#用户要改模式或验收选择) | 本文件 |
 | 用户中途补充任何信息（需求 / 约束 / 规范 / 外部能力 / 建议 / 依据） | [运行中补充的话](#运行中补充的话) | 本文件 + `references/control/loop-controller.md` |
 | 连败、升级、无人值守边界 | [自动收敛与异常升级](#自动收敛与异常升级) | `references/control/loop-controller.md` 与 `references/control/autonomous-loop.md` |
@@ -36,7 +37,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 完整方法论（推导链、风险优先、自主决策与升级边界、完成与失败判据、反模式）见 `references/crosscut/methodology.md`——**开工前先对齐这一篇**。下面十条是底线；门禁、词表与阈值只是它们的近似检查，不是目标函数，不得为通过检查而堆砌关键词、删除步骤、篡改数字或填写占位符。
 
 1. **规格是唯一事实来源，且必须可验证。** 不可验证等于没有规格；变更先改规格，再改代码。
-2. **写的人与验的人必须分离。** 各角色由独立上下文承担，执行模式**由用户在启动时选定、不预设推荐**：选 `multi`——Perspective Writer ×3、Spec Writer、Surveyor、独立挑战者、Designer、Coder、Reviewer、Verifier、回看者各由一个独立 subagent 身份执行，互不可见输入、互相交叉比对，发现问题写进本角色产物或 `escalate` 上报；选 `single`（或无法问时的保守侧）——同一个 agent 依次承担全部角色。产物头部写 `- 独立性：独立 — 载体：<subagent/会话标识>`（`single` 下写 `降级 — 原因：单 agent 模式`）；脚本只核声明格式，`multi` 下降级 / 缺声明会被标「独立性未保证」，`single` 下声明独立因与模式不符被标出——矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。验证只看规格与 diff，不看作者推理。
+2. **写的人与验的人必须分离。** 各角色由独立上下文承担，执行模式**由用户在启动时选定、不预设推荐**：选 `multi`——Perspective Writer ×3、Spec Writer、Surveyor、独立挑战者、Designer、Coder、Reviewer、Verifier、回看者各由一个独立 subagent 身份执行，互不可见输入、互相交叉比对，发现问题写进本角色产物或 `escalate` 上报；选 `single`（或无法问时的保守侧）——同一个 agent 依次承担全部角色。产物头部写 `- 独立性：独立 — 载体：<subagent/会话标识>`（`single` 下写 `降级 — 原因：单 agent 模式`）；脚本只核声明格式，`multi` 下降级 / 缺声明会被标「独立性未保证」，`single` 下声明独立因与模式不符被标出——矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。每个 subagent 角色有一张角色卡（`references/roles/`），派单按卡、不得口头改写职责。验证只看规格与 diff，不看作者推理。
 3. **返工必须归桶回流，不许在对话里临时修补。** 同类错误回到它该去的那一层，只犯一次（见 `references/L4/rework-routing.md`）。
 4. **完成度必须可反推，分母不能由自己写。** 覆盖率与兑现率的分母只来自原文句子（条款账本，由脚本从 `raw.md` 切句）与上一层追溯节点（`RQ→RS→DS→AC`），不来自 AI 刚写的 RQ 表。Task Flow（`TF-xx`）、交付面控件清单与 Flow Views 是**需求发现锚点**，不进覆盖率分母，但每一条流程与控件清单每一行都必须写清 `- 来源：`（`原文 — "<原句>"` 反查 raw.md 逐字命中 / `现有 <清单> — <位置>` / `推导 — <依据 + 锚点>`），脚本只核形式与锚点。Flow Views 的四个视角各管一件事：UJM（User Journey Map，角色×阶段×触点×想法/感受×痛点/机会，写明改哪一环并收敛到 TF/RS/BR）、TF（Task Flow，一趟正常走完的一条 Happy Path）、UF（User Flow，挂回 TF 的合法多路径、条件与回退落点）、SF（Screen Flow，屏/浮层/状态节点与出口）；TF 必用，其余不用要写清核对过什么，用则结构落地，UJM 每个 TF 必须落进某阶段，UF/SF 至少被一条 AC 引用（`- User Flow：UF-xx` / `- Screen Flow：SF-xx`）。
 5. **验证左移，人工只在异常时介入。** 默认自动放行，仅机制检测出的异常升级；人的成本随需求积累单调下降。
@@ -134,6 +135,33 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 - 启动时选 `no`（或未选）：`enter DONE` 直接记为跳过（`acceptance.result=skipped`），不阻塞交付；仍可随时 `loopctl.py accept --artifact …` 补做；
 - 它不写 `gates`；结论 `不通过` 时按提示 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 回到回退回合（返工作废对应层及下游放行并清掉旧验收记录）。
 
+## 角色卡与派单
+
+每个 subagent 角色有一张角色卡（`references/roles/`，10 张；索引见 `references/DOC-MAP.md` 表 B，`next` 在每个阶段头部打印本阶段卡路径）。**角色卡是角色职责的唯一权威**：固定八节——唯一职责 / 三条最容易犯的错 / 必读输入 / 禁读输入（独立性）/ 工具权限 / 作业程序 / 输出契约 / 完成判据与上报出口。卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 由 `check_release.py` 三方对拍，少卡 / 缺节 / 角色名漂移都会红。
+
+| 阶段 | 角色 | 角色卡 | 建议模型档位 |
+|---|---|---|---|
+| SPEC | Perspective Writer（三视角） | `references/roles/perspective-writer.md` | 标准 |
+| SPEC | Spec Writer | `references/roles/spec-writer.md` | 高推理 |
+| SURVEY | Surveyor | `references/roles/surveyor.md` | 标准 |
+| SURVEY | 独立挑战者 | `references/roles/challenger.md` | 高推理 |
+| DESIGN | Designer | `references/roles/designer.md` | 高推理 |
+| IMPLEMENT | Coder | `references/roles/coder.md` | 标准 |
+| VERIFY | Reviewer | `references/roles/reviewer.md` | 高推理 |
+| VERIFY | Verifier | `references/roles/verifier.md` | 标准 |
+| VERIFY | 回看者 | `references/roles/backchecker.md` | 标准 |
+| DONE | 独立验收者 | `references/roles/acceptor.md` | 高推理 |
+
+**`multi` 下派单固定五段 brief**，不许用一句「你是资深审核」代替卡：
+
+1. **角色卡**：`references/roles/<角色>.md`——先读它，按卡执行；主 Agent 不得口头改写职责。
+2. **本次目标**：一句话 + 当前阶段 / 设计单元（如 `DS-02`）。
+3. **输入清单**：本次可读文件与禁读清单（与卡的「禁读输入」一致，不扩大范围）。
+4. **产物与契约**：落点、模板 / 校验器（`check_*.py`）、要求返回什么。
+5. **完成判据**：卡上的完成判据 + 通过后交回主 Agent 记门禁 / 发现问题走哪条上报路径（写进本角色产物或 `loopctl.py escalate`）。
+
+专业性不靠人设，靠**角色边界 + 最小工具权限 + 可校验产物**：平台的 subagent 定义按卡的「工具权限」「建议模型档位」映射（如 Claude Code 的 `name / description / tools / model / prompt`）；平台不支持指定模型时忽略档位，不影响角色边界与输出契约。`single` 下同一个 agent 依次按本阶段角色卡执行并如实写降级声明；主 Agent 自身不派卡，职责见本文件与 `references/control/state-machine.md`「角色划分」。
+
 ## 用户要改模式或验收选择
 
 用户在 loop 过程中表达想改工作方式时——命中任意一句即触发，不按「是否明确说『模式』二字」卡死：
@@ -189,7 +217,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 ## 文档与脚本导航
 
-**35 篇文档里没有「通读」这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段那页操作卡（`L1/spec-card.md` / `AS-IS/survey-card.md` / `L2/design-card.md` / `L4/verify-card.md`；IMPLEMENT 读 `L3/implement.md`，DONE 后的可选验收读 `L4/acceptance-card.md`），完整方法按需再读（缺陷修复/重构/依赖升级/性能优化等非新功能任务读 `L3/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次把清单与已沉淀的规矩打出来，那是唯一权威。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
+**45 篇文档里没有「通读」这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段那页操作卡（`L1/spec-card.md` / `AS-IS/survey-card.md` / `L2/design-card.md` / `L4/verify-card.md`；IMPLEMENT 读 `L3/implement.md`，DONE 后的可选验收读 `L4/acceptance-card.md`），完整方法按需再读（缺陷修复/重构/依赖升级/性能优化等非新功能任务读 `L3/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次把清单与已沉淀的规矩打出来，那是唯一权威。`multi` 下派单只让 subagent 读本角色卡（`references/roles/<角色>.md`），不读全量文档。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
 
 **27 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 17 个是被 `gate` 自动调用的裁决器；剩下 6 个是库与维护工具（`paths.py` / `cli.py` / `lexicon.py` / `check_release.py` / `check_doc_commands.py` / `agents_hook.py`）。
 

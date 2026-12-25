@@ -2,6 +2,8 @@
 
 > 这是 SURVEY 阶段的**操作卡**：照它写出能过门禁的 `reality-audit.md`、`survey-ledger.md` 与逐仓基线日志。
 > 理由、平台形态示例、失败模式与完整判据见按需文档 `references/AS-IS/codebase-reality.md`。
+> `multi` 模式下本阶段角色按角色卡执行：Surveyor 见 `references/roles/surveyor.md`、
+> 独立挑战者见 `references/roles/challenger.md`（角色卡是角色职责的唯一权威）。
 
 ## 产出三件
 

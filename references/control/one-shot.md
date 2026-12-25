@@ -27,7 +27,8 @@
 ```
 
 > 启动时问两项、不预设推荐（用户没选或无法问取保守侧）：
-> **执行模式**——`multi` 多身份 subagent 各自独立上下文、互相比对、发现问题上报；`single` 同一个 agent
+> **执行模式**——`multi` 多身份 subagent 各自独立上下文、互相比对、发现问题上报（各角色按
+> `references/roles/` 角色卡派单：角色卡 / 目标 / 输入 / 产物契约 / 完成判据 五段 brief）；`single` 同一个 agent
 > 依次承担全部角色（独立角色产物写 `降级 — 原因：单 agent 模式`）。
 > **验收选择**——`yes` 交付后让未参与实现的独立 subagent 按 `references/L4/acceptance-card.md` 产出
 > `.trustee/L4/DONE/acceptance.md` 后 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`；

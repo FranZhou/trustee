@@ -82,6 +82,7 @@
 | **证据强度** | `auto` > `review`/`manual` > `self`；自报不是证据 | `evidence.md` 逐条 AC 对账 |
 | **独立验证** | 写的人与验的人分离：独立审查、回看原文、独立重放；产物头部声明 `- 独立性：独立 — 载体：…`，做不到就如实 `降级 — 原因：…`（`multi` 下不阻断但标「独立性未保证」） | `review.md` · `backcheck.md` · `replay_gate.py` · `loopctl.py status` |
 | **执行模式** | 启动时由用户选择：多身份 subagent（各角色独立上下文、互相比对、发现问题上报）或单 agent 一人完成（独立性如实写降级）；话没说完随时可重选 | `kickoff.py --mode` · `loopctl.py mode` · `state.mode` |
+| **角色卡** | 每个 subagent 角色一张卡（10 张）：唯一职责、三条易错、必读/禁读输入、工具权限、作业程序、输出契约、完成判据；派单按五段 brief 走卡，不得口头改写 | `references/roles/` · `next` 阶段头 · `check_release.py` 三方对拍 |
 | **交付后可选验收** | 启动时选择 DONE 后要不要由未参与实现的独立 subagent 再做一次工作验收；不做记为跳过；不阻塞交付 | `acceptance.md` · `loopctl.py accept` · `references/L4/acceptance-card.md` |
 | **返工归桶** | 同类错误回到它该去的那一层，只犯一次 | `references/L4/rework-routing.md` |
 | **任务类型起手式** | 新功能 / 缺陷修复 / 重构 / 依赖升级 / 性能优化各有做法与完成口径 | `implement.md` · `debug-fix.md` |
@@ -419,10 +420,11 @@ L0/ L1/ L2/ L3/ L4/     单层方法：这一层的产物怎么写才对
 AS-IS/                  代码现状——与 L0 并列的第二只读锚
 crosscut/               跨层规则：管理 L1–L3、判定全链下沉，归入任何单一层都不正确
 control/                流程控制：状态机、loop、度量，服务的是流程本身而非某一层
+roles/                  角色卡：每个 subagent 角色一张（唯一职责 / 输入 / 权限 / 契约 / 判据）
 meta/                   维护方法：供维护本 skill 的读者使用
 ```
 
-后三桶不是"分层失败的剩余项"：一篇 `crosscut/layer-model.md` 同时管 L1–L3，强行标注层号才会出现"半张表分不出层"的假象。判据只有一条——**这篇文档教人写某一层的产物吗？**是就进那一层，不是就进三个桶之一。
+后四个桶不是"分层失败的剩余项"：一篇 `crosscut/layer-model.md` 同时管 L1–L3，强行标注层号才会出现"半张表分不出层"的假象；`roles/` 服务的是「谁来执行」而不是哪一层。判据只有一条——**这篇文档教人写某一层的产物吗？**是就进那一层，不是就进四个桶之一。
 
 四种问法，四条路径：
 
@@ -447,7 +449,7 @@ references/               # 方法论正文（AI 读），按层分目录
   ARTIFACT-MAP.md         # 机器索引：工件读者 → 层 → 阶段 → 门禁
   L0/ L1/ L2/ L3/ L4/     # 单层方法，目录名 = 工件层号
   AS-IS/                  # 代码现状（第二只读锚）
-  crosscut/ control/ meta/  # 跨层规则 / 跑流程 / 维护方法
+  crosscut/ control/ roles/ meta/  # 跨层规则 / 跑流程 / 角色卡 / 维护方法
 assets/                   # 15 个可复制模板（按 L0–L4 / AS-IS 分目录）+ images/ 静态流程图 + vale/ 词表规则
 scripts/                  # 27 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
   L0/ L1/ L2/ L4/         # 每层门禁；L3 没有独立脚本，验收契约由 check_units 兼判

@@ -306,7 +306,7 @@ GATE_REQUIRED_ARTIFACTS = {
 # 分成 must / maybe 两档，是因为"一次会话通常只读 2 篇"这条纪律要能被执行——
 # 把 5 篇都写成必读，等于没有必读。
 # 路径相对 references/，第一段就是层目录；不服务任何单一层的进 crosscut / control / meta
-# 三个桶，见 CROSS_DOCS。
+# 四个桶（crosscut / control / roles / meta），见 CROSS_DOCS。
 # 每阶段必读控制在「操作卡」量级：must 只放产出够过门的操作卡（+ 全层共用的方法论），
 # 完整方法文档（为什么、反例、边界）全部降到 maybe——触发才读，而不是开工先读。
 GUIDE_OF = {
@@ -353,8 +353,9 @@ GUIDE_OF = {
 #              出现"一半文档无法分层"的假象。
 #   meta/      维护方法。改 skill 的人才读。
 #
-# 这三组不是"分层失败的剩余项"，而是层轴不适用时的三个正当归属。判据只有一条：
-# 这篇文档教人写**某一层**的产物吗？是 → 进那一层；不是 → 进上面三个桶之一。
+# 这四组不是"分层失败的剩余项"，而是层轴不适用时的四个正当归属（roles/ 是 subagent 角色卡）。
+# 判据只有一条：
+# 这篇文档教人写**某一层**的产物吗？是 → 进那一层；不是 → 进上面四个桶之一。
 CROSS_DOCS = {
     "crosscut/methodology.md": ("全层", "开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下"),
     "crosscut/naming-system.md": ("全层", "命名、ID 前缀、owns / does-not-own 有分歧"),
@@ -368,19 +369,56 @@ CROSS_DOCS = {
     "control/loop-controller.md": ("—", "loopctl 子命令语义、状态怎么落盘"),
     "control/autonomous-loop.md": ("—", "无人值守的边界、什么时候必须找人"),
     "control/metrics.md": ("—", "需要度量流程是否确实改善"),
+    "roles/perspective-writer.md": ("—", "SPEC：某视角 Writer 开工前读（multi 派单 / single 自查）"),
+    "roles/spec-writer.md": ("—", "SPEC：Spec Writer 开工前读（综合三视角、写 L1）"),
+    "roles/surveyor.md": ("—", "SURVEY：Surveyor 开工前读（只读盘点代码现状）"),
+    "roles/challenger.md": ("—", "SURVEY：独立挑战者开工前读（反证主勘察）"),
+    "roles/designer.md": ("—", "DESIGN：Designer 开工前读（设计单元与验收契约）"),
+    "roles/coder.md": ("—", "IMPLEMENT：Coder 开工前读（单设计单元实现）"),
+    "roles/reviewer.md": ("—", "VERIFY：Reviewer 开工前读（独立审查）"),
+    "roles/verifier.md": ("—", "VERIFY：Verifier 开工前读（逐条验收、组装证据）"),
+    "roles/backchecker.md": ("—", "VERIFY：回看者开工前读（拿原文回看交付物）"),
+    "roles/acceptor.md": ("—", "DONE：独立验收者开工前读（交付后的可选验收）"),
     "meta/methodology-map.md": ("—", "每层对标谁、下一步往哪演进"),
     "meta/tooling-map.md": ("—", "某项检查该自建还是用现成工具"),
     "meta/harness-survey.md": ("—", "调研可复用的 harness 组件，避免重复实现"),
     "meta/e2e-validation-findings.md": ("—", "查阅两轮实证中的失败案例，避免重复"),
 }
 
+# ── 角色卡：subagent 角色 → (阶段, 卡片路径相对 references/) ──────────
+# 与 loopctl.MODE_ROLES 的阶段角色一一对应（主 Agent 是派单方，不给自己派单）。
+# 卡里固定字段（`- 角色：` / `- 阶段：`）与固定小节由 check_release.py 核对：
+# 少一张卡、少一节、角色名与 MODE_ROLES 漂了都会红——派单方按卡加载，卡缺了角色就不专业。
+ROLE_CARDS = {
+    "Perspective Writer": ("SPEC", "roles/perspective-writer.md"),
+    "Spec Writer": ("SPEC", "roles/spec-writer.md"),
+    "Surveyor": ("SURVEY", "roles/surveyor.md"),
+    "独立挑战者": ("SURVEY", "roles/challenger.md"),
+    "Designer": ("DESIGN", "roles/designer.md"),
+    "Coder": ("IMPLEMENT", "roles/coder.md"),
+    "Reviewer": ("VERIFY", "roles/reviewer.md"),
+    "Verifier": ("VERIFY", "roles/verifier.md"),
+    "回看者": ("VERIFY", "roles/backchecker.md"),
+    "独立验收者": ("DONE", "roles/acceptor.md"),
+}
+# 每张卡必须具备的小节（二级标题，允许带副题；check_release 按前缀核对）。
+ROLE_CARD_SECTIONS = ("唯一职责", "三条最容易犯的错", "必读输入", "禁读输入",
+                      "工具权限", "作业程序", "输出契约", "完成判据与上报出口")
+
+
+def role_card_paths(stage: str) -> list[str]:
+    """某阶段由 subagent 承担的角色卡（相对 skill 根，供 next / 派单引用）。"""
+    return [f"references/{rel}" for name, (st, rel) in ROLE_CARDS.items() if st == stage]
+
+
 # 非层桶的读者含义：打开文件前先知道这一桶是给谁的。
 DIR_GLOSS = {
     "crosscut": "跨层规则（写工件）",
     "control": "流程控制（状态机与门禁）",
+    "roles": "角色卡（subagent 派单）",
     "meta": "维护方法（改 skill 的人）",
 }
-DIR_ORDER = ("crosscut", "control", "meta")
+DIR_ORDER = ("crosscut", "control", "roles", "meta")
 
 # 两张索引自身不是"被触发才读"的方法文档，登记在册但不算覆盖层。
 INDEX_DOCS = ("ARTIFACT-MAP.md", "DOC-MAP.md")

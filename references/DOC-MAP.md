@@ -13,10 +13,13 @@
 判据只有一条：**这篇文档教人写某一层的产物吗？**
 
 - 是 → 进 `references/L0..L4/`。`spec.md` 教 L1、`design.md` 教 L2、`verify.md` 教 L4，一对一，不含糊。
-- 不是 → 进三个桶之一，而且必须是诚实的桶名：
+- 不是 → 进四个桶之一，而且必须是诚实的桶名：
   - `crosscut/` 管多层。`layer-model.md` 管 L1–L3 的边界、`granularity-ladder.md` 判全链下沉——
     归入任何单层都会把另一层的读者挡在外面。
   - `control/` 管理流程控制。状态机、loop 与度量服务的是流程本身，为其标注层号并不成立。
+  - `roles/` 管角色派单。每个 subagent 角色一张卡（唯一职责 / 禁读输入 / 工具权限 / 作业程序 /
+    输出契约 / 完成判据），服务的是「谁来执行」而不是某一层；跨阶段共用，所以也不进单层目录。
+    卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 三方对拍由 `check_release.py` 守。
   - `meta/` 管方法自身。对标谁、自建还是用现成、遇到过哪些问题——改 skill 的人才读。
 - `AS-IS/` 是第四种：它不属 L0–L4，是与 L0 并列的第二只读锚（代码现状）。
 
@@ -46,13 +49,13 @@
 
 <!-- table:a:end -->
 
-## 表 B：跨阶段的三桶——按触发条件挑，不要通读
+## 表 B：跨阶段的四桶——按触发条件挑，不要通读
 
 这些文档不属于任何一个阶段。第二列是**层**：只有确实服务某一层的才有值，
-`control/` 与 `meta/` 整列是「—」——那不是缺失，是它们本就不在层的坐标系里。
+`control/`、`roles/` 与 `meta/` 整列是「—」——那不是缺失，是它们本就不在层的坐标系里。
 
 <!-- table:b:begin 由 paths.py --write-doc-map 生成 -->
-**`crosscut/`** 跨层规则（写工件） 7 篇 · **`control/`** 流程控制（状态机与门禁） 5 篇 · **`meta/`** 维护方法（改 skill 的人） 4 篇
+**`crosscut/`** 跨层规则（写工件） 7 篇 · **`control/`** 流程控制（状态机与门禁） 5 篇 · **`roles/`** 角色卡（subagent 派单） 10 篇 · **`meta/`** 维护方法（改 skill 的人） 4 篇
 
 | 文档（`references/`） | 层 | 什么时候读 |
 |---|---|---|
@@ -68,6 +71,16 @@
 | `control/loop-controller.md` | — | loopctl 子命令语义、状态怎么落盘 |
 | `control/autonomous-loop.md` | — | 无人值守的边界、什么时候必须找人 |
 | `control/metrics.md` | — | 需要度量流程是否确实改善 |
+| `roles/perspective-writer.md` | — | SPEC：某视角 Writer 开工前读（multi 派单 / single 自查） |
+| `roles/spec-writer.md` | — | SPEC：Spec Writer 开工前读（综合三视角、写 L1） |
+| `roles/surveyor.md` | — | SURVEY：Surveyor 开工前读（只读盘点代码现状） |
+| `roles/challenger.md` | — | SURVEY：独立挑战者开工前读（反证主勘察） |
+| `roles/designer.md` | — | DESIGN：Designer 开工前读（设计单元与验收契约） |
+| `roles/coder.md` | — | IMPLEMENT：Coder 开工前读（单设计单元实现） |
+| `roles/reviewer.md` | — | VERIFY：Reviewer 开工前读（独立审查） |
+| `roles/verifier.md` | — | VERIFY：Verifier 开工前读（逐条验收、组装证据） |
+| `roles/backchecker.md` | — | VERIFY：回看者开工前读（拿原文回看交付物） |
+| `roles/acceptor.md` | — | DONE：独立验收者开工前读（交付后的可选验收） |
 | `meta/methodology-map.md` | — | 每层对标谁、下一步往哪演进 |
 | `meta/tooling-map.md` | — | 某项检查该自建还是用现成工具 |
 | `meta/harness-survey.md` | — | 调研可复用的 harness 组件，避免重复实现 |
@@ -153,6 +166,16 @@
 | control | 脚本 | `agents_hook.py` | `scripts/control/agents_hook.py` |
 | control | 脚本 | `kickoff.py` | `scripts/control/kickoff.py` |
 | control | 脚本 | `loopctl.py` | `scripts/control/loopctl.py` |
+| roles | 文档 | `acceptor.md` | `references/roles/acceptor.md` |
+| roles | 文档 | `backchecker.md` | `references/roles/backchecker.md` |
+| roles | 文档 | `challenger.md` | `references/roles/challenger.md` |
+| roles | 文档 | `coder.md` | `references/roles/coder.md` |
+| roles | 文档 | `designer.md` | `references/roles/designer.md` |
+| roles | 文档 | `perspective-writer.md` | `references/roles/perspective-writer.md` |
+| roles | 文档 | `reviewer.md` | `references/roles/reviewer.md` |
+| roles | 文档 | `spec-writer.md` | `references/roles/spec-writer.md` |
+| roles | 文档 | `surveyor.md` | `references/roles/surveyor.md` |
+| roles | 文档 | `verifier.md` | `references/roles/verifier.md` |
 | meta | 文档 | `e2e-validation-findings.md` | `references/meta/e2e-validation-findings.md` |
 | meta | 文档 | `harness-survey.md` | `references/meta/harness-survey.md` |
 | meta | 文档 | `methodology-map.md` | `references/meta/methodology-map.md` |

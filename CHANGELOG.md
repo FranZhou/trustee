@@ -23,6 +23,9 @@
   没参与实现的 subagent 复核一遍，没有产物、没有校验、也没有「不做」的显式记录。
 - **默认替用户做了成本决定**：多身份 subagent 明显更费 agent，把 `multi` 设成默认等于
   不声不响地替用户选了贵的那条；启动时把两项摆出来让用户选，未答时才落到便宜的 `single`。
+- **`multi` 的角色只有名字，没有可执行契约**：`state-machine.md` 写着「Perspective Writer /
+  Surveyor / Reviewer…」，但派单时每个角色该读什么、禁止看什么、能跑什么命令、写到哪、什么算
+  完成，全凭主 Agent 现场口头组织——角色越专业，越依赖把边界写死而不是靠人设。
 
 ### 改了什么
 
@@ -51,11 +54,22 @@
   `accept --skip --note` 显式跳过。不阻塞交付、不写 `gates`；结论「不通过」按发现
   `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason` 从 DONE 回到回退回合，返工与 `amend` / `constrain`
   会清掉旧验收记录；记录被改动在 `status` / `view` / `next` 标失效。
+- **角色卡（`references/roles/`，10 张）**：每个 subagent 角色一张卡，固定八节——唯一职责 /
+  三条最容易犯的错 / 必读输入 / 禁读输入（独立性）/ 工具权限 / 作业程序 / 输出契约 /
+  完成判据与上报出口；头部元数据含 `- 角色：`、`- 阶段：`、产物、校验器、建议模型档位。
+  `multi` 派单固定五段 brief（角色卡 / 本次目标 / 输入清单 / 产物契约 / 完成判据），卡是
+  角色职责的唯一权威，主 Agent 不得口头改写；平台 subagent 定义按卡的「工具权限」「建议模型
+  档位」映射，不支持指定模型时忽略档位、不改契约。`single` 下同一 agent 依次按卡执行。
+  `next` 在每阶段头部打印本阶段角色卡路径；各阶段操作卡与 `acceptance-card.md` 同步挂卡指针。
+  专业性靠角色边界 + 最小工具权限 + 可校验产物，不靠人设：卡与 `loopctl.MODE_ROLES`、
+  `paths.ROLE_CARDS` 由 `check_release.py` 三方对拍（缺卡 / 缺固定小节 / 角色名漂移 / 多出未登记卡
+  都拦）。`paths.py` 新增 `roles/` 桶并重生成 `DOC-MAP.md`（表 B / 表 C）。
 - **状态封印升级兼容**：新增 `mode` / `acceptance_plan` / `acceptance` 三个封印字段；读取 2.2
   及更早版本写下的中途状态时按对应旧口径认一次并打 NOTE，下一次写入自动重封。
-- **文档与索引**：`SKILL.md` 启动第 0 步、「执行模式与交付后的可选验收」「用户要改模式或验收选择」；
-  `state-machine.md` 补执行模式、验收选择与跨身份比对 / 上报、DONE 的验收走法；`loop-controller.md`
-  命令表与门禁绑定表补 `mode` / `accept` / DONE 行；`one-shot.md`、`verify-card.md`、`acceptance-card.md`、
+- **文档与索引**：`SKILL.md` 启动第 0 步、「执行模式与交付后的可选验收」「角色卡与派单」
+  「用户要改模式或验收选择」；`state-machine.md` 补执行模式、角色卡与派单五段、验收选择与
+  跨身份比对 / 上报、DONE 的验收走法；`loop-controller.md` 命令表与门禁绑定表补
+  `mode` / `accept` / DONE 行；`one-shot.md`、`verify-card.md`、`acceptance-card.md`、各阶段操作卡、
   `README.md` 同步；重生成 `ARTIFACT-MAP.md` 与 `DOC-MAP.md`。
 
 ### 升级要做什么
@@ -70,14 +84,18 @@
 - **想用独立验收**：启动时选 `yes`，交付后按 `references/L4/acceptance-card.md` 起一个未参与实现的
   subagent 写 `.trustee/L4/DONE/acceptance.md`，再 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`；
   不做就 `loopctl.py accept --skip --note '<理由>'`。
+- **用 `multi` 跑**：派每个 subagent 前先给它 `references/roles/<角色>.md`，brief 固定五段
+  （角色卡 / 目标 / 输入 / 产物契约 / 完成判据）；各阶段卡由 `loopctl.py next` 直接打出。
 - **脚本直调**：`gate DONE ...` 现在会被拒并提示改用 `accept`；`rework` 允许从 `DONE` 发起。
 
 ### 验证
 
 `selftest.py` 执行模式与交付验收用例覆盖：未选时落 `single` / `no`、显式 `--mode` / `--acceptance`
-落 state、运行中只改验收选择、`status` / `next` / `view` 露出两项与阶段角色、旧口径 state 兼容、
-`accept` 登记通过与跳过 / 结论不通过与记录失效 / `rework` from DONE 清旧记录；`check_doc_commands.py`
-核对新增文档与命令；`check_release.py` 核对版本、数字、索引与门禁表一致。
+落 state、运行中只改验收选择、`status` / `next` / `view` 露出两项与阶段角色、SPEC 的 `next` 打印
+本阶段角色卡路径与派单五段、旧口径 state 兼容、`accept` 登记通过与跳过 / 结论不通过与记录失效 /
+`rework` from DONE 清旧记录；`release-guard` 增补角色卡负向场景（缺固定小节 / 角色名漂移 /
+多出未登记卡都必须红）；`check_doc_commands.py` 核对新增文档与命令；`check_release.py` 核对
+版本、数字、索引、门禁表与角色卡三方一致。
 
 ## [2.2.0] — 2026-12-25
 

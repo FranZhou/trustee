@@ -3,6 +3,8 @@
 > 这是 SPEC 阶段的**操作卡**：照它写出能过 G1 的 `spec.md` 与 `traceability.md`。
 > 为什么这样要求、反例与完整边界见按需文档 `references/L1/spec.md`；维度 AC 模板见
 > `references/L1/change-dimensions.md`——触发才读，不必先读。
+> `multi` 模式下本阶段角色按角色卡执行：Perspective Writer 见 `references/roles/perspective-writer.md`、
+> Spec Writer 见 `references/roles/spec-writer.md`（角色卡是角色职责的唯一权威）。
 
 ## 产出两件
 

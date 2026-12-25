@@ -3,6 +3,7 @@
 > 这是 DESIGN 阶段的**操作卡**：照它写出能过 G2 的 `workorders.md` 与 `gwt.md`，并在
 > `traceability.md` 建立 L1→L2、L2→L3 链接表。为什么这样要求与完整反例见按需文档
 > `references/L2/design.md`。**强制前置：已完成 SURVEY**（没有 `reality-audit.md` 不写设计）。
+> `multi` 模式下本阶段角色按角色卡执行：Designer 见 `references/roles/designer.md`（角色职责的唯一权威）。
 
 ## 产出三件
 

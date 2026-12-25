@@ -23,23 +23,38 @@
 - 写进本角色的产物（`review.md` 的发现、`convergence.md` 的分叉、`backcheck.md` 的缺口、`survey-ledger.md` 的缺口与回写），由脚本门禁与处置表接住；
 - 需要人拍板的（不可逆取舍、意图冲突）或机制卡死时，交主 Agent 用 `loopctl.py escalate` 升级，不自行决定、不静默丢弃。
 
+**角色卡是派单的唯一权威**：每个 subagent 角色有一张卡（`references/roles/`，共 10 张；索引见 `references/DOC-MAP.md` 表 B，`next` 在每阶段头部打印本阶段卡路径）。卡固定八节：唯一职责 / 三条最容易犯的错 / 必读输入 / 禁读输入（独立性）/ 工具权限 / 作业程序 / 输出契约 / 完成判据与上报出口。`multi` 下主 Agent 给 subagent 的 brief 固定五段，不得用一句「你是资深 XX」代替：
+
+| 段 | 内容 |
+|---|---|
+| 1 角色卡 | `references/roles/<角色>.md` — 先读卡、按卡执行；主 Agent 不得口头改写职责 |
+| 2 本次目标 | 一句话 + 当前阶段 / 设计单元（如 `DS-02`） |
+| 3 输入清单 | 本次可读文件与禁读清单（与卡的「禁读输入」一致，不扩大） |
+| 4 产物与契约 | 落点、模板 / 校验器（`check_*.py`）、要求返回什么 |
+| 5 完成判据 | 卡上的完成判据 + 通过后交回主 Agent 记门禁 / 发现问题走哪条上报路径 |
+
+平台的 subagent 定义（`name / description / tools / model` 等）按卡的「工具权限」与「建议模型档位」映射；平台不支持指定模型时忽略档位，角色边界与输出契约不变。`single` 模式下同一个 agent 依次按本阶段角色卡执行，独立性如实写降级。卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 由 `check_release.py` 三方对拍：少卡、缺节、角色名漂移都会红。
+
 ## 角色划分
 
 职责分离是这套流程的骨架。区分"任务组织"与"工作责任"两个维度：
 
-| 角色 | 职责 | 是否可写 | 上下文 |
-|---|---|---|---|
-| 主 Agent | 维护状态、驱动自检循环、汇总证据、升级时向人发选择题 | 只写状态文件，不写业务代码 | 核心上下文，全程持有 |
-| Perspective Writer ×3 | 从 L0 各生成一份独立理解（功能/场景/约束反例） | 写理解条目到 convergence.md | 三个互不可见的上下文，禁止看彼此产出 |
-| Spec Writer | 交叉比对三视角、歧义狩猎、产出 L1 可验证规格 | 写 spec.md + 消解记录 | 独立，只看 L0 与三份理解，不看作者推理 |
-| Surveyor | 只读盘点代码现状：基线快照、语义字段（现状语义/行为证据/意图判定/活跃性）、差距矩阵、变更三分法、Blast Radius | 写 reality-audit.md | 独立，先看代码再看 L1，禁止假设 |
-| Designer | 只读产出 L2 实施设计（结构/组织）与 L3 验收契约，引用 C-xx | 写 workorders.md / gwt.md | 独立，只看 spec + reality-audit + 代码 |
-| Coder | 按单个设计单元实现 | 写业务代码 + 测试 | 单设计单元上下文，用完即弃 |
-| 改动对账（自主 diff） | ① 自主 diff：`gate IMPLEMENT` 现算 `changed.txt` 核对改动范围，`check_evidence.py` 在 VERIFY 把边界表与 `changed.txt` 双向对账；范围/夹带/约定/测试同步自检 | 实现者写 evidence 边界表，对账结论由脚本判 | 确定性改动清单（git diff / 文件快照）+ 独立脚本，不看作者推理 |
-| Reviewer | ② 独立审查：换上下文看契约与 diff，每条发现落到 `文件:行` | 只读，写 review.md | 与实现者不共享上下文，看不到作者推理与 evidence 自评 |
-| Verifier | 执行验收、组装证据包 | 写 evidence.md | 全新上下文，只看规格与产物 |
-| 闸门（Gatekeeper：`loopctl gate` 调脚本） | **持批准权**：重放基线/当前测试日志，任何受保护行为回归即否决回写转正 | 只读日志，写裁决 | 确定性脚本 `replay_gate.py`，不看 AI 自述、不评路径只看结果 |
-| 人（司令员） | 仅四类异常时做选择题：意图冲突、不可逆取舍、连败、越红线；回答后沉淀规则 | 全部 | 全程，但默认不被打断 |
+| 角色 | 职责 | 是否可写 | 上下文 | 角色卡 |
+|---|---|---|---|---|
+| 主 Agent | 维护状态、驱动自检循环、汇总证据、派单（按角色卡给五段 brief）、升级时向人发选择题 | 只写状态文件，不写业务代码 | 核心上下文，全程持有 | —（派单方） |
+| Perspective Writer ×3 | 从 L0 各生成一份独立理解（功能/场景/约束反例） | 写理解条目到 convergence.md | 三个互不可见的上下文，禁止看彼此产出 | `references/roles/perspective-writer.md` |
+| Spec Writer | 交叉比对三视角、歧义狩猎、产出 L1 可验证规格 | 写 spec.md + 消解记录 | 独立，只看 L0 与三份理解，不看作者推理 | `references/roles/spec-writer.md` |
+| Surveyor | 只读盘点代码现状：基线快照、语义字段（现状语义/行为证据/意图判定/活跃性）、差距矩阵、变更三分法、Blast Radius | 写 reality-audit.md | 独立，先看代码再看 L1，禁止假设 | `references/roles/surveyor.md` |
+| 独立挑战者 | 反证主勘察一轮：抽查原始输出与行数、换词重查「不存在」、核对行为证据锚点 | 只写 survey-ledger.md 的 `## 独立挑战` 节 | 新上下文，未参与主勘察；只看落盘产物与代码 | `references/roles/challenger.md` |
+| Designer | 只读产出 L2 实施设计（结构/组织）与 L3 验收契约，引用 C-xx | 写 workorders.md / gwt.md | 独立，只看 spec + reality-audit + 代码 | `references/roles/designer.md` |
+| Coder | 按单个设计单元实现 | 写业务代码 + 测试 | 单设计单元上下文，用完即弃 | `references/roles/coder.md` |
+| 改动对账（自主 diff） | ① 自主 diff：`gate IMPLEMENT` 现算 `changed.txt` 核对改动范围，`check_evidence.py` 在 VERIFY 把边界表与 `changed.txt` 双向对账；范围/夹带/约定/测试同步自检 | 实现者写 evidence 边界表，对账结论由脚本判 | 确定性改动清单（git diff / 文件快照）+ 独立脚本，不看作者推理 | —（确定性脚本） |
+| Reviewer | ② 独立审查：换上下文看契约与 diff，每条发现落到 `文件:行` | 只读，写 review.md | 与实现者不共享上下文，看不到作者推理与 evidence 自评 | `references/roles/reviewer.md` |
+| Verifier | 执行验收、组装证据包 | 写 evidence.md | 全新上下文，只看规格与产物 | `references/roles/verifier.md` |
+| 回看者 | 交付前拿 `raw.md` 回看交付物（逐条 RQ、流程回放、目标复核），不打开 `spec.md` | 写 backcheck.md | 未参与实现的新上下文，禁读 spec 与实现推理 | `references/roles/backchecker.md` |
+| 独立验收者 | 交付后可选验收：对照验收口径逐条复核、自己新跑命令、写结论 | 写 acceptance.md | 未参与实现的 subagent（与 mode 无关） | `references/roles/acceptor.md` |
+| 闸门（Gatekeeper：`loopctl gate` 调脚本） | **持批准权**：重放基线/当前测试日志，任何受保护行为回归即否决回写转正 | 只读日志，写裁决 | 确定性脚本 `replay_gate.py`，不看 AI 自述、不评路径只看结果 | —（确定性脚本） |
+| 人（司令员） | 仅四类异常时做选择题：意图冲突、不可逆取舍、连败、越红线；回答后沉淀规则 | 全部 | 全程，但默认不被打断 | — |
 
 **状态文件由 `scripts/control/loopctl.py` 管理**：状态、尝试次数、门禁结果外置到 `.trustee/state.json`，新会话跑 `next` 即可续跑；语义以本文件为准，持久化以实现为准（见 `control/loop-controller.md`）。
 
