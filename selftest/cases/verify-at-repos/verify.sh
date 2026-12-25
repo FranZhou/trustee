@@ -32,6 +32,11 @@ cat > reality-audit.md <<'EOF_MD'
 - 基线日志：baseline_tests.server.txt（1 个 case）、baseline_tests.app.txt（1 个 case）
 - 基线结果：2 passed, 0 failed
 
+## 勘察范围
+
+- 本轮改动片：SL-01 → 目录 `src/` 与相关测试（夹具）；`本轮沿用` 只查接口面，`另一轮` / `不做` 不盘
+- 排除：无（夹具）
+
 ## C-01 — 处理入口
 
 - parent：RS-01

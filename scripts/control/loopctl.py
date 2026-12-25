@@ -113,15 +113,15 @@ MODE_ROLES = {
 }
 
 # ── 跨 agent 交接：派单由脚本生成，交回落盘为交接单 ─────────────────────
-# multi 模式下 main Agent 只是一个调度者，不是信息的通道。任何「只在对话里」
-# 的传递都可能丢：角色返回的关键发现、未决风险、对下游的约束必须由该角色自己
-# 写进 `.trustee/handoff/<文件>.md`（四节固定），下游角色先读它再开工。
+# main Agent 是调度者，不是信息的通道。任何「只在对话里」的传递都可能丢：
+# 角色返回的关键发现、未决风险、对下游的约束必须由该角色自己写进
+# `.trustee/handoff/<文件>.md`（四节固定），下游角色先读它再开工。
 # 顺序由两层保证：
 #   - 阶段之间：state 机 + 门禁（未 enter 下一阶段不能派下一阶段的角色）；
 #   - 阶段之内：`loopctl.py brief` 只在前置角色的交接单已落盘时才吐 brief，
-#     且 `gate` 在 multi 下核本阶段每份交接单齐全（缺一份不放行）。
-# 交接单不是新工件（不参与覆盖/追溯矩阵），是角色之间的接口；single 模式下
-# 同一 agent 顺序承担全部角色，gate 不强制交接单，brief 仍可当清单用。
+#     且 `gate` 核本阶段每份交接单齐全（缺一份不放行；DONE 由 accept 核）。
+# 交接单不是新工件（不参与覆盖/追溯矩阵），是角色之间的接口。
+# 两种模式同一规则：mode 只决定「谁承担角色」与独立性声明怎么写。
 HANDOFF_DIR = "handoff"
 HANDOFF_SECTIONS = ("产出与落点", "关键发现", "未决与风险", "对下游的约束")
 TASK_SPECS = {
@@ -275,12 +275,29 @@ def workorder_deps(uid: str, units: dict[str, str]) -> list[str]:
     return [d for d in re.findall(r"(?:DS|W|U|T)-\d+", m.group(1)) if d != uid]
 
 
+def units_progress(state: dict) -> tuple[list[str], list[str], str | None]:
+    """设计单元进度：(计划, 已完成, 当前)。
+
+    计划以 workorders.md 为准，完成以对应 `IMPLEMENT-<DS>.md` 交接单落盘且合规为准；
+    state.units.current 记录最近一次 `brief coder --unit` 派出的单元（跨会话续跑用）。
+    """
+    plan = list(workorder_units())
+    done = [uid for uid in plan if not _handoff_problems_for("coder", uid)]
+    cur = None
+    u = state.get("units") if isinstance(state, dict) else None
+    if isinstance(u, dict):
+        cur = u.get("current") or None
+        if cur and cur not in plan:
+            cur = None
+    return plan, done, cur
+
+
 def _handoff_problems_for(key: str, unit: str | None = None) -> list[str]:
     rel = handoff_rel(key, unit)
     p = run_root() / rel
     label = f"{key}{'(' + unit + ')' if unit else ''}"
     if not p.exists():
-        return [f"multi 模式缺少交接单 {rel}（{label}）— 角色交回前自己写四节"
+        return [f"缺少交接单 {rel}（{label}）— 角色交回前自己写四节"
                 f"（{' / '.join(HANDOFF_SECTIONS)}），先跑 loopctl.py brief {key}"
                 + (f" --unit {unit}" if unit else "")]
     try:
@@ -302,9 +319,10 @@ def _handoff_problems_for(key: str, unit: str | None = None) -> list[str]:
 
 
 def check_handoffs(target: str, state: dict) -> list[str]:
-    """multi 下门禁核本阶段角色的交接单：缺一份不放行（信息不能靠对话转述）。"""
-    if current_mode(state) != "multi":
-        return []
+    """门禁核本阶段角色的交接单：缺一份不放行（信息不能靠对话转述）。
+
+    两种模式同一规则：single 也按角色落盘，brief 与 gate 没有模式分支。
+    """
     keys = stage_tasks(target)
     if not keys:
         return []
@@ -313,7 +331,7 @@ def check_handoffs(target: str, state: dict) -> list[str]:
     for key in keys:
         if TASK_SPECS[key].get("unit"):
             if not units:
-                reasons.append("multi 模式无法核对 Coder 交接单：workorders.md 解析不到 DS-xx")
+                reasons.append("无法核对 Coder 交接单：workorders.md 解析不到 DS-xx")
             else:
                 for uid in units:
                     reasons.extend(_handoff_problems_for(key, uid))
@@ -420,9 +438,11 @@ STAGE_CHECKLIST = {
         "VERIFY 的 rollup_coverage 靠它全局反推）",
     ],
     "SURVEY": [
+        "`## 勘察范围` 已写（本轮改动片 → 端仓/目录/入口 + 排除项与理由，带锚点；`本轮沿用` 只查接口面，`另一轮`/`不做` 不盘）（check_reality）",
+        "`## 现有能力地图`（含代码叫法/别名）与 `## 需求现状盘查`（每条 RS：已实现/可复用/需开发 + 依据）齐全（check_reality --spec）",
         "六层 Blast Radius 填全，C-xx 都带 文件:行",
-        "候选账本 survey-ledger.md：13 类耦合检索各有 Q-xx 与落盘原始输出（非注释行数=命中数），候选命中 100% 处置，每个 C-xx 有可执行行为证据锚点与账本依据（check_survey）",
-        "独立挑战由新上下文反证一轮并回写缺口（check_survey 核对字段与抽查条目；独立性声明写「独立—载体」或如实「降级—原因」）",
+        "候选账本 survey-ledger.md：13 类耦合检索各有 Q-xx 与落盘原始输出（非注释行数=命中数；Q 输出是全量分母，H 只登记进入判断的候选），候选命中 100% 处置，每个 C-xx 有可执行行为证据锚点与账本依据（check_survey）",
+        "独立挑战由新上下文反证一轮并回写缺口；每个新增 C-xx 有 `新增项反证`（换词/换入口 + 锚点）（check_survey 核对字段与抽查条目；独立性声明写「独立—载体」或如实「降级—原因」）",
         "声称的命中数/基线数字可回译（verify_evidence）",
         "基线日志 + build/lint 基线已建（后面所有「新增几条」的分母）",
     ],
@@ -430,10 +450,12 @@ STAGE_CHECKLIST = {
         "每片四行片内结构都表态（check_units）",
         "同一件事只有一个持有者，跨片不重复（check_units）",
         "每条 DS 挂 GWT，含应判失败的样例（check_units）",
+        "每个带 `现状勘察` 的 DS 写 `- 复用检查：<≥8 字 + 锚点>`（check_units）",
         "traceability 补上本阶段的 DS/AC 行（缺的人到 VERIFY 才发现 0/12）",
     ],
     "IMPLEMENT": [
         "每片 build 与 test 全绿（gate --run-checks）",
+        "每个设计单元有自己的 `IMPLEMENT-<DS>.md` 交接单；`brief coder --unit DS-xx` 记当前单元，state.units 记已完成进度",
         "改动边界与 changed.txt 双向对账（改了没申报 → 拒；生不出清单要声明「不可用 + 为什么」）",
         "暂存区 ⊆ 申报（产物、被 ignore 仍 add、未申报文件都拒）",
         "review-input.md 已生成，外部输入（含测试改动）有分母",
@@ -572,6 +594,17 @@ def existing_artifacts() -> list[str]:
             f"| {READER_LABEL.get(r['reader'], r['reader'])} | {r['layer']} | {r['stage']} "
             f"| `{r['where']}{r['name']}` | {has} "
             f"| {paths.purpose_for(r['name']) or '—'} |")
+    role_keys = [k for k in TASK_ORDER if not TASK_SPECS[k].get("unit")]
+    filled = sum(1 for k in role_keys if not _handoff_problems_for(k))
+    units = workorder_units()
+    unit_done = [u for u in units if not _handoff_problems_for("coder", u)]
+    unit_note = f"；IMPLEMENT 单元交接单 {len(unit_done)}/{len(units)}" if units else ""
+    hdir = root / paths.TRUSTEE_DIR / HANDOFF_DIR
+    lines.append(
+        f"| — | 横切 | 全阶段 | `{paths.TRUSTEE_DIR}/{HANDOFF_DIR}/` "
+        f"| {'有' if hdir.is_dir() and any(hdir.iterdir()) else '—'} "
+        f"| 角色交接单（{filled}/{len(role_keys)} 份角色单已落盘{unit_note}）：四节固定 "
+        "产出与落点 / 关键发现 / 未决与风险 / 对下游的约束；两种模式都必写，gate 核（DONE 由 accept 核） |")
     return lines
 
 
@@ -672,6 +705,8 @@ def stray_files(root: Path | None = None) -> list[str]:
             continue
         if rel.split("/")[0] == SNAP_DIRNAME:
             continue                      # 非 git 项目基线快照：机器缓存不是工件
+        if rel.split("/")[0] == HANDOFF_DIR:
+            continue                      # 角色交接单：角色之间的接口，不进工件表
         if rel.startswith(ev_prefixes):
             continue                      # 账本检索原始输出（evidence/ 子目录）
         if STAMPED_LOG_RE.search(rel):
@@ -1039,6 +1074,8 @@ def invalidate_from(state: dict, target: str) -> list[str]:
     连败计数一并清零：那几次失败是对旧上游的失败，不该算在新一轮头上。
     veto 与 rework 走同一个函数——同一件事只有一种实现。
     """
+    if target in STATES and STATES.index(target) <= STATES.index("IMPLEMENT"):
+        state.pop("units", None)
     start = STATES.index(target) if target in STATES else 0
     dropped: list[str] = []
     for st in STATES[start:]:
@@ -2800,21 +2837,27 @@ def write_review_input(state: dict, write: bool = True) -> None:
 # 不在本版范围。文档里明说这个边界，不宣称它是密码学保证。
 SEALED_FIELDS = ("version", "feature", "state", "attempts", "deny", "gates",
                  "escalation", "pendings", "rules", "l0", "baseline_log", "current_log",
-                 "survey_base", "mode", "acceptance_plan", "acceptance")
-# 1.6.0 及以前的字段集（= 上面去掉 1.7.0 起新增的 survey_base / mode / acceptance）。
+                 "survey_base", "mode", "acceptance_plan", "acceptance", "units")
+# 1.6.0 及以前的字段集（= 上面去掉 1.7.0 起新增的 survey_base / mode / acceptance / units）。
 # 只用于**读取**旧状态时认一次旧口径的封印：字段集增长不该让途中的一次运行被判成
 # 篡改。见 verify_chain。
 LEGACY_SEALED_FIELDS = tuple(
-    f for f in SEALED_FIELDS if f not in ("survey_base", "mode", "acceptance_plan", "acceptance"))
-# 2.2.0 及以前写下的状态（有 survey_base，但没有本版新增的 mode / acceptance）。
+    f for f in SEALED_FIELDS
+    if f not in ("survey_base", "mode", "acceptance_plan", "acceptance", "units"))
 # 逐代列出而不是只留最早一版：升级可能跨不止一个版本，漏一档就会把中间版本的
-# 未改状态判成篡改。顺序由新到旧，命中哪档就报哪档的说明。
+# 未改状态判成篡改。缺字段按 None 计入，所以更老的 state 可能同时对上多档：
+#   2.2 的 state 没有 mode 字段，按 2.2 档与按 2.3 早期档算出的摘要相同，
+#   因此 2.2 档必须排在 2.3 早期档前面，才能报出更准确的那一档说明。
 LEGACY_SEALED_SETS = (
-    (tuple(f for f in SEALED_FIELDS if f not in ("mode", "acceptance_plan", "acceptance")),
-     "封印按 2.2 的口径核对通过（本版多了 mode、acceptance_plan、acceptance 字段）；"
+    (tuple(f for f in SEALED_FIELDS
+           if f not in ("mode", "acceptance_plan", "acceptance", "units")),
+     "封印按 2.2 的口径核对通过（本版多了 mode、acceptance_plan、acceptance、units 字段）；"
+     "下一次写入会自动重封，无需 reset"),
+    (tuple(f for f in SEALED_FIELDS if f != "units"),
+     "封印按 2.3.0 早期口径核对通过（本版多了 units 字段，记录 IMPLEMENT 设计单元进度）；"
      "下一次写入会自动重封，无需 reset"),
     (LEGACY_SEALED_FIELDS,
-     "封印按 1.6.0 的口径核对通过（本版多了 survey_base、mode、acceptance_plan、acceptance 字段）；"
+     "封印按 1.6.0 的口径核对通过（本版多了 survey_base、mode、acceptance_plan、acceptance、units 字段）；"
      "下一次写入会自动重封，无需 reset"),
 )
 # 跨版本核对通过这类"不是问题但要让人知道"的事实，由 load() 打一行 NOTE。
@@ -3042,14 +3085,13 @@ def cmd_brief(args) -> int:
     为什么不是主 Agent 手写 brief：五段里最容易缺的是「输入清单」与「禁读清单」，
     而漏一份输入就是漏一条信息；更糟的是阶段内顺序（三视角 → Spec Writer、
     Surveyor → 挑战者、Designer → Coder 单元）只靠对话约定时，模型会提前开工。
-    这里把角色 spec 表放在脚本里，brief 由表生成；前置角色的交接单没落盘，
-    multi 下拒绝吐 brief——顺序与输入都不再靠记忆。
+    这里把角色 spec 表放在脚本里，brief 由表生成；前置角色的交接单没落盘
+    就拒绝吐 brief（两种模式同一规则）——顺序与输入都不再靠记忆。
     """
     state = load_loop()
     cur = state["state"]
     key = args.task
     spec = TASK_SPECS[key]
-    mode = current_mode(state)
     if cur == "BLOCKED":
         print("[DENY] 当前处于 BLOCKED，等待人工回答；不能派单")
         print("       先 loopctl.py status 看问题，loopctl.py answer <字母> 回答后再继续")
@@ -3075,8 +3117,16 @@ def cmd_brief(args) -> int:
         if unit not in units:
             print(f"[DENY] {unit} 不在 workorders.md 的设计单元里：{'、'.join(units) or '（空）'}")
             return 1
+        plan, done, _ = units_progress(state)
+        if unit in done:
+            rest = [u for u in plan if u not in done]
+            nxt = f"下一单元：{rest[0]}（loopctl.py brief coder --unit {rest[0]}）" if rest else \
+                  "全部单元已完成，可跑 gate IMPLEMENT pass --artifact evidence.md"
+            print(f"[DENY] {unit} 已完成（.trustee/handoff/IMPLEMENT-{unit}.md 已落盘）；{nxt}")
+            return 1
 
-    # 前置交接单：阶段内顺序的项目外化。single 模式同一个 agent 顺序执行，不强制。
+    # 前置交接单：阶段内顺序的项目外化（两种模式同一规则：不落盘不派单）。
+    plan_units, done_units, _ = units_progress(state) if spec.get("unit") else ([], [], None)
     prereq_files: list[tuple[str, str, bool]] = []      # (label, rel, exists)
     for pk in spec.get("prereq", []):
         rel = handoff_rel(pk)
@@ -3088,7 +3138,7 @@ def cmd_brief(args) -> int:
             prereq_files.append((f"{key}（{dep}）", rel, (run_root() / rel).is_file()
                                  and bool((run_root() / rel).read_text(encoding="utf-8", errors="ignore").strip())))
     missing = [(label, rel) for label, rel, ok in prereq_files if not ok]
-    if missing and mode == "multi":
+    if missing:
         print("[DENY] 前置角色尚未交回交接单，不能派单（顺序由交接单保证）：")
         for label, rel in missing:
             print(f"  - 缺 {label}：{rel}")
@@ -3112,17 +3162,21 @@ def cmd_brief(args) -> int:
     print(f"   禁读（独立性）：{spec['forbidden']}")
     print(f"4 产物与契约：{spec['outputs']}")
     hrel = handoff_rel(key, unit)
-    print(f"   交接单（{'multi 必写，gate 会核' if mode == 'multi' else 'single 可省，建议写'}）："
-          f"{hrel}")
+    print(f"   交接单（必写，{'gate 逐单元核' if spec.get('unit') else 'gate 会核'}）：{hrel}")
     print(f"   四节固定：{' / '.join(HANDOFF_SECTIONS)}"
           + ("；另含 `## 理解条目` 表（| P-xx | … |）" if key.startswith("perspective-") else ""))
     print(f"   校验器：{spec['validators']}")
     print("5 完成判据：按角色卡「完成判据与上报出口」；预检通过后交回主 Agent 记门禁；"
           "交回前先把交接单落盘")
     print("   — 关键发现 / 未决风险 / 对下游的约束必须写进交接单，不能只在对话里说")
-    if mode == "single":
-        print("[NOTE] 当前 single 模式：同一 agent 依次按卡执行；交接单不强制（gate 不核），"
-              "但它是下游与跨会话续跑的唯一落点")
+    if spec.get("unit") and unit:
+        rest = [u for u in plan_units if u not in done_units and u != unit]
+        print(f"   单元进度：已完成 {len(done_units)}/{len(plan_units)}"
+              + (f"（{'、'.join(done_units)}）" if done_units else "") + f"；本次 {unit}"
+              + (f"；之后 {' → '.join(rest)}" if rest else ""))
+        state["units"] = {"plan": plan_units, "current": unit, "done": done_units}
+        log(state, "unit-start", unit=unit)
+        save(state)
     return 0
 
 
@@ -3147,6 +3201,14 @@ def cmd_status(args) -> int:
     print(f"mode    : {mode}（{MODE_LABEL[mode]}）")
     plan = acceptance_plan(state)
     print(f"plan    : 启动选择 独立验收={plan}（{ACCEPTANCE_PLAN_LABEL[plan]}）")
+    if state.get("units"):
+        up, ud, uc = units_progress(state)
+        if up:
+            print(f"units   : 设计单元 已完成 {len(ud)}/{len(up)}"
+                  + (f"（{'、'.join(ud)}）" if ud else "")
+                  + (f"；当前 {uc}" if uc else "")
+                  + (f"；未完成 {' → '.join(u for u in up if u not in ud)}"
+                     if len(ud) < len(up) else "；全部完成"))
     print(f"attempts: {attempts}/{MAX_ATTEMPTS}")
     # pass 被拦下的次数单独列：它和 attempts 一样是"连败"，只是发现者是门禁而不是 AI。
     # 不显示的话，status 会看起来一片正常，而实际上已经快到升级点了。
@@ -3281,6 +3343,7 @@ def cmd_enter(args) -> int:
     state["attempts"][target] = 0
     (state.get("deny") or {}).pop(target, None)
     if target == "IMPLEMENT":
+        state["units"] = {"plan": list(workorder_units()), "current": None, "done": []}
         # 改动清单以这一刻为分母。用"现在"当起点会把实现之前的改动漏掉，用
         # 仓库第一次提交当起点则会把别人的历史算进来——只在进入实现时钉一次。
         # 基线提交以 SURVEY 钉住的快照为准：返工/重跑时 HEAD 可能已包含本轮提交，
@@ -3460,6 +3523,12 @@ def cmd_accept(args) -> int:
         print(f"[DENY] 验收记录文件名必须是 acceptance.md（当前 {ap.name}）— "
               "照 assets/L4/acceptance.template.md 写，落 .trustee/L4/DONE/acceptance.md")
         return 1
+    handoff_probs = _handoff_problems_for("acceptor")
+    if handoff_probs:
+        print("[DENY] 独立验收者交接单缺失或不合规，不能登记验收：")
+        for r in handoff_probs:
+            print(f"  - {r}")
+        return 1
     blocking = run_artifact_checks(ap)
     if blocking:
         print(f"[DENY] {ap.name} 未通过验收记录裁决：")
@@ -3621,7 +3690,7 @@ def run_state_checks(target: str, state: dict, logs: dict[str, str] | None = Non
     reasons: list[str] = []
     logs = {paths.norm_repo(k): v for k, v in (logs or {}).items() if v}
 
-    # multi 下先核本阶段各角色的交接单：信息不能只活在对话里，缺一份不放行。
+    # 先核本阶段各角色的交接单（两种模式同一规则）：信息不能只活在对话里，缺一份不放行。
     reasons.extend(check_handoffs(target, state))
 
     if target in ("CHARTER", "SPEC"):
@@ -4337,6 +4406,9 @@ def cmd_gate(args) -> int:
         # 来源随门禁一起记：事后要答得出"这次放行基于哪一次执行"。
         "provenance": provenance,
     }
+    if result == "pass" and target == "IMPLEMENT":
+        plan = list(workorder_units())
+        state["units"] = {"plan": plan, "current": None, "done": plan}
     # 基线在 SURVEY 钉住，之后 IMPLEMENT / VERIFY 都用它做回归裁决。
     if result == "pass" and target == "SURVEY" and logs:
         recs: dict[str, dict] = {}
@@ -4513,12 +4585,21 @@ def cmd_next(args) -> int:
         else:
             hs = [handoff_rel(k) for k in keys]
         hdesc = " · ".join(hs)
-        if mode == "multi":
-            print(f"       交接单（multi 必写，gate 会核）: {hdesc}")
-            print(f"       派单（生成五段 brief 并卡顺序/前置交接单）: "
-                  f"loopctl.py brief <角色键> — 本阶段角色键：{' / '.join(keys)}")
-        else:
-            print(f"       交接单（single 可省，跨会话续跑建议写）: {hdesc}")
+        print(f"       交接单（必写，gate 会核）: {hdesc}")
+        print(f"       派单（生成五段 brief 并卡顺序/前置交接单）: "
+              f"loopctl.py brief <角色键> — 本阶段角色键：{' / '.join(keys)}")
+    if current == "IMPLEMENT":
+        plan, done, cur = units_progress(state)
+        if plan:
+            rest = [u for u in plan if u not in done]
+            print(f"       设计单元：已完成 {len(done)}/{len(plan)}"
+                  + (f"（{'、'.join(done)}）" if done else "")
+                  + (f"；当前 {cur}" if cur in rest else "")
+                  + (f"；未完成 {' → '.join(rest)}" if rest
+                     else "；全部完成，可记 gate IMPLEMENT"))
+            if rest:
+                u = cur if cur in rest else rest[0]
+                print(f"       本单元派单：loopctl.py brief coder --unit {u}")
     used_rw = len(self_reworks(state))
     if current not in ("DONE", "BLOCKED") and used_rw >= MAX_REWORKS - 1:
         print(f"[BUDGET] 整轮回退已用 {used_rw}/{MAX_REWORKS}；到顶将停止自愈并按未完成交付收尾")

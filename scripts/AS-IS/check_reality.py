@@ -5,6 +5,7 @@
   python3 check_reality.py reality-audit.md [gwt.md] [--spec spec.md]
 
 检查:
+  - 勘察范围：本轮改动片 → 端仓/目录/入口 + 排除项与理由（带锚点）；大仓不圈范围会失控
   - 基线快照：commit / 全量测试命令 / 基线日志 / 基线结果 / 构建状态
   - 基线日志必须真实存在、逐 case 可解析、case 数与声称数字一致
     （它是 VERIFY 阶段 replay_gate.py 的唯一输入，缺了就无回归裁决可言）
@@ -143,6 +144,24 @@ def _col(header: list[str], *names: str) -> int:
         if any(n in h for n in names):
             return i
     return -1
+
+
+def check_scope(text: str, problems: list[str]) -> None:
+    """`## 勘察范围`：先圈范围再搜（大仓全仓扫会让 13 类检索、H 处置与回译都失控）。"""
+    sec = section(text, "勘察范围")
+    if not sec:
+        problems.append("缺少『勘察范围』— 写清本轮改动片（SL）→ 端仓/目录/入口、"
+                        "`本轮沿用` 只查接口面、`本轮另一轮/不做` 不盘，以及排除项与理由（带锚点）")
+        return
+    body = sec.strip()
+    if len(re.sub(r"\s", "", body)) < 15:
+        problems.append("『勘察范围』太空 — 写清本轮改动片对应的端仓/目录/入口 + 排除项与理由")
+        return
+    if not lexicon.has_anchor(body):
+        problems.append("『勘察范围』缺可核对锚点 — 至少指明片 ID（SL-xx）或目录/文件:行号/符号")
+    m = re.search(r"^\s*-[ \t]*本轮改动片[：:][ \t]*(.+)$", body, re.M)
+    if m and len(m.group(1).strip()) < 8:
+        problems.append("『勘察范围』的『本轮改动片』写得太空 — 写 SL-xx → 端仓/目录/入口")
 
 
 def check_capability_map(text: str, problems: list[str]) -> None:
@@ -348,7 +367,8 @@ def main() -> int:
                             f"另有 {other} 条跳过/待办/失败不计入；格式 {fmt}）。"
                             "N 的口径是『可执行且已通过』，不是测试框架的 total。")
 
-    # ---- 现有能力地图 / 需求现状盘查 ----
+    # ---- 勘察范围 / 现有能力地图 / 需求现状盘查 ----
+    check_scope(text, problems)
     check_capability_map(text, problems)
     cases = parse_cases(text)
     check_requirement_survey(text, cases, spec_text, problems)

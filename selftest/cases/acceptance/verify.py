@@ -125,10 +125,21 @@ with tempfile.TemporaryDirectory() as td:
     if "accept  : 未做" not in out:
         fail(f"DONE 后 status 应显示验收未做：{out[:300]}")
 
-    # 2) 模板照抄被拒（占位符）
+    # 1b) 缺独立验收者交接单：accept --artifact 先拒绝（DONE 无 gate，由 accept 核）
     acc_dir = proj / ".trustee/L4/DONE"
     acc_dir.mkdir(parents=True, exist_ok=True)
     acc = acc_dir / "acceptance.md"
+    acc.write_text(doc(), encoding="utf-8")
+    rc, out = loopctl(proj, "accept", "--artifact", ".trustee/L4/DONE/acceptance.md")
+    if rc != 1 or "缺少交接单 .trustee/handoff/DONE-acceptor.md" not in out:
+        fail(f"缺 DONE-acceptor 交接单应被 accept 拒：rc={rc} out={out[:400]}")
+    (proj / ".trustee/handoff").mkdir(parents=True, exist_ok=True)
+    (proj / ".trustee/handoff/DONE-acceptor.md").write_text(
+        "# 交接单 — acceptor\n\n## 产出与落点\n- acceptance.md\n\n"
+        "## 关键发现\n- 无\n\n## 未决与风险\n- 无\n\n"
+        "## 对下游的约束\n- 无\n", encoding="utf-8")
+
+    # 2) 模板照抄被拒（占位符）
     acc.write_text((ROOT / "assets/L4/acceptance.template.md").read_text(encoding="utf-8"),
                    encoding="utf-8")
     rc, out = loopctl(proj, "accept", "--artifact", ".trustee/L4/DONE/acceptance.md")

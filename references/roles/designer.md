@@ -51,7 +51,7 @@
 
 ## 输出契约
 
-- 交接单（`multi` 必写，gate 会核）：`.trustee/handoff/DESIGN-designer.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
+- 交接单（必写，gate 会核）：`.trustee/handoff/DESIGN-designer.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
 - `workorders.md`：按 `assets/L2/workorders.template.md`；每个 `DS-xx` 字段齐全、改动边界两条（会改的模块 / 明确不能动的模块）、`- 复用检查：` 带锚点。
 - `gwt.md`：按 `assets/L3/gwt.template.md`；`AC-xx` / `REG-xx` 可被 `check_units.py` 单判。
 - 覆盖缺口 0：L1→L2 每个 RS 有 DS 承接；L2→L3 每个 DS 有 AC 承接；每个调整类 `C-xx` 有 REG。

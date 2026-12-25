@@ -49,6 +49,12 @@ STATE_NAME = "state.json"
 # 它是 state.json 的投影，由 render_view 每次状态变更重写。
 HUMAN_DOC = "README.md"
 
+# 角色交接单目录（`.trustee/handoff/`）：角色之间的接口（四节固定），不是工件——
+# 不进 STAGE_OF / 覆盖追溯矩阵。两种执行模式都必写，gate 核本阶段齐全
+#（DONE 的 `DONE-acceptor.md` 由 `accept` 登记时核）。名字放这里是因为
+# loopctl 与文档都要认它，各写一遍字面量就会各自漂。
+HANDOFF_DIR = "handoff"
+
 # 执行建议（`loopctl.py advice`）：落在 `.trustee/` 根下、不产自任何阶段、不参与门禁，
 # 所以也不进 STAGE_OF。名字放这里是因为有三处要认它（写、列、文档引用豁免），
 # 各写一遍字面量就会各自漂。

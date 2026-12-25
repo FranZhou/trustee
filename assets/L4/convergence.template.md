@@ -1,6 +1,6 @@
 # CONVERGENCE — {FEATURE_NAME}
 
-- 独立性：{独立 — 载体：<三个互不可见的上下文标识>}
+- 独立性：{独立 — 载体：<三个互不可见的上下文标识>}（single 模式如实写 `降级 — 原因：单 agent 模式`）
 
 > 本文件是骨架，占位符未填时门禁会失败；完整样例见 `selftest/cases/golden/convergence.md`。
 

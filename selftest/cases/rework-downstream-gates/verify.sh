@@ -16,6 +16,7 @@ LDIR=$(cd "$(dirname "$0")/../loopctl-flow" && pwd)
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 cd "$d"
+seed_handoffs() { python3 "$ROOT/scripts/dev/selftest.py" --seed-handoffs "$d" >/dev/null; }
 # 夹具借用 loopctl-flow 的那份最小工程（spec / 追溯矩阵 / 现状 / 契约 / 源码 / 两份
 # 日志与来源戳）。复用它而不是另抄一份：两份会各自漂，而漂掉的正是「流程能不能
 # 走到底」这件事——第一次只搬了 8 个文件，SPEC 门禁就因为缺 `docs/requirements/`
@@ -43,15 +44,21 @@ step() {  # step <期望退出码> <说明> <命令...>
 }
 
 step 0 "init"            $L init rework
+seed_handoffs
 step 0 "CHARTER 放行"     $L gate CHARTER pass
 step 0 "进 SPEC"          $L enter SPEC
+seed_handoffs
 step 0 "SPEC 放行"        $L gate SPEC pass --artifact spec.md
 step 0 "进 SURVEY"        $L enter SURVEY
+seed_handoffs
 step 0 "SURVEY 放行"      $L gate SURVEY pass --artifact reality-audit.md --artifact survey-ledger.md --test-log baseline_tests.txt
 step 0 "进 DESIGN"        $L enter DESIGN
+seed_handoffs
 step 0 "DESIGN 放行 1"    $L gate DESIGN pass --artifact workorders.md
+seed_handoffs
 step 0 "DESIGN 放行 2"    $L gate DESIGN pass --artifact gwt.md
 step 0 "进 IMPLEMENT"     $L enter IMPLEMENT
+seed_handoffs
 step 0 "IMPLEMENT 放行"   $L gate IMPLEMENT pass --test-log current_tests.txt
 step 0 "进 VERIFY"        $L enter VERIFY
 
@@ -69,7 +76,9 @@ grep -q "下游放行" rework.log && {
 } || { echo "[FAIL] 返工没说明作废了哪些下游放行：$(cat rework.log)"; fail=1; }
 
 # 行为判据：重跑 DESIGN 门禁、重新进入 IMPLEMENT 之后，不得直接进 VERIFY
+seed_handoffs
 step 0 "重跑 DESIGN 1"    $L gate DESIGN pass --artifact workorders.md
+seed_handoffs
 step 0 "重跑 DESIGN 2"    $L gate DESIGN pass --artifact gwt.md
 step 0 "重进 IMPLEMENT"   $L enter IMPLEMENT
 set +e
@@ -85,6 +94,7 @@ else
 fi
 
 # 重跑下游门禁后必须能继续走（作废不等于死锁）
+seed_handoffs
 step 0 "重跑 IMPLEMENT"   $L gate IMPLEMENT pass --test-log current_tests.txt
 step 0 "再进 VERIFY"      $L enter VERIFY
 

@@ -51,7 +51,7 @@
 
 ## 输出契约
 
-- 交接单（`multi` 必写，gate 会核）：`.trustee/handoff/VERIFY-reviewer.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
+- 交接单（必写，gate 会核）：`.trustee/handoff/VERIFY-reviewer.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
 - `review.md`：按 `assets/L4/review.template.md`；头部含 `- 独立性：`（`multi` 下 `独立 — 载体：<subagent 身份>`，见 `references/control/state-machine.md`「独立性声明（两级）」）。
 - 小节齐全：`## 审查输入`、`## 需求侧发现`、`## 发现`（每条 `文件:行` + 可反驳依据）、质量维度表、缺陷类型表、`## 处置`、`## 裁决`。
 - 有未处置 P0/P1 时不得写 APPROVED。

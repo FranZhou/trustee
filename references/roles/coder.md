@@ -52,11 +52,11 @@
    4. 跑 build 与测试到绿：相对基线无新增失败；每个 `REG-xx` 对应的回归测试执行且 PASS。
 4. 留证据片段：测试 / build 的命令、输出摘要与退出码，写进交接单 `## 关键发现`，交回主 Agent / Verifier（Verifier 自己实跑并写 `evidence.md`）。
 5. 自查：改动全在边界内；无夹带、无调试残留、无硬编码结果；基线既有失败如实记录不掩盖。
-6. 提交 commit（关联 `RS-xx` 与 `DS-xx`）；写本单元交接单；可先跑 `loopctl.py gate IMPLEMENT pass --dry-run` 预检，预检不计连败。
+6. 提交 commit（关联 `RS-xx` 与 `DS-xx`）；写本单元交接单 `.trustee/handoff/IMPLEMENT-<DS-xx>.md`（落盘即视为该单元完成，`brief coder --unit` 与 `state.units` 靠它记进度）；可先跑 `loopctl.py gate IMPLEMENT pass --dry-run` 预检，预检不计连败。
 
 ## 输出契约
 
-- 交接单（`multi` 必写，gate 会核）：`.trustee/handoff/IMPLEMENT-<DS-xx>.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
+- 交接单（必写，gate 会核）：`.trustee/handoff/IMPLEMENT-<DS-xx>.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
 - 变更：源码 + 测试，全部位于当前 `DS-xx` 改动边界内；能证明失败测试先于实现存在（测试文件与运行记录；若 `workorders.md` 把持久用例划给其他设计单元，可先用临时探针/`python3 -c` 留红→绿记录并注明用例归属，不越界写别人的测试文件）。
 - 证据片段：命令 / 输出 / 退出码，按 `evidence.md` 所需粒度给出；不替 Verifier 写 `evidence.md`。
 - 如实记录：失败过的用例与原因、残余风险、对相邻单元的连带影响。

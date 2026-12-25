@@ -54,7 +54,7 @@
 
 ## 输出契约
 
-- 交接单（`multi` 必写，gate 会核）：`.trustee/handoff/SPEC-perspective-{a|b|c}.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
+- 交接单（必写，gate 会核）：`.trustee/handoff/SPEC-perspective-{a|b|c}.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
 - 交接单：`.trustee/handoff/SPEC-perspective-{a|b|c}.md`，四节齐全，另含 `## 理解条目` 表；
 - 表行：`| P-xx | 本视角理解 | 原文锚点（或 [待消解] 两种读法） |`（Spec Writer 直接读三份文件归一，主 Agent 不转述）。
 - 条目须能填进 `convergence.md`「理解视角比对」的对应列（三列都要有内容且互不相同）。

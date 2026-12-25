@@ -43,7 +43,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 5. **验证左移，人工只在异常时介入。** 默认自动放行，仅机制检测出的异常升级；人的成本随需求积累单调下降。
 6. **loop 不得用自己的输出当验证基准。** 理解须经三视角交叉比对，审查须换没有实现者推理的上下文，交付前须拿 `raw.md` 回看一遍。
 7. **每层都是上一层的解释与补充。** 新增必须先回写上层，禁止静默扩大需求。
-8. **完成必须三重闭合：需求 + 行为 + 现状，并做目标复核。** 覆盖缺口为零不够，还要证明没有重复实现、没有破坏既有功能（SURVEY 先写 `## 现有能力地图` 与 `## 需求现状盘查`，每条 RS 明确 已实现 / 可复用 / 需开发；每个新增项由独立挑战者换词反证；每个 DS 有 `复用检查`）；交付前回看要对照 charter 的 goal 回答「最初要的那个结果现在成立吗」（`- 目标复核：成立/部分成立/不成立 — <证据锚点>`，非成立必须写处理去向）。
+8. **完成必须三重闭合：需求 + 行为 + 现状，并做目标复核。** 覆盖缺口为零不够，还要证明没有重复实现、没有破坏既有功能（SURVEY 先写 `## 勘察范围`（按 SL 的 `本轮改动` 片圈定；大需求跨轮片在 SL 标 `另一轮`，本轮只深挖改动片）、`## 现有能力地图` 与 `## 需求现状盘查`，每条 RS 明确 已实现 / 可复用 / 需开发；每个新增项由独立挑战者换词反证；每个 DS 有 `复用检查`）；交付前回看要对照 charter 的 goal 回答「最初要的那个结果现在成立吗」（`- 目标复核：成立/部分成立/不成立 — <证据锚点>`，非成立必须写处理去向）。
 9. **文档声称的事实必须回译核对，不能只验格式。** 「命中 3 处」「基线 128 passed」都要能被机器核对。
 10. **提案权与批准权分离。** AI 可起草修复与回写文档，但写回契约/长期记忆前必须由独立重放闸门裁决。
 
@@ -113,9 +113,9 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 |---|---|---|
 | **CHARTER** | `charter.md` · `raw.md` · `commands.md` · `sources.md` | 绑定原文指纹、五槽位实测、外部能力登记；多来源清单与冲突裁决 |
 | **SPEC** | `spec.md` + `traceability.md` | 链路三表、RS 归属、Flow Views（四视角声明；UJM/TF/UF/SF 结构、收敛与悬空引用）、条款覆盖缺口为零；条款规范成分与转译保真四条（情态/量词缺失只 `[WARN]`） |
-| **SURVEY** | `reality-audit.md` + `survey-ledger.md`（候选账本）+ 逐 case 基线日志 | 现状语义 / 行为证据 / 意图判定 / 活跃性 + 事实回译核对（行号/命中数/基线数字）+ 候选账本对账（13 类覆盖 / 原始输出行数 / 100% 处置 / 锚点 / 独立挑战 / 双向对账） |
-| **DESIGN** | `workorders.md`（`DS-`）+ `gwt.md`（`AC-` / `REG-`） | 设计单元粒度、验收契约与失败样例；两份都要记 pass |
-| **IMPLEMENT** | 代码 + 测试；现算 `changed.txt` / `review-input.md` | 改动对账与暂存区；`replay_gate` 相对基线无新增失败（基线既有失败如实登记） |
+| **SURVEY** | `reality-audit.md` + `survey-ledger.md`（候选账本）+ 逐 case 基线日志 | 勘察范围 / 能力地图 / 需求现状盘查（每条 RS 结论）/ 现状语义 / 行为证据 / 意图判定 / 活跃性 + 事实回译核对（行号/命中数/基线数字）+ 候选账本对账（13 类覆盖 / 原始输出行数 / 100% 处置 / 锚点 / 独立挑战含新增项反证 / 双向对账） |
+| **DESIGN** | `workorders.md`（`DS-`）+ `gwt.md`（`AC-` / `REG-`） | 设计单元粒度、验收契约与失败样例、每个带现状勘察的 DS 有带锚点的 `复用检查`；两份都要记 pass |
+| **IMPLEMENT** | 代码 + 测试；每单元 `IMPLEMENT-<DS>.md` 交接单；现算 `changed.txt` / `review-input.md` | 改动对账与暂存区；逐单元交接单齐全（`state.units` 记进度）；`replay_gate` 相对基线无新增失败（基线既有失败如实登记） |
 | **VERIFY** | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` | 每个产物各有校验器；再加重放闸门、覆盖反推、双向对账 |
 | **DONE**（可选） | `acceptance.md`（或 `accept --skip` 显式跳过） | `check_acceptance.py`：独立性 / 五小节 / 逐条验收表 / 独立执行 / 发现 / 结论自洽——不阻塞交付 |
 
@@ -160,9 +160,9 @@ SPEC / SURVEY / DESIGN / VERIFY 记 pass 时必须带 `--artifact`，多份产�
 4. **产物与契约**：落点、模板 / 校验器（`check_*.py`）、要求返回什么。
 5. **完成判据**：卡上的完成判据 + 通过后交回主 Agent 记门禁 / 发现问题走哪条上报路径（写进本角色产物或 `loopctl.py escalate`）。
 
-`loopctl.py brief <角色键> [--unit DS-xx]` 按上表直接生成这五段，**多身份下不手写 brief**；角色键：`perspective-a/b/c`、`spec-writer`、`surveyor`、`challenger`、`designer`、`coder`、`reviewer`、`verifier`、`backchecker`、`acceptor`。它同时卡顺序——阶段不对、或前置角色（三视角→Spec Writer、Surveyor→挑战者、Designer→Coder、Coder 依赖单元）的交接单未落盘时拒绝吐 brief；`next` 每阶段打印角色键与交接单落点。
+`loopctl.py brief <角色键> [--unit DS-xx]` 按上表直接生成这五段，**不手写 brief**；角色键：`perspective-a/b/c`、`spec-writer`、`surveyor`、`challenger`、`designer`、`coder`、`reviewer`、`verifier`、`backchecker`、`acceptor`。它同时卡顺序——阶段不对、或前置角色（三视角→Spec Writer、Surveyor→挑战者、Designer→Coder、Coder 依赖单元）的交接单未落盘时拒绝吐 brief（两种模式同一规则）；`coder --unit` 拒绝已完成单元与依赖未完成单元，并把当前单元记进 `state.units`；`next` 每阶段打印角色键、交接单落点与单元进度。
 
-**交接单（`multi` 的跨 agent 信息通道，不能漏）**：每个角色交回前自己写 `.trustee/handoff/<文件>.md`（四节固定：`## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；Perspective Writer 另含 `## 理解条目` 表）。关键发现、未决风险、对下游约束只认交接单，不认主 Agent 的对话转述；下游 brief 的输入清单带出上游交接单，必须先读并逐条承接。`gate` 在 `multi` 下核本阶段交接单齐全且四节完整（SPEC 4 份、SURVEY 2 份、DESIGN 1 份、IMPLEMENT 每个 `DS-xx` 一份、VERIFY 3 份），缺一份不放行。三视角条目由各自写进自己的交接单，Spec Writer 直读三份文件归一；主 Agent 不做「返回文本合并」的中间人。`single` 下 gate 不核、brief 仍可作顺序清单。
+**交接单（角色之间的信息通道，不能漏）**：每个角色交回前自己写 `.trustee/handoff/<文件>.md`（四节固定：`## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；Perspective Writer 另含 `## 理解条目` 表；Coder 每个 `DS-xx` 一份 `IMPLEMENT-<DS>.md`）。关键发现、未决风险、对下游约束只认交接单，不认主 Agent 的对话转述；下游 brief 的输入清单带出上游交接单，必须先读并逐条承接。**两种模式同一规则**：`gate` 核本阶段交接单齐全且四节完整（SPEC 4 份、SURVEY 2 份、DESIGN 1 份、IMPLEMENT 每个 `DS-xx` 一份、VERIFY 3 份），缺一份不放行；DONE 的 `.trustee/handoff/DONE-acceptor.md` 由 `accept` 登记时核；`mode` 只决定谁承担角色与独立性声明怎么写。三视角条目由各自写进自己的交接单，Spec Writer 直读三份文件归一；主 Agent 不做「返回文本合并」的中间人。
 
 专业性不靠人设，靠**角色边界 + 最小工具权限 + 可校验产物**：平台的 subagent 定义按卡的「工具权限」「建议模型档位」映射（如 Claude Code 的 `name / description / tools / model / prompt`）；平台不支持指定模型时忽略档位，不影响角色边界与输出契约。`single` 下同一个 agent 依次按本阶段角色卡执行并如实写降级声明；主 Agent 自身不派卡，职责见本文件与 `references/control/state-machine.md`「角色划分」。
 
@@ -207,11 +207,11 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 状态外置在 `.trustee/state.json`，新会话从 `loopctl.py status` / `next` 接上，不靠对话记忆。日常只用四个：`init <feature>` → `next` → `gate <状态> pass --artifact <产物>` → `enter <下一状态>`；全量命令：`init` / `next` / `status` / `view` / `mode` / `gate` / `enter` / `accept` / `escalate` / `veto` / `confirm` / `answer` / `rework` / `reset` / `amend` / `constrain` / `advice` / `rule` / `source` / `archive`。
 
-`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`），**不要写成 `scripts/control/loopctl.py`**（cwd 是你的项目）。`escalate` 必须表态 `--reversible` 或 `--one-way`。完整语义、失败预算（同层连续 fail 3 次 / 记 pass 被拦 5 次 / 整轮自驱回退 6 次）、状态封印与命令表见 `references/control/loop-controller.md`。`status` / `view` 固定露出四个度量数（门禁次数 · 一次通过层数 · 升级次数 · 回退分布）与独立性状态。
+`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`），**不要写成 `scripts/control/loopctl.py`**（cwd 是你的项目）。`escalate` 必须表态 `--reversible` 或 `--one-way`。完整语义、失败预算（同层连续 fail 3 次 / 记 pass 被拦 5 次 / 整轮自驱回退 6 次）、状态封印与命令表见 `references/control/loop-controller.md`。`status` / `view` 固定露出四个度量数（门禁次数 · 一次通过层数 · 升级次数 · 回退分布）与独立性状态；`brief <角色键> [--unit DS-xx]` 生成派单、`accept` / `skip` 记交付验收。
 
 ## 产物与边界
 
-**本轮产出的文档只落 `.trustee/`，零例外。** 根下只有 `state.json` / `README.md` / `feedback.md` / `archive/` / 层目录；目录按 `<层>/<阶段>/` 两级，`.trustee/README.md` 是 `state.json` 的人视图（每次状态变更自动重写）。完整布局、读者与每份工件的门禁见 `references/ARTIFACT-MAP.md` 与 `references/crosscut/document-architecture.md`。
+**本轮产出的文档只落 `.trustee/`，零例外。** 根下只有 `state.json` / `README.md` / `feedback.md` / `archive/` / `.snapshots/` / `handoff/` / 层目录；目录按 `<层>/<阶段>/` 两级，`.trustee/README.md` 是 `state.json` 的人视图（每次状态变更自动重写），`handoff/` 是角色之间的交接单（四节固定，两种模式都必写、`gate` 核；不是工件，不进覆盖/追溯矩阵）。完整布局、读者与每份工件的门禁见 `references/ARTIFACT-MAP.md` 与 `references/crosscut/document-architecture.md`。
 
 - `AGENTS.md` 由**项目自己**维护：本 skill 只在 `install.sh --with-agents` 时写一段 `trustee:begin/end` 入口标记（安装钩子，不是产物）。
 - 命令契约读两级：项目 `AGENTS.md` 的 `PROJECT` + 本轮 `.trustee/crosscut/CHARTER/commands.md` 的 `RUN`；`RUN` 覆盖 `PROJECT` 的槽位必须在「与 PROJECT 的偏离」表登记，否则 CHARTER 不放行。命令不猜平台，按「用户写/说 → 口述转写 → 探索试通」三条来源降级；`test` 是唯一必填槽位，`test-log` 可省（详见 `references/L0/command-contract.md`）。
@@ -227,4 +227,4 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 两个容易误判的地方：日志的来源与内容分开判（`runtests.py` 写 `.meta.json`；单跑 `replay_gate.py` 只比内容、不认来源，要放行走 `gate`）；豁免只能从 REG 来（`--allow-changed` 只能由 `gwt.md` 的 REG 块登记，不接受命令行临时给）。其余参数看 `--help`；脚本成功静默、失败才输出。
 
-**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**626 条检查 / 173 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。
+**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改任何脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**627 条检查 / 174 个用例集**，正向必须放行、负向必须拦截；误报与漏报都算失败，不许调低期望让它变绿；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。

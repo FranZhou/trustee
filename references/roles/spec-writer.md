@@ -52,7 +52,7 @@
 
 ## 输出契约
 
-- 交接单（`multi` 必写，gate 会核）：`.trustee/handoff/SPEC-spec-writer.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
+- 交接单（必写，gate 会核）：`.trustee/handoff/SPEC-spec-writer.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
 - `spec.md`：按 `assets/L1/spec.template.md` 与 `spec-card.md` 骨架；每条 RS 有维度、链片、EARS AC、边界、证据；零占位、零模糊词。
 - `traceability.md`：`## 原文条款` 表 + `## L0→L1 解释契约`（由 `check_l0.py` 判）。
 - `convergence.md`：只维护「理解视角比对」表（含 `消解依据`），不改其他小节。

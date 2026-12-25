@@ -28,6 +28,11 @@
   Designer → Coder 的先后没有机制保证。
 - **现状识别停在按需求词搜**：不知道代码里实际叫什么、哪些需求已实现 / 可复用 / 需开发，
   设计与编码阶段认不出既有能力，重复造轮子。
+- **大仓与大需求让现状勘察失控**：不先圈范围，13 类检索与 H 处置在大仓全仓扫会失控；
+  多个大需求切片一次塞进 spec，超 2000 字没有「下沉 / 拆下一轮」的落点。
+- **两种模式的文档与门禁不同步**：交接单与 `brief` 只写在 `multi`，`single` 下前置交接单缺失
+  `brief` 不拦、`gate` 不核；`DONE-acceptor.md` 从未被核；根目录清单漏 `handoff/`、`.snapshots/`；
+  角色卡、模板与清单里仍留着旧口径（「六字段」、SPEC 产物写 `convergence.md` 等）。
 - **`multi` 的角色只有名字，没有可执行契约**：`state-machine.md` 写着「Perspective Writer /
   Surveyor / Reviewer…」，但派单时每个角色该读什么、禁止看什么、能跑什么命令、写到哪、什么算
   完成，全凭主 Agent 现场口头组织——角色越专业，越依赖把边界写死而不是靠人设。
@@ -77,14 +82,30 @@
   （loop 持有者）在记 `gate VERIFY` 前填；回看者卡上的预检命令补 `spec.md` 参数（原先照卡跑必报
   缺参数）、Perspective Writer 的 `P-xx` 编号改为本视角内序号（三份互不可见不可能彼此对齐，靠
   锚点对齐、Spec Writer 归一）、Coder 卡明确持久用例归其他设计单元时可用临时探针留红→绿记录。
-- **跨 agent 交接单与派单顺序闸**：`multi` 下每个角色交回前写 `.trustee/handoff/<文件>.md`
+- **交接单与派单顺序闸（两种模式同一规则）**：每个角色交回前写 `.trustee/handoff/<文件>.md`
   （`SPEC-perspective-{a,b,c}.md`、`SPEC-spec-writer.md`、`SURVEY-surveyor.md`、`SURVEY-challenger.md`、
   `DESIGN-designer.md`、`IMPLEMENT-<DS>.md`、`VERIFY-*.md`、`DONE-acceptor.md`），四节固定（产出与落点 /
-  关键发现 / 未决与风险 / 对下游的约束），Perspective 另含 `## 理解条目` 表；新增
-  `loopctl.py brief <角色键> [--unit DS-xx]`，按 `TASK_SPECS` 生成五段派单并卡阶段与前置交接单
-  （阶段不符、`BLOCKED`、当前门禁已过或前置交接单未落盘均拒绝），`next` / 角色卡同步提示；
-  `gate` 在 `multi` 下新增 `check_handoffs` 核本阶段每份交接单存在、非空、四节齐全；Spec Writer
-  直读三份视角交接单，不由主 Agent 转述。
+  关键发现 / 未决与风险 / 对下游的约束），Perspective 另含 `## 理解条目` 表；`single` 与 `multi`
+  同一规则：都按角色落盘，`gate` 都核本阶段交接单齐全（`check_handoffs`；DONE 的
+  `.trustee/handoff/DONE-acceptor.md` 由 `accept` 登记时核），`brief` 没有模式分支，`mode` 只决定
+  谁承担角色与独立性声明怎么写。新增 `loopctl.py brief <角色键> [--unit DS-xx]`，按 `TASK_SPECS`
+  生成五段派单并卡阶段与前置交接单（阶段不符、`BLOCKED`、当前门禁已过或前置交接单未落盘均拒绝），
+  `next` / 角色卡同步提示；Spec Writer 直读三份视角交接单，不由主 Agent 转述。`view` 露出
+  `handoff/` 与单元交接单进度，`stray_files` 豁免 `handoff/`；`paths.HANDOFF_DIR` 收口目录名。
+- **IMPLEMENT 逐单元进度（`state.units`，封印字段）**：`enter IMPLEMENT` 置
+  `{"plan": [DS…], "current": null, "done": []}`；`brief coder --unit DS-xx` 拒绝已完成单元与
+  依赖未完成单元，派出时记 `current` 与 `unit-start` 事件；`gate IMPLEMENT` 逐单元核
+  `IMPLEMENT-<DS>.md` 交接单，全部完成才放行并结算 `done`；`next` / `status` / `view` 显示
+  进度与下一单元派单命令；`rework` 回退到 IMPLEMENT 及以上时清空 `units`。`SEALED_FIELDS` 增
+  `units`，旧封印按 2.2 / 2.3.0 早期 / 1.6 三档认一次并自动重封。
+- **SURVEY 先圈勘察范围再检索**：`reality-audit.md` 新增 `## 勘察范围`（按 SL 的 `本轮改动` 片 →
+  端仓/目录/入口 + 排除项与理由；`本轮沿用` 只查接口面、`另一轮` / `不做` 不盘）；`check_reality.py`
+  必填核验（≥15 非空白字、带可核对锚点、`本轮改动片` 值 ≥8 字），模板与流程夹具同步。大需求按 SL
+  切片拆轮：跨轮片标 `另一轮`，下一轮用同一份 `raw.md` 重跑（从 CHARTER 重新走）；`spec-card.md` /
+  `spec.md` / `survey-card.md` / `codebase-reality.md` 写清三档深度与方法。`survey-ledger` 大仓口径：
+  `Q` 输出是全量分母、`H` 只登记进入判断的候选、同范围大量无关命中可合并为一条 `无关` 行。
+  `check_spec.py` 超 2000 字 WARN 指向「下沉重细节到 `workorders.md`（L2），或按 SL 切片拆下一轮
+  （同一份 `raw.md` 重跑）」。
 - **SURVEY 现状两块必填**：`reality-audit.md` 新增 `## 现有能力地图`（能力 / 代码叫法/别名 / 位置 /
   现状语义 / 判定 ∈ 已实现·可复用·需调整·无关）与 `## 需求现状盘查`（逐条 RS：需求 / 需求点 /
   结论 ∈ 已实现·可复用·需开发 / 依据）；`check_reality.py` 接受 `--spec spec.md` 并核 spec 的每条
@@ -93,12 +114,23 @@
   含 `- 新增项反证：` 并逐个点名、带 C-xx 之外的检索/入口锚点（无新增写 `无（本轮无新增项）`）；
   `check_units.py` 要求带 `现状勘察` 的 DS 写 `- 复用检查：`（带锚点）；Designer / Coder 角色卡
   明确落笔前查现成实现，发现 SURVEY 漏报可回退，不另造轮子。
+- **两种模式的文档与门禁对齐**：`state-machine.md` 的 SPEC 行「独立上下文产物」改为三视角交接单
+  `SPEC-perspective-{a,b,c}.md`（含 `## 理解条目`），根目录清单补 `handoff/` 与 `.snapshots/`；
+  `STAGE_CHECKLIST` 补 `## 勘察范围`、能力地图/需求现状盘查、复用检查、单元交接单；`challenger.md`
+  的「六字段」改为「七字段，含 新增项反证」；`one-shot.md` 补 `brief` 与交接单在两种模式下共用；
+  4 个 L4 模板（convergence / evidence / review / backcheck）的 `- 独立性：` 行补 `single` 的降级
+  写法；`reality-audit` / `survey-ledger` 模板补 `## 勘察范围` 与大仓口径。
 - **文档、模板与自测**：10 张角色卡、`reality-audit` / `survey-ledger` / `workorders` 模板、
   `survey-card.md`、`codebase-reality.md`、`design-card.md`、`state-machine.md`、`loop-controller.md`、
-  `SKILL.md` 同步；自测新增 `multi-handoff` 用例，`reality-semantics` / `survey-ledger` /
-  `neg-existing` 补能力地图、现状盘查、新增项反证与复用检查的负向断言（626 条检查 / 173 个用例集）。
-- **状态封印升级兼容**：新增 `mode` / `acceptance_plan` / `acceptance` 三个封印字段；读取 2.2
-  及更早版本写下的中途状态时按对应旧口径认一次并打 NOTE，下一次写入自动重封。
+  `SKILL.md` 同步；自测新增 `multi-handoff` 与 `units-progress` 用例，`reality-semantics` 补
+  `## 勘察范围`（缺失 / 太空 / 无锚点 / 本轮改动片太短）、能力地图、现状盘查的负向断言，
+  `survey-ledger` / `neg-existing` 补新增项反证与复用检查负向断言，`acceptance` 补缺
+  `DONE-acceptor.md` 被拒；`selftest.py` 给隔离夹具默认铺合规交接单（`seed_handoffs`，
+  `expect.json` 可用 `"seed_handoffs": false` 关闭），流程夹具自建目录时用
+  `--seed-handoffs <dir>`（627 条检查 / 174 个用例集）。
+- **状态封印升级兼容**：新增 `mode` / `acceptance_plan` / `acceptance` / `units` 四个封印字段；
+  读取 2.2、2.3.0 早期（无 `units`）与 1.6 及更早版本写下的中途状态时按对应旧口径认一次并打
+  NOTE，下一次写入自动重封。
 - **文档与索引**：`SKILL.md` 启动第 0 步、「执行模式与交付后的可选验收」「角色卡与派单」
   「用户要改模式或验收选择」；`state-machine.md` 补执行模式、角色卡与派单五段、验收选择与
   跨身份比对 / 上报、DONE 的验收走法；`loop-controller.md` 命令表与门禁绑定表补
@@ -117,13 +149,16 @@
 - **想用独立验收**：启动时选 `yes`，交付后按 `references/L4/acceptance-card.md` 起一个未参与实现的
   subagent 写 `.trustee/L4/DONE/acceptance.md`，再 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`；
   不做就 `loopctl.py accept --skip --note '<理由>'`。
-- **用 `multi` 跑**：派每个 subagent 前先跑 `loopctl.py brief <角色键>`（Coder 带 `--unit DS-xx`），
-  按五段 brief 与角色卡派单；角色交回前把四节交接单写到 brief 指定路径（Perspective 另写
-  `## 理解条目` 表），前置交接单未落盘时 `brief` 会拒绝、本阶段交接单不齐时 `gate` 会拒绝；
-  各阶段卡由 `loopctl.py next` 直接打出。
-- **已有项目补新字段**：旧 `reality-audit.md` 需补 `## 现有能力地图` 与 `## 需求现状盘查`；
-  `workorders.md` 每个带 `现状勘察` 的 DS 补 `- 复用检查：<带锚点>`；`survey-ledger.md` 有新增项时
-  在 `## 独立挑战` 补 `- 新增项反证：…`。SURVEY 校验改为带 `--spec spec.md`。
+- **两种模式都写交接单**：派角色前先跑 `loopctl.py brief <角色键>`（Coder 带 `--unit DS-xx`），
+  按五段 brief 与角色卡执行；角色交回前把四节交接单写到 brief 指定路径（Perspective 另写
+  `## 理解条目` 表），前置交接单未落盘时 `brief` 会拒绝、本阶段交接单不齐时 `gate` 会拒绝
+  （`single` 也照此核验；DONE 的 `.trustee/handoff/DONE-acceptor.md` 由 `accept` 核）；Coder 每完成
+  一个单元写一份 `IMPLEMENT-<DS>.md`，`next` / `status` 显示单元进度；各阶段卡由 `loopctl.py next`
+  直接打出。存量中途 state 缺哪份交接单先 `brief` 补写再 `gate`，不需要 reset。
+- **已有项目补新字段**：旧 `reality-audit.md` 需补 `## 勘察范围`（在现有能力地图前，写清本轮改动片
+  → 端仓/目录/入口 + 排除项）与 `## 现有能力地图`、`## 需求现状盘查`；`workorders.md` 每个带
+  `现状勘察` 的 DS 补 `- 复用检查：<带锚点>`；`survey-ledger.md` 有新增项时在 `## 独立挑战` 补
+  `- 新增项反证：…`。SURVEY 校验改为带 `--spec spec.md`。
 - **脚本直调**：`gate DONE ...` 现在会被拒并提示改用 `accept`；`rework` 允许从 `DONE` 发起。
 
 ### 验证
@@ -134,8 +169,11 @@
 `rework` from DONE 清旧记录；`release-guard` 增补角色卡负向场景（缺固定小节 / 角色名漂移 /
 多出未登记卡都必须红）；`check_doc_commands.py` 核对新增文档与命令；`check_release.py` 核对
 版本、数字、索引、门禁表与角色卡三方一致；新增 `multi-handoff` 用例验证 `brief` 阶段/前置交接单
-拒绝与 `gate` 交接单核验，`reality-semantics` / `survey-ledger` / `neg-existing` 补现状两块、
-新增项反证（含无锚点）与复用检查的负向断言。
+拒绝与 `gate` 交接单核验，`units-progress` 用例验证 `state.units`（`enter IMPLEMENT` 初始化 /
+`brief coder --unit` 记 `current` 与 `unit-start` / 已完成单元拒派 / `gate IMPLEMENT` 逐单元核与
+结算 / `next`·`status`·`view` 进度 / `rework` 清空）与 `single` 下同一套交接单规则，
+`reality-semantics` 补 `## 勘察范围` 与现状两块、`survey-ledger` / `neg-existing` 补新增项反证
+（含无锚点）与复用检查负向断言，`acceptance` 补缺 `DONE-acceptor.md` 被拒。
 
 另：用免费模型在玩具仓库（购物车优惠券，改动 30 行量级）把 `multi` 全流程实跑一轮——16 次
 subagent 派单（3 Perspective Writer、Spec Writer、Surveyor、独立挑战者、Designer、5 Coder、

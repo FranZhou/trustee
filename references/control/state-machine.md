@@ -33,7 +33,7 @@
 | 4 产物与契约 | 落点、模板 / 校验器（`check_*.py`）、要求返回什么 |
 | 5 完成判据 | 卡上的完成判据 + 通过后交回主 Agent 记门禁 / 发现问题走哪条上报路径 |
 
-**派单由脚本生成、交接靠文件**：`loopctl.py brief <角色键> [--unit DS-xx]` 产出固定五段 brief（角色键见 `loopctl.TASK_SPECS`，`next` 每阶段打印）；**multi 下不手写 brief**。`brief` 同时是阶段内的顺序闸：阶段不符，或前置角色的交接单（三视角→Spec Writer、Surveyor→挑战者、Designer→Coder、Coder 依赖单元）未落盘时拒绝吐出。每个角色交回前必须自己写 `.trustee/handoff/<文件>.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`（Perspective Writer 另含 `## 理解条目` 表；Coder 每个 `DS-xx` 一份 `IMPLEMENT-<DS>.md`）；**关键发现、未决风险、对下游的约束只认交接单，不认主 Agent 转述**。下游 brief 必须带出上游交接单并作为必读输入；`gate` 在 `multi` 下核本阶段交接单齐全、四节完整（`check_handoffs`：SPEC 四份、SURVEY 两份、DESIGN 一份、IMPLEMENT 每 DS 一份、VERIFY 三份），缺一份不放行；`single` 下 gate 不核，brief 仍可当顺序清单。三视角条目由 Writer 各自落盘、Spec Writer 直读三份交接单归一，主 Agent 不再合并返回文本。
+**派单由脚本生成、交接靠文件**：`loopctl.py brief <角色键> [--unit DS-xx]` 产出固定五段 brief（角色键见 `loopctl.TASK_SPECS`，`next` 每阶段打印）；**不手写 brief**。`brief` 同时是阶段内的顺序闸：阶段不符，或前置角色的交接单（三视角→Spec Writer、Surveyor→挑战者、Designer→Coder、Coder 依赖单元）未落盘时拒绝吐出。每个角色交回前必须自己写 `.trustee/handoff/<文件>.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`（Perspective Writer 另含 `## 理解条目` 表；Coder 每个 `DS-xx` 一份 `IMPLEMENT-<DS>.md`）；**关键发现、未决风险、对下游的约束只认交接单，不认主 Agent 转述**。下游 brief 必须带出上游交接单并作为必读输入；`gate` 核本阶段交接单齐全、四节完整（`check_handoffs`：SPEC 四份、SURVEY 两份、DESIGN 一份、IMPLEMENT 每 DS 一份、VERIFY 三份；DONE 的 `.trustee/handoff/DONE-acceptor.md` 由 `accept` 登记时核），缺一份不放行。**两种模式同一规则**：`single` 也按角色落盘、`gate` 同样核；`mode` 只决定谁承担角色与独立性声明怎么写。三视角条目由 Writer 各自落盘、Spec Writer 直读三份交接单归一，主 Agent 不再合并返回文本。`coder --unit` 记当前设计单元，state.units 记已完成进度（`next` / `status` / `view` 可见；单元全部交接后才放行 `gate IMPLEMENT`）。
 
 平台的 subagent 定义（`name / description / tools / model` 等）按卡的「工具权限」与「建议模型档位」映射；平台不支持指定模型时忽略档位，角色边界与输出契约不变。`single` 模式下同一个 agent 依次按本阶段角色卡执行，独立性如实写降级。卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 由 `check_release.py` 三方对拍：少卡、缺节、角色名漂移都会红。
 
@@ -90,7 +90,7 @@
 | 阶段 | 产出角色 | 落盘产物 | 门禁脚本（确定性） | 独立上下文产物 |
 |---|---|---|---|---|
 | CHARTER | 主 Agent | `charter.md` · `raw.md` · `commands.md` · `sources.md` | `toolchain-probe.py` · `check_sources.py` · `check_l0_anchor` | — |
-| SPEC | Perspective Writer ×3 · Spec Writer | `spec.md` · `traceability.md` · `convergence.md`（理解视角比对） | `check_spec.py` · `check_granularity.py` · `check_l0.py` | `convergence.md`（三视角） |
+| SPEC | Perspective Writer ×3 · Spec Writer | `spec.md` · `traceability.md` · `convergence.md`（理解视角比对） | `check_spec.py` · `check_granularity.py` · `check_l0.py` | `handoff/SPEC-perspective-{a,b,c}.md`（三视角交接单，含 `## 理解条目`） |
 | SURVEY | Surveyor · 独立挑战者 | `reality-audit.md` · `survey-ledger.md` · 基线日志 | `check_reality.py` · `check_survey.py` · `verify_evidence.py` | `survey-ledger.md` 独立挑战 |
 | DESIGN | Designer | `workorders.md` · `gwt.md` | `check_units.py` · `check_granularity.py` | — |
 | IMPLEMENT | Coder | 代码 · 测试 · `changed.txt` · `review-input.md` | `replay_gate.py` · 状态级检查（申报对账 / 暂存区 / git 红线） | — |
@@ -140,14 +140,15 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### SURVEY（AS-IS 现状勘察，DESIGN 强制前置）
 进入：L1 自检通过。
-动作：Surveyor 只读盘点代码 → 记录基线快照（commit + 全量测试命令 + 结果）→ **先写 `## 现有能力地图`**（相关现有能力、代码叫法/别名、位置、现状语义、判定 已实现/可复用/需调整/无关）→ 针对每条 L1 搜索现状（含别称与入口反查）并留 `文件:行号` 与命令证据，八类符号 + 五类跨进程耦合逐类检索写进候选账本 `survey-ledger.md`（Q-xx 落盘原始输出、命中数按行数核、H-xx 100% 处置）→ **写 `## 需求现状盘查`**（逐条 RS 结论 已实现 / 可复用 / 需开发 + 依据）→ 同时写清行为语义、行为证据、意图判定与调整项活跃性 → 差距归入 C-xx 并标复用/新增/调整、每个 C 挂账本依据 → 对每个调整项做 R1–R6 Blast Radius → 导出 REG-xx 索引 → 新上下文独立挑战一轮（含逐个新增项换词/换入口反证）并回写缺口 → 门禁复核（`check_reality.py --spec` + `check_survey.py` + `verify_evidence.py`）→ 归桶修复 → 重跑，至失败预算上限。
+动作：Surveyor 只读盘点代码 → 记录基线快照（commit + 全量测试命令 + 结果）→ **圈 `## 勘察范围`**（只看 `SL` 的 `本轮改动` 片 → 端仓/目录/入口 + 排除项与理由；`本轮沿用` 只查接口面、`另一轮`/`不做` 不盘）→ **先写 `## 现有能力地图`**（相关现有能力、代码叫法/别名、位置、现状语义、判定 已实现/可复用/需调整/无关）→ 针对每条 L1 搜索现状（含别称与入口反查）并留 `文件:行号` 与命令证据，八类符号 + 五类跨进程耦合逐类检索写进候选账本 `survey-ledger.md`（Q-xx 落盘原始输出 = 全量分母，命中数按行数核；H-xx 只登记进入判断的候选，大量无关命中可按范围合并一行处置，100% 处置）→ **写 `## 需求现状盘查`**（逐条 RS 结论 已实现 / 可复用 / 需开发 + 依据）→ 同时写清行为语义、行为证据、意图判定与调整项活跃性 → 差距归入 C-xx 并标复用/新增/调整、每个 C 挂账本依据 → 对每个调整项做 R1–R6 Blast Radius → 导出 REG-xx 索引 → 新上下文独立挑战一轮（含逐个新增项换词/换入口反证）并回写缺口 → 门禁复核（`check_reality.py --spec` + `check_survey.py` + `verify_evidence.py`）→ 归桶修复 → 重跑，至失败预算上限。
 退出条件（自检通过，默认自动放行）：
+- `## 勘察范围` 存在且带锚点；范围按 `SL` 的 `本轮改动` 片圈定（`本轮沿用` 只查接口面、`另一轮`/`不做` 不盘）
 - 基线快照可复现，命令来自 CHARTER（且已被 `toolchain-probe.py` 实测确认可用）
 - 每个 C-xx 有 parent（RS-xx）、需求侧、现状侧定位、勘察证据
 - `## 现有能力地图` 至少一条（绿地写 `- 无现有能力：<依据+锚点>`）；`## 需求现状盘查` 覆盖 spec 每条 RS，结论只能是 已实现 / 可复用 / 需开发 且带依据（C-xx 的 parent 必须被覆盖）
 - 每个 C-xx 有现状语义（带 `→` 的行为链）、行为证据、意图判定（有意/遗留/不确定/缺失），且勘察证据 / 行为证据 / 意图依据均带可核对锚点（`文件:行号` / 反引号命令或符号 / ID / commit / 测试名 / 计数）；调整项有活跃性
 - 复用项有具体位置；新增项有搜索记录；调整项有六层 Blast Radius 与 REG
-- **格式门禁**：`check_reality.py reality-audit.md` 通过（格式 + 语义字段；传 `gwt.md` 时另做 REG 交叉校验，但 SURVEY 阶段还没有 gwt.md，`gate` 只传前者）
+- **格式门禁**：`check_reality.py reality-audit.md --spec spec.md` 通过（格式 + 勘察范围 + 能力地图 + 需求现状盘查 + 语义字段；传 `gwt.md` 时另做 REG 交叉校验）
 - **账本门禁**：`check_survey.py survey-ledger.md reality-audit.md` 通过——13 类覆盖；Q-xx 原始输出落盘且行数=命中数；H-xx 100% 处置且落点可核对；每个 C-xx 有可执行行为证据锚点（基线 PASS 用例名或落盘非空输出文件）与 `- 账本依据：`；每个 `处置=改` 的 H-xx 与 C 双向对账；独立挑战字段齐全、抽查条目至少 2 个真实 ID、有新增项时 `新增项反证` 逐个覆盖所有新增 C
 - **事实门禁**：`verify_evidence.py reality-audit.md <项目根> --test-log <基线日志>` 通过——把文档声称的文件:行号、命中数、可见性、基线数字回译到真实代码库核对。实证中前者放行而后者抓出 5 项造假的案例，说明**两道门必须都过**。多仓时逐仓 `--test-log`（可重复，按各仓通过数之和核对基线总数）、`--at 仓库=<sha>` 逐仓绑勘察快照
 - 基线测试日志落盘（单仓 `baseline_tests.txt`，多仓按端仓 `baseline_tests.<仓>.txt`，都落在 `.trustee/AS-IS/SURVEY/`），供 VERIFY 的 `replay_gate` 使用
@@ -166,14 +167,15 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 升级条件：需要新架构决策（超出 CHARTER 授权）、影响产品行为的方案取舍。**"细节不够"不算升级理由——补边界和补 GWT 是门禁脚本能自动验的，应在循环内解决。**
 
 ### IMPLEMENT
-进入：G2 通过。
-动作：一次会话只做一个设计单元。先写失败测试 → 实现 → 跑绿 → 留证据片段。
+进入：G2 通过。进入时 state.units 初始化计划单元（来自 workorders.md）。
+动作：一次会话只做一个设计单元——先 `loopctl.py brief coder --unit DS-xx`（拒绝已完成单元与依赖未完成单元，并把 current 记进 state.units）→ 先写失败测试 → 实现 → 跑绿 → 留证据片段 → 写 `IMPLEMENT-<DS>.md` 交接单（落盘即该单元完成）。
 每个设计单元的自动门禁：
 - 失败测试先于实现存在（否则退回本单元重来）
 - 相关 build 通过、test 相对基线无新增失败（基线既有失败如实登记，见 `L4/verify.md`）
 - diff 在 workorders.md 声明的"改动边界"内，无范围外改动
 - 每个 REG-xx 对应的回归测试已执行且 PASS（不只是本设计单元的新测试）
 - 全量测试结果与 reality-audit.md 的基线快照对比，无新增 FAIL
+退出条件：每个计划单元都有合规的 `IMPLEMENT-<DS>.md` 交接单（`gate` 的 `check_handoffs` 逐单元核；`next` / `status` 显示已完成 x/n）。
 全部设计单元通过后执行 **① 自主 diff**（`gate IMPLEMENT` 现算 `changed.txt` 并与 workorders 声明对账，实现者按 diff 自检范围/夹带/约定/测试同步/新规则检测），结论写进 `evidence.md` 的「改动边界」一节，VERIFY 由 `check_evidence.py` 与 `changed.txt` 双向对账；通过后进入 VERIFY 的 ② 独立 review。
 
 > 五个流程（自主 diff / 独立 review / 验证 / 回写 / 重新 loop）的输入输出与门禁详见 `crosscut/execution-flows.md`；本文件只定义状态转换。

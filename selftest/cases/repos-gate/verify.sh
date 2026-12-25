@@ -9,6 +9,7 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 cd "$d"
+seed_handoffs() { python3 "$ROOT/scripts/dev/selftest.py" --seed-handoffs "$d" >/dev/null; }
 mkdir -p server app
 cat > server/calc.py <<'PY'
 def add(a, b):
@@ -94,6 +95,11 @@ cat > .trustee/AS-IS/SURVEY/reality-audit.md <<'EOF_MD'
 - 基线结果：2 passed, 0 failed
 - 基线构建：PASS
 - 勘察时间：2026-12-02
+
+## 勘察范围
+
+- 本轮改动片：SL-01 → 目录 `src/` 与相关测试（夹具）；`本轮沿用` 只查接口面，`另一轮` / `不做` 不盘
+- 排除：无（夹具）
 
 ## 现有能力地图
 
@@ -183,6 +189,7 @@ loopctl.save(s)
 PY
 
 since_missing() {
+  seed_handoffs
   out=$(python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass \
         --artifact .trustee/AS-IS/SURVEY/reality-audit.md \
         --artifact .trustee/AS-IS/SURVEY/survey-ledger.md 2>&1) && rc=0 || rc=$?
@@ -194,6 +201,7 @@ since_missing
 # 只跑一个仓的日志并拿它记 pass：必须拦（app 的回归裁决不存在）
 python3 "$ROOT/scripts/dev/runtests.py" --root . --repo server --slot test-log \
   --out .trustee/AS-IS/SURVEY/baseline_tests.server.txt >/dev/null 2>&1
+seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass \
       --artifact .trustee/AS-IS/SURVEY/reality-audit.md \
       --artifact .trustee/AS-IS/SURVEY/survey-ledger.md \
@@ -202,6 +210,7 @@ out=$(python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass \
 echo "$out" | grep -q "还缺端仓: app" || say "缺端口径不对：$out"
 
 # 完整 SURVEY：--run-checks 逐仓跑 test-log 并记来源
+seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass \
       --artifact .trustee/AS-IS/SURVEY/reality-audit.md \
       --artifact .trustee/AS-IS/SURVEY/survey-ledger.md --run-checks 2>&1) || rc=$?
@@ -255,6 +264,7 @@ loopctl.save(s)
 PY
 printf '\n# changed\n' >> server/calc.py
 printf '\n# changed\n' >> app/view.py
+seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate IMPLEMENT pass --run-checks 2>&1) || rc=$?
 echo "$out" | grep -q "current_tests.server.txt" || say "没生成 server 当前日志：$out"
 echo "$out" | grep -q "current_tests.app.txt" || say "没生成 app 当前日志：$out"
@@ -348,6 +358,7 @@ p = "server/test_calc.py"
 s = open(p, encoding="utf-8").read().replace("def test_add", "def test_add_renamed")
 open(p, "w", encoding="utf-8").write(s)
 PY
+seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate IMPLEMENT pass --run-checks 2>&1) && rc=0 || rc=$?
 [ "$rc" = 1 ] || say "server 回归应被拦，实得 exit=${rc}：$out"
 echo "$out" | grep -q "\[server\]" || say "回归原因没点名端仓 server：$out"
