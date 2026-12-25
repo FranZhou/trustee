@@ -6,12 +6,13 @@
 这里只写变化与代价。版本号随合并提交递增：一次合并涨一个 minor。
 没做的事不进本文件：未采纳的方案、放弃的选项只留在 commit message 里。
 
-## [2.2.0] — 2026-12-22
+## [2.2.0] — 2026-12-25
 
 把「语义判断交给模型、脚本只守结构与锚点」落到每一层：词表直拦退役，改为显式字段 + 可核对
 锚点；现状勘察补成带落盘输出的候选账本与独立挑战；加独立性声明、整轮止损、度量与退役原则；
-分母与回看加来源 / 目标锚点；并在存量项目（calcure 副本，真实 issue）跑到 DONE 后修正门禁与
-操作卡、退役两类名不副实的判据。
+Flow Views 接入四个流程视角；分母与回看加来源 / 目标锚点；全仓统一表述与专业术语原名并收口
+方法论口径；并在存量项目（calcure 副本，真实 issue）跑到 DONE 后修正门禁与操作卡、退役两类
+名不副实的判据。
 
 ### 为什么改
 
@@ -45,15 +46,21 @@
   `view` 输出门禁次数、一次通过层数、升级与回退分布；`methodology-map.md` 加退役原则（消融：
   拿掉一个判据用真实任务重跑，不复发就降级或删）。
 - **Flow Views：四个原始概念各归其位**：`spec.md` 新增 `## Flow Views` 四行声明表
-  （User Journey Map / Task Flow / User Flow / Screen Flow；按改动选用，TF 必用，不用写清核对过什么），
-  术语一律用英文原名，不译成中文。UJM 写角色与阶段表（阶段 × 用户行为 × 触点 × 想法/感受 × 痛点 ×
+  （User Journey Map / Task Flow / User Flow / Screen Flow；按改动选用，TF 必用，不用写清核对过什么）。
+  UJM 写角色与阶段表（阶段 × 用户行为 × 触点 × 想法/感受 × 痛点 ×
   机会 × 本轮变化 × 收敛，每个 TF 必须落进某阶段）；UF 写挂回 TF 的多路径表（入口、角色与条件、
   决策/条件、走到哪、回退落点、承接 RS/BR，至少 2 条）；SF 写屏/浮层/状态节点表（出现条件、可见
   什么、出口 = 动作 → 去哪、挂回 TF/UF）。`check_spec.py` 校验声明与结构、收敛/挂回/承接/出口悬空；
   `check_units.py` 与 GWT AC 双向核对（AC 写 `- User Flow：UF-xx` / `- Screen Flow：SF-xx`）；带
-  D-INTERACTION/D-VISUAL 却把 UF/SF 全写不用只给 `[WARN]`。Task Flow 正名 `TF-xx`（`J-xx`、旧节名、
-  旧字段已移除）；模板、方法文档、操作卡、脚本提示与夹具同步（新增 `UJM-xx`/`UF-xx`/`SF-xx` 三个
-  ID 家族）；脚本保留旧中文小节名与 AC 字段的读取兼容（见 `naming-system.md` 迁移表）。
+  D-INTERACTION/D-VISUAL 却把 UF/SF 全写不用只给 `[WARN]`。Task Flow 正名 `TF-xx`（`J-xx` 不再
+  识别）；模板、方法文档、操作卡、脚本提示与夹具同步（新增 `UJM-xx`/`UF-xx`/`SF-xx` 三个 ID 家族）；
+  旧中文小节名与 AC 字段保留读取兼容（见 `naming-system.md` 迁移表）。
+- **专业术语恢复英文原名**：有行业原词的术语不再译成中文——User Story、Acceptance Criteria、
+  Happy Path、Blast Radius、Regression Invariant、Contract Edge 统一用于文档、模板、脚本提示与夹具；
+  GWT 类型与 `reality-audit.md` / `evidence.md` 小节同步（`类型：Happy Path` / `类型：Regression Invariant`、
+  `### Blast Radius`、`## Contract Edge 验证`）。脚本继续读取旧中文小节名与字段
+  （`## 契约边`、`- 无契约边`、`- 契约边：`、`- 主路径：`、`### 影响半径`、`类型：回归不变式`、
+  `## 契约边验证`、`| 契约边 |`），已发布项目无需改写。
 - **分母来源与回看目标**：`spec.md` 每个 `TF-xx` 必填 `- 来源：`，交互闭环表加「来源」列
   （原文反查 `raw.md` 逐字命中 / 现有位置 / 推导 + 锚点）；`backcheck.md` 必填
   `- 目标复核：成立 | 部分成立 | 不成立 — <证据锚点>`，非成立须写 `- 处理：` 去向。
@@ -67,12 +74,6 @@
 - **退役**：删模板末尾「门禁 / 门禁记录 / 改动后核对」自我证明式勾选与对应检查（evidence 必要检查
   仍由来源戳核对）；BR 触发类别覆盖硬拦降 `[WARN]`（「没有任何枝干」仍拦）；`debug-fix.md`
   新增「行为在当前代码已成立 → 补防复发测试，先红后绿」分流。
-- **专业术语恢复英文原名**：有行业原词的术语不再译成中文——User Story、Acceptance Criteria、
-  Happy Path、Blast Radius、Regression Invariant、Contract Edge 统一用于文档、模板、脚本提示与夹具；
-  GWT 类型与 `reality-audit.md` / `evidence.md` 小节同步（`类型：Happy Path` / `类型：Regression Invariant`、
-  `### Blast Radius`、`## Contract Edge 验证`）。脚本继续读取旧中文小节名与字段
-  （`## 契约边`、`- 无契约边`、`- 契约边：`、`- 主路径：`、`### 影响半径`、`类型：回归不变式`、
-  `## 契约边验证`、`| 契约边 |`），已发布项目无需改写。
 - **表述统一**：全仓文档、模板与脚本提示去除口语化与比喻性措辞（如「拍板」「兜底」「自证」「空转」
   改为「决定」「回退处理」「自我证明」「无信息增量」）；符号表第六列表头「谁会疼」改为「不做的代价」
   （模板、夹具、校验与提示同步）；命名迁移表按脚本实测行为重写，阶段旧名 `CONTRACT` 标注为不兼容。
@@ -116,24 +117,25 @@
   C-xx 至少被一个 DS 引用；`gwt.md` 的 `- 对应需求：` 写 `RS-xx`。
 - `state-machine.md` 的角色表与「角色 → 产物 → 门禁」矩阵取代原先的 Auditor 角色条目；三视角比对结果
   仍写在 `convergence.md`，门禁时点为 VERIFY（G3）。
-- `spec.md` 小节标题写 `## Contract Edge（CT）`、TF 内写 `- Happy Path：…`，AC 写 `- Contract Edge：CT-xx`；
-  `gwt.md` 类型写 `Happy Path` / `Regression Invariant`；`reality-audit.md` 写 `### Blast Radius` 与
-  `## Regression Invariant 清单`；`evidence.md` 写 `## Contract Edge 验证` 与 `| Contract Edge | … |`。
-  旧中文小节名与字段仍可读（见 `check_spec` / `check_units` / `check_reality` / `check_evidence` 的别名匹配）。
-- 新产物统一写 `## Flow Views` 四行声明表 + `## Task Flow（TF）`、`### TF-01 — …`、`- 流程：` 与
-  `## 流程回放`；不再认 `J-xx` / 旧节名 / 旧字段。UI 改动按需写 `UJM-xx` / `UF-xx` / `SF-xx`，
-  并在 GWT 的 AC 里用 `- User Flow：UF-xx` / `- Screen Flow：SF-xx` 引用。旧中文小节名
-  （`## 流程视图` / `### 用户旅程图（UJM）` / `### 用户流（UF）` / `### 屏幕流（SF）` / `## 任务流程`）
-  与旧 AC 字段（`- 用户流：` / `- 屏幕：`）仍可被脚本读取。
+- **术语原名与 Flow Views 写法**：`spec.md` 小节标题写 `## Contract Edge（CT）`、TF 内写
+  `- Happy Path：…`，AC 写 `- Contract Edge：CT-xx`；`gwt.md` 类型写 `Happy Path` / `Regression Invariant`；
+  `reality-audit.md` 写 `### Blast Radius` 与 `## Regression Invariant 清单`；`evidence.md` 写
+  `## Contract Edge 验证` 与 `| Contract Edge | … |`。新产物写 `## Flow Views` 四行声明表 +
+  `## Task Flow（TF）`、`### TF-01 — …`、`- 流程：` 与 `## 流程回放`；UI 改动按需写 `UJM-xx` /
+  `UF-xx` / `SF-xx`，并在 GWT 的 AC 里用 `- User Flow：UF-xx` / `- Screen Flow：SF-xx` 引用。
+  `J-xx` 不再识别；旧中文小节名与旧字段（`## 契约边`、`## 契约边验证`、`### 影响半径`、`## 流程视图`、
+  `### 用户旅程图（UJM）`、`### 用户流（UF）`、`### 屏幕流（SF）`、`## 任务流程`、`- 无契约边`、
+  `- 契约边：`、`- 主路径：`、`类型：回归不变式`、`| 契约边 |`、`- 用户流：`、`- 屏幕：`）仍可读，
+  别名匹配见 `check_spec` / `check_units` / `check_reality` / `check_evidence`。
 
 ### 验证
 
 - `selftest.py --jobs 8 --strict-tools` → **614 checks / 170 个用例集 / 0 unexpected**；
   `check_release.py` exit 0；`check_doc_commands.py` → 140 条（21 个脚本）全部对得上。
 - 新增用例：`survey-ledger`（+21 负例）、`independence`、`loopctl-budget`、`source-anchor`、
-  `kickoff-sources`（sources.md 骨架）、`flow-views`（四视角声明/结构/收敛/悬空、声明用却缺结构/声明不用却留节/带交互却不用只 `[WARN]` 等负例 + UF/SF ↔ AC 双向 4 检查）、
-  `l0-clause-superset`、`gate-output`、`review-input-nonsource`、`br-trigger-warn`、
-  `lang-bilingual`、`judgment-mutations`（24 处变异）等，并给 `loopctl-flow` 等追加检查；新增 `evidence-regression-section`（缺 `## 回归裁决` 必拦、齐全放行）与 `change-coverage`（无 `对应设计单元` 可过 `check_reality`、无 DS 承接的 C-xx 必拦）。
+  `kickoff-sources`、`flow-views`、`l0-clause-superset`、`gate-output`、`review-input-nonsource`、
+  `br-trigger-warn`、`lang-bilingual`、`judgment-mutations`（24 处变异）、`evidence-regression-section`、
+  `change-coverage` 等，并给 `loopctl-flow` 等追加检查。
 - 真实项目实跑 calcure #135 从需求文档到 DONE：15 passed，五层追溯 100%、现状闭合 4/4。
 
 ## [2.1.0] — 2026-12-20
