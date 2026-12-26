@@ -16,7 +16,7 @@
     {
       "script": "check_l0.py",
       "args": [
-        "traceability.md",
+        ".trustee/SPEC/traceability.md",
         "--source",
         "docs/requirements/scheduling.md"
       ],
@@ -40,13 +40,12 @@
     {
       "script": "loopctl.py",
       "args": [
-        "enter",
-        "SPEC"
+        "status"
       ],
-      "exit": 0,
       "contains": [
-        "进入 SPEC"
-      ]
+        "stage   : SPEC"
+      ],
+      "exit": 0
     },
     {
       "script": "loopctl.py",
@@ -64,7 +63,7 @@
     {
       "script": "check_l0.py",
       "args": [
-        "traceability.md",
+        ".trustee/SPEC/traceability.md",
         "--source",
         "docs/requirements/scheduling.md"
       ],
@@ -78,7 +77,7 @@
       ],
       "exit": 0,
       "contains": [
-        "state   : SPEC"
+        "stage   : SPEC"
       ]
     },
     {
@@ -131,7 +130,7 @@
       ],
       "exit": 0,
       "contains": [
-        "state   : SPEC"
+        "stage   : SPEC"
       ]
     }
   ]

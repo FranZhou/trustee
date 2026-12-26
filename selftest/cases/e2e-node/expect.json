@@ -6,7 +6,9 @@
       "runner": "sh",
       "args": [],
       "exit": 0,
-      "requires": ["node"],
+      "requires": [
+        "node"
+      ],
       "contains": [
         "[E2E] 全流程通过",
         "[RERUN] 门禁重跑通过"

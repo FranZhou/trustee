@@ -16,11 +16,11 @@ mkdir work
 cd work
 git init -q .
 git config user.email t@t && git config user.name t
-mkdir -p Sources .trustee/L0/CHARTER
+mkdir -p Sources .trustee/CHARTER
 printf 'class A {}\n' > Sources/A.swift
 git add -A && git commit -qm base
-mkdir -p .trustee/L2/DESIGN
-cat > .trustee/L2/DESIGN/workorders.md <<'EOF'
+mkdir -p .trustee/DESIGN
+cat > .trustee/DESIGN/workorders.md <<'EOF'
 # WORK ORDERS
 
 ## DS-01 — 一件小事
@@ -64,8 +64,8 @@ print('|'.join(r + n))
 
 fail=0
 git reset -q
-printf 'artifact\n' > .trustee/L0/CHARTER/charter.md
-git add .trustee/L0/CHARTER/charter.md
+printf 'artifact\n' > .trustee/CHARTER/charter.md
+git add .trustee/CHARTER/charter.md
 out=$(q)
 echo "$out" | grep -q "\.trustee/ 下的产物" || { echo "[FAIL] 产物进暂存区没被拦：$out"; fail=1; }
 git reset -q

@@ -5,9 +5,16 @@
   "checks": [
     {
       "script": "toolchain-probe.py",
-      "args": ["--root", "."],
+      "args": [
+        "--root",
+        "."
+      ],
       "exit": 1,
-      "contains": ["未登记", "与 PROJECT 的偏离", "影响不可控"]
+      "contains": [
+        "未登记",
+        "与 PROJECT 的偏离",
+        "影响不可控"
+      ]
     }
   ]
 }

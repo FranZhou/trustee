@@ -8,7 +8,7 @@ cd "$d"
 git init -q . && git config user.email t@t && git config user.name t
 export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 lc() { python3 "$ROOT/scripts/control/loopctl.py" "$@"; }
-SRC=.trustee/crosscut/CHARTER/sources.md
+SRC=.trustee/CHARTER/sources.md
 fail=0
 
 lc init feat >/dev/null

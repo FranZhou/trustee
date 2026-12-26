@@ -13,7 +13,7 @@
 | `survey-ledger.md` | `.trustee/AS-IS/SURVEY/survey-ledger.md`（`assets/AS-IS/survey-ledger.template.md`） | `check_survey.py`（结构、13 类覆盖、原始输出行数、100% 处置、行为证据锚点、独立挑战、与 reality-audit 双向对账） |
 | 基线日志（逐仓） | `baseline_tests.txt`（多仓 `baseline_tests.<仓>.txt`） | `runtests.py` 生成，带来源戳 |
 
-记门禁：`loopctl.py gate SURVEY pass --artifact .trustee/AS-IS/SURVEY/reality-audit.md --artifact .trustee/AS-IS/SURVEY/survey-ledger.md --run-checks`（`--run-checks` 逐仓跑 build/lint/test 并写基线日志与来源戳；拿不准先 `--dry-run`；两份产物都要带 `--artifact`，缺一份 `enter` 会拒）。
+记门禁：`loopctl.py gate SURVEY pass --run-checks`（门禁按槽位表收齐本阶段全部产物；`--run-checks` 逐仓跑 build/lint/test 并写基线日志与来源戳；拿不准先 `--dry-run`）。
 
 ## 五步法（Step 编号与 `codebase-reality.md` 一致，能力地图并入 Step 2 之后）
 

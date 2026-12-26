@@ -29,7 +29,7 @@ step 0 "建仓库" git init -q -b main .
 git config user.email t@t
 git config user.name t
 
-mkdir -p Sources/BillingCore tests .trustee/L1/SPEC .trustee/L2/DESIGN .trustee/L3/DESIGN
+mkdir -p Sources/BillingCore tests .trustee/SPEC .trustee/DESIGN .trustee/DESIGN
 printf 'v1\n' > Sources/BillingCore/Subscription.swift
 printf 'def test_a():\n    assert 1 == 1\n' > tests/test_billing.py
 step 0 "首个提交" git add -A
@@ -50,9 +50,9 @@ step 0 "同期提交" git add -A
 step 0 "同期提交" git commit -qm "fix: 同期修了同一文件"
 step 0 "回到本轮分支" git checkout -q feat
 
-cp "$ROOT/selftest/cases/golden/spec.md" .trustee/L1/SPEC/spec.md
-cp "$ROOT/selftest/cases/golden/workorders.md" .trustee/L2/DESIGN/workorders.md
-cp "$ROOT/selftest/cases/golden/gwt.md" .trustee/L3/DESIGN/gwt.md
+cp "$ROOT/selftest/cases/golden/.trustee/SPEC/spec.md" .trustee/SPEC/spec.md
+cp "$ROOT/selftest/cases/golden/.trustee/DESIGN/workorders.md" .trustee/DESIGN/workorders.md
+cp "$ROOT/selftest/cases/golden/.trustee/DESIGN/gwt.md" .trustee/DESIGN/gwt.md
 BASE=$(git rev-parse main)
 
 step 0 "生成审查输入" python3 - "$ROOT" "$BASE" <<'PY'
@@ -64,7 +64,7 @@ import loopctl
 loopctl.write_review_input({"implement_base": base})
 PY
 
-OUT=.trustee/L4/VERIFY/review-input.md
+OUT=.trustee/VERIFY/review-input.md
 for w in 业务坐标 全局现状 同期改动; do
   if ! grep -q "$w" "$OUT"; then echo "[FAIL] 审查输入缺「$w」这一节"; fail=1; fi
 done

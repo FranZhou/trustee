@@ -13,7 +13,7 @@
 | `gwt.md`（AC / REG 验收契约） | `.trustee/L3/DESIGN/gwt.md`（`assets/L3/gwt.template.md`） | `check_units.py gwt.md` |
 | `traceability.md` 链接表 | 同 SPEC 那份，补 `## 链接 L1→L2`、`## 链接 L2→L3`（含「关系」列：解释/补充/新增） | `check_units.py`（覆盖缺口归零） |
 
-记门禁：`loopctl.py gate DESIGN pass --artifact .trustee/L2/DESIGN/workorders.md --artifact .trustee/L3/DESIGN/gwt.md`（两份必须一起记；拿不准先 `--dry-run`）。
+记门禁：`loopctl.py gate DESIGN pass`（按槽位表一次裁决 DESIGN 全部待过槽位）（两份必须一起记；拿不准先 `--dry-run`）。
 
 ## workorders.md —— 每个设计单元一块 `## DS-01 — {设计单元名}`
 

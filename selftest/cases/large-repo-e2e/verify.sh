@@ -71,7 +71,7 @@ with tempfile.TemporaryDirectory(prefix="trustee-large-") as tmp:
          "--goal", "排班列表把同一人的重叠或首尾相接班次合并成一段",
          "--not-do", "不合并不同人的班次",
          "--accept", "python3 -m unittest discover -v 全绿"], proj)
-    commands = proj / ".trustee" / "crosscut" / "CHARTER" / "commands.md"
+    commands = paths.target("commands.md", proj)
     commands.parent.mkdir(parents=True, exist_ok=True)
     commands.write_text(
         "# 命令契约 — RUN 级\n\n## 五槽位\n\n"
@@ -91,7 +91,6 @@ with tempfile.TemporaryDirectory(prefix="trustee-large-") as tmp:
                    proj, expect=expect, want=want)
 
     loop("gate", "CHARTER", "pass", want="CHARTER 门禁通过")
-    loop("enter", "SPEC")
     for name in ("spec.md", "traceability.md", "reality-audit.md", "workorders.md",
                  "gwt.md", "evidence.md", "review.md", "convergence.md", "backcheck.md"):
         target = paths.target(name, proj)
@@ -105,25 +104,16 @@ with tempfile.TemporaryDirectory(prefix="trustee-large-") as tmp:
     shutil.copyfile(FIXTURE / "artifacts" / "survey-ledger.md", ledger)
     shutil.copytree(FIXTURE / "artifacts" / "evidence",
                     ledger.parent / "evidence", dirs_exist_ok=True)
-    loop("gate", "SPEC", "pass", "--artifact",
-         str(paths.target("spec.md", proj).relative_to(proj)), want="SPEC 门禁通过")
-    loop("enter", "SURVEY")
-    out = loop("gate", "SURVEY", "pass", "--artifact",
-               str(paths.target("reality-audit.md", proj).relative_to(proj)),
-               "--artifact", str(ledger.relative_to(proj)),
-               "--run-checks", want="SURVEY 门禁通过")
+    loop("gate", "SPEC", "pass", want="SPEC 门禁通过")
+    out = loop("gate", "SURVEY", "pass", "--run-checks", want="SURVEY 门禁通过")
     if "暂存区" in out or "git add" in out:
         fail("非 git 大仓的 SURVEY 门禁冒出 git 专属提示（暂存区 / git add）")
-    loop("enter", "DESIGN")
-    loop("gate", "DESIGN", "pass", "--artifact",
-         str(paths.target("workorders.md", proj).relative_to(proj)),
-         "--artifact", str(paths.target("gwt.md", proj).relative_to(proj)),
-         want="DESIGN 门禁通过")
-    loop("enter", "IMPLEMENT")
+    loop("gate", "DESIGN", "pass", want="DESIGN 门禁通过")
 
     state = json.loads((proj / ".trustee/state.json").read_text(encoding="utf-8"))
-    survey_base = state.get("survey_base") or ""
-    implement_base = state.get("implement_base") or ""
+    pol = state.get("policy") or {}
+    survey_base = pol.get("survey_base") or ""
+    implement_base = pol.get("implement_base") or ""
     if not str(survey_base).startswith("snap-"):
         fail(f"非 git 大仓的 survey_base 应为快照号 snap-…，实得 {survey_base!r}")
     if survey_base != implement_base:
@@ -191,16 +181,9 @@ with tempfile.TemporaryDirectory(prefix="trustee-large-") as tmp:
     assert _stamped != _text, "review.md 夹具缺「## 审查输入」小节"
     _rv.write_text(_stamped, encoding="utf-8")
 
-    loop("enter", "VERIFY")
-    loop("gate", "VERIFY", "pass", "--artifact",
-         str(paths.target("evidence.md", proj).relative_to(proj)), "--artifact",
-         str(paths.target("review.md", proj).relative_to(proj)), "--artifact",
-         str(paths.target("convergence.md", proj).relative_to(proj)), "--artifact",
-         str(paths.target("backcheck.md", proj).relative_to(proj)),
-         "--run-checks", want="VERIFY 门禁通过")
-    loop("enter", "DONE", want="进入 DONE")
+    loop("gate", "VERIFY", "pass", "--run-checks", want="VERIFY 门禁通过")
     status = loop("status")
-    if "state   : DONE" not in status:
+    if "stage   : DONE" not in status:
         fail("非 git 大仓没有走到 DONE")
     if "stray" in status or "非本轮文件" in status:
         fail(f"大仓 .trustee/.snapshots 或填充文件被当成散落文件：\n{status}")

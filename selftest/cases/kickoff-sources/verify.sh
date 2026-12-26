@@ -20,7 +20,7 @@ if ! python3 "$ROOT/scripts/control/kickoff.py" intake.md --root . --force > out
   exit 1
 fi
 
-SRC=.trustee/crosscut/CHARTER/sources.md
+SRC=.trustee/CHARTER/sources.md
 if [ ! -f "$SRC" ]; then
   echo "[FAIL] kickoff 没有生成 sources.md 骨架"
   exit 1

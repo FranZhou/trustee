@@ -13,7 +13,7 @@
 | `spec.md` | `.trustee/L1/SPEC/spec.md`（`assets/L1/spec.template.md`） | `check_spec.py spec.md` + `check_granularity.py` |
 | `traceability.md` | `.trustee/L1/SPEC/traceability.md`（`assets/L1/traceability.template.md`） | `check_l0.py traceability.md --spec spec.md` |
 
-记门禁：`loopctl.py gate SPEC pass --artifact .trustee/L1/SPEC/spec.md`（这一条会把两份的裁决
+记门禁：`loopctl.py gate SPEC pass`（按槽位表一次裁决 SPEC 全部待过槽位）（这一条会把两份的裁决
 和状态级 `check_l0_anchor` 一起跑）。拿不准先加 `--dry-run` 预检，不计连败。
 
 ## spec.md 固定骨架（按顺序写齐）

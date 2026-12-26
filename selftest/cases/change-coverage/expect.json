@@ -5,7 +5,11 @@
       "script": "selftest/cases/change-coverage/verify.sh",
       "args": [],
       "exit": 0,
-      "contains": ["ok no-ds-field", "ok c-covered", "ok c-uncovered"],
+      "contains": [
+        "ok no-ds-field",
+        "ok c-covered",
+        "ok c-uncovered"
+      ],
       "runner": "sh"
     }
   ],

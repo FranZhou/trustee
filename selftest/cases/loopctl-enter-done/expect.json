@@ -41,12 +41,47 @@
     {
       "script": "loopctl.py",
       "args": [
-        "enter",
-        "SPEC"
+        "gate",
+        "DESIGN",
+        "pass"
+      ],
+      "exit": 1,
+      "contains": [
+        "当前阶段是 SPEC，不能记录 DESIGN 的门禁"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "DONE",
+        "pass"
+      ],
+      "exit": 1,
+      "contains": [
+        "DONE 是终点"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "unknown.md",
+        "pass"
+      ],
+      "exit": 1,
+      "contains": [
+        "未知槽位 unknown.md"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "status"
       ],
       "exit": 0,
       "contains": [
-        "进入 SPEC"
+        "stage   : SPEC"
       ]
     },
     {
@@ -54,9 +89,7 @@
       "args": [
         "gate",
         "SPEC",
-        "pass",
-        "--artifact",
-        "spec.md"
+        "pass"
       ],
       "exit": 0,
       "contains": [
@@ -66,12 +99,11 @@
     {
       "script": "loopctl.py",
       "args": [
-        "enter",
-        "SURVEY"
+        "status"
       ],
       "exit": 0,
       "contains": [
-        "进入 SURVEY"
+        "stage   : SURVEY"
       ]
     },
     {
@@ -80,12 +112,8 @@
         "gate",
         "SURVEY",
         "pass",
-        "--artifact",
-        "reality-audit.md",
-        "--artifact",
-        "survey-ledger.md",
         "--test-log",
-        "baseline_tests.txt"
+        ".trustee/SURVEY/baseline_tests.txt"
       ],
       "exit": 0,
       "contains": [
@@ -96,37 +124,35 @@
     {
       "script": "loopctl.py",
       "args": [
-        "enter",
-        "DESIGN"
+        "status"
       ],
       "exit": 0,
       "contains": [
-        "进入 DESIGN"
+        "stage   : DESIGN"
       ]
     },
     {
       "script": "loopctl.py",
       "args": [
         "gate",
-        "DESIGN",
-        "pass",
-        "--artifact",
-        "workorders.md"
-      ],
-      "exit": 0,
-      "contains": [
-        "还差 gwt.md"
-      ]
-    },
-    {
-      "script": "loopctl.py",
-      "args": [
-        "enter",
-        "IMPLEMENT"
+        "SPEC",
+        "pass"
       ],
       "exit": 1,
       "contains": [
-        "还缺门禁记录: gwt.md"
+        "当前阶段是 DESIGN，不能记录 SPEC 的门禁"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "IMPLEMENT",
+        "pass"
+      ],
+      "exit": 1,
+      "contains": [
+        "当前阶段是 DESIGN，不能记录 IMPLEMENT 的门禁"
       ]
     },
     {
@@ -134,9 +160,7 @@
       "args": [
         "gate",
         "DESIGN",
-        "pass",
-        "--artifact",
-        "gwt.md"
+        "pass"
       ],
       "exit": 0,
       "contains": [
@@ -147,98 +171,11 @@
     {
       "script": "loopctl.py",
       "args": [
-        "enter",
-        "IMPLEMENT"
+        "status"
       ],
       "exit": 0,
       "contains": [
-        "进入 IMPLEMENT"
-      ]
-    },
-    {
-      "script": "loopctl.py",
-      "args": [
-        "gate",
-        "IMPLEMENT",
-        "pass",
-        "--test-log",
-        "current_tests.txt"
-      ],
-      "exit": 0,
-      "contains": [
-        "IMPLEMENT 门禁通过"
-      ]
-    },
-    {
-      "script": "loopctl.py",
-      "args": [
-        "enter",
-        "VERIFY"
-      ],
-      "exit": 0,
-      "contains": [
-        "进入 VERIFY"
-      ]
-    },
-    {
-      "script": "loopctl.py",
-      "args": [
-        "gate",
-        "VERIFY",
-        "pass",
-        "--artifact",
-        "evidence.md",
-        "--artifact",
-        "convergence.md",
-        "--test-log",
-        "current_tests.txt"
-      ],
-      "exit": 0,
-      "contains": [
-        "还差 review.md, backcheck.md"
-      ]
-    },
-    {
-      "script": "loopctl.py",
-      "args": [
-        "enter",
-        "DONE"
-      ],
-      "exit": 1,
-      "contains": [
-        "还缺门禁记录: review.md, backcheck.md"
-      ]
-    },
-    {
-      "script": "loopctl.py",
-      "args": [
-        "gate",
-        "VERIFY",
-        "pass",
-        "--artifact",
-        "review.md",
-        "--test-log",
-        "current_tests.txt"
-      ],
-      "exit": 0,
-      "contains": [
-        "还差 backcheck.md"
-      ]
-    },
-    {
-      "script": "loopctl.py",
-      "args": [
-        "gate",
-        "VERIFY",
-        "pass",
-        "--artifact",
-        "backcheck.md",
-        "--test-log",
-        "current_tests.txt"
-      ],
-      "exit": 0,
-      "contains": [
-        "VERIFY 门禁通过（已裁决 backcheck.md, convergence.md, evidence.md, review.md）"
+        "stage   : IMPLEMENT"
       ]
     },
     {
@@ -261,12 +198,41 @@
     {
       "script": "loopctl.py",
       "args": [
-        "enter",
-        "DONE"
+        "gate",
+        "VERIFY",
+        "pass"
+      ],
+      "exit": 1,
+      "contains": [
+        "当前阶段是 IMPLEMENT，不能记录 VERIFY 的门禁"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "IMPLEMENT",
+        "pass",
+        "--test-log",
+        ".trustee/VERIFY/current_tests.txt"
       ],
       "exit": 0,
       "contains": [
-        "进入 DONE",
+        "IMPLEMENT 门禁通过"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "VERIFY",
+        "pass",
+        "--test-log",
+        ".trustee/VERIFY/current_tests.txt"
+      ],
+      "exit": 0,
+      "contains": [
+        "VERIFY 门禁通过",
         "可逆决策按默认值落地",
         "Q-01",
         "1 条执行建议"
@@ -280,9 +246,22 @@
       ],
       "exit": 0,
       "contains": [
-        "state   : DONE",
+        "stage   : DONE",
         "chain   : 完好",
-        "已结算"
+        "已结算",
+        "可逆决策按默认值落地"
+      ]
+    },
+    {
+      "script": "loopctl.py",
+      "args": [
+        "gate",
+        "IMPLEMENT",
+        "pass"
+      ],
+      "exit": 1,
+      "contains": [
+        "当前阶段是 DONE，不能记录 IMPLEMENT 的门禁"
       ]
     },
     {
@@ -301,12 +280,12 @@
         "gate",
         "VERIFY",
         "pass",
-        "--artifact",
-        "evidence.md"
+        "--test-log",
+        ".trustee/VERIFY/current_tests.txt"
       ],
       "exit": 1,
       "contains": [
-        "当前状态是 DONE"
+        "当前阶段是 DONE"
       ]
     }
   ]

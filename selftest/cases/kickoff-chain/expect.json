@@ -57,7 +57,7 @@
         "CHARTER",
         "charter.md"
       ],
-      "file_not_contains": ".trustee/L0/CHARTER/intake.md::链路范围"
+      "file_not_contains": ".trustee/CHARTER/intake.md::链路范围"
     }
   ]
 }

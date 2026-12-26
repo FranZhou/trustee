@@ -45,15 +45,15 @@ for r in server app; do
   git -C "$r" commit -qm "init $r"
 done
 
-mkdir -p .trustee/crosscut/CHARTER .trustee/L1/SPEC .trustee/AS-IS/SURVEY .trustee/L2/DESIGN
-cat > .trustee/crosscut/CHARTER/commands.md <<'EOF_MD'
+mkdir -p .trustee/CHARTER .trustee/SPEC .trustee/SURVEY .trustee/DESIGN
+cat > .trustee/CHARTER/commands.md <<'EOF_MD'
 # RUN 命令契约 — 只改 server 的多仓工作区
 
 ## 仓库：server/
 
 - test：`python3 -m unittest discover -v -p 'test_*.py'`
 EOF_MD
-cat > .trustee/L1/SPEC/spec.md <<'EOF_MD'
+cat > .trustee/SPEC/spec.md <<'EOF_MD'
 # SPEC — 多仓工作区只改一端
 
 ## 链路分片（SL）
@@ -78,7 +78,7 @@ cat > .trustee/L1/SPEC/spec.md <<'EOF_MD'
 ### RS-01 — 合计算对
 - 链片：SL-01
 EOF_MD
-cat > .trustee/AS-IS/SURVEY/reality-audit.md <<'EOF_MD'
+cat > .trustee/SURVEY/reality-audit.md <<'EOF_MD'
 # REALITY AUDIT — 多仓只改一端
 
 ## 基线快照
@@ -124,7 +124,7 @@ EOF_MD
 
 python3 - <<'PY'
 from pathlib import Path
-base = Path(".trustee/AS-IS/SURVEY")
+base = Path(".trustee/SURVEY")
 ev = base / "evidence"
 ev.mkdir(parents=True, exist_ok=True)
 cats = ["符号实现", "契约实现", "扩展/混入", "状态传播", "隐式通知", "持久化",
@@ -172,36 +172,57 @@ fail=0
 say() { echo "[FAIL] $*"; fail=1; }
 
 python3 "$ROOT/scripts/control/loopctl.py" init feat >/dev/null
-python3 - <<'PY'
-import loopctl
+advance_to() {
+  python3 - "$1" <<'PY'
+import sys
+from pathlib import Path
+import loopctl, paths
+target = sys.argv[1]
 s = loopctl.load()
-s["state"] = "SURVEY"
+stages = list(paths.STAGES)
+for st in stages[:stages.index(target)]:
+    for sid in loopctl.stage_slot_instances(st):
+        if loopctl.slot_ok(s, sid):
+            continue
+        name = loopctl.expand_slot_id(sid)
+        fp = paths.resolve(name, Path.cwd())
+        if not fp.exists():
+            fp.parent.mkdir(parents=True, exist_ok=True)
+            fp.write_text("# fixture placeholder\n", encoding="utf-8")
+        rec = {"result": "pass", "at": loopctl.now(), "note": "夹具预置"}
+        if sid != "baseline_tests.txt":
+            rec["sha"] = loopctl.fingerprint(fp)
+        loopctl.store_slot_record(s, sid, rec)
+if target == "IMPLEMENT":
+    pol = loopctl.policy_of(s)
+    if not pol.get("implement_base"):
+        pol["implement_base"] = dict(pol.get("survey_base") or {})
 loopctl.save(s)
 PY
-
+}
 seed_handoffs
-out=$(python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass \
-      --artifact .trustee/AS-IS/SURVEY/reality-audit.md \
-      --artifact .trustee/AS-IS/SURVEY/survey-ledger.md --run-checks 2>&1) || rc=$?
+advance_to SURVEY
+
+out=$(python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass --run-checks 2>&1) || rc=$?
 echo "$out" | grep -q "执行 test-log（SURVEY · server）" || say "未跑 server 基线：$out"
 echo "$out" | grep -q "SURVEY · app" && say "app 本轮沿用却被要求跑基线：$out"
 echo "$out" | grep -q "SURVEY 门禁通过" || say "SURVEY 未通过：$out"
-[ -f .trustee/AS-IS/SURVEY/baseline_tests.server.txt ] || say "缺 baseline_tests.server.txt"
-[ -f .trustee/AS-IS/SURVEY/baseline_tests.app.txt ] && say "不该为沿用的 app 生成基线日志"
+[ -f .trustee/SURVEY/baseline_tests.server.txt ] || say "缺 baseline_tests.server.txt"
+[ -f .trustee/SURVEY/baseline_tests.app.txt ] && say "不该为沿用的 app 生成基线日志"
 
 python3 - <<'PY' || fail=1
 import json, sys
 s = json.load(open(".trustee/state.json", encoding="utf-8"))
-bl = s.get("baseline_log", {})
-if set((bl.get("repos") or {})) != {"server"}:
-    print("[FAIL] baseline_log 应只记 server:", bl); sys.exit(1)
-sb = s.get("survey_base", {})
+bl = ((s.get("slots") or {}).get("baseline_tests.txt") or {}).get("repos") or {}
+if set(bl) != {"server"}:
+    print("[FAIL] baseline_tests.txt 应只记 server:", bl); sys.exit(1)
+sb = (s.get("policy") or {}).get("survey_base") or {}
 if set(sb) != {"server"} or len(sb.get("server", "")) != 40:
     print("[FAIL] survey_base 应只记 server 的 40 位 sha:", sb); sys.exit(1)
 PY
 
 # 设计声明按端仓内路径写（calc.py），对账要归到 server/calc.py
-cat > .trustee/L2/DESIGN/workorders.md <<'EOF_MD'
+cat > .trustee/DESIGN/workorders.md <<'EOF_MD'
 ## DS-01 — 计算
 
 ### 既有符号（本片改动）
@@ -211,13 +232,8 @@ cat > .trustee/L2/DESIGN/workorders.md <<'EOF_MD'
 | `add` | 改语义 | `calc.py` | 1 | 调整计算 |
 EOF_MD
 
-python3 - <<'PY'
-import loopctl
-s = loopctl.load()
-s["state"] = "IMPLEMENT"
-s["implement_base"] = dict(s["survey_base"])
-loopctl.save(s)
-PY
+seed_handoffs
+advance_to IMPLEMENT
 printf '\n# changed\n' >> server/calc.py
 seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate IMPLEMENT pass --run-checks 2>&1) || rc=$?
@@ -225,15 +241,15 @@ echo "$out" | grep -q "current_tests.server.txt" || say "没生成 server 当前
 echo "$out" | grep -q "改动清单 1 个文件" || say "改动清单数不对：$out"
 echo "$out" | grep -q "等 2 个仓" && say "不该把沿用的 app 算进交付仓：$out"
 echo "$out" | grep -q "IMPLEMENT 门禁通过" || say "IMPLEMENT 未通过：$out"
-grep -qx "server/calc.py" .trustee/L4/VERIFY/changed.txt || say "changed.txt 缺 server/calc.py"
-grep -qx "calc.py" .trustee/L4/VERIFY/changed.txt && say "changed.txt 不该出现无前缀的 calc.py"
+grep -qx "server/calc.py" .trustee/VERIFY/changed.txt || say "changed.txt 缺 server/calc.py"
+grep -qx "calc.py" .trustee/VERIFY/changed.txt && say "changed.txt 不该出现无前缀的 calc.py"
 
 # 证据包：按端仓命名仍是 build@server（不是裸 build），Contract Edge 两侧都给结果
 for r in server; do
-  printf 'build ok (%s)\n' "$r" > ".trustee/L4/VERIFY/build.$r.txt"
-  printf '{"tool":"selftest","slot":"build","exit":0}\n' > ".trustee/L4/VERIFY/build.$r.txt.meta.json"
+  printf 'build ok (%s)\n' "$r" > ".trustee/VERIFY/build.$r.txt"
+  printf '{"tool":"selftest","slot":"build","exit":0}\n' > ".trustee/VERIFY/build.$r.txt.meta.json"
 done
-cat > .trustee/L4/VERIFY/evidence.md <<'EOF_MD'
+cat > .trustee/VERIFY/evidence.md <<'EOF_MD'
 # EVIDENCE — 多仓只改一端
 
 - 独立性：独立 — 载体：夹具-新上下文
@@ -287,15 +303,15 @@ cat > .trustee/L4/VERIFY/evidence.md <<'EOF_MD'
 
 - [x] `check_evidence.py` 通过
 EOF_MD
-out=$(python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/L4/VERIFY/evidence.md \
-      .trustee/L1/SPEC/spec.md .trustee/L4/VERIFY/changed.txt 2>&1) && rc=0 || rc=$?
+out=$(python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/VERIFY/evidence.md \
+      .trustee/SPEC/spec.md .trustee/VERIFY/changed.txt 2>&1) && rc=0 || rc=$?
 [ "$rc" = 0 ] || say "只改一端的多仓证据包应放行，实得 exit=${rc}：$out"
 
 # 写成裸 build：多仓下未限定端仓的行不落到任何仓上 → 必须拦（否则会盖掉「app 没验」这类缺行）
 sed 's/- \[x\] build@server：PASS（build.server.txt）/- [x] build：PASS（build.server.txt）/' \
-  .trustee/L4/VERIFY/evidence.md > .trustee/L4/VERIFY/ev-flat.md
-out=$(python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/L4/VERIFY/ev-flat.md \
-      .trustee/L1/SPEC/spec.md 2>&1) && rc=0 || rc=$?
+  .trustee/VERIFY/evidence.md > .trustee/VERIFY/ev-flat.md
+out=$(python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/VERIFY/ev-flat.md \
+      .trustee/SPEC/spec.md 2>&1) && rc=0 || rc=$?
 [ "$rc" = 1 ] || say "多仓证据写裸 build 应被拦，实得 exit=$rc"
 echo "$out" | grep -q "build@server" || say "缺行诊断没给出按端仓写法：$out"
 

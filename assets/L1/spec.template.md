@@ -1,7 +1,7 @@
 # SPEC — {FEATURE_NAME}
 
 > 本文件是骨架：`{...}` 是待填占位符，未填时门禁会失败——这是预期行为。
-> 已填好、可完整通过全部门禁的样例见 `selftest/cases/golden/spec.md`。
+> 已填好、可完整通过全部门禁的样例见 `selftest/cases/golden/.trustee/SPEC/spec.md`。
 
 - 状态：DRAFT / G1-PASS
 - 关联需求：{干系人需求链接或编号}

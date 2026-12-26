@@ -3,9 +3,13 @@
   "checks": [
     {
       "script": "check_reality.py",
-      "args": ["reality-audit.md"],
+      "args": [
+        ".trustee/SURVEY/reality-audit.md"
+      ],
       "exit": 1,
-      "contains": ["基线日志"]
+      "contains": [
+        "基线日志"
+      ]
     }
   ]
 }

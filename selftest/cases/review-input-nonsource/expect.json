@@ -1,7 +1,14 @@
 {
   "why": "review.md 的输入指纹只认 review-input.md 的 sha256：无源码改动时它以前静默不生成，返工后旧审查就没有任何东西能判它过期，可以原样替新一轮的测试改动背书。只改测试（calcure #178 的真实交付形态）必须生成一份以文件名为处置键的 review-input.md；一个文件都没改时不生成空表。",
   "checks": [
-    {"script": "selftest/cases/review-input-nonsource/verify.sh", "runner": "sh", "args": [], "exit": 0,
-     "contains": ["只改测试也生成 review-input / 零改动不生成空表"]}
+    {
+      "script": "selftest/cases/review-input-nonsource/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "只改测试也生成 review-input / 零改动不生成空表"
+      ]
+    }
   ]
 }

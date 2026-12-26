@@ -12,7 +12,7 @@ set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 W=work; rm -rf "$W"; mkdir -p "$W"
 
-cp "$ROOT/selftest/cases/golden/spec.md" "$W/spec.md"
+cp "$ROOT/selftest/cases/golden/.trustee/SPEC/spec.md" "$W/spec.md"
 
 python3 - "$W/spec.md" <<'PY'
 import re, sys

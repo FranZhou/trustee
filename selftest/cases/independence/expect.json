@@ -2,6 +2,14 @@
   "why": "独立性是整套方法论的信任根，但脚本判不了「你是不是真换了上下文」。产物头部必须显式声明两级之一：`独立 — 载体：<标识>` 或 `降级 — 原因：<为什么只能同上下文>`；五处独立角色产物（review / evidence / convergence / survey-ledger / backcheck）同口径。降级不阻断流程，但 check 脚本出提醒，loopctl 的 status / next / view 标「独立性未保证」——诚实成本低，沉默成本高。",
   "isolate": true,
   "checks": [
-    {"script": "selftest/cases/independence/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["独立性两级声明：格式核对 / 降级提醒 / status·next·view 露标"]}
+    {
+      "script": "selftest/cases/independence/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "独立性两级声明：格式核对 / 降级提醒 / status·next·view 露标"
+      ]
+    }
   ]
 }

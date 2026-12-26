@@ -112,7 +112,7 @@ def walk_to_done(proj: Path) -> str:
         "--accept", "python3 -m unittest discover -v 全绿",
     ], proj, want="CHARTER")
 
-    commands = proj / ".trustee" / "crosscut" / "CHARTER" / "commands.md"
+    commands = paths.target("commands.md", proj)
     commands.parent.mkdir(parents=True, exist_ok=True)
     commands.write_text(
         "# 命令契约 — RUN 级\n\n## 五槽位\n\n"
@@ -135,7 +135,6 @@ def walk_to_done(proj: Path) -> str:
     shutil.copyfile(FIXTURE / "artifacts" / "sources.md",
                     paths.target("sources.md", proj))
     loop("gate", "CHARTER", "pass", want="CHARTER 门禁通过")
-    loop("enter", "SPEC")
     # 工件落点交给 paths.py，不手拼目录：布局变了这里跟着走
     for name in ("spec.md", "traceability.md", "reality-audit.md", "workorders.md",
                  "gwt.md", "evidence.md", "review.md", "convergence.md",
@@ -148,19 +147,9 @@ def walk_to_done(proj: Path) -> str:
     shutil.copyfile(FIXTURE / "artifacts" / "survey-ledger.md", ledger)
     copy_fixture(FIXTURE / "artifacts" / "evidence", ledger.parent / "evidence")
 
-    loop("gate", "SPEC", "pass", "--artifact",
-         str(paths.target("spec.md", proj).relative_to(proj)), want="SPEC 门禁通过")
-    loop("enter", "SURVEY")
-    loop("gate", "SURVEY", "pass", "--artifact",
-         str(paths.target("reality-audit.md", proj).relative_to(proj)),
-         "--artifact", str(ledger.relative_to(proj)),
-         "--run-checks", want="SURVEY 门禁通过")
-    loop("enter", "DESIGN")
-    loop("gate", "DESIGN", "pass",
-         "--artifact", str(paths.target("workorders.md", proj).relative_to(proj)),
-         "--artifact", str(paths.target("gwt.md", proj).relative_to(proj)),
-         want="DESIGN 门禁通过")
-    loop("enter", "IMPLEMENT")
+    loop("gate", "SPEC", "pass", want="SPEC 门禁通过")
+    loop("gate", "SURVEY", "pass", "--run-checks", want="SURVEY 门禁通过")
+    loop("gate", "DESIGN", "pass", want="DESIGN 门禁通过")
 
     copy_fixture(FIXTURE / "after", proj)
     git(["add", "-A"], proj)
@@ -168,16 +157,9 @@ def walk_to_done(proj: Path) -> str:
     loop("gate", "IMPLEMENT", "pass", "--run-checks",
          want="IMPLEMENT 门禁通过")
     stamp_review_input(proj)
-    loop("enter", "VERIFY")
-    loop("gate", "VERIFY", "pass",
-         "--artifact", str(paths.target("evidence.md", proj).relative_to(proj)),
-         "--artifact", str(paths.target("review.md", proj).relative_to(proj)),
-         "--artifact", str(paths.target("convergence.md", proj).relative_to(proj)),
-         "--artifact", str(paths.target("backcheck.md", proj).relative_to(proj)),
-         "--run-checks", want="VERIFY 门禁通过")
-    loop("enter", "DONE", want="进入 DONE")
+    loop("gate", "VERIFY", "pass", "--run-checks", want="VERIFY 门禁通过")
     status = loop("status")
-    if "state   : DONE" not in status.stdout or "chain   : 完好" not in status.stdout:
+    if "stage   : DONE" not in status.stdout or "chain   : 完好" not in status.stdout:
         print("[FAIL] DONE 状态或封印链不对\n" + status.stdout)
         raise SystemExit(1)
     return git(["rev-parse", "HEAD"], proj)
@@ -221,7 +203,7 @@ def rerun_gates(proj: Path, locked: str, survey_base: str) -> None:
         run([sys.executable, script(argv[0]), *argv[1:]], rerun)
 
     # 语义重放：不采信记录日志，按命令契约重新执行测试，再与记录日志双向比对
-    fresh_log = rerun / ".trustee" / "L4" / "VERIFY" / "current_tests.replay.txt"
+    fresh_log = rerun / ".trustee" / "VERIFY" / "current_tests.replay.txt"
     proc = run([sys.executable, script("runtests.py"), "--root", ".", "--slot", "test-log",
                 "--out", str(fresh_log)], rerun, want="9 个用例")
     recorded = rel("current_tests.txt")
@@ -238,7 +220,7 @@ def rerun_gates(proj: Path, locked: str, survey_base: str) -> None:
         print("[FAIL] 负向变异没有命中目标行")
         raise SystemExit(1)
     core.write_text(broken, encoding="utf-8")
-    bad_log = rerun / ".trustee" / "L4" / "VERIFY" / "current_tests.broken.txt"
+    bad_log = rerun / ".trustee" / "VERIFY" / "current_tests.broken.txt"
     run([sys.executable, script("runtests.py"), "--root", ".", "--slot", "test-log",
          "--out", str(bad_log)], rerun, expect=1)
     run([sys.executable, script("replay_gate.py"), recorded, str(bad_log),
@@ -253,7 +235,7 @@ def main() -> int:
         proj.mkdir()
         locked = walk_to_done(proj)
         state = json.loads((proj / ".trustee" / "state.json").read_text(encoding="utf-8"))
-        survey_base = state.get("survey_base") or ""
+        survey_base = (state.get("policy") or {}).get("survey_base") or ""
         if not survey_base:
             print("[FAIL] state.json 没有 survey_base")
             return 1

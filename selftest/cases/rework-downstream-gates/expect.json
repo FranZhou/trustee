@@ -2,6 +2,14 @@
   "why": "「回上游改一轮」曾经可以绕过它本该重跑的那道门禁：rework 只作废目标层的放行，下游 IMPLEMENT 的旧 pass 还在，而它冻结的证据文件在重新实现之前没变，`gate_stale()` 判不出失效，`enter VERIFY` 直接放行——下游为它没见过的上游背书。这条用例走完 CHARTER 到 VERIFY 的正常链，再返工回设计层，钉住：作废清单要报出来、没重跑不得进下一层、重跑后必须能继续（作废不是死锁）。",
   "isolate": true,
   "checks": [
-    {"script": "selftest/cases/rework-downstream-gates/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["返工作废下游放行 / 未重跑不得进下一层 / 重跑后可继续"]}
+    {
+      "script": "selftest/cases/rework-downstream-gates/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "返工作废下游放行 / 未重跑不得进下一层 / 重跑后可继续"
+      ]
+    }
   ]
 }

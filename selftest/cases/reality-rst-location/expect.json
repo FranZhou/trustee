@@ -3,21 +3,31 @@
   "checks": [
     {
       "script": "check_reality.py",
-      "args": ["reality-audit.md"],
+      "args": [
+        ".trustee/SURVEY/reality-audit.md"
+      ],
       "exit": 0,
       "contains": []
     },
     {
       "script": "verify_evidence.py",
-      "args": ["reality-audit.md", "."],
+      "args": [
+        ".trustee/SURVEY/reality-audit.md",
+        "."
+      ],
       "exit": 0,
       "contains": []
     },
     {
       "script": "verify_evidence.py",
-      "args": ["reality-audit-missing.md", "."],
+      "args": [
+        "reality-audit-missing.md",
+        "."
+      ],
       "exit": 1,
-      "contains": ["文件不存在"]
+      "contains": [
+        "文件不存在"
+      ]
     }
   ]
 }

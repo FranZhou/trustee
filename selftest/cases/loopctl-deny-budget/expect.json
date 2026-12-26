@@ -4,72 +4,146 @@
   "checks": [
     {
       "script": "loopctl.py",
-      "args": ["init", "deny"],
+      "args": [
+        "init",
+        "deny"
+      ],
       "exit": 0,
-      "contains": ["初始化"]
+      "contains": [
+        "初始化"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["gate", "CHARTER", "pass"],
+      "args": [
+        "gate",
+        "CHARTER",
+        "pass"
+      ],
       "exit": 0,
-      "contains": ["门禁通过"]
+      "contains": [
+        "门禁通过"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["enter", "SPEC"],
-      "exit": 0,
-      "contains": ["进入 SPEC"]
+      "args": [
+        "status"
+      ],
+      "contains": [
+        "stage   : SPEC"
+      ],
+      "exit": 0
     },
     {
       "script": "loopctl.py",
-      "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"],
+      "args": [
+        "gate",
+        "SPEC",
+        "pass"
+      ],
       "exit": 1,
-      "contains": ["DENY", "check_spec.py"],
-      "not_contains": ["STALL", "BLOCKED"]
+      "contains": [
+        "DENY",
+        "check_spec.py"
+      ],
+      "not_contains": [
+        "STALL",
+        "BLOCKED"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"],
+      "args": [
+        "gate",
+        "SPEC",
+        "pass"
+      ],
       "exit": 1,
-      "contains": ["STALL", "rework", "根因在上一层"]
+      "contains": [
+        "STALL",
+        "rework",
+        "根因在上一层"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"],
+      "args": [
+        "gate",
+        "SPEC",
+        "pass"
+      ],
       "exit": 1,
-      "contains": ["STALL", "已连续 3 次"]
+      "contains": [
+        "STALL",
+        "已连续 3 次"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"],
+      "args": [
+        "gate",
+        "SPEC",
+        "pass"
+      ],
       "exit": 1,
-      "contains": ["STALL", "已连续 4 次"]
+      "contains": [
+        "STALL",
+        "已连续 4 次"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["gate", "SPEC", "pass", "--artifact", "spec.md"],
+      "args": [
+        "gate",
+        "SPEC",
+        "pass"
+      ],
       "exit": 1,
-      "contains": ["BLOCKED", "连续 5 次被门禁拦下"]
+      "contains": [
+        "BLOCKED",
+        "连续 5 次被门禁拦下"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["status"],
+      "args": [
+        "status"
+      ],
       "exit": 0,
-      "contains": ["state   : BLOCKED", "escalate: SPEC 连续 5 次"],
-      "not_contains": ["\n        [SPEC CHECK FAILED]"]
+      "contains": [
+        "stage   : BLOCKED",
+        "escalate: SPEC 连续 5 次"
+      ],
+      "not_contains": [
+        "\n        [SPEC CHECK FAILED]"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["answer", "A"],
+      "args": [
+        "answer",
+        "A"
+      ],
       "exit": 0,
-      "contains": ["回到 SPEC"]
+      "contains": [
+        "回到 SPEC"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["status"],
+      "args": [
+        "status"
+      ],
       "exit": 0,
-      "contains": ["state   : SPEC", "attempts: 0/3"],
-      "not_contains": ["denied  :", "escalate:"]
+      "contains": [
+        "stage   : SPEC",
+        "attempts: 0/3"
+      ],
+      "not_contains": [
+        "denied  :",
+        "escalate:"
+      ]
     }
   ]
 }

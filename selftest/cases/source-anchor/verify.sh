@@ -65,10 +65,10 @@ with tempfile.TemporaryDirectory() as td:
 
     # ── A. Task Flow 来源锚点 ─────────────────────────────────────────
     proj = tmp / "specproj"
-    spec = proj / ".trustee/L1/SPEC/spec.md"
+    spec = proj / ".trustee/SPEC/spec.md"
     spec.parent.mkdir(parents=True)
-    shutil.copyfile(ROOT / "selftest/cases/golden/spec.md", spec)
-    raw = proj / ".trustee/L0/CHARTER/raw.md"
+    shutil.copyfile(ROOT / "selftest/cases/golden/.trustee/SPEC/spec.md", spec)
+    raw = proj / ".trustee/CHARTER/raw.md"
     raw.parent.mkdir(parents=True)
     raw.write_text("会员在到期后 7 天内续费时，有效期按自然日顺延 30 天，且重复回调只延长一次。\n",
                    encoding="utf-8")
@@ -111,8 +111,8 @@ with tempfile.TemporaryDirectory() as td:
     expect("推导带锚点", rc, out, 0)
 
     # ── B. 交付面控件清单来源列 ─────────────────────────────────────
-    flow = proj / ".trustee/L1/SPEC/flow.md"
-    shutil.copyfile(ROOT / "selftest/cases/flow-real/spec.md", flow)
+    flow = proj / ".trustee/SPEC/flow.md"
+    shutil.copyfile(ROOT / "selftest/cases/flow-real/.trustee/SPEC/spec.md", flow)
     fargs = [str(flow)]
     run_flow = lambda: run("L1/check_spec.py", fargs, proj)  # noqa: E731
 
@@ -145,12 +145,16 @@ with tempfile.TemporaryDirectory() as td:
     # ── C. 回看目标复核 ─────────────────────────────────────────────
     wd = tmp / "bc"
     wd.mkdir()
-    for fx in ("backcheck-ok/backcheck.md", "backcheck-ok/traceability.md",
-               "backcheck-ok/spec.md", "backcheck-ok/raw.md"):
-        shutil.copyfile(ROOT / "selftest/cases" / fx, wd / Path(fx).name)
+    for fx, dst in (("backcheck-ok/.trustee/VERIFY/backcheck.md", "backcheck.md"),
+                    ("backcheck-ok/.trustee/SPEC/traceability.md", "traceability.md"),
+                    ("backcheck-ok/.trustee/SPEC/spec.md", ".trustee/SPEC/spec.md"),
+                    ("backcheck-ok/.trustee/CHARTER/raw.md", ".trustee/CHARTER/raw.md")):
+        target = wd / dst
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / "selftest/cases" / fx, target)
     shutil.copytree(ROOT / "selftest/cases/backcheck-ok/tests", wd / "tests")
     bc = wd / "backcheck.md"
-    bargs = ["backcheck.md", "traceability.md", "spec.md"]
+    bargs = ["backcheck.md", "traceability.md", ".trustee/SPEC/spec.md"]
     run_bc = lambda: run("L0/check_backcheck.py", bargs, wd)  # noqa: E731
 
     rc, out = run_bc()

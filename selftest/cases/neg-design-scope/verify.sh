@@ -14,7 +14,8 @@ git init -q .
 git config user.email t@t && git config user.name t
 mkdir -p Sources
 
-cat > workorders.md <<'EOF'
+mkdir -p .trustee/DESIGN
+cat > .trustee/DESIGN/workorders.md <<'EOF'
 # WORK ORDERS — 对账测试
 
 ## DS-01 — 埋点上报
@@ -71,7 +72,7 @@ BASE=$(git rev-parse HEAD)
 
 probe() {
   PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta" \
-  python3 -c "import loopctl,sys; print(loopctl.check_design_scope({'implement_base': sys.argv[1]}))" "$BASE"
+  python3 -c "import loopctl,sys; print(loopctl.check_design_scope({'policy': {'implement_base': sys.argv[1]}}))" "$BASE"
 }
 
 fail=0
@@ -95,7 +96,7 @@ out=$(probe)
 git checkout -q -- Sources
 echo changed >> Sources/Tracker.swift
 echo changed >> Sources/Reporter.swift
-cat >> workorders.md <<'ORDERS'
+cat >> .trustee/DESIGN/workorders.md <<'ORDERS'
 
 ## DS-02 — 防复发测试
 

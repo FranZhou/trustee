@@ -11,7 +11,7 @@ trap 'rm -rf "$d"' EXIT
 cd "$d"
 git init -q .
 git config user.email t@t && git config user.name t
-mkdir -p Sources .trustee/L2/DESIGN
+mkdir -p Sources .trustee/DESIGN
 
 cat > Sources/Legacy.swift <<'EOF'
 struct ExpiryDecoder {
@@ -30,7 +30,7 @@ final class AppService {
 }
 EOF
 
-cat > .trustee/L2/DESIGN/workorders.md <<'EOF'
+cat > .trustee/DESIGN/workorders.md <<'EOF'
 # WORK ORDERS
 
 ## DS-01 — 存储与服务的拆分
@@ -49,7 +49,7 @@ cat > .trustee/L2/DESIGN/workorders.md <<'EOF'
 | `ExpiryDecoder` | struct | `Sources/Service.swift` | internal | 1 | 回放侧读不回旧格式 |
 EOF
 
-OUT=.trustee/L4/VERIFY/review-input.md
+OUT=.trustee/VERIFY/review-input.md
 run() {
   PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta" \
   python3 -c "import loopctl; loopctl.write_review_input({'implement_base': '$BASE'})" >/dev/null
@@ -68,7 +68,7 @@ echo "$out" | grep -q "LocalStore" || { echo "[FAIL] 第二份持有者没被报
 rm -f Sources/Other.swift
 python3 - <<'PY'
 from pathlib import Path
-p = Path(".trustee/L2/DESIGN/workorders.md")
+p = Path(".trustee/DESIGN/workorders.md")
 t = p.read_text()
 t = t.split("### 新增符号（对外形态）")[0] + "### 新增符号（对外形态）\n\n- 无新增符号：复用 ExpiryDecoder\n"
 p.write_text(t)

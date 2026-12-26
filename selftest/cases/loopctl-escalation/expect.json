@@ -28,13 +28,12 @@
     {
       "script": "loopctl.py",
       "args": [
-        "enter",
-        "SPEC"
+        "status"
       ],
-      "exit": 0,
       "contains": [
-        "进入 SPEC"
-      ]
+        "stage   : SPEC"
+      ],
+      "exit": 0
     },
     {
       "script": "loopctl.py",
@@ -116,7 +115,7 @@
       ],
       "exit": 0,
       "contains": [
-        "state   : SPEC",
+        "stage   : SPEC",
         "attempts: 0/3",
         "rules   : 1 条已沉淀"
       ]

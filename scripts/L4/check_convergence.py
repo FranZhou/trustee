@@ -139,14 +139,10 @@ def is_no(value):
     return (value or "").strip().lower() in {"no", "n", "否", "false", "0"}
 
 
-def check(text):
-    errors = []
-    level, detail = lexicon.parse_independence(text)
-    if level in ("missing", "invalid"):
-        errors.append(detail)
-    sections = parse_sections(text)
-
-    # 1. 理解分叉
+def check_perspective_merge(text: str | None) -> list[str]:
+    """三视角理解比对（perspective-merge.md）：分叉必须逐条消解。"""
+    errors: list[str] = []
+    sections = parse_sections(text or "")
     perspective_rows = parse_table(find_section(sections, "理解视角比对"))
     if not perspective_rows:
         errors.append("理解视角比对：无条目，三视角交叉比对未执行")
@@ -173,6 +169,17 @@ def check(text):
                           "这类词，分叉就没有判据了")
         elif is_no(verdict) and is_blank(row.get("消解依据")):
             errors.append(f"分叉未消解：{label}（一致=no 但无消解依据）")
+    return errors
+
+
+def check(text):
+    errors = []
+    level, detail = lexicon.parse_independence(text)
+    if level in ("missing", "invalid"):
+        errors.append(detail)
+    sections = parse_sections(text)
+
+    # （理解视角比对已随 3.0 拆到 SPEC 的 perspective-merge.md，由 check_perspective_merge 核）
 
     # 2. 回写四要素
     writeback_rows = parse_table(find_section(sections, "回写记录"))
@@ -258,7 +265,9 @@ def check(text):
 
 def main():
     parser = argparse.ArgumentParser(description="检查 AI 开发 loop 是否真的收敛")
-    parser.add_argument("convergence", help="convergence.md 路径")
+    parser.add_argument("convergence", help="convergence.md 路径（或 perspective-merge.md）")
+    parser.add_argument("--part", choices=["full", "merge"], default="full",
+                        help="full 核 convergence.md 全文；merge 只核 perspective-merge.md 的比对表")
     args = parser.parse_args()
 
     path = Path(args.convergence)
@@ -267,6 +276,14 @@ def main():
         sys.exit(2)
 
     text = path.read_text(encoding="utf-8")
+    if args.part == "merge":
+        errors = check_perspective_merge(text)
+        if errors:
+            print("PERSPECTIVE-MERGE 未通过：")
+            for error in errors:
+                print(f"  - {error}")
+            sys.exit(1)
+        return
     level, detail = lexicon.parse_independence(text)
     if level == "degraded":
         print(f"[CONVERGENCE] {path} — 提醒（不阻塞）：{lexicon.independence_warning(detail)}")

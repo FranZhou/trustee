@@ -3,17 +3,24 @@
   "checks": [
     {
       "script": "check_review.py",
-      "args": [".trustee/L4/VERIFY/review.md"],
+      "args": [
+        ".trustee/VERIFY/review.md"
+      ],
       "cwd": "hit",
       "exit": 0,
       "contains": []
     },
     {
       "script": "check_review.py",
-      "args": [".trustee/L4/VERIFY/review.md"],
+      "args": [
+        ".trustee/VERIFY/review.md"
+      ],
       "cwd": "miss",
       "exit": 1,
-      "contains": ["日志里找不到它", "test_ghost_case"]
+      "contains": [
+        "日志里找不到它",
+        "test_ghost_case"
+      ]
     }
   ]
 }

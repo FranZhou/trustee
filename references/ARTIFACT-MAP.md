@@ -27,38 +27,42 @@
 ## 总表
 
 <!-- table:begin 由 paths.py --write-artifact-map 生成 -->
-| 读者 | 层 | 阶段 | 工件 | 位置 | 阶段门禁 |
-|---|---|---|---|---|---|
-| human | 横切 | 全阶段 | `README.md` | `.trustee/` | — |
-| machine | L0 | CHARTER | `change-log.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| machine | L0 | CHARTER | `impact.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| machine | L0 | CHARTER | `intake.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| machine | L0 | CHARTER | `raw.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| machine | L0 | VERIFY | `backcheck.md` | `.trustee/L0/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L1 | SPEC | `spec.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
-| machine | L1 | SPEC | `traceability.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
-| machine | AS-IS | SURVEY | `baseline_tests.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
-| machine | AS-IS | SURVEY | `build-baseline.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
-| machine | AS-IS | SURVEY | `lint-baseline.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
-| machine | AS-IS | SURVEY | `reality-audit.md` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
-| machine | AS-IS | SURVEY | `survey-ledger.md` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
-| machine | AS-IS | VERIFY | `current_tests.txt` | `.trustee/AS-IS/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L2 | DESIGN | `workorders.md` | `.trustee/L2/DESIGN/` | `check_units.py` + `check_granularity.py` |
-| machine | L3 | DESIGN | `gwt.md` | `.trustee/L3/DESIGN/` | `check_units.py` + `check_granularity.py` |
-| machine | L4 | VERIFY | `build.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `changed.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `convergence.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `evidence.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `lint.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `review-input.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `review.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | DONE | `acceptance.md` | `.trustee/L4/DONE/` | `check_acceptance.py` |
-| machine | 横切 | CHARTER | `commands.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| machine | 横切 | CHARTER | `sources.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| ai | L1 | SPEC | `requirements-checklist.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
-| ai | 横切 | CHARTER | `charter.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| ai | 横切 | CHARTER | `constraints.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| — | — | IMPLEMENT | （无独立工件：代码在项目里） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查（git 仓）` + `git 红线（git 仓）` + `生成 review-input.md` |
+| 读者 | 阶段 | 声明 | 槽位 | 落点 | 判据 | 必过 |
+|---|---|---|---|---|---|---|
+| human | 全阶段 | — | `README.md` | `.trustee/` | `—` | 否 |
+| machine | CHARTER | contract | `commands.md` | `.trustee/CHARTER/` | `toolchain_probe` | 是 |
+| machine | CHARTER | contract | `intake.md` | `.trustee/CHARTER/` | `exists` | 是 |
+| machine | CHARTER | anchor | `raw.md` | `.trustee/CHARTER/` | `l0_anchor` | 是 |
+| machine | CHARTER | contract | `sources.md` | `.trustee/CHARTER/` | `check_sources` | 是 |
+| machine | CHARTER | contract | `change-log.md` | `.trustee/CHARTER/` | `none` | 否 |
+| machine | CHARTER | contract | `impact.md` | `.trustee/CHARTER/` | `none` | 否 |
+| machine | SPEC | view | `SPEC-perspective-a.md` | `.trustee/SPEC/` | `perspective` | 是 |
+| machine | SPEC | view | `SPEC-perspective-b.md` | `.trustee/SPEC/` | `perspective` | 是 |
+| machine | SPEC | view | `SPEC-perspective-c.md` | `.trustee/SPEC/` | `perspective` | 是 |
+| machine | SPEC | spec | `perspective-merge.md` | `.trustee/SPEC/` | `perspective_merge` | 是 |
+| machine | SPEC | spec | `spec.md` | `.trustee/SPEC/` | `check_spec` | 是 |
+| machine | SPEC | spec | `traceability.md` | `.trustee/SPEC/` | `check_l0` | 是 |
+| machine | SURVEY | evidence | `baseline_tests.txt` | `.trustee/SURVEY/` | `log_provenance` | 是 |
+| machine | SURVEY | current | `reality-audit.md` | `.trustee/SURVEY/` | `check_reality` | 是 |
+| machine | SURVEY | current | `survey-ledger.md` | `.trustee/SURVEY/` | `check_survey` | 是 |
+| machine | SURVEY | evidence | `build-baseline.txt` | `.trustee/SURVEY/` | `log_provenance` | 否 |
+| machine | SURVEY | evidence | `lint-baseline.txt` | `.trustee/SURVEY/` | `log_provenance` | 否 |
+| machine | DESIGN | acceptance | `gwt.md` | `.trustee/DESIGN/` | `check_gwt` | 是 |
+| machine | DESIGN | design | `workorders.md` | `.trustee/DESIGN/` | `check_workorders` | 是 |
+| machine | IMPLEMENT | record | `IMPLEMENT-<DS>.md` | `.trustee/IMPLEMENT/` | `coder_unit` | 是 |
+| machine | VERIFY | review | `backcheck.md` | `.trustee/VERIFY/` | `check_backcheck` | 是 |
+| machine | VERIFY | review | `convergence.md` | `.trustee/VERIFY/` | `check_convergence` | 是 |
+| machine | VERIFY | evidence | `current_tests.txt` | `.trustee/VERIFY/` | `log_provenance` | 是 |
+| machine | VERIFY | evidence | `evidence.md` | `.trustee/VERIFY/` | `check_evidence` | 是 |
+| machine | VERIFY | review | `review.md` | `.trustee/VERIFY/` | `check_review` | 是 |
+| machine | VERIFY | evidence | `build.txt` | `.trustee/VERIFY/` | `log_provenance` | 否 |
+| machine | VERIFY | evidence | `changed.txt` | `.trustee/VERIFY/` | `exists` | 否 |
+| machine | VERIFY | evidence | `lint.txt` | `.trustee/VERIFY/` | `log_provenance` | 否 |
+| machine | VERIFY | record | `review-input.md` | `.trustee/VERIFY/` | `exists` | 否 |
+| machine | DONE | review | `acceptance.md` | `.trustee/DONE/` | `check_acceptance` | 否 |
+| ai | CHARTER | contract | `charter.md` | `.trustee/CHARTER/` | `exists` | 是 |
+| ai | CHARTER | contract | `constraints.md` | `.trustee/CHARTER/` | `none` | 否 |
+| ai | SPEC | spec | `requirements-checklist.md` | `.trustee/SPEC/` | `none` | 否 |
 
 <!-- table:end -->
 

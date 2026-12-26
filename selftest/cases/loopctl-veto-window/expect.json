@@ -4,72 +4,170 @@
   "checks": [
     {
       "script": "loopctl.py",
-      "args": ["init", "veto"],
+      "args": [
+        "init",
+        "veto"
+      ],
       "exit": 0,
-      "contains": ["初始化"]
+      "contains": [
+        "初始化"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["escalate", "空 groupIds 怎么归类", "--option", "A|视为公共数据", "--option", "B|视为无权访问"],
+      "args": [
+        "escalate",
+        "空 groupIds 怎么归类",
+        "--option",
+        "A|视为公共数据",
+        "--option",
+        "B|视为无权访问"
+      ],
       "exit": 1,
-      "contains": ["回滚得回去吗", "--reversible", "--one-way"]
+      "contains": [
+        "回滚得回去吗",
+        "--reversible",
+        "--one-way"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["escalate", "空 groupIds 怎么归类", "--reversible",
-               "--option", "A|视为公共数据", "--option", "B|视为无权访问", "--window", "4h"],
+      "args": [
+        "escalate",
+        "空 groupIds 怎么归类",
+        "--reversible",
+        "--option",
+        "A|视为公共数据",
+        "--option",
+        "B|视为无权访问",
+        "--window",
+        "4h"
+      ],
       "exit": 0,
-      "contains": ["PENDING", "Q-01", "视为公共数据", "4h"],
-      "not_contains": ["BLOCKED"]
+      "contains": [
+        "PENDING",
+        "Q-01",
+        "视为公共数据",
+        "4h"
+      ],
+      "not_contains": [
+        "BLOCKED"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["status"],
+      "args": [
+        "status"
+      ],
       "exit": 0,
-      "contains": ["state   : CHARTER", "pendings: 1 项待否决", "[Q-01]"]
+      "contains": [
+        "stage   : CHARTER",
+        "pendings: 1 项待否决",
+        "[Q-01]"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["next"],
+      "args": [
+        "next"
+      ],
       "exit": 0,
-      "contains": ["[VETO]", "gate CHARTER pass"]
+      "contains": [
+        "[VETO]",
+        "gate CHARTER pass"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["escalate", "导出上限", "--reversible", "--option", "A|1 万行", "--option", "B|10 万行", "--window", "0"],
+      "args": [
+        "escalate",
+        "导出上限",
+        "--reversible",
+        "--option",
+        "A|1 万行",
+        "--option",
+        "B|10 万行",
+        "--window",
+        "0"
+      ],
       "exit": 0,
-      "contains": ["Q-02", "立即生效"]
+      "contains": [
+        "Q-02",
+        "立即生效"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["confirm", "Q-02"],
+      "args": [
+        "confirm",
+        "Q-02"
+      ],
       "exit": 0,
-      "contains": ["EXPIRED", "Q-02 的否决窗口已过", "已确认"]
+      "contains": [
+        "EXPIRED",
+        "Q-02 的否决窗口已过",
+        "已确认"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["veto", "Q-01", "--choose", "B", "--reason", "跨组可见等于越权"],
+      "args": [
+        "veto",
+        "Q-01",
+        "--choose",
+        "B",
+        "--reason",
+        "跨组可见等于越权"
+      ],
       "exit": 0,
-      "contains": ["已推翻 Q-01", "视为无权访问", "重做 CHARTER", "门禁已清空"]
+      "contains": [
+        "已推翻 Q-01",
+        "视为无权访问",
+        "重做 CHARTER",
+        "门禁已清空"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["status"],
+      "args": [
+        "status"
+      ],
       "exit": 0,
-      "contains": ["pendings: 0 项待否决", "另有 2 项已结算"]
+      "contains": [
+        "pendings: 0 项待否决",
+        "另有 2 项已结算"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["escalate", "改不改对外契约", "--one-way",
-               "--option", "A|改契约|rework", "--option", "B|不改|stay", "--recommend", "B"],
+      "args": [
+        "escalate",
+        "改不改对外契约",
+        "--one-way",
+        "--option",
+        "A|改契约|rework",
+        "--option",
+        "B|不改|stay",
+        "--recommend",
+        "B"
+      ],
       "exit": 0,
-      "contains": ["BLOCKED", "已登记不可逆决策", "←推荐"]
+      "contains": [
+        "BLOCKED",
+        "已登记不可逆决策",
+        "←推荐"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["answer", "B"],
+      "args": [
+        "answer",
+        "B"
+      ],
       "exit": 0,
-      "contains": ["回到 CHARTER"]
+      "contains": [
+        "回到 CHARTER"
+      ]
     }
   ]
 }

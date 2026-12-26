@@ -3,6 +3,7 @@
 # status / view 固定输出四个能从 history 现算的数；人工回答后预算重新计。
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
+LDIR=$(cd "$(dirname "$0")/../loopctl-flow" && pwd)
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 cd "$d"
@@ -10,7 +11,10 @@ L="python3 $ROOT/scripts/control/loopctl.py"
 fail=0
 say() { echo "[FAIL] $*"; fail=1; }
 
+cp -R "$LDIR"/. .
+rm -f expect.json
 $L init feat >/dev/null
+$L gate CHARTER pass >/dev/null
 $L amend "追加一条需求" >/dev/null
 out=$($L status 2>&1)
 echo "$out" | grep -q "reworks : 0/6" || say "amend 的用户回退不该计入整轮预算：$out"
@@ -24,7 +28,7 @@ out=$($L next 2>&1)
 echo "$out" | grep -q "\[BUDGET\] 整轮回退已用 5/6" || say "第 5 次没提醒预算将尽：$out"
 out=$($L status 2>&1)
 echo "$out" | grep -q "reworks : 5/6" || say "status 没显示 5/6：$out"
-echo "$out" | grep -q "metrics : 门禁 0 次（一次通过 0/0 层）· 升级 0 次 · 回退 6 次（SPEC 3 · SURVEY 3）" || say "metrics 计数不对：$out"
+echo "$out" | grep -q "metrics : 门禁 1 次（一次通过 1/1 层）· 升级 0 次 · 回退 6 次（SPEC 3 · SURVEY 3）" || say "metrics 计数不对：$out"
 
 $L rework SPEC --reason "第6次" >/dev/null
 out=$($L status 2>&1)
@@ -42,7 +46,7 @@ out=$($L next 2>&1) && rc=0 || rc=$?
 [ "$rc" = 1 ] || say "BLOCKED 的 next 应 exit 1，实得 $rc"
 echo "$out" | grep -q "\[BLOCKED\] 等待人工决策" || say "next 没进 BLOCKED：$out"
 echo "$out" | grep -q "\[UNFINISHED\]" || say "next 没带未完成交付：$out"
-grep -q '"state": "BLOCKED"' .trustee/state.json || say "state.json 没进 BLOCKED"
+$L status | grep -q "stage   : BLOCKED" || say "status 没显示 BLOCKED"
 grep -q '"kind": "budget"' .trustee/state.json || say "escalation 缺 kind=budget"
 
 out=$($L view 2>&1)
@@ -52,7 +56,7 @@ echo "$out" | grep -q "整轮回退 | 6/6" || say "view 没显示整轮回退：
 $L answer A >/dev/null
 out=$($L status 2>&1)
 echo "$out" | grep -q "reworks : 0/6" || say "人工回答后预算未重置：$out"
-echo "$out" | grep -q "state   : SPEC" || say "answer A 没回到原层 SPEC：$out"
+echo "$out" | grep -q "stage   : SPEC" || say "answer A 没回到原层 SPEC：$out"
 echo "$out" | grep -q "升级 1 次" || say "metrics 升级次数不对：$out"
 echo "$out" | grep -q "回退 7 次" || say "metrics 回退次数不对：$out"
 $L rework SURVEY --reason "新方向" >/dev/null

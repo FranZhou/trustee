@@ -1,6 +1,6 @@
 # WORK ORDERS — {FEATURE_NAME}
 
-> 本文件是骨架，占位符未填时门禁会失败；完整样例见 `selftest/cases/golden/workorders.md`。
+> 本文件是骨架，占位符未填时门禁会失败；完整样例见 `selftest/cases/golden/.trustee/DESIGN/workorders.md`。
 
 > L2 实施设计。回答"怎么拆、怎么做、互相什么依赖"，**不写验收细节**（那是 L3 验收契约的事）。
 > 稳定 ID：`DS-xx`，一旦分配不复用。每个设计单元必须挂 parent（L1 的 RS-xx）。

@@ -10,7 +10,7 @@
 它做四件事，顺序不可交换:
   1. 解析 intake 条件表（由 AI 填，不是由人填）
   2. 判定必答项是否齐备；缺项时只输出「要问什么」，不生成任何文件
-  3. 齐备时生成 .trustee/crosscut/CHARTER/charter.md + .trustee/state.json + .trustee/README.md
+  3. 齐备时生成 .trustee/CHARTER/charter.md + .trustee/state.json + .trustee/README.md
   4. 打印下一步命令，让 agent 直接从 loopctl.py next 开始
 
 --from 是给人用的最短入口：只给需求原文路径，条件表由脚本生成。
@@ -289,7 +289,7 @@ L0 一经确认即只读。后续任何一层发现需求本身要改，都必�
 
 | ID | 来源 | 版本/日期 | 性质 | 权威序 | 落点 |
 |---|---|---|---|---|---|
-| IN-01 | `{source}` | {datetime.now().strftime('%Y-%m-%d')} | 权威原文 | 1 | `.trustee/L0/CHARTER/raw.md` |
+| IN-01 | `{source}` | {datetime.now().strftime('%Y-%m-%d')} | 权威原文 | 1 | `.trustee/CHARTER/raw.md` |
 
 ## 冲突裁决
 
@@ -496,7 +496,7 @@ def main() -> int:
                     default=loopctl.DEFAULT_ACCEPTANCE_PLAN,
                     help="DONE 后是否让未参与实现的独立 subagent 再做一次验收：yes / no（默认不做）。"
                          "启动时与 --mode 一起问用户")
-    ap.add_argument("--intake-out", default="", help="--from 生成的条件表路径，默认 .trustee/L0/CHARTER/intake.md")
+    ap.add_argument("--intake-out", default="", help="--from 生成的条件表路径，默认 .trustee/CHARTER/intake.md")
     ap.add_argument("--origin", default="",
                     help="--from 用：原文出处（Confluence 链接 / Jira 工单号）。"
                          "只记元数据，不做实时同步——快照仍是本地那份文件")
@@ -563,7 +563,7 @@ def main() -> int:
         intake_path = Path(args.intake).expanduser()
         if not intake_path.exists() and intake_path.name in paths.ARTIFACT_NAMES:
             # 兼容旧写法：SKILL.md / README 与存量项目都还在写 `kickoff.py intake.md`，
-            # 新布局里它在 .trustee/L0/CHARTER/。裸文件名一律交给 paths 解析，
+            # 新布局里它在 .trustee/CHARTER/。裸文件名一律交给 paths 解析，
             # 位置变了但命令不用改——否则升级一次布局就教坏一次用户。
             intake_path = paths.resolve(intake_path.name, root)
         if not intake_path.exists():
@@ -667,21 +667,17 @@ def main() -> int:
           f"要留在本地就自行在 .gitignore 加一行 \"{paths.TRUSTEE_DIR}/\"（本工具不会替你改）")
 
     state = {
-        "version": 1,
+        "version": 4,
         "feature": feature,
-        "state": "CHARTER",
+        "policy": {"mode": args.mode, "acceptance": args.acceptance},
+        "slots": {},
         "attempts": {},
         "deny": {},
-        "gates": {},
         "escalation": None,
         "rules": [],
         "history": [],
         "intake": str(intake_path.resolve()),
         "l0": l0_anchor,
-        # 执行模式（single / multi）与 DONE 后的独立验收选择（yes / no）都由启动时
-        # 用户选定；未显式选择取保守侧（single / no）。
-        "mode": args.mode,
-        "acceptance_plan": args.acceptance,
         "acceptance": None,
         # 「我读到了什么」只在这里留摘要；页面由 loopctl.render_view 渲染，
         # 否则同一张表会有两个作者，改一处漏一处。

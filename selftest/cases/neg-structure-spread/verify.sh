@@ -11,12 +11,12 @@ cd "$d"
 mkdir work && cd work
 git init -q .
 git config user.email t@t && git config user.name t
-mkdir -p Sources .trustee/L2/DESIGN
+mkdir -p Sources .trustee/DESIGN
 printf 'final class A {}\n' > Sources/A.swift
 git add -A && git commit -qm base
 BASE=$(git rev-parse HEAD)
 
-cat > .trustee/L2/DESIGN/workorders.md <<'EOF'
+cat > .trustee/DESIGN/workorders.md <<'EOF'
 # WORK ORDERS
 
 ## DS-01 — 存储层
@@ -50,7 +50,7 @@ EOF
 
 export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 python3 -c "import loopctl; loopctl.write_review_input({'implement_base': '$BASE'})" >/dev/null
-OUT=.trustee/L4/VERIFY/review-input.md
+OUT=.trustee/VERIFY/review-input.md
 
 fail=0
 grep -q "结构原语分散" "$OUT" || { echo "[FAIL] 没有结构原语一节"; fail=1; }

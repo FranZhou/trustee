@@ -44,8 +44,8 @@ for r in server app; do
   git -C "$r" commit -qm "init $r"
 done
 
-mkdir -p .trustee/crosscut/CHARTER .trustee/L1/SPEC .trustee/AS-IS/SURVEY
-cat > .trustee/crosscut/CHARTER/commands.md <<'EOF_MD'
+mkdir -p .trustee/CHARTER .trustee/SPEC .trustee/SURVEY
+cat > .trustee/CHARTER/commands.md <<'EOF_MD'
 # RUN 命令契约 — 多仓
 
 ## 仓库：server/
@@ -56,7 +56,7 @@ cat > .trustee/crosscut/CHARTER/commands.md <<'EOF_MD'
 
 - test：`python3 -m unittest discover -v -p 'test_*.py'`
 EOF_MD
-cat > .trustee/L1/SPEC/spec.md <<'EOF_MD'
+cat > .trustee/SPEC/spec.md <<'EOF_MD'
 # SPEC — 多仓日志归属
 
 ## 链路分片（SL）
@@ -84,7 +84,7 @@ cat > .trustee/L1/SPEC/spec.md <<'EOF_MD'
 ### RS-02 — 展示结果
 - 链片：SL-02
 EOF_MD
-cat > .trustee/AS-IS/SURVEY/reality-audit.md <<'EOF_MD'
+cat > .trustee/SURVEY/reality-audit.md <<'EOF_MD'
 # REALITY AUDIT — 多仓日志归属
 
 ## 基线快照
@@ -132,7 +132,7 @@ EOF_MD
 
 python3 - <<'PY'
 from pathlib import Path
-base = Path(".trustee/AS-IS/SURVEY")
+base = Path(".trustee/SURVEY")
 ev = base / "evidence"
 ev.mkdir(parents=True, exist_ok=True)
 cats = ["符号实现", "契约实现", "扩展/混入", "状态传播", "隐式通知", "持久化",
@@ -180,16 +180,37 @@ fail=0
 say() { echo "[FAIL] $*"; fail=1; }
 
 python3 "$ROOT/scripts/control/loopctl.py" init feat >/dev/null
-python3 - <<'PY'
-import loopctl
+advance_to() {
+  python3 - "$1" <<'PY'
+import sys
+from pathlib import Path
+import loopctl, paths
+target = sys.argv[1]
 s = loopctl.load()
-s["state"] = "SURVEY"
+stages = list(paths.STAGES)
+for st in stages[:stages.index(target)]:
+    for sid in loopctl.stage_slot_instances(st):
+        if loopctl.slot_ok(s, sid):
+            continue
+        name = loopctl.expand_slot_id(sid)
+        fp = paths.resolve(name, Path.cwd())
+        if not fp.exists():
+            fp.parent.mkdir(parents=True, exist_ok=True)
+            fp.write_text("# fixture placeholder\n", encoding="utf-8")
+        rec = {"result": "pass", "at": loopctl.now(), "note": "夹具预置"}
+        if sid != "baseline_tests.txt":
+            rec["sha"] = loopctl.fingerprint(fp)
+        loopctl.store_slot_record(s, sid, rec)
+if target == "IMPLEMENT":
+    pol = loopctl.policy_of(s)
+    if not pol.get("implement_base"):
+        pol["implement_base"] = dict(pol.get("survey_base") or {})
 loopctl.save(s)
 PY
+}
 seed_handoffs
-python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass \
-  --artifact .trustee/AS-IS/SURVEY/reality-audit.md \
-  --artifact .trustee/AS-IS/SURVEY/survey-ledger.md --run-checks >/dev/null
+advance_to SURVEY
+python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass --run-checks >/dev/null
 
 # ---- 单元：归属规则 ----
 python3 - <<'PY' || fail=1
@@ -231,32 +252,27 @@ print("[OK] distribute_logs：标签>来源戳>不猜，同仓重复拒")
 PY
 
 # ---- 集成：乱序显式映射能记 pass ----
-mkdir -p .trustee/L2/DESIGN
-cat > .trustee/L2/DESIGN/workorders.md <<'EOF_MD'
+mkdir -p .trustee/DESIGN
+cat > .trustee/DESIGN/workorders.md <<'EOF_MD'
 ## DS-01 — 多仓日志归属（夹具）
 
 - 依赖：无
 EOF_MD
 
-python3 - <<'PY'
-import loopctl
-s = loopctl.load()
-s["state"] = "IMPLEMENT"
-s["implement_base"] = dict(s["survey_base"])
-loopctl.save(s)
-PY
+seed_handoffs
+advance_to IMPLEMENT
 printf '\n# changed\n' >> server/calc.py
 printf '\n# changed\n' >> app/view.py
-mkdir -p .trustee/AS-IS/VERIFY
+mkdir -p .trustee/VERIFY
 python3 "$ROOT/scripts/dev/runtests.py" --root . --repo server --slot test-log \
-  --out .trustee/AS-IS/VERIFY/current_tests.server.txt >/dev/null 2>&1
+  --out .trustee/VERIFY/current_tests.server.txt >/dev/null 2>&1
 python3 "$ROOT/scripts/dev/runtests.py" --root . --repo app --slot test-log \
-  --out .trustee/AS-IS/VERIFY/current_tests.app.txt >/dev/null 2>&1
+  --out .trustee/VERIFY/current_tests.app.txt >/dev/null 2>&1
 
 seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate IMPLEMENT pass \
-  --test-log "app=.trustee/AS-IS/VERIFY/current_tests.app.txt" \
-  --test-log "server=.trustee/AS-IS/VERIFY/current_tests.server.txt" 2>&1) || rc=$?
+  --test-log "app=.trustee/VERIFY/current_tests.app.txt" \
+  --test-log "server=.trustee/VERIFY/current_tests.server.txt" 2>&1) || rc=$?
 echo "$out" | grep -q "IMPLEMENT 门禁通过" || say "乱序显式映射应通过：$out"
 python3 - <<'PY' || fail=1
 import loopctl, sys
@@ -267,24 +283,18 @@ PY
 
 # ---- 只给一个仓（带来源戳）：还缺端仓 app ----
 # 清掉上一次记 pass 留下的 current_log，否则缺的 app 会从上次登记回退（那是另一种合法路径）
-python3 - <<'LOY'
-import loopctl
-s = loopctl.load()
-s.pop("current_log", None)
-s["state"] = "IMPLEMENT"
-loopctl.save(s)
-LOY
+python3 "$ROOT/scripts/control/loopctl.py" rework IMPLEMENT --reason "缺仓补测" >/dev/null
 seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate IMPLEMENT pass \
-  --test-log .trustee/AS-IS/VERIFY/current_tests.server.txt 2>&1) && rc=0 || rc=$?
+  --test-log .trustee/VERIFY/current_tests.server.txt 2>&1) && rc=0 || rc=$?
 [ "$rc" = 1 ] || say "只给一个仓的日志应被拦，实得 exit=$rc"
 echo "$out" | grep -q "还缺端仓: app" || say "缺端口径不对：$out"
 
 # ---- 同仓两份：拒绝 ----
 seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate IMPLEMENT pass \
-  --test-log "server=.trustee/AS-IS/VERIFY/current_tests.server.txt" \
-  --test-log "server=.trustee/AS-IS/VERIFY/current_tests.app.txt" 2>&1) && rc=0 || rc=$?
+  --test-log "server=.trustee/VERIFY/current_tests.server.txt" \
+  --test-log "server=.trustee/VERIFY/current_tests.app.txt" 2>&1) && rc=0 || rc=$?
 [ "$rc" = 1 ] || say "同仓两份日志应被拦，实得 exit=$rc"
 echo "$out" | grep -q "端仓 server 给了多份" || say "同仓重复提示不对：$out"
 

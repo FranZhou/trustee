@@ -11,19 +11,19 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 cd "$d"
-mkdir -p .trustee/L4/VERIFY .trustee/AS-IS/SURVEY
+mkdir -p .trustee/VERIFY .trustee/SURVEY
 
-cat > .trustee/L4/VERIFY/build.txt <<'EOF'
+cat > .trustee/VERIFY/build.txt <<'EOF'
 Sources/A.swift:12:5: warning: passing 'X' risks causing data races; this is an error in Swift 6
 Sources/B.swift:3:1: warning: 'foo' is deprecated
 Sources/C.swift:9:2: warning: unused variable 'tmp'
 Build succeeded with 3 warnings
 ** BUILD SUCCEEDED **
 EOF
-cat > .trustee/L4/VERIFY/build.txt.meta.json <<'EOF'
+cat > .trustee/VERIFY/build.txt.meta.json <<'EOF'
 {"tool":"runtests.py","slot":"build","exit":0,"warnings":3}
 EOF
-cat > .trustee/L4/VERIFY/evidence.md <<'EOF'
+cat > .trustee/VERIFY/evidence.md <<'EOF'
 ## 必要检查
 
 - [x] build：PASS（sh build.sh）
@@ -34,9 +34,9 @@ run() {
   python3 -c "
 import sys, check_evidence as c
 from pathlib import Path
-secs = c.parse_sections(Path('.trustee/L4/VERIFY/evidence.md').read_text())
+secs = c.parse_sections(Path('.trustee/VERIFY/evidence.md').read_text())
 ch = Path('changed.txt') if Path('changed.txt').exists() else None
-print('|'.join(c.check_build_warnings(secs, Path('.trustee/L4/VERIFY'), Path('.'), ch)))
+print('|'.join(c.check_build_warnings(secs, Path('.trustee/VERIFY'), Path('.'), ch)))
 "
 }
 
@@ -45,17 +45,17 @@ printf 'Sources/C.swift\n' > changed.txt
 out=$(run)
 echo "$out" | grep -q "本轮改动文件上出现 1 条编译告警" || { echo "[FAIL] 改动文件上的告警没被拦：$out"; fail=1; }
 
-cp .trustee/L4/VERIFY/build.txt .trustee/AS-IS/SURVEY/build-baseline.txt
+cp .trustee/VERIFY/build.txt .trustee/SURVEY/build-baseline.txt
 out=$(run)
 [ -z "$out" ] || { echo "[FAIL] 与基线相同时误报：$out"; fail=1; }
 
-grep -v deprecated .trustee/L4/VERIFY/build.txt > .trustee/AS-IS/SURVEY/build-baseline.txt
+grep -v deprecated .trustee/VERIFY/build.txt > .trustee/SURVEY/build-baseline.txt
 out=$(run)
 echo "$out" | grep -q "相对基线新增 1 条告警" || { echo "[FAIL] 相对基线的新增没被拦：$out"; fail=1; }
 echo "$out" | grep -q "deprecated" || { echo "[FAIL] 没说出多的是哪一条：$out"; fail=1; }
 
-rm -f .trustee/AS-IS/SURVEY/build-baseline.txt
-printf 'Build succeeded.\n** BUILD SUCCEEDED **\n' > .trustee/L4/VERIFY/build.txt
+rm -f .trustee/SURVEY/build-baseline.txt
+printf 'Build succeeded.\n** BUILD SUCCEEDED **\n' > .trustee/VERIFY/build.txt
 out=$(run)
 [ -z "$out" ] || { echo "[FAIL] 干净日志被误判：$out"; fail=1; }
 

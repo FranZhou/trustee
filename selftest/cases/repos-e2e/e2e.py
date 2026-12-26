@@ -6,7 +6,7 @@
      日志、逐仓改动清单、跨仓 Contract Edge 两侧验证、按仓 review 日志佐证——每条机制各有一组
      夹具，但拼起来能不能走完六道门没有任何端到端用例。本文件用同一套「排班区间合并」
      领域拆成两个独立 git 仓，真改代码、真跑两仓 unittest、真过六道门。
-  2. 工作区根不是 git 仓库、两个端仓各自是独立 git 仓库。kickoff、gate、enter、
+  2. 工作区根不是 git 仓库、两个端仓各自是独立 git 仓库。kickoff、gate、
      changed.txt、verify_evidence --at repo=sha 都必须在这种布局下成立。
   3. review.md 的 OK(tool: …) 一条指向 server 仓日志里的测试、一条指向 app 仓日志里的
      测试：只读单仓日志的实现在这里会被门禁拦下。
@@ -151,7 +151,7 @@ def walk_to_done(proj: Path) -> tuple[dict[str, str], dict[str, str]]:
         "--accept", "两仓 python3 -m unittest discover -v 全绿",
     ], proj, want="CHARTER")
 
-    commands = proj / ".trustee" / "crosscut" / "CHARTER" / "commands.md"
+    commands = paths.target("commands.md", proj)
     commands.parent.mkdir(parents=True, exist_ok=True)
     commands.write_text(
         "# 命令契约 — RUN 级（多仓）\n\n"
@@ -192,7 +192,6 @@ def walk_to_done(proj: Path) -> tuple[dict[str, str], dict[str, str]]:
     out = loop("gate", "CHARTER", "pass")
     require(out.stdout + out.stderr, ["CHARTER 门禁通过"], "CHARTER 门禁")
 
-    loop("enter", "SPEC")
     for name in ARTIFACTS:
         target = paths.target(name, proj)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -200,12 +199,9 @@ def walk_to_done(proj: Path) -> tuple[dict[str, str], dict[str, str]]:
     copy_fixture(FIXTURE / "artifacts" / "evidence",
                  paths.target("survey-ledger.md", proj).parent / "evidence")
 
-    loop("gate", "SPEC", "pass", "--artifact", rel("spec.md"),
-         want="SPEC 门禁通过")
-    loop("enter", "SURVEY")
+    loop("gate", "SPEC", "pass", want="SPEC 门禁通过")
 
-    out = loop("gate", "SURVEY", "pass", "--artifact", rel("reality-audit.md"),
-               "--artifact", rel("survey-ledger.md"), "--run-checks")
+    out = loop("gate", "SURVEY", "pass", "--run-checks")
     require(out.stdout + out.stderr, [
         "执行 build（SURVEY · server）",
         "执行 build（SURVEY · app）",
@@ -219,21 +215,18 @@ def walk_to_done(proj: Path) -> tuple[dict[str, str], dict[str, str]]:
                 fail(f"SURVEY 缺端仓 {repo} 的 {base}")
 
     state = json.loads((proj / ".trustee" / "state.json").read_text(encoding="utf-8"))
-    bl = (state.get("baseline_log") or {}).get("repos") or {}
+    bl = ((state.get("slots") or {}).get("baseline_tests.txt") or {}).get("repos") or {}
     if sorted(bl) != ["app", "server"]:
-        fail(f"baseline_log 应按端仓记 server/app，实得 {bl}")
-    surveys = state.get("survey_base") or {}
+        fail(f"baseline_tests.txt 槽位应按端仓记 server/app，实得 {bl}")
+    surveys = (state.get("policy") or {}).get("survey_base") or {}
     if sorted(surveys) != ["app", "server"] or any(len(v) != 40 for v in surveys.values()):
         fail(f"survey_base 应按端仓记两条 40 位 sha，实得 {surveys}")
 
-    loop("enter", "DESIGN")
-    loop("gate", "DESIGN", "pass",
-         "--artifact", rel("workorders.md"), "--artifact", rel("gwt.md"),
-         want="DESIGN 门禁通过")
-    loop("enter", "IMPLEMENT")
+    loop("gate", "DESIGN", "pass", want="DESIGN 门禁通过")
     state = json.loads((proj / ".trustee" / "state.json").read_text(encoding="utf-8"))
-    if state.get("implement_base") != surveys:
-        fail(f"implement_base 应等于 survey_base（{surveys}），实得 {state.get('implement_base')}")
+    impl_base = (state.get("policy") or {}).get("implement_base")
+    if impl_base != surveys:
+        fail(f"policy.implement_base 应等于 survey_base（{surveys}），实得 {impl_base}")
 
     for repo in REPOS:
         copy_fixture(FIXTURE / f"{repo}-after", proj / repo)
@@ -262,18 +255,18 @@ def walk_to_done(proj: Path) -> tuple[dict[str, str], dict[str, str]]:
         fail(f"changed.txt 应为需求根相对路径（含端仓前缀）：期望 {want_changed}，实得 {changed}")
 
     state = json.loads((proj / ".trustee" / "state.json").read_text(encoding="utf-8"))
-    cur = (state.get("current_log") or {}).get("repos") or {}
+    cur = ((state.get("slots") or {}).get("current_tests.txt") or {}).get("repos") or {}
     if sorted(cur) != ["app", "server"]:
-        fail(f"current_log 应记两个端仓，实得 {cur}")
+        fail(f"current_tests.txt 槽位应记两个端仓，实得 {cur}")
 
-    loop("enter", "VERIFY")
+    verify_status = loop("status").stdout
+    require(verify_status, [
+        "stage   : VERIFY",
+        "chain   : 完好",
+    ], "VERIFY 阶段状态")
+
     stamp_review_input(proj)
-    out = loop("gate", "VERIFY", "pass",
-               "--artifact", rel("evidence.md"),
-               "--artifact", rel("review.md"),
-               "--artifact", rel("convergence.md"),
-               "--artifact", rel("backcheck.md"),
-               "--run-checks")
+    out = loop("gate", "VERIFY", "pass", "--run-checks")
     require(out.stdout + out.stderr, [
         "VERIFY 门禁通过",
         "日志来源已验证（端仓 server）",
@@ -293,18 +286,9 @@ def walk_to_done(proj: Path) -> tuple[dict[str, str], dict[str, str]]:
         if meta.get("git_dirty"):
             fail(f"{repo} 跑测试时工作区有未提交改动 — 日志对应的是哪棵树说不清")
 
-    verify_status = loop("status").stdout
-    require(verify_status, [
-        "state   : VERIFY",
-        "gate    : pass",
-        "[server] 日志来源: 已验证",
-        "[app] 日志来源: 已验证",
-    ], "VERIFY 状态与逐仓日志来源")
-
-    loop("enter", "DONE", want="进入 DONE")
     status = loop("status").stdout
     require(status, [
-        "state   : DONE",
+        "stage   : DONE",
         "chain   : 完好",
     ], "DONE 状态")
 
@@ -364,7 +348,7 @@ def rerun_gates(proj: Path, locked: dict[str, str],
     # 语义重放：不采信记录日志，按两仓各自的命令契约重新执行测试，再与记录日志双向比对
     for repo, cases in (("server", 9), ("app", 5)):
         recorded = paths.repo_target("current_tests.txt", repo, rerun).relative_to(rerun).as_posix()
-        fresh = f".trustee/L4/VERIFY/current_tests.replay.{repo}.txt"
+        fresh = f".trustee/VERIFY/current_tests.replay.{repo}.txt"
         run([sys.executable, script("runtests.py"), "--root", ".", "--repo", repo,
              "--slot", "test-log", "--out", fresh], rerun, want=f"解析到 {cases} 个用例")
         run([sys.executable, script("replay_gate.py"), recorded, fresh,
@@ -379,7 +363,7 @@ def rerun_gates(proj: Path, locked: dict[str, str],
     if broken == core.read_text(encoding="utf-8"):
         fail("负向变异没有命中目标行")
     core.write_text(broken, encoding="utf-8")
-    bad_log = ".trustee/L4/VERIFY/current_tests.broken.server.txt"
+    bad_log = ".trustee/VERIFY/current_tests.broken.server.txt"
     run([sys.executable, script("runtests.py"), "--root", ".", "--repo", "server",
          "--slot", "test-log", "--out", bad_log], rerun, expect=1)
     recorded_server = paths.repo_target("current_tests.txt", "server",

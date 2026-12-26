@@ -4,7 +4,7 @@
     {
       "script": "check_granularity.py",
       "args": [
-        "gwt.md"
+        ".trustee/DESIGN/gwt.md"
       ],
       "exit": 1,
       "contains": [

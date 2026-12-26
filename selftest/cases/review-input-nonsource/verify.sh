@@ -18,7 +18,7 @@ printf 'from pkg.mod import run\n\n\ndef test_runs():\n    assert run() == 1\n' 
 git add -A && git commit -qm base
 
 fail=0
-ri=.trustee/L4/VERIFY/review-input.md
+ri=.trustee/VERIFY/review-input.md
 
 # 1) 只改测试 → 必须生成，且把测试改动标成需要处置
 printf '\n\ndef test_runs_again():\n    assert run() == 1\n' >> tests/test_mod.py

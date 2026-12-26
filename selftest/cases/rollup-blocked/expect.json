@@ -3,7 +3,10 @@
   "checks": [
     {
       "script": "rollup_coverage.py",
-      "args": ["traceability.md", "reality-audit.md"],
+      "args": [
+        ".trustee/SPEC/traceability.md",
+        ".trustee/SURVEY/reality-audit.md"
+      ],
       "exit": 0,
       "contains": [
         "未验证] 依赖未就绪",

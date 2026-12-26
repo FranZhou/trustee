@@ -8,28 +8,28 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 G="$ROOT/selftest/cases/golden"
 T=$(mktemp -d)
 P="$T/proj"
-mkdir -p "$P/.trustee/AS-IS/SURVEY" "$P/.trustee/L2/DESIGN"
-cp "$G/workorders.md" "$G/traceability.md" "$P/.trustee/L2/DESIGN/"
-cp "$G/reality-audit.md" "$G/baseline_tests.txt" "$P/.trustee/AS-IS/SURVEY/"
+mkdir -p "$P/.trustee/SURVEY" "$P/.trustee/DESIGN"
+cp "$G/.trustee/DESIGN/workorders.md" "$G/.trustee/SPEC/traceability.md" "$P/.trustee/DESIGN/"
+cp "$G/.trustee/SURVEY/reality-audit.md" "$G/.trustee/SURVEY/baseline_tests.txt" "$P/.trustee/SURVEY/"
 
 # 1) 去掉「对应设计单元」后 check_reality 仍通过
-sed -i.bak '/^- 对应设计单元：/d' "$P/.trustee/AS-IS/SURVEY/reality-audit.md"
-(cd "$P" && python3 "$ROOT/scripts/AS-IS/check_reality.py" .trustee/AS-IS/SURVEY/reality-audit.md) \
+sed -i.bak '/^- 对应设计单元：/d' "$P/.trustee/SURVEY/reality-audit.md"
+(cd "$P" && python3 "$ROOT/scripts/AS-IS/check_reality.py" .trustee/SURVEY/reality-audit.md) \
   || { echo "FAIL no-ds-field"; exit 1; }
 echo "ok no-ds-field"
 
 # 2) 每个 C 都被 DS 引用时 check_units 放行
 (cd "$P" && python3 "$ROOT/scripts/L2/check_units.py" \
-    .trustee/L2/DESIGN/workorders.md .trustee/L2/DESIGN/traceability.md) \
+    .trustee/DESIGN/workorders.md .trustee/SPEC/traceability.md) \
   || { echo "FAIL c-covered"; exit 1; }
 echo "ok c-covered"
 
 # 3) 新增一个无人承接的 C 必须被拦
 printf '\n## C-04 — 未被设计单元引用的差距\n- parent：RS-01\n' \
-  >> "$P/.trustee/AS-IS/SURVEY/reality-audit.md"
+  >> "$P/.trustee/SURVEY/reality-audit.md"
 set +e
 OUT=$(cd "$P" && python3 "$ROOT/scripts/L2/check_units.py" \
-      .trustee/L2/DESIGN/workorders.md .trustee/L2/DESIGN/traceability.md 2>&1)
+      .trustee/DESIGN/workorders.md .trustee/SPEC/traceability.md 2>&1)
 GOT=$?
 set -e
 if [ "$GOT" != "1" ] || ! printf '%s' "$OUT" | grep -q "C-04"; then

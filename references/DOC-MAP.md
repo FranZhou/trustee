@@ -37,15 +37,15 @@
 一行就是一个完整闭环：读这几篇方法 → 使用这份模板 → 写这几份工件 → 落在对应目录 → 由这些脚本裁决。
 
 <!-- table:a:begin 由 paths.py --write-doc-map 生成 -->
-| 层 | 阶段 | 开工必读（`references/`） | 按需（触发才读） | 产出 → 落点 | 模板 | 门禁 |
-|---|---|---|---|---|---|---|
-| L0、横切 | **CHARTER** | `crosscut/methodology.md`<br>`L0/agents-contract.md` | `control/one-shot.md`<br>`L0/command-contract.md` | `.trustee/L0/CHARTER/`<br>`intake.md`<br>`raw.md`<br>`change-log.md`<br>`impact.md`<br>`.trustee/crosscut/CHARTER/`<br>`charter.md`<br>`constraints.md`<br>`commands.md`<br>`sources.md` | `assets/L0/intake.template.md`<br>`assets/L0/commands.template.md`<br>`assets/L0/sources.template.md` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| L1 | **SPEC** | `crosscut/methodology.md`<br>`L1/spec-card.md` | `L1/spec.md`<br>`L1/change-dimensions.md`<br>`crosscut/layer-model.md`<br>`crosscut/granularity-ladder.md` | `.trustee/L1/SPEC/`<br>`spec.md`<br>`traceability.md`<br>`requirements-checklist.md` | `assets/L1/spec.template.md`<br>`assets/L1/traceability.template.md`<br>`assets/L1/requirements-checklist.template.md` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
-| AS-IS | **SURVEY** | `crosscut/methodology.md`<br>`AS-IS/survey-card.md` | `AS-IS/codebase-reality.md`<br>`crosscut/layered-traceability.md`<br>`AS-IS/harness-discipline.md` | `.trustee/AS-IS/SURVEY/`<br>`reality-audit.md`<br>`survey-ledger.md`<br>`baseline_tests.txt`<br>`build-baseline.txt`<br>`lint-baseline.txt` | `assets/AS-IS/reality-audit.template.md`<br>`assets/AS-IS/survey-ledger.template.md` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
-| L2、L3 | **DESIGN** | `crosscut/methodology.md`<br>`L2/design-card.md` | `L2/design.md`<br>`crosscut/granularity-ladder.md`<br>`crosscut/document-architecture.md` | `.trustee/L2/DESIGN/`<br>`workorders.md`<br>`.trustee/L3/DESIGN/`<br>`gwt.md` | `assets/L2/workorders.template.md`<br>`assets/L3/gwt.template.md` | `check_units.py` + `check_granularity.py` |
-| — | **IMPLEMENT** | `crosscut/methodology.md`<br>`L3/implement.md` | `crosscut/execution-flows.md`<br>`L3/debug-fix.md` | 项目里的代码与测试（不落 `.trustee/`） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查（git 仓）` + `git 红线（git 仓）` + `生成 review-input.md` |
-| L0、AS-IS、L4 | **VERIFY** | `crosscut/methodology.md`<br>`L4/verify-card.md` | `L4/verify.md`<br>`L4/rework-routing.md`<br>`L4/understanding-fidelity.md`<br>`control/metrics.md` | `.trustee/L0/VERIFY/`<br>`backcheck.md`<br>`.trustee/AS-IS/VERIFY/`<br>`current_tests.txt`<br>`.trustee/L4/VERIFY/`<br>`build.txt`<br>`lint.txt`<br>`changed.txt`<br>`review-input.md`<br>`evidence.md`<br>`review.md`<br>`convergence.md` | `assets/L4/evidence.template.md`<br>`assets/L4/review.template.md`<br>`assets/L4/convergence.template.md`<br>`assets/L4/backcheck.template.md` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| L4 | **DONE** | `L4/acceptance-card.md` | `control/state-machine.md` | `.trustee/L4/DONE/`<br>`acceptance.md` | `assets/L4/acceptance.template.md` | `check_acceptance.py` |
+| 阶段 | 开工必读（`references/`） | 按需（触发才读） | 产出槽位 → 落点 | 模板 | 判据 |
+|---|---|---|---|---|---|
+| **CHARTER** | `crosscut/methodology.md`<br>`L0/agents-contract.md` | `control/one-shot.md`<br>`L0/command-contract.md` | `raw.md`<br>`intake.md`<br>`charter.md`<br>`change-log.md`<br>`constraints.md`<br>`commands.md`<br>`sources.md`<br>`impact.md` → `.trustee/CHARTER/` | `assets/L0/intake.template.md`<br>`assets/L0/commands.template.md`<br>`assets/L0/sources.template.md` | `l0_anchor` + `exists` + `none` + `toolchain_probe` + `check_sources` |
+| **SPEC** | `crosscut/methodology.md`<br>`L1/spec-card.md` | `L1/spec.md`<br>`L1/change-dimensions.md`<br>`crosscut/granularity-ladder.md` | `SPEC-perspective-a.md`<br>`SPEC-perspective-b.md`<br>`SPEC-perspective-c.md`<br>`perspective-merge.md`<br>`spec.md`<br>`traceability.md`<br>`requirements-checklist.md` → `.trustee/SPEC/` | `assets/L1/spec.template.md`<br>`assets/L1/traceability.template.md`<br>`assets/L1/requirements-checklist.template.md` | `perspective` + `perspective_merge` + `check_spec` + `check_l0` + `none` |
+| **SURVEY** | `crosscut/methodology.md`<br>`AS-IS/survey-card.md` | `AS-IS/codebase-reality.md`<br>`crosscut/layered-traceability.md`<br>`AS-IS/harness-discipline.md` | `reality-audit.md`<br>`survey-ledger.md`<br>`baseline_tests.txt`<br>`build-baseline.txt`<br>`lint-baseline.txt` → `.trustee/SURVEY/` | `assets/AS-IS/reality-audit.template.md`<br>`assets/AS-IS/survey-ledger.template.md` | `check_reality` + `check_survey` + `log_provenance` |
+| **DESIGN** | `crosscut/methodology.md`<br>`L2/design-card.md` | `L2/design.md`<br>`crosscut/granularity-ladder.md` | `workorders.md`<br>`gwt.md` → `.trustee/DESIGN/` | `assets/L2/workorders.template.md`<br>`assets/L3/gwt.template.md` | `check_workorders` + `check_gwt` |
+| **IMPLEMENT** | `crosscut/methodology.md`<br>`L3/implement.md` | `L3/debug-fix.md` | `IMPLEMENT-<DS>.md` → `.trustee/IMPLEMENT/` | — | `coder_unit` |
+| **VERIFY** | `crosscut/methodology.md`<br>`L4/verify-card.md` | `L4/verify.md`<br>`L4/rework-routing.md`<br>`L4/understanding-fidelity.md`<br>`control/metrics.md` | `current_tests.txt`<br>`build.txt`<br>`lint.txt`<br>`changed.txt`<br>`review-input.md`<br>`evidence.md`<br>`review.md`<br>`convergence.md`<br>`backcheck.md` → `.trustee/VERIFY/` | `assets/L4/evidence.template.md`<br>`assets/L4/review.template.md`<br>`assets/L4/convergence.template.md`<br>`assets/L4/backcheck.template.md` | `log_provenance` + `exists` + `check_evidence` + `check_review` + `check_convergence` + `check_backcheck` |
+| **DONE** | `L4/acceptance-card.md` | `control/state-machine.md` | `acceptance.md` → `.trustee/DONE/` | `assets/L4/acceptance.template.md` | `check_acceptance` |
 
 <!-- table:a:end -->
 
@@ -55,36 +55,33 @@
 `control/`、`roles/` 与 `meta/` 整列是「—」——那不是缺失，是它们本就不在层的坐标系里。
 
 <!-- table:b:begin 由 paths.py --write-doc-map 生成 -->
-**`crosscut/`** 跨层规则（写工件） 7 篇 · **`control/`** 流程控制（状态机与门禁） 5 篇 · **`roles/`** 角色卡（subagent 派单） 10 篇 · **`meta/`** 维护方法（改 skill 的人） 4 篇
-
-| 文档（`references/`） | 层 | 什么时候读 |
+| 文档（`references/`） | 适用 | 什么时候读 |
 |---|---|---|
-| `crosscut/methodology.md` | 全层 | 开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下 |
-| `crosscut/naming-system.md` | 全层 | 命名、ID 前缀、owns / does-not-own 有分歧 |
-| `crosscut/document-architecture.md` | 全层 | 不确定某内容给谁看、落在哪一层 |
-| `crosscut/granularity-ladder.md` | L0–L4 | 怀疑已经写完，但下游仍无法执行 |
-| `crosscut/layered-traceability.md` | L0–L4 | 要算完成度反推、质疑覆盖缺口 |
-| `crosscut/layer-model.md` | L1–L3 | 争 L2 与 L3 的边界：结构 vs 验收 |
-| `crosscut/execution-flows.md` | L2–L4 | 需要确认五流程当前所处步骤 |
-| `control/one-shot.md` | — | 首次使用本 skill，只需读这一篇 |
-| `control/state-machine.md` | — | 状态能否推进或跳过、角色职责如何划分 |
-| `control/loop-controller.md` | — | loopctl 子命令语义、状态怎么落盘 |
+| `crosscut/document-architecture.md` | 全槽位 | 不确定某内容给谁看、落在哪个槽位 |
+| `crosscut/execution-flows.md` | 全链 | 按改动类型选执行流、或判断某类改动该过哪些槽位 |
+| `crosscut/granularity-ladder.md` | 全链 | 怀疑已经写完，但下游仍无法执行 |
+| `crosscut/layered-traceability.md` | 全链 | 要算完成度反推、质疑覆盖缺口 |
+| `crosscut/methodology.md` | 全槽位 | 开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下 |
+| `crosscut/naming-system.md` | 全槽位 | 命名、ID 前缀、owns / does-not-own 有分歧 |
 | `control/autonomous-loop.md` | — | 无人值守的边界、什么时候必须找人 |
+| `control/loop-controller.md` | — | loopctl 子命令语义、槽位怎么落盘 |
 | `control/metrics.md` | — | 需要度量流程是否确实改善 |
+| `control/one-shot.md` | — | 首次使用本 skill，只需读这一篇 |
+| `control/state-machine.md` | — | 槽位状态能否推进或跳过、角色职责如何划分 |
+| `roles/acceptor.md` | — | DONE：独立验收者开工前读（交付后的可选验收） |
+| `roles/backchecker.md` | — | VERIFY：回看者开工前读（拿原文回看交付物） |
+| `roles/challenger.md` | — | SURVEY：独立挑战者开工前读（反证主勘察） |
+| `roles/coder.md` | — | IMPLEMENT：Coder 开工前读（单设计单元实现） |
+| `roles/designer.md` | — | DESIGN：Designer 开工前读（设计单元与验收契约） |
 | `roles/perspective-writer.md` | — | SPEC：某视角 Writer 开工前读（multi 派单 / single 自查） |
+| `roles/reviewer.md` | — | VERIFY：Reviewer 开工前读（独立审查） |
 | `roles/spec-writer.md` | — | SPEC：Spec Writer 开工前读（综合三视角、写 L1） |
 | `roles/surveyor.md` | — | SURVEY：Surveyor 开工前读（只读盘点代码现状） |
-| `roles/challenger.md` | — | SURVEY：独立挑战者开工前读（反证主勘察） |
-| `roles/designer.md` | — | DESIGN：Designer 开工前读（设计单元与验收契约） |
-| `roles/coder.md` | — | IMPLEMENT：Coder 开工前读（单设计单元实现） |
-| `roles/reviewer.md` | — | VERIFY：Reviewer 开工前读（独立审查） |
 | `roles/verifier.md` | — | VERIFY：Verifier 开工前读（逐条验收、组装证据） |
-| `roles/backchecker.md` | — | VERIFY：回看者开工前读（拿原文回看交付物） |
-| `roles/acceptor.md` | — | DONE：独立验收者开工前读（交付后的可选验收） |
+| `meta/e2e-validation-findings.md` | — | 查阅两轮实证中的失败案例，避免重复 |
+| `meta/harness-survey.md` | — | 调研可复用的 harness 组件，避免重复实现 |
 | `meta/methodology-map.md` | — | 每层对标谁、下一步往哪演进 |
 | `meta/tooling-map.md` | — | 某项检查该自建还是用现成工具 |
-| `meta/harness-survey.md` | — | 调研可复用的 harness 组件，避免重复实现 |
-| `meta/e2e-validation-findings.md` | — | 查阅两轮实证中的失败案例，避免重复 |
 
 <!-- table:b:end -->
 
@@ -96,7 +93,7 @@
 `—` 只有两类：两张索引自身，以及 `scripts/paths.py` / `cli.py` 这两个被所有层共用的模块。
 
 <!-- table:c:begin 由 paths.py --write-doc-map 生成 -->
-| 层 | 种类 | 文件 | 位置 |
+| 归属 | 种类 | 文件 | 位置 |
 |---|---|---|---|
 | L0 | 文档 | `agents-contract.md` | `references/L0/agents-contract.md` |
 | L0 | 文档 | `command-contract.md` | `references/L0/command-contract.md` |
@@ -114,14 +111,6 @@
 | L1 | 模板 | `requirements-checklist.template.md` | `assets/L1/requirements-checklist.template.md` |
 | L1 | 模板 | `spec.template.md` | `assets/L1/spec.template.md` |
 | L1 | 模板 | `traceability.template.md` | `assets/L1/traceability.template.md` |
-| AS-IS | 文档 | `codebase-reality.md` | `references/AS-IS/codebase-reality.md` |
-| AS-IS | 文档 | `harness-discipline.md` | `references/AS-IS/harness-discipline.md` |
-| AS-IS | 文档 | `survey-card.md` | `references/AS-IS/survey-card.md` |
-| AS-IS | 脚本 | `check_reality.py` | `scripts/AS-IS/check_reality.py` |
-| AS-IS | 脚本 | `check_survey.py` | `scripts/AS-IS/check_survey.py` |
-| AS-IS | 脚本 | `verify_evidence.py` | `scripts/AS-IS/verify_evidence.py` |
-| AS-IS | 模板 | `reality-audit.template.md` | `assets/AS-IS/reality-audit.template.md` |
-| AS-IS | 模板 | `survey-ledger.template.md` | `assets/AS-IS/survey-ledger.template.md` |
 | L2 | 文档 | `design-card.md` | `references/L2/design-card.md` |
 | L2 | 文档 | `design.md` | `references/L2/design.md` |
 | L2 | 脚本 | `check_units.py` | `scripts/L2/check_units.py` |
@@ -145,14 +134,17 @@
 | L4 | 模板 | `convergence.template.md` | `assets/L4/convergence.template.md` |
 | L4 | 模板 | `evidence.template.md` | `assets/L4/evidence.template.md` |
 | L4 | 模板 | `review.template.md` | `assets/L4/review.template.md` |
-| — | 脚本 | `cli.py` | `scripts/cli.py` |
-| — | 脚本 | `paths.py` | `scripts/paths.py` |
-| — | 索引 | `ARTIFACT-MAP.md` | `references/ARTIFACT-MAP.md` |
-| — | 索引 | `DOC-MAP.md` | `references/DOC-MAP.md` |
+| AS-IS | 文档 | `codebase-reality.md` | `references/AS-IS/codebase-reality.md` |
+| AS-IS | 文档 | `harness-discipline.md` | `references/AS-IS/harness-discipline.md` |
+| AS-IS | 文档 | `survey-card.md` | `references/AS-IS/survey-card.md` |
+| AS-IS | 脚本 | `check_reality.py` | `scripts/AS-IS/check_reality.py` |
+| AS-IS | 脚本 | `check_survey.py` | `scripts/AS-IS/check_survey.py` |
+| AS-IS | 脚本 | `verify_evidence.py` | `scripts/AS-IS/verify_evidence.py` |
+| AS-IS | 模板 | `reality-audit.template.md` | `assets/AS-IS/reality-audit.template.md` |
+| AS-IS | 模板 | `survey-ledger.template.md` | `assets/AS-IS/survey-ledger.template.md` |
 | crosscut | 文档 | `document-architecture.md` | `references/crosscut/document-architecture.md` |
 | crosscut | 文档 | `execution-flows.md` | `references/crosscut/execution-flows.md` |
 | crosscut | 文档 | `granularity-ladder.md` | `references/crosscut/granularity-ladder.md` |
-| crosscut | 文档 | `layer-model.md` | `references/crosscut/layer-model.md` |
 | crosscut | 文档 | `layered-traceability.md` | `references/crosscut/layered-traceability.md` |
 | crosscut | 文档 | `methodology.md` | `references/crosscut/methodology.md` |
 | crosscut | 文档 | `naming-system.md` | `references/crosscut/naming-system.md` |
@@ -182,8 +174,12 @@
 | meta | 文档 | `tooling-map.md` | `references/meta/tooling-map.md` |
 | meta | 脚本 | `check_doc_commands.py` | `scripts/meta/check_doc_commands.py` |
 | meta | 脚本 | `check_release.py` | `scripts/meta/check_release.py` |
+| — | 脚本 | `cli.py` | `scripts/cli.py` |
+| — | 脚本 | `paths.py` | `scripts/paths.py` |
 | dev | 脚本 | `runtests.py` | `scripts/dev/runtests.py` |
 | dev | 脚本 | `selftest.py` | `scripts/dev/selftest.py` |
+| — | 索引 | `ARTIFACT-MAP.md` | `references/ARTIFACT-MAP.md` |
+| — | 索引 | `DOC-MAP.md` | `references/DOC-MAP.md` |
 
 <!-- table:c:end -->
 

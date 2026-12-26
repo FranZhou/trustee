@@ -1,0 +1,628 @@
+case,check_idx,script,args,expect_exit,contains_any,capability_group,disposition,new_guard_point
+acceptance,1,selftest/cases/acceptance/verify.sh,,0,[OK] 交付验收：accept 登记 / skip / 失效 / 结论自洽 / rework 回退,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+agents-hook,1,agents_hook.py,inject AGENTS.md --skill-root .,0,写入入口块,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+agents-hook,2,agents_hook.py,check AGENTS.md,0,入口块有效,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+agents-hook,3,agents_hook.py,inject AGENTS.md --skill-root .,0,替换入口块,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+agents-hook,4,agents_hook.py,remove AGENTS.md,0,已移除入口块,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+agents-hook,5,agents_hook.py,check AGENTS.md,1,MISS,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+agents-hook-claude,1,agents_hook.py,inject --skill-root .,0,改写 CLAUDE.md | 写入入口块,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+agents-hook-claude,2,agents_hook.py,check CLAUDE.md,0,入口块有效,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+agents-hook-claude,3,agents_hook.py,remove,0,已移除入口块,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+agents-hook-claude,4,agents_hook.py,check CLAUDE.md,1,MISS,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+archive-layout,1,selftest/cases/archive-layout/verify.sh,,0,归档位收敛正确,G09 布局·CLI·归档,迁移,layout-v4 → 改为「槽位目录按 stage 一级」的断言；archive-layout 保留（归档不是槽位）；cli-args 保留（参数一致性）
+backcheck-ok,1,check_backcheck.py,backcheck.md traceability.md spec.md,0,,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+br-trigger-warn,1,check_spec.py,spec.md,0,[WARN] | RS-01 的枝干只识别出 1 类触发 | RS-02 的枝干没识别到 越权,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+chain-multi,1,check_spec.py,spec.md,0,,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+chain-multi,2,check_units.py,gwt-ok.md,0,,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+chain-multi,3,check_units.py,gwt-no-ct02-cons.md,1,CT-02 | 没有消费侧验证,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+chain-multi,4,check_units.py,gwt-no-e2e02.md,1,E2E-02 | 没有对应的 AC,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+chain-multi,5,check_evidence.py,ev-ok.md spec.md,0,,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+chain-multi,6,check_evidence.py,ev-ct02-blocked.md spec.md,0,,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+chain-multi,7,check_evidence.py,ev-missing-ct02.md spec.md,1,Contract Edge CT-02 被本轮改动触及,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+chain-multi,8,check_evidence.py,ev-e2e03-pass.md spec.md,1,依赖了标为「另一轮/不做」的链片,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+chain-multi,9,check_evidence.py,ev-missing-e2e02.md spec.md,1,端到端验收 E2E-02 没有在证据包,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+change-coverage,1,selftest/cases/change-coverage/verify.sh,,0,ok no-ds-field | ok c-covered | ok c-uncovered,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+checklist-paths,1,selftest/cases/checklist-paths/verify.sh,,0,证据落点换算 / 实现期点名 / traceability 逐层 / 审查换上下文,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+checks-build-fail,1,loopctl.py,init build-fail,0,初始化,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+checks-build-fail,2,loopctl.py,gate CHARTER pass,0,CHARTER 门禁通过,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+checks-build-fail,3,loopctl.py,enter SPEC,0,进入 SPEC,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+checks-build-fail,4,loopctl.py,gate SPEC pass --artifact spec.md,0,SPEC 门禁通过,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+checks-build-fail,5,loopctl.py,enter SURVEY,0,进入 SURVEY,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+checks-build-fail,6,loopctl.py,gate SURVEY pass --artifact reality-audit.md --artifact survey-ledger.md --test-log baseline_tests.txt,0,SURVEY 门禁通过,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+checks-build-fail,7,loopctl.py,enter DESIGN,0,进入 DESIGN,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+checks-build-fail,8,loopctl.py,gate DESIGN pass --artifact workorders.md --artifact gwt.md,0,DESIGN 门禁通过,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+checks-build-fail,9,loopctl.py,enter IMPLEMENT,0,进入 IMPLEMENT,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+checks-build-fail,10,loopctl.py,gate IMPLEMENT pass --run-checks,1,build 没通过 | 不能作为放行依据,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+cli-args,1,loopctl.py,init p1,0,初始化 p1,G09 布局·CLI·归档,迁移,layout-v4 → 改为「槽位目录按 stage 一级」的断言；archive-layout 保留（归档不是槽位）；cli-args 保留（参数一致性）
+cli-args,2,loopctl.py,status --root .,0,state   : CHARTER,G09 布局·CLI·归档,迁移,layout-v4 → 改为「槽位目录按 stage 一级」的断言；archive-layout 保留（归档不是槽位）；cli-args 保留（参数一致性）
+cli-args,3,loopctl.py,gate --note x,2,参数不对 | 现在能用的三条 | --root <项目根> 可放在任意位置,G09 布局·CLI·归档,迁移,layout-v4 → 改为「槽位目录按 stage 一级」的断言；archive-layout 保留（归档不是槽位）；cli-args 保留（参数一致性）
+constrain-flow,1,selftest/cases/constrain-flow/verify.sh,,0,编号递增 / 回到 SPEC / 清单打印 / 台账带 ID,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+contract-broken,1,toolchain-probe.py,--root .,1,[BLOCKED] | test 槽位跑不通,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-divergence-repos,1,toolchain-probe.py,--root .,1,未登记 | server 的 test | 与 PROJECT 的偏离,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-divergence-repos,2,toolchain-probe.py,--root .,0,仓库 server | 仓库 app | 已登记 | 契约已实测,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-divergence-unregistered,1,toolchain-probe.py,--root .,1,未登记 | 与 PROJECT 的偏离 | 影响不可控,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-missing,1,toolchain-probe.py,--root .,2,没有命令契约 | 三个必答问题,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-missing,2,toolchain-probe.py,--root . --emit-agents,2,未配置 | 去问用户,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-ok,1,toolchain-probe.py,--root .,0,已实测 | 契约已实测,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-ok,2,runtests.py,--root . --slot test-log --out t.txt,0,通过 | unittest | 2 个用例,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-project-level,1,toolchain-probe.py,--root .,0,已实测 | 2 个 case | 〔PROJECT〕,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-quiet-test-log,1,toolchain-probe.py,--root .,0,OK ] test | 逐 case 由 test-log 产出 | 契约已实测,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-repos,1,toolchain-probe.py,--root .,0,仓库 server | 仓库 app | 1 个 case,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-repos,2,runtests.py,--root . --repo app --slot test-log --out app_t.txt,0,通过 | 1 个用例,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-two-levels,1,toolchain-probe.py,--root .,0,〔PROJECT〕 | 〔RUN〕 | 已实测 | 2 个 case | 已登记,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+contract-zero-tests,1,toolchain-probe.py,--root .,1,[BLOCKED] | 0 个用例,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+convergence-self-proof,1,selftest/cases/convergence-self-proof/verify.sh,,0,ok ok.md | ok zero-yes.md | ok work-no.md | ok same-view.md | ok unchecked.md | ok word-count.md,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+doc-command-guard,1,selftest/cases/doc-command-guard/verify.sh,,0,[OK] 干净副本放行 | [OK] 未知参数被拦 | [OK] 未知子命令被拦 | [OK] 跨子命令参数错位被拦,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+doc-index-guard,1,selftest/cases/doc-index-guard/guard.sh,,0,[OK] 干净副本放行 | [OK] 未登记文档被拦 | [OK] 手改表被拦,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+e2e-known-fail,1,selftest/cases/e2e-known-fail/verify.sh,,0,[OK] 红色基线语义 | [NEG] 基线数字说谎被拦 | [NEG] 弄坏基线通过用例被拦 | [NEG] 本轮新增失败被拦 | [NEG] 删掉既有失败用例让日志变绿被拦 | [E2E] 已知失败工程全流程通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+e2e-node,1,selftest/cases/e2e-node/verify.sh,,0,[E2E] 全流程通过 | [RERUN] 门禁重跑通过,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+e2e-real,1,selftest/cases/e2e-real/verify.sh,,0,[E2E] 全流程通过 | [RERUN] 门禁重跑通过,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+evidence-blocked,1,check_evidence.py,ev-ok.md spec.md,0,,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-blocked,2,check_evidence.py,ev-raw.md spec.md,1,BLOCKED 要写成 | SL-xx|CT-xx,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-blocked,3,check_evidence.py,ev-own-slice.md spec.md,1,本轮自己该做的不叫依赖,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-blocked,4,check_evidence.py,ev-ghost-slice.md spec.md,1,链路分片表里没有它 | SL-09,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-blocked,5,check_evidence.py,ev-no-risk.md spec.md,1,「残余风险」里没有它 | 逐条登记,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-blocked,6,check_evidence.py,ev-all-blocked.md spec.md,1,没有任何一条 PASS | 一条都没验,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-chain-sides,1,check_evidence.py,ev-ok.md spec.md,0,,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-chain-sides,2,check_evidence.py,ev-conclusion-overreach.md spec.md,1,结论不能盖过没通过的一侧,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-chain-sides,3,check_evidence.py,ev-blocked-no-risk.md spec.md,1,CT-01 | 有一侧是 BLOCKED | 残余风险,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-chain-sides,4,check_evidence.py,ev-old-header.md spec.md,1,『Contract Edge 验证』表头缺少列 | 生产侧结果 | 消费侧结果,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-chain-sides,5,check_evidence.py,ev-missing-ct.md spec.md,1,Contract Edge CT-01 被本轮改动触及 | 没有它,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-changed-missing,1,selftest/cases/evidence-changed-missing/verify.sh,,0,ok in-git | ok no-git-undeclared | ok no-git-declared | ok with-list,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-path-declared,1,selftest/cases/evidence-path-declared/verify.sh,,0,缺失证据拦截 / 存在证据放行 / 引用不误报,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-reason-spaces,1,check_evidence.py,evidence-spaced.md spec.md,0,,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-reason-spaces,2,check_evidence.py,evidence-placeholder.md spec.md,1,没给理由,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-regression-section,1,check_evidence.py,ev-no-regression.md spec.md,1,缺少小节「回归裁决」,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+evidence-regression-section,2,check_evidence.py,ev-ok.md spec.md,0,,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+execution-mode,1,selftest/cases/execution-mode/verify.sh,,0,[OK] 执行模式与验收选择：未选取 single/no / 切换后独立性判定反转 / acceptance 选择可改 / status·next·view 露出 / 旧 state 兼容,G07 执行模式·交接·逐单元,改写,交接并入槽位固定 `## 交接` 四节，handoff/ 目录取消；mode → state.policy；units → 逐单元槽位 IMPLEMENT-<DS>.md（block=per_unit），state 进度由槽位派生
+flow-real,1,check_spec.py,spec.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,1,check_spec.py,spec-ok.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,2,check_spec.py,spec-no-section.md,1,缺少「## Flow Views,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,3,check_spec.py,spec-tf-off.md,1,TF 必用,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,4,check_spec.py,spec-bare-reason.md,1,理由「不需要」没写清,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,5,check_spec.py,spec-ujm-tf-miss.md,1,TF-01 没有落在任何 User Journey Map 阶段里,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,6,check_spec.py,spec-uf-one-path.md,1,UF-01 只有 1 条路径,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,7,check_spec.py,spec-uf-dangling.md,1,承接了不存在的 RS-99,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,8,check_spec.py,spec-sf-dangling.md,1,出口指向了不存在的 SF-99,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,9,check_spec.py,spec-decl-no-uf.md,1,User Flow（UF）声明「不用」，却还写着 User Flow 小节,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,10,check_spec.py,spec-decl-used-missing.md,1,User Journey Map（UJM）声明「用」，但 | User Flow（UF）声明「用」，但 | Screen Flow（SF）声明「用」，但,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,11,check_spec.py,spec-sf-unused-with-section.md,1,Screen Flow（SF）声明「不用」，却还写着 Screen Flow 小节,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,12,check_spec.py,spec-warn-ui-without-flows.md,0,[WARN] | User Flow 与 Screen Flow 都声明「不用」,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,13,check_units.py,gwt/gwt-ok.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,14,check_units.py,gwt/gwt-uf-unref.md,1,User Flow UF-01 | 没有任何验收契约引用,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,15,check_units.py,gwt/gwt-sf-unref.md,1,Screen Flow SF-01 | 没有任何验收契约引用,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+flow-views,16,check_units.py,gwt/gwt-sf-fake.md,1,引用了 Screen Flow SF-09,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+gate-dry-run,1,selftest/cases/gate-dry-run/verify.sh,,0,[OK] 门禁预检 --dry-run：不改 state / 不计连败 / 不落产物；通过后可正式记 pass,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,1,replay_gate.py,pytest_base.txt pytest_cur.txt,1,否决 | test_sub,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,2,replay_gate.py,pytest_base.txt pytest_base.txt,0,通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,3,replay_gate.py,go_base.txt go_cur.txt,1,否决 | TestSub,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,4,replay_gate.py,custom_base.txt custom_cur.txt --pattern case=(?P<name>\w+) result=(?P<status>\w+),1,否决 | beta,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,5,replay_gate.py,pytest_base.txt junk.txt,2,未解析到任何 test case,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,6,replay_gate.py,xctest_base.txt xctest_base.txt --format xctest,0,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,7,replay_gate.py,xctest_base.txt xctest_reg.txt --format xctest,1,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,8,replay_gate.py,swift_base.txt swift_reg.txt --format swift-testing,1,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,9,replay_gate.py,cargo_base.txt cargo_reg.txt --format cargo,1,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,10,replay_gate.py,junit_base.xml junit_base.xml --format junit,0,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,11,replay_gate.py,junit_base.xml junit_reg.xml --format junit,1,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,12,replay_gate.py,jest_base.txt jest_reg.txt --format jest,1,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,13,replay_gate.py,tap_base.txt tap_reg.txt --format tap,1,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,14,replay_gate.py,unittest_base.txt unittest_cur.txt,1,否决 | test_rejects_inverted_bounds,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-formats,15,replay_gate.py,pytest_space_base.txt pytest_space_cur.txt,1,否决 | test_split_text[hello world-1-x],G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-noise,1,selftest/cases/gate-noise/verify.sh,,0,触发面类名 / 可用宽度 / 符号行号 / feature 测试 / 点号符号 / 暂存区空集 / 技能家目录,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+gate-output,1,selftest/cases/gate-output/verify.sh,,0,拒绝保留头尾 / 放行原样透传,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+golden,1,check_spec.py,spec.md,0,,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+golden,2,check_review.py,review.md,0,,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+golden,3,check_granularity.py,spec.md workorders.md gwt.md,0,,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+golden,4,check_l0.py,traceability.md --source docs/req.md --spec spec.md,0,,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+golden,5,check_reality.py,reality-audit.md gwt.md,0,,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+golden,6,check_units.py,workorders.md,0,,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+golden,7,check_units.py,gwt.md,0,,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+golden,8,check_evidence.py,evidence.md spec.md,0,,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+golden,9,check_convergence.py,convergence.md,0,,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+golden,10,rollup_coverage.py,traceability.md reality-audit.md,0,,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+golden,11,check_survey.py,survey-ledger.md reality-audit.md,0,,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+gwt-chain-sides,1,check_units.py,gwt-ok.md,0,,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+gwt-chain-sides,2,check_units.py,gwt-both.md,1,只能是 生产侧 或 消费侧 单值 | 没有消费侧验证,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+gwt-chain-sides,3,check_units.py,gwt-no-consumer.md,1,CT-01 | 没有消费侧验证,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+gwt-chain-sides,4,check_units.py,gwt-untouched.md,1,CT-02 | 两侧都不在本轮改动面内,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+gwt-chain-sides,5,check_units.py,gwt-no-e2e.md,1,E2E-01 | 没有对应的 AC,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+help-guard,1,selftest/cases/help-guard/verify.sh,,0,[OK] 手写 argv 脚本都调 guard_help | 个脚本 --help / -h 均 exit 0、给用法、不落文件 | [OK] 漏调 guard_help 被静态扫出 | [OK] 漏调副本的 --help 不再给用法,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+human-view,1,loopctl.py,init view,0,,G07 执行模式·交接·逐单元,改写,交接并入槽位固定 `## 交接` 四节，handoff/ 目录取消；mode → state.policy；units → 逐单元槽位 IMPLEMENT-<DS>.md（block=per_unit），state 进度由槽位派生
+human-view,2,loopctl.py,gate CHARTER pass,0,,G07 执行模式·交接·逐单元,改写,交接并入槽位固定 `## 交接` 四节，handoff/ 目录取消；mode → state.policy；units → 逐单元槽位 IMPLEMENT-<DS>.md（block=per_unit），state 进度由槽位派生
+human-view,3,loopctl.py,enter SPEC,0,,G07 执行模式·交接·逐单元,改写,交接并入槽位固定 `## 交接` 四节，handoff/ 目录取消；mode → state.policy；units → 逐单元槽位 IMPLEMENT-<DS>.md（block=per_unit），state 进度由槽位派生
+human-view,4,loopctl.py,gate SPEC fail --note 边界没定,0,,G07 执行模式·交接·逐单元,改写,交接并入槽位固定 `## 交接` 四节，handoff/ 目录取消；mode → state.policy；units → 逐单元槽位 IMPLEMENT-<DS>.md（block=per_unit），state 进度由槽位派生
+human-view,5,loopctl.py,status,0,,G07 执行模式·交接·逐单元,改写,交接并入槽位固定 `## 交接` 四节，handoff/ 目录取消；mode → state.policy；units → 逐单元槽位 IMPLEMENT-<DS>.md（block=per_unit），state 进度由槽位派生
+independence,1,selftest/cases/independence/verify.sh,,0,独立性两级声明：格式核对 / 降级提醒 / status·next·view 露标,G07 执行模式·交接·逐单元,改写,交接并入槽位固定 `## 交接` 四节，handoff/ 目录取消；mode → state.policy；units → 逐单元槽位 IMPLEMENT-<DS>.md（block=per_unit），state 进度由槽位派生
+install,1,install.sh,--dry-run --target __dryrun_target__,0,trustee | 自检,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+install,2,install.sh,--help,0,--target | --uninstall | --with-tools,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+install,3,install.sh,--target occupied --force,1,拒绝覆盖,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+install-detect,1,install.sh,--dry-run,0,Claude Code | 唯一命中,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+install-detect,2,install.sh,--dry-run,1,探测到多个客户端 | --codex | --workbuddy,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+install-detect,3,install.sh,--dry-run,1,没探测到任何已安装的客户端 | --target,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+install-detect,4,install.sh,--dry-run --project,1,--project 要知道装给哪个客户端,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+install-detect,5,install.sh,--where --codex,0,home-none/.codex/skills/trustee,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+install-detect,6,install.sh,--where --claude,0,home-both/.claude/skills/trustee,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+install-detect,7,install.sh,--where,0,home-where/.codex/skills/trustee,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+judgment-mutations,1,selftest/cases/judgment-mutations/verify.sh,,0,[OK] 规格基线放行 | [OK] 证据基线放行 | [OK] 判据变异测试：,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+kickoff,1,kickoff.py,intake-bad.md,1,还缺 | 验收口径 | 未生成任何文件,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+kickoff,2,kickoff.py,intake-ok.md --force,0,CHARTER | charter.md | 人轨入口 | state.json,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+kickoff,3,loopctl.py,status,0,宽限期顺延 | CHARTER,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+kickoff,4,kickoff.py,intake-ok.md,1,已存在,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+kickoff-chain,1,kickoff.py,--from req.md --dry-run,1,还缺 3 个必答项,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+kickoff-chain,2,kickoff.py,--from req.md --goal 客户在一台设备上看到自己的全部日程 --not-do 不做日程的增删改 --accept pytest -q 全绿，且 200 条日程全量落库 --force --dry-run,0,必答项齐备 | 将生成 4 个文件 | charter.md,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+kickoff-chain,3,kickoff.py,--from req.md --goal 客户在一台设备上看到自己的全部日程 --not-do 不做日程的增删改 --accept pytest -q 全绿，且 200 条日程全量落库 --force,0,CHARTER | charter.md,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+kickoff-from,1,kickoff.py,--from req.md,1,还缺 3 个必答项 | 只生成了 intake.md | --goal | --accept,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+kickoff-from,2,kickoff.py,--from req.md --goal 宽限期内续费的用户拿回完整 30 天 --not-do 不动发票流程 --accept pytest -q 全绿，且到期日 = 原到期日 + 30 天 --force,0,CHARTER | charter.md | 人轨入口 | state.json,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+kickoff-from,3,kickoff.py,--from req.md --goal x --not-do y --accept z,2,已存在 | --force,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+kickoff-from,4,kickoff.py,intake.md --dry-run,0,DRY-RUN | 将生成 4 个文件,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+kickoff-inline,1,selftest/cases/kickoff-inline/verify.sh,,0,原文结构保留 | 二进制来源已拒绝,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+kickoff-sources,1,selftest/cases/kickoff-sources/verify.sh,,0,sources.md 骨架已生成 | 空骨架报「该填哪节」 | 原位填好通过 | 已有文件不覆盖,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+l0-ablation,1,check_l0.py,bad_anchor.md --source docs/requirements/scheduling.md,1,原文片段找不到,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+l0-ablation,2,check_l0.py,bad_contract.md --source docs/requirements/scheduling.md,1,解释契约未裁决,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+l0-ablation,3,check_l0.py,bad_coverage.md --source docs/requirements/scheduling.md,1,无 L1 承接,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+l0-ablation,4,selftest/cases/l0-ablation/ablate.sh,,0,[ABLATION] bad_anchor.md 通过 | [ABLATION] bad_contract.md 通过 | [ABLATION] bad_coverage.md 通过,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+l0-ablation,5,check_l0.py,bad_anchor.md --source docs/requirements/scheduling.md,1,原文片段找不到,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+l0-clause-superset,1,check_l0.py,traceability.md --source docs/requirements/scheduling.md,0,,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+l0-fidelity,1,check_l0.py,--cases cases.jsonl,0,8 条声明式用例全部符合期望 | number_match: 原文数字在 RS 中找不到 | polarity: 否定词被改成了肯定 | no_orphan: 承接链接缺失,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+l0-no-other-end,1,check_l0.py,traceability.md --source docs/req.md,0,L0→L1 原子化、承接、解释裁决与事实保真均通过,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+l0-no-other-end,2,check_l0.py,traceability-other-end.md --source docs/req.md,1,链路模型里没有『他端』 | 链路分片标出,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+l0-norm-warn,1,selftest/cases/l0-norm-warn/verify.sh,,0,[OK] 规范成分提示：情态/量词漂移 WARN 不阻断、数字漂移仍直接拦截、显性承接无警告,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+l0-stage-layout,1,check_l0.py,.trustee/L1/SPEC/traceability.md --source docs/req.md --spec .trustee/L1/SPEC/spec.md,0,L0→L1 原子化、承接、解释裁决与事实保真均通过,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+l0-stage-layout,2,check_l0.py,traceability.md --source docs/req.md --spec spec.md,0,L0→L1 原子化、承接、解释裁决与事实保真均通过,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+lang-bilingual,1,selftest/cases/lang-bilingual/verify.sh,,0,[OK] lang-bilingual：中英切句/数字单位/语义提示/词边界全部符合期望,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+large-repo-e2e,1,selftest/cases/large-repo-e2e/verify.sh,,0,[OK] 1500+ 文件大仓全流程走通,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+layout-v3-log,1,selftest/cases/layout-v3-log/mutate.sh,,0,,G08 旧布局·旧状态·旧格式,删除,3.0 明确不向下兼容：v1–v4 目录回退、旧封印档、旧四层格式全部删除；对应兼容用例无迁移目标，删掉
+layout-v3-log,2,loopctl.py,init v3log,0,初始化,G08 旧布局·旧状态·旧格式,删除,3.0 明确不向下兼容：v1–v4 目录回退、旧封印档、旧四层格式全部删除；对应兼容用例无迁移目标，删掉
+layout-v3-log,3,loopctl.py,gate CHARTER pass,0,门禁通过,G08 旧布局·旧状态·旧格式,删除,3.0 明确不向下兼容：v1–v4 目录回退、旧封印档、旧四层格式全部删除；对应兼容用例无迁移目标，删掉
+layout-v3-log,4,loopctl.py,enter SPEC,0,进入 SPEC,G08 旧布局·旧状态·旧格式,删除,3.0 明确不向下兼容：v1–v4 目录回退、旧封印档、旧四层格式全部删除；对应兼容用例无迁移目标，删掉
+layout-v3-log,5,loopctl.py,gate SPEC pass --artifact spec.md,0,门禁通过,G08 旧布局·旧状态·旧格式,删除,3.0 明确不向下兼容：v1–v4 目录回退、旧封印档、旧四层格式全部删除；对应兼容用例无迁移目标，删掉
+layout-v3-log,6,loopctl.py,enter SURVEY,0,进入 SURVEY,G08 旧布局·旧状态·旧格式,删除,3.0 明确不向下兼容：v1–v4 目录回退、旧封印档、旧四层格式全部删除；对应兼容用例无迁移目标，删掉
+layout-v3-log,7,loopctl.py,gate SURVEY pass --artifact reality-audit.md --artifact survey-ledger.md --test-log baseline_tests.txt,0,日志来源已验证 | 门禁通过,G08 旧布局·旧状态·旧格式,删除,3.0 明确不向下兼容：v1–v4 目录回退、旧封印档、旧四层格式全部删除；对应兼容用例无迁移目标，删掉
+layout-v4,1,selftest/cases/layout-v4/verify.sh,,0,每个工件的落点都是 <层>/<阶段>/<工件> | 同一阶段跨层的产物落在不同的层目录 | v4 优先于 v3 | init 只落 state.json 与 README.md,G09 布局·CLI·归档,迁移,layout-v4 → 改为「槽位目录按 stage 一级」的断言；archive-layout 保留（归档不是槽位）；cli-args 保留（参数一致性）
+legacy-format,1,rollup_coverage.py,traceability.md,0,,G08 旧布局·旧状态·旧格式,删除,3.0 明确不向下兼容：v1–v4 目录回退、旧封印档、旧四层格式全部删除；对应兼容用例无迁移目标，删掉
+loopctl-amend-rule,1,loopctl.py,init amend-rule,0,初始化,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-rule,2,check_l0.py,traceability.md --source docs/requirements/scheduling.md,1,缺 L0 变更记录,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-rule,3,loopctl.py,gate CHARTER pass,0,门禁通过,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-rule,4,loopctl.py,enter SPEC,0,进入 SPEC,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-rule,5,loopctl.py,amend 追加同一人的相接判定 --reason 对话中补充,0,回到 SPEC,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-rule,6,check_l0.py,traceability.md --source docs/requirements/scheduling.md,0,,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-rule,7,loopctl.py,status,0,state   : SPEC,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-rule,8,loopctl.py,rule 不要用 xcodebuild CLI，用 Xcodebuild MCP --scope commands --write,0,已沉淀 | README.md,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-rule,9,loopctl.py,constrain groupIds 至少包含用户自身 groupId --reason 用户补充约束,0,回到 SPEC,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-rule,10,loopctl.py,advice VERIFY 前先跑回放再写证据 --scope verify,0,feedback.md | 状态不变,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-rule,11,loopctl.py,status,0,state   : SPEC,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-source,1,loopctl.py,init amend-source,0,初始化,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-source,2,loopctl.py,amend 空 groupIds 视为公共数据 --source observed,1,必须带 --evidence | 不是观测，是叙述,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-source,3,loopctl.py,amend 空 groupIds 视为公共数据 --source observed --evidence psql -c 'select count(*) from customers where group_ids={}' -> 37,0,追加需求已写入,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-amend-source,4,loopctl.py,amend 运营要求导出上限 1 万行 --source stated --reason 运营口述,0,追加需求已写入,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+loopctl-baseline-change,1,check_units.py,gwt.md traceability.md,0,,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,2,check_units.py,gwt_bad.md traceability.md,1,基线变更登记格式不对,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,3,replay_gate.py,baseline_tests.txt current_tests.txt --require-green,1,被删除、改名或未执行,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,4,replay_gate.py,baseline_tests.txt current_tests.txt --require-green --allow-changed tests.test_core.TestInterval.test_overlaps_touching_endpoints_count,0,已登记变更 1 项 | 不计入受保护范围,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,5,loopctl.py,init baseline-change,0,初始化,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,6,loopctl.py,gate CHARTER pass,0,门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,7,loopctl.py,enter SPEC,0,进入 SPEC,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,8,loopctl.py,gate SPEC pass --artifact spec.md,0,门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,9,loopctl.py,enter SURVEY,0,进入 SURVEY,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,10,loopctl.py,gate SURVEY pass --artifact reality-audit.md --artifact survey-ledger.md --test-log baseline_tests.txt,0,门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,11,loopctl.py,enter DESIGN,0,进入 DESIGN,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,12,loopctl.py,gate DESIGN pass --artifact workorders.md,0,门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,13,loopctl.py,gate DESIGN pass --artifact gwt.md,0,门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,14,loopctl.py,enter IMPLEMENT,0,进入 IMPLEMENT,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,15,loopctl.py,gate IMPLEMENT pass --test-log current_tests.txt,0,门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,16,selftest/cases/loopctl-baseline-change/mutate.sh,,0,,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-baseline-change,17,loopctl.py,gate IMPLEMENT pass --test-log current_tests.txt,1,不在基线中 | 不能放行,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+loopctl-budget,1,selftest/cases/loopctl-budget/verify.sh,,0,整轮止损 / 未完成交付失败面 / 度量落地,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-deny-budget,1,loopctl.py,init deny,0,初始化,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-deny-budget,2,loopctl.py,gate CHARTER pass,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-deny-budget,3,loopctl.py,enter SPEC,0,进入 SPEC,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-deny-budget,4,loopctl.py,gate SPEC pass --artifact spec.md,1,DENY | check_spec.py,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-deny-budget,5,loopctl.py,gate SPEC pass --artifact spec.md,1,STALL | rework | 根因在上一层,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-deny-budget,6,loopctl.py,gate SPEC pass --artifact spec.md,1,STALL | 已连续 3 次,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-deny-budget,7,loopctl.py,gate SPEC pass --artifact spec.md,1,STALL | 已连续 4 次,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-deny-budget,8,loopctl.py,gate SPEC pass --artifact spec.md,1,BLOCKED | 连续 5 次被门禁拦下,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-deny-budget,9,loopctl.py,status,0,state   : BLOCKED | escalate: SPEC 连续 5 次,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-deny-budget,10,loopctl.py,answer A,0,回到 SPEC,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-deny-budget,11,loopctl.py,status,0,state   : SPEC | attempts: 0/3,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,1,loopctl.py,init enter-done,0,初始化,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,2,loopctl.py,advice replay_gate 再认一种日志格式 --scope gate,0,状态不变,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,3,loopctl.py,gate CHARTER pass,0,CHARTER 门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,4,loopctl.py,enter SPEC,0,进入 SPEC,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,5,loopctl.py,gate SPEC pass --artifact spec.md,0,SPEC 门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,6,loopctl.py,enter SURVEY,0,进入 SURVEY,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,7,loopctl.py,gate SURVEY pass --artifact reality-audit.md --artifact survey-ledger.md --test-log baseline_tests.txt,0,日志来源已验证 | SURVEY 门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,8,loopctl.py,enter DESIGN,0,进入 DESIGN,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,9,loopctl.py,gate DESIGN pass --artifact workorders.md,0,还差 gwt.md,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,10,loopctl.py,enter IMPLEMENT,1,还缺门禁记录: gwt.md,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,11,loopctl.py,gate DESIGN pass --artifact gwt.md,0,DESIGN 门禁通过 | 新增对外符号 2 个,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,12,loopctl.py,enter IMPLEMENT,0,进入 IMPLEMENT,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,13,loopctl.py,gate IMPLEMENT pass --test-log current_tests.txt,0,IMPLEMENT 门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,14,loopctl.py,enter VERIFY,0,进入 VERIFY,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,15,loopctl.py,gate VERIFY pass --artifact evidence.md --artifact convergence.md --test-log current_tests.txt,0,"还差 review.md, backcheck.md",G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,16,loopctl.py,enter DONE,1,"还缺门禁记录: review.md, backcheck.md",G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,17,loopctl.py,gate VERIFY pass --artifact review.md --test-log current_tests.txt,0,还差 backcheck.md,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,18,loopctl.py,gate VERIFY pass --artifact backcheck.md --test-log current_tests.txt,0,"VERIFY 门禁通过（已裁决 backcheck.md, convergence.md, evidence.md, review.md）",G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,19,loopctl.py,escalate 跨天班次显示成一段还是断开 --reversible --option A|断开，按自然日切 --option B|合并且跨天标注,0,[PENDING] Q-01 | 不阻塞,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,20,loopctl.py,enter DONE,0,进入 DONE | 可逆决策按默认值落地 | Q-01 | 1 条执行建议,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,21,loopctl.py,status,0,state   : DONE | chain   : 完好 | 已结算,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,22,loopctl.py,next,0,[DONE] 已收敛,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-enter-done,23,loopctl.py,gate VERIFY pass --artifact evidence.md,1,当前状态是 DONE,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-escalation,1,loopctl.py,init esc,0,初始化,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-escalation,2,loopctl.py,gate CHARTER pass,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-escalation,3,loopctl.py,enter SPEC,0,进入 SPEC,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-escalation,4,loopctl.py,gate SPEC fail --note 第一次：需求边界没定,0,RETRY | 1/3,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-escalation,5,loopctl.py,gate SPEC fail --note 第二次：仍不确定边界,0,RETRY | 2/3,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-escalation,6,loopctl.py,gate SPEC fail --note 第三次：还是同一个问题,0,BLOCKED | 等待人工回答,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-escalation,7,loopctl.py,next,1,等待人工决策 | 继续在本层修 | 回退到上一层（CHARTER） | 人工接手 | loopctl.py answer,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-escalation,8,loopctl.py,answer A --rule 宽限期先按合同约定，不自行扩展,0,回到 SPEC | 规则已沉淀,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-escalation,9,loopctl.py,status,0,state   : SPEC | attempts: 0/3 | rules   : 1 条已沉淀,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-escalation,10,loopctl.py,next,0,gate SPEC pass | spec.md | [general] 宽限期先按合同约定，不自行扩展,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,1,loopctl.py,init flow,0,初始化,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,2,loopctl.py,next,0,先预检 | assets/L0/sources.template.md | assets/L0/commands.template.md | ## 可用外部能力,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,3,loopctl.py,gate CHARTER pass,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,4,loopctl.py,enter SPEC,0,进入 SPEC,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,5,loopctl.py,next,0,本轮未产出（可选，需要时再建）: constraints.md,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,6,loopctl.py,gate SPEC pass,1,必须带 --artifact,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,7,loopctl.py,gate SPEC pass --artifact missing.md,1,不存在,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,8,loopctl.py,gate SPEC pass --artifact spec.md,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,9,loopctl.py,enter SURVEY,0,进入 SURVEY,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,10,loopctl.py,gate SURVEY pass --artifact reality-audit.md,1,必须带 --test-log,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,11,loopctl.py,gate SURVEY pass --artifact reality-audit.md --artifact survey-ledger.md --test-log baseline_tests.txt,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,12,loopctl.py,enter DESIGN,0,进入 DESIGN,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,13,loopctl.py,gate DESIGN pass --artifact workorders.md,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,14,loopctl.py,enter IMPLEMENT,1,还缺门禁记录 | gwt.md,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,15,loopctl.py,gate DESIGN pass --artifact gwt.md,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,16,loopctl.py,enter IMPLEMENT,0,进入 IMPLEMENT,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,17,loopctl.py,gate IMPLEMENT pass --test-log current_tests.txt,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,18,loopctl.py,status,0,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,19,loopctl.py,enter VERIFY,0,进入 VERIFY,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,20,loopctl.py,enter TRIAGE,1,未知状态,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,21,loopctl.py,enter DONE,1,门禁尚未通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,22,loopctl.py,gate VERIFY fail --note 证据包缺失败样例,0,第 1/3 次失败,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,23,loopctl.py,next,0,rework | 归因,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,24,loopctl.py,enter DONE,1,门禁尚未通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,25,loopctl.py,rework DESIGN --reason 验收契约漏了失败路径,0,返工到 DESIGN,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,26,loopctl.py,escalate 改不改契约 --one-way --option A|改契约：代价一 --option B|不改：代价二,0,BLOCKED,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,27,loopctl.py,next,1,A. | 留在本层再试,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,28,loopctl.py,answer Z,1,认不出选项,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,29,loopctl.py,answer B,0,回到 DESIGN,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,30,loopctl.py,status,0,state   : DESIGN,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,31,loopctl.py,escalate 还改不改 --one-way,0,BLOCKED,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,32,loopctl.py,answer B,0,返工到 SURVEY,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,33,loopctl.py,status,0,state   : SURVEY,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,34,loopctl.py,escalate 要不要动规格 --one-way --option A|回退规格层|rework --option B|留在当前层|stay --recommend 9,1,不是任何一个选项,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,35,loopctl.py,escalate 要不要动规格 --one-way --option A|回退规格层|rework --option B|留在当前层|stay --recommend A,0,←推荐 | 回退上一层,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,36,loopctl.py,answer A,0,返工到 SPEC,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-flow,37,loopctl.py,status,0,state   : SPEC,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,1,loopctl.py,init multi,0,初始化,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,2,loopctl.py,gate CHARTER pass,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,3,loopctl.py,enter SPEC,0,进入 SPEC,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,4,loopctl.py,gate SPEC pass --artifact spec.md,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,5,loopctl.py,enter SURVEY,0,进入 SURVEY,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,6,loopctl.py,gate SURVEY pass --artifact reality-audit.md --artifact survey-ledger.md --test-log baseline_tests.txt,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,7,loopctl.py,enter DESIGN,0,进入 DESIGN,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,8,loopctl.py,next,0,--artifact workorders.md | --artifact gwt.md | 先读: spec.md · reality-audit.md · traceability.md | 方法必读（references/）:  | L2/design.md | crosscut/docume,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,9,loopctl.py,gate DESIGN pass --artifact workorders.md,0,门禁通过 | PENDING | gwt.md | gate DESIGN pass,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,10,loopctl.py,next,0,PENDING | gwt.md,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,11,loopctl.py,status,0,还缺: gwt.md,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,12,loopctl.py,gate DESIGN pass --artifact workorders.md --artifact gwt.md,0,门禁通过 | enter IMPLEMENT,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-multi-artifact,13,loopctl.py,enter IMPLEMENT,0,进入 IMPLEMENT,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-stale,1,loopctl.py,init stale,0,初始化,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-stale,2,loopctl.py,gate CHARTER pass,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-stale,3,loopctl.py,enter SPEC,0,进入 SPEC,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-stale,4,loopctl.py,gate SPEC pass --artifact spec.md,0,门禁通过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-stale,5,selftest/cases/loopctl-stale/mutate.sh,,0,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-stale,6,loopctl.py,next,1,STALE,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-stale,7,loopctl.py,enter SURVEY,1,失效,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-stale,8,loopctl.py,status,0,需重跑门禁,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-veto-window,1,loopctl.py,init veto,0,初始化,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-veto-window,2,loopctl.py,escalate 空 groupIds 怎么归类 --option A|视为公共数据 --option B|视为无权访问,1,回滚得回去吗 | --reversible | --one-way,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-veto-window,3,loopctl.py,escalate 空 groupIds 怎么归类 --reversible --option A|视为公共数据 --option B|视为无权访问 --window 4h,0,PENDING | Q-01 | 视为公共数据 | 4h,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-veto-window,4,loopctl.py,status,0,state   : CHARTER | pendings: 1 项待否决 | [Q-01],G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-veto-window,5,loopctl.py,next,0,[VETO] | gate CHARTER pass,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-veto-window,6,loopctl.py,escalate 导出上限 --reversible --option A|1 万行 --option B|10 万行 --window 0,0,Q-02 | 立即生效,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-veto-window,7,loopctl.py,confirm Q-02,0,EXPIRED | Q-02 的否决窗口已过 | 已确认,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-veto-window,8,loopctl.py,veto Q-01 --choose B --reason 跨组可见等于越权,0,已推翻 Q-01 | 视为无权访问 | 重做 CHARTER | 门禁已清空,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-veto-window,9,loopctl.py,status,0,pendings: 0 项待否决 | 另有 2 项已结算,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-veto-window,10,loopctl.py,escalate 改不改对外契约 --one-way --option A|改契约|rework --option B|不改|stay --recommend B,0,BLOCKED | 已登记不可逆决策 | ←推荐,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+loopctl-veto-window,11,loopctl.py,answer B,0,回到 CHARTER,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+multi-handoff,1,selftest/cases/multi-handoff/verify.sh,,0,[OK] 阶段不符拒绝派单 | [OK] 前置视角未交回拒绝 spec-writer | [OK] gate 拦截缺节的交接单 | [OK] gate 拦截无理解条目的 perspective | [OK] 补齐交接单后 SPEC 放行 | [OK] surveyor 未交回拒绝 challenge,G07 执行模式·交接·逐单元,改写,交接并入槽位固定 `## 交接` 四节，handoff/ 目录取消；mode → state.policy；units → 逐单元槽位 IMPLEMENT-<DS>.md（block=per_unit），state 进度由槽位派生
+neg-accept-gap,1,check_spec.py,spec.md,1,验收口径 | 没有去向 | ACC-01,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-accept-gap,2,check_spec.py,spec-bad-rs.md,1,ACC-02 引用了不存在的需求 RS-99,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-accept-gap,3,check_spec.py,spec-ok.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-amend-impact,1,selftest/cases/neg-amend-impact/verify.sh,,0,清单生成 / 待确认拦截 / 处置后放行,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+neg-backcheck,1,check_backcheck.py,backcheck.md traceability.md spec.md,1,RQ-03 没有回看结论 | RQ-04 不在追溯矩阵里 | RQ-01 的原文锚点没有逐字出现在 raw.md | RQ-02 结论是『成立』却记了缺口 | 缺少「回看结论」小节 | 缺少「假设核对」小节,G16 回看·验收·金样·语言,迁移,backcheck.md / acceptance.md（optional）槽位；golden 按新槽位模板重生；judgment-mutations / lang-bilingual 判断不变
+neg-baseline-mismatch,1,check_reality.py,reality-audit.md,1,case 数与声称不符,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+neg-boundary,1,check_evidence.py,ev-src.md spec.md,1,源码列里出现了工程/生成文件,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+neg-boundary,2,check_evidence.py,ev-noreason.md spec.md,1,却没给理由 | IDE 自动更新,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+neg-boundary,3,check_evidence.py,ev-nobuild.md spec.md,1,没提 build | 测试绿不代表工程能编译,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+neg-branch-source,1,check_spec.py,spec.md,1,BR-01 标 derived 但没写原文片段 | BR-02 是不可逆枝干 | BR-03 标 assumed 但没写 | 只写到「正常返回」,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-build-warning,1,selftest/cases/neg-build-warning/verify.sh,,0,改动文件上的告警拦截 / 基线相同放行 / 新增拦截并指认 / 干净时不误报,G03 命令契约与工具链,迁移,commands.md 槽位 + 系统产出日志槽位（build / test-log / lint，block=per_repo）；toolchain-probe / runtests 逻辑不变
+neg-clause-miss,1,check_l0.py,traceability.md --source docs/requirements/scheduling.md,1,没进条款账本,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+neg-clause-verdict,1,check_l0.py,traceability.md --source docs/requirements/scheduling.md,1,不认识,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+neg-commit-scope,1,selftest/cases/neg-commit-scope/verify.sh,,0,产物拦截 / 强加忽略拦截 / 未申报拦截 / 已申报与多片申报放行 / 改写历史检出,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+neg-constraint-gap,1,check_spec.py,spec.md,1,C-01 没有对应的 CON 登记,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-constraint-gap,2,check_spec.py,spec-ok.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-defect-types,1,check_review.py,review-no-table.md,1,缺少小节「缺陷类型覆盖」,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-defect-types,2,check_review.py,review-missing-type.md,1,缺「文档」,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-defect-types,3,check_review.py,review-empty-verdict.md,1,占位符 | 没查这一类,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-defect-types,4,check_review.py,review-na-no-reason.md,1,判了 N/A，但没给理由,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-defect-types,5,check_review.py,review-all-na.md,0,6/8 类判了 N/A | 不阻塞,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-desc-no-entry,1,check_release.py,--root .,1,口语场景词 | 未含技能名,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+neg-design-scope,1,selftest/cases/neg-design-scope/verify.sh,,0,夹带被拦 / 声明未动被提示 / 对得上放行 / 只改测试不误报,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-doc-broken-link,1,check_release.py,--root .,1,references/nonexistent-playbook.md | 不存在 | triage.md | 仓库里没有这个文档 | ./missing-sibling.md | 不存在的相对路径,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+neg-duplicate-def,1,selftest/cases/neg-duplicate-def/verify.sh,,0,重复实现被报出 / 第二份持有被报出 / 干净时不误报,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-element-lifecycle,1,check_spec.py,spec-banner-bare.md,1,AC 里出现了「banner」,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-element-lifecycle,2,check_spec.py,spec-banner-noted.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-evidence-build,1,check_evidence.py,ev-no-meta.md spec.md,1,build.txt.meta.json 不存在 | 同价,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+neg-evidence-build,2,check_evidence.py,ev-unsaid.md spec.md,1,没给理由,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+neg-evidence-build,3,check_evidence.py,ev-marker.md spec.md,1,构建描述文件 | Package.swift,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+neg-evidence-diff,1,check_evidence.py,evidence.md spec.md changed-undec.md,1,没在「改动边界」申报 | RefundReporter.swift,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+neg-evidence-diff,2,check_evidence.py,evidence.md spec.md changed-phantom.md,1,根本没改的文件 | LegacyAdapter.swift,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+neg-evidence-diff,3,check_evidence.py,evidence.md spec.md changed-ok.md,0,,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+neg-existing,1,check_units.py,wo-missing-exist.md,1,没有『既有符号』表 | 被改坏的那些永远不在分母里,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-existing,2,check_units.py,wo-bad-action.md,1,动作『优化一下』不在枚举里 | 回归范围就无从确定,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-existing,3,check_units.py,wo-no-caller.md,1,调用方数『多个』不是数字,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-existing,4,check_units.py,wo-vague-why.md,1,没给出可核对锚点 | 现在不改会坏,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-existing,5,check_units.py,wo-opinion-unpinned.md,1,钉在『整体结构』上 | 没有可改的东西,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-existing,6,check_units.py,wo-opinion-nodeal.md,1,『记录待议』不是有效结论 | 只能写「已改」,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-existing,7,check_units.py,wo-opinion-many.md,0,设计意见 4 条 > 3 | 不要攒意见,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-existing,8,check_units.py,wo-opinion-ok.md,0,,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-existing,9,check_units.py,wo-no-reuse.md,1,缺『复用检查』 | 防重复造轮子,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-fabricated-log,1,loopctl.py,init fabricated,0,初始化,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,2,loopctl.py,gate CHARTER pass,0,门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,3,loopctl.py,enter SPEC,0,进入 SPEC,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,4,loopctl.py,gate SPEC pass --artifact spec.md,0,门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,5,loopctl.py,enter SURVEY,0,进入 SURVEY,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,6,loopctl.py,gate SURVEY pass --artifact reality-audit.md --artifact survey-ledger.md --test-log baseline_tests.txt,0,日志来源已验证,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,7,loopctl.py,enter DESIGN,0,进入 DESIGN,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,8,loopctl.py,gate DESIGN pass --artifact workorders.md,0,门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,9,loopctl.py,gate DESIGN pass --artifact gwt.md,0,门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,10,loopctl.py,enter IMPLEMENT,0,进入 IMPLEMENT,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,11,loopctl.py,gate IMPLEMENT pass --test-log handwritten.txt,1,没有可信来源 | 无法证明来自一次真实执行,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,12,loopctl.py,gate IMPLEMENT pass --test-log handwritten.txt --trust-log,1,--note,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,13,loopctl.py,gate IMPLEMENT pass --test-log handwritten.txt --trust-log --note 已在 CI 上跑过,0,显式降级,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fabricated-log,14,loopctl.py,status,0,日志来源: 未经验证,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-fake-baseline,1,verify_evidence.py,reality-audit.md .. --test-log test.log,1,基线数字失实,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+neg-flow,1,check_spec.py,no-table.md,1,没有 Happy Path 流程表,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-flow,2,check_spec.py,feeling.md,1,这是感受不是状态,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-flow,3,check_spec.py,dest-invalid.md,1,去向「待定」不合法,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-flow,4,check_spec.py,zombie.md,1,没有一个共同词,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-flow,5,check_spec.py,too-long.md,0,[WARN] | 流程过长通常是两趟,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-flow,6,check_spec.py,no-interrupt.md,1,没有一行标「断」,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-flow,7,check_spec.py,cover-gap.md,1,没有任何一步指向它,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-flow,8,check_spec.py,dest-unregistered.md,1,但「覆盖」里没登记,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-flow,9,check_spec.py,exempt-abuse.md,1,把豁免当成了跳过,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-gate-garbage,1,loopctl.py,init garbage,0,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+neg-gate-garbage,2,loopctl.py,gate CHARTER pass,0,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+neg-gate-garbage,3,loopctl.py,enter SPEC,0,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+neg-gate-garbage,4,loopctl.py,gate SPEC pass --artifact spec.md,1,不能放行 | check_spec,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+neg-hollow-evidence,1,check_evidence.py,evidence.md spec.md,1,缺少小节「逐条验收证据」,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+neg-hollow-evidence,2,check_evidence.py,thin.md spec.md,1,没有实质内容 | 「证据」列是空的 | 引用的日志不存在,G14 证据与改动边界,迁移,evidence.md 槽位（VERIFY）；改动边界表由逐单元槽位 IMPLEMENT-<DS>.md 提供，changed.txt 对账逻辑不变
+neg-inner-shape,1,check_units.py,wo-missing.md,1,没有『片内结构』 | 一件事只能有一个 owner,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-inner-shape,2,check_units.py,wo-vague.md,1,按需分配 | 没有可核对锚点,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-inner-shape,3,check_units.py,wo-partial.md,1,缺「依赖方向」,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-inner-shape,4,check_units.py,wo-ok.md,0,,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-interaction,1,check_spec.py,spec-no-table.md,1,没有「交互闭环」表,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-interaction,2,check_spec.py,spec-empty-cell.md,1,空格就是没想过,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-interaction,3,check_spec.py,spec-ok.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-l0-anchor,1,check_l0.py,traceability.md --source docs/requirements/scheduling.md,1,原文片段找不到,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+neg-l0-contract,1,check_l0.py,traceability.md --source docs/requirements/scheduling.md,1,解释契约未裁决,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+neg-l0-coverage,1,check_l0.py,traceability.md --source docs/requirements/scheduling.md,1,无 L1 承接,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+neg-l0-fingerprint,1,loopctl.py,gate SPEC pass --artifact spec.md,1,L0 原文已变更 | 只读锚,G04 L0 原文锚与条款账本,迁移,raw.md（只读锚，指纹）+ change-log.md（amend 台账）槽位；check_l0 的整体规则不变，只把目标从“阶段目录”换成槽位路径
+neg-l1-confirmation,1,check_spec.py,spec.md,1,[NEEDS CONFIRMATION],G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-l1-field-only,1,check_spec.py,spec.md,1,没说查询范围 | RS-02,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-l1-leak,1,check_granularity.py,spec.md,1,文件路径,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-l1-query-gap,1,check_spec.py,spec.md,1,没说查询范围,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-l2-undecided,1,check_granularity.py,workorders.md,1,未决词,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-l3-vague,1,check_granularity.py,gwt.md,1,判据不可判定,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-log-swap,1,loopctl.py,init log-swap,0,初始化,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-log-swap,2,loopctl.py,gate CHARTER pass,0,CHARTER 门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-log-swap,3,loopctl.py,enter SPEC,0,进入 SPEC,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-log-swap,4,loopctl.py,gate SPEC pass --artifact spec.md,0,SPEC 门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-log-swap,5,loopctl.py,enter SURVEY,0,进入 SURVEY,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-log-swap,6,loopctl.py,gate SURVEY pass --artifact reality-audit.md --artifact survey-ledger.md --test-log baseline_tests.txt,0,日志来源已验证 | SURVEY 门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-log-swap,7,loopctl.py,enter DESIGN,0,进入 DESIGN,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-log-swap,8,loopctl.py,gate DESIGN pass --artifact workorders.md,0,还差 gwt.md,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-log-swap,9,loopctl.py,gate DESIGN pass --artifact gwt.md,0,DESIGN 门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-log-swap,10,loopctl.py,enter IMPLEMENT,0,进入 IMPLEMENT,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-log-swap,11,loopctl.py,gate IMPLEMENT pass --artifact workorders.md --test-log current_tests.txt,0,IMPLEMENT 门禁通过,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-log-swap,12,selftest/cases/neg-log-swap/mutate.sh,,0,,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-log-swap,13,loopctl.py,gate IMPLEMENT pass --artifact workorders.md,1,与上次记 pass 时登记的内容不一致 | test-log,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-no-baseline,1,check_reality.py,reality-audit.md,1,基线日志,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+neg-orphan,1,rollup_coverage.py,traceability.md,1,孤儿节点,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+neg-owner-conflict,1,check_units.py,workorders.md,1,『并发控制』被 2 个类型各自声明为唯一持有 | RenewalStateMachine | LegacyAdapter,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-predated,1,rollup_coverage.py,traceability.md,1,predated,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+neg-reg-no-strength,1,check_units.py,gwt.md traceability.md,1,REG-01 Regression Invariant 缺变更项 | REG-01 Regression Invariant 证据强度,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-replay-deleted,1,replay_gate.py,baseline_tests.txt current_tests.txt,1,被删除、改名或未执行 | 1/3,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-replay-red,1,replay_gate.py,baseline_tests.txt current_tests.txt,0,无回归 | 新增 case 失败,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-replay-red,2,replay_gate.py,baseline_tests.txt current_tests.txt --require-green,1,当前有 1 个新增失败用例 | 不新增失败,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+neg-review,1,check_review.py,ok.md,0,,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review,2,check_review.py,no-disp.md,1,处置是空的 | 裁决是 APPROVED，但有 1 条 P0,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review,3,check_review.py,vague.md,1,没有具体路径 | 空着不等于审过了,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-constraint,1,check_review.py,review-miss.md,1,C-01 | 没被处置,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-constraint,2,check_review.py,review-ok.md,0,,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-external,1,check_review.py,review-none.md,1,缺少小节「外部输入」 | 只看了被审者递过来的材料,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-external,2,check_review.py,review-skip.md,1,`extendIfNeeded` 没被处置 | 这次审查和没做一样,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-external,3,check_review.py,review-ok.md,0,,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-gap,1,check_review.py,review.md,1,没写理由,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-gap,2,check_review.py,review-nolist.md,1,却没列出来,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-level,1,check_review.py,review-p0-bad.md,1,标为 P0 | 不可逆步骤,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-level,2,check_review.py,review-p0-ok.md,0,,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-level,3,check_review.py,review-p1-vague.md,1,标为 P1 | 没指到契约条款或阈值,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-level,4,check_review.py,review-p1-threshold.md,0,,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-level,5,check_review.py,review-no-basis.md,1,级别依据,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-quality,1,check_review.py,review-no-dims.md,1,缺少小节「通用质量维度」 | 不在任何一条 RS 的分母里,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-quality,2,check_review.py,review-all-ok.md,1,却没有一条 OK(tool | 读不出竞态,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-quality,3,check_review.py,review-bare-ok.md,1,只写了「OK」 | 必须标注证据类型,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-quality,4,check_review.py,review-unrun.md,1,日志里找不到它 | test_never_ran,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-quality,5,check_review.py,review-fake-ref.md,1,P1-9 | 凭空的引用,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-quality,6,check_review.py,review-no-test-dim.md,1,缺「测试有效性」 | 断言是否对着 AC,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-raw,1,check_review.py,review.md,1,没列需求原文,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-review-scale,1,selftest/cases/neg-review-scale/verify.sh,,0,小片放行 / 中片分轮提示 / 大片要求拆片,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+neg-start-state,1,check_spec.py,spec.md,1,差异和步骤完全相同 | S-02,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-start-state,2,check_spec.py,spec-range.md,1,说差异在第 9 步 | Happy Path 只有 5 步,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-start-state,3,check_spec.py,spec-ok.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-start-state,4,check_units.py,gwt/gwt-ok.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-start-state,5,check_units.py,gwt/gwt-unref.md,1,S-02 | 没有任何验收契约引用,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-start-state,6,check_units.py,gwt/gwt-fake.md,1,引用了起始状态 S-09,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-state-tamper,1,loopctl.py,init tamper,0,初始化,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+neg-state-tamper,2,selftest/cases/neg-state-tamper/mutate.sh,,0,,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+neg-state-tamper,3,loopctl.py,status,0,校验失败 | 在 loopctl 之外被改过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+neg-state-tamper,4,loopctl.py,enter DONE,1,被改过 | 1.3.0 起封掉,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+neg-state-tamper,5,loopctl.py,next,1,被改过,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+neg-state-tamper,6,loopctl.py,reset,0,重置,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+neg-state-tamper,7,loopctl.py,status,0,chain   : 完好,G12 门禁流转·预算·升级·否决,改写,删除 enter；gate 以槽位为单位记 pass（gate <slot>）；阶段由槽位状态派生；预算 / 升级 / 否决窗口 / 封印机制原样，断言改按槽位重写
+neg-structure-spread,1,selftest/cases/neg-structure-spread/verify.sh,,0,分散被列出 / 关注点认得出 / 单处不误报,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-symbols,1,check_units.py,wo-missing.md,1,没有『新增符号』表 | 写完代码再一层层删,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-symbols,2,check_units.py,wo-vague.md,1,没给出可核对锚点 | 以后也许有用,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-symbols,3,check_units.py,wo-nonum.md,1,调用方数『多个』不是数字,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-symbols,4,check_units.py,wo-solo-ok.md,0,,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-template-skeleton,1,selftest/cases/neg-template-skeleton/verify.sh,,0,照抄模板被拒（两份） / 代码块不误伤,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+neg-tf,1,check_spec.py,no-tf.md,1,缺少「## Task Flow」,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-tf,2,check_spec.py,sys-goal.md,1,目标写成了系统动作,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-tf,3,check_spec.py,no-exit.md,1,流程缺「中断」,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-tf,4,check_spec.py,no-disp.md,1,没给处置,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-tf,5,check_spec.py,zero-candidate.md,1,合计 0 条,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-tf,6,check_spec.py,orphan-rs.md,1,不在任何 Task Flow 里,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-tf,7,check_spec.py,no-scope.md,1,没写「本次实现」,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-tf,8,check_spec.py,vague-locator.md,1,没指到具体位置,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-tf,9,check_spec.py,too-many.md,0,[WARN] | 推导跑出了影响面,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-tf,10,check_spec.py,value-tautology.md,1,在复述能力,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-tf,11,check_spec.py,value-missing.md,1,没有价值从句,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+neg-vague,1,check_spec.py,spec.md,1,模糊词,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+reality-rst-location,1,check_reality.py,reality-audit.md,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+reality-rst-location,2,verify_evidence.py,reality-audit.md .,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+reality-rst-location,3,verify_evidence.py,reality-audit-missing.md .,1,文件不存在,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+reality-semantics,1,selftest/cases/reality-semantics/verify.sh,,0,[OK] 正例：四类语义字段齐全放行 | [OK] 删掉现状语义被拦 | [OK] 调整项删掉活跃性被拦 | [OK] reality-semantics：语义字段正向放行、负向偷工减料全部被拦,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+release,1,check_release.py,--root ../../..,0,,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+release-guard,1,selftest/cases/release-guard/guard.sh,,0,[OK] 干净副本放行 | [OK] 版本不一致被拦 | [OK] CHANGELOG 缺段被拦 | [OK] checks 徽章漂移被拦 | [OK] 缺示例输出声明被拦 | [OK] 缺读者声明被拦 | [OK] 缺 LAYER_OF 被拦 | [OK] 未登记桶被拦 | [OK] 角色卡缺小节,G01 入口·安装·发布守卫,保留,不迁入槽位模型：install / PR 守卫 / 发布对拍保持脚本；对拍项随单表生成而减少（版本、数字、链接、文档命令）
+replay-known-fail,1,replay_gate.py,baseline_tests.txt current_ok.txt --require-green,0,无回归 | 基线既有失败 1 项仍在 | test_legacy_gap_expectation_pending,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+replay-known-fail,2,replay_gate.py,baseline_tests.txt current_newfail.txt --require-green,1,当前有 1 个新增失败用例 | test_merge_gap_stays_split,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+replay-known-fail,3,replay_gate.py,baseline_tests.txt current_deleted_known.txt --require-green,1,基线既有失败 | 消失 | test_legacy_gap_expectation_pending,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+replay-known-fail,4,replay_gate.py,baseline_tests.txt current_skipped_known.txt --require-green,1,跳过不算修复 | test_legacy_gap_expectation_pending,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+repos-e2e,1,selftest/cases/repos-e2e/verify.sh,,0,[E2E] 多仓全流程通过 | [RERUN] 多仓门禁重跑通过,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+repos-gate,1,selftest/cases/repos-gate/verify.sh,,0,[OK] 多仓逐仓跑/全仓日志门槛/按仓状态与来源/逐仓回归,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+repos-partial,1,selftest/cases/repos-partial/verify.sh,,0,[OK] 多仓只改一端：只要求该仓日志/证据，仓名不退化，契约另一侧仍验,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+repos-testlog-map,1,selftest/cases/repos-testlog-map/verify.sh,,0,distribute_logs：标签>来源戳>不猜，同仓重复拒 | [OK] 多仓日志归属：标签优先/来源戳次之/同仓重复拒/缺仓拦,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+review-input-fingerprint,1,check_review.py,review-ok.md,0,,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+review-input-fingerprint,2,check_review.py,review-nofp.md,1,没写输入指纹 | 绑定本轮 review-input.md,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+review-input-fingerprint,3,check_review.py,review-stale.md,1,输入指纹 0123456789abcdef 与本轮 review-input.md | 写的是上一版输入 | 旧结论不能替新实现背书,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+review-input-noise,1,selftest/cases/review-input-noise/verify.sh,,0,包入口按包 import 认测试 | dunder 按归属名数调用方 | 配置不算源码 | 真缺口仍报,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+review-input-nonsource,1,selftest/cases/review-input-nonsource/verify.sh,,0,只改测试也生成 review-input / 零改动不生成空表,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+review-input-views,1,selftest/cases/review-input-views/verify.sh,,0,业务坐标串起 | 夹带被标 | 排除本轮提交 | 测试改动标出删断言与 skip,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+review-log-location,1,check_review.py,.trustee/L4/VERIFY/review.md,0,,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+review-log-location,2,check_review.py,.trustee/L4/VERIFY/review.md,1,日志里找不到它 | test_perf_alpha,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+review-log-location,3,check_review.py,.trustee/VERIFY/review.md,1,日志里找不到它 | test_perf_alpha,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+review-repos,1,check_review.py,.trustee/L4/VERIFY/review.md,0,,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+review-repos,2,check_review.py,.trustee/L4/VERIFY/review.md,1,日志里找不到它 | test_ghost_case,G15 独立审查与审查输入,迁移,review.md / review-input.md 槽位；review-input 的指纹绑定对象从 stage artifact sha 改为槽位版本 sha；检查规则不变
+rework-downstream-gates,1,selftest/cases/rework-downstream-gates/verify.sh,,0,返工作废下游放行 / 未重跑不得进下一层 / 重跑后可继续,G13 重放闸门与基线变更,迁移,replay_gate 与基线变更登记逻辑不变；重放对象 = 槽位挂的日志版本；rework 目标从 stage 改为槽位集合，下游槽位自动失效
+rollup-blocked,1,rollup_coverage.py,traceability.md reality-audit.md,0,未验证] 依赖未就绪 | AC-01b,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+source-anchor,1,selftest/cases/source-anchor/verify.sh,,0,来源锚点与目标复核,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+source-capture,1,selftest/cases/source-capture/verify.sh,,0,[OK] source 原话登记 / 默认字段 / --id 增量更新 / 不可用不点名 / 占位替换 / 拒绝未知编号,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+sources-check,1,check_sources.py,sources.md --root .,0,,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+sources-check,2,check_sources.py,sources.md --root .,0,,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+sources-check,3,check_sources.py,sources.md --root .,1,缺少「## 可用外部能力」小节,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+sources-check,4,check_sources.py,sources.md --root .,1,不在词表内,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+sources-check,5,check_sources.py,sources.md --root .,1,不在「可用外部能力」清单里,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+sources-check,6,check_sources.py,sources.md --root .,1,落点 | 对应的文件不存在,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+sources-check,7,check_sources.py,sources.md --root .,1,没有提到 SRC-01,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+sources-check,8,check_sources.py,sources.md --root .,1,引用了未登记的外部来源 SRC-09,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+sources-hint,1,selftest/cases/sources-hint/verify.sh,,0,[OK] 登记可用即点名 / 不可用不列 / 无登记不输出 / 输入不是证据,G02 启动 kickoff 与输入契约,迁移,落入 CHARTER 槽位：raw / intake / charter / sources / constraints / change-log / impact；kickoff 只负责生成条件表与槽位骨架，校验器不变
+spec-chain,1,check_spec.py,spec-ok.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-chain,2,check_spec.py,spec-no-sl.md,1,链路分片,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-chain,3,check_spec.py,spec-no-ct.md,1,Contract Edge,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-chain,4,check_spec.py,spec-no-e2e.md,1,端到端验收,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-chain,5,check_spec.py,spec-rs-other-round.md,1,本轮改动 | 链路分片表里没有任何一片,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-chain,6,check_spec.py,spec-ct-same-slice.md,1,Contract Edge 必须连接两片,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-chain-contracts,1,check_spec.py,spec-ok.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-chain-contracts,2,check_spec.py,spec-ok-line.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-chain-contracts,3,check_spec.py,spec-ghost-source.md,1,docs/api-missing.md | 指的文件不存在,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-chain-contracts,4,check_spec.py,spec-ct-no-compat.md,1,Contract Edge 表缺列 | 兼容/版本,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-chain-contracts,5,check_spec.py,spec-e2e-ghost-j.md,1,TF-99 | 悬空覆盖,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-chain-contracts,6,check_spec.py,spec-e2e-empty.md,1,端到端验收表是空的,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-nfr-hint,1,check_spec.py,spec.md,0,不拦放行 | 正文出现「内存」但未标 X-NFR,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-nfr-hint,2,check_spec.py,spec-nfr.md,1,标了 X-NFR 但无可量化阈值,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-repos,1,check_spec.py,spec-ok.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-repos,2,check_spec.py,spec-concept-changed.md,1,只写了概念名 | 仓库路径,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-repos,3,check_spec.py,spec-ghost-repo.md,1,端仓目录「missing」不存在,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-repos,4,check_spec.py,spec-escape.md,1,不能用 .. 跳出,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-repos,5,check_spec.py,spec-dot-mixed.md,1,同时写了「.」和别的仓库路径,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-segment-size,1,selftest/cases/spec-segment-size/verify.sh,,0,段边界与字数口径正确,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+spec-task-syntax,1,check_spec.py,spec.md,0,,G05 SPEC 规格·流程·粒度,迁移,spec.md / requirements-checklist.md / traceability.md 槽位；三视角独立成槽（SPEC-perspective-a|b|c），比对表从 convergence.md 拆出 perspective-merge.md（SPEC 槽位）
+state-legacy-read,1,selftest/cases/state-legacy-read/verify.sh,,0,ok v1 读旧状态 | ok v2 读旧状态 | ok v4 优先 | ok 写入落 v4 且不动旧文件 | ok 两处都点名,G08 旧布局·旧状态·旧格式,删除,3.0 明确不向下兼容：v1–v4 目录回退、旧封印档、旧四层格式全部删除；对应兼容用例无迁移目标，删掉
+state-upgrade-seal,1,selftest/cases/state-upgrade-seal/verify.sh,,0,旧口径封印认下并重封 / 真改字段仍判篡改,G08 旧布局·旧状态·旧格式,删除,3.0 明确不向下兼容：v1–v4 目录回退、旧封印档、旧四层格式全部删除；对应兼容用例无迁移目标，删掉
+survey-ledger,1,check_survey.py,--help,0,check_survey.py survey-ledger.md reality-audit.md,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,2,check_survey.py,survey-ledger.md reality-audit.md,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,3,check_survey.py,no-such-ledger.md reality-audit.md,2,文件不存在,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,4,selftest/cases/survey-ledger/mutate.sh,no-q,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,5,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 缺少『检索记录』节,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,6,selftest/cases/survey-ledger/mutate.sh,no-h,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,7,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 缺少『候选命中』节,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,8,selftest/cases/survey-ledger/mutate.sh,no-beh,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,9,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 缺少『行为证据』节,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,10,selftest/cases/survey-ledger/mutate.sh,no-chal,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,11,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 缺少『独立挑战』节,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,12,selftest/cases/survey-ledger/mutate.sh,raw-missing,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,13,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 原始输出,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,14,selftest/cases/survey-ledger/mutate.sh,count-wrong,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,15,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 命中数声称 1，原始输出实际 2 行,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,16,selftest/cases/survey-ledger/mutate.sh,cat-missing,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,17,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 未覆盖类别『可观测性与运维资产』,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,18,selftest/cases/survey-ledger/mutate.sh,cat-bad,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,19,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 不在登记集,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,20,selftest/cases/survey-ledger/mutate.sh,disp-empty,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,21,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 『处置』为空或非法,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,22,selftest/cases/survey-ledger/mutate.sh,change-no-c,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,23,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 处置『改』必须落到 C-xx,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,24,selftest/cases/survey-ledger/mutate.sh,src-missing,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,25,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 来源 Q-99 不在检索记录里,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,26,selftest/cases/survey-ledger/mutate.sh,basis-missing,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,27,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | C-01 缺『账本依据』,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,28,selftest/cases/survey-ledger/mutate.sh,basis-mismatch,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,29,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | C-01 的『账本依据』没有落到指向它的 H-xx（处置=改）或 Q-xx,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,30,selftest/cases/survey-ledger/mutate.sh,beh-bad-anchor,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,31,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 无法核对,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,32,selftest/cases/survey-ledger/mutate.sh,beh-fail-anchor,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,33,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 状态是 FAIL，不是 PASS,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,34,selftest/cases/survey-ledger/mutate.sh,beh-missing,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,35,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | C-02 没有可执行的行为证据锚点,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,36,selftest/cases/survey-ledger/mutate.sh,chal-sample-bad,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,37,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 抽查条目 C-99 不存在,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,38,selftest/cases/survey-ledger/mutate.sh,chal-sample-bad,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,39,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 至少要有 2 个真实条目,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,40,selftest/cases/survey-ledger/mutate.sh,chal-method-flat,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,41,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 缺『挑战方式』的可核对锚点,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,42,selftest/cases/survey-ledger/mutate.sh,chal-writeback-no-anchor,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,43,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 缺可核对锚点,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,44,selftest/cases/survey-ledger/mutate.sh,chal-conclusion-empty,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,45,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 缺『结论』,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,46,selftest/cases/survey-ledger/mutate.sh,ind-missing,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,47,check_survey.py,survey-ledger.md reality-audit.md,1,独立挑战：缺『独立性』声明,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,48,selftest/cases/survey-ledger/mutate.sh,ind-bad,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,49,check_survey.py,survey-ledger.md reality-audit.md,1,没写『载体：』,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,50,selftest/cases/survey-ledger/mutate.sh,ind-degraded,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,51,check_survey.py,survey-ledger.md reality-audit.md,0,[SURVEY LEDGER] | 独立性为降级,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,52,selftest/cases/survey-ledger/mutate.sh,add-recheck-missing,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,53,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 缺『新增项反证』 | 有新增项 C-01,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,54,selftest/cases/survey-ledger/mutate.sh,add-recheck-uncovered,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,55,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 未覆盖 C-02,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,56,selftest/cases/survey-ledger/mutate.sh,add-recheck-no-anchor,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,57,check_survey.py,survey-ledger.md reality-audit.md,1,[SURVEY LEDGER FAILED] | 缺可核对锚点 | 只点 C-xx 编号不算反证,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,58,selftest/cases/survey-ledger/mutate.sh,add-recheck-ok,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+survey-ledger,59,check_survey.py,survey-ledger.md reality-audit.md,0,,G10 SURVEY 现状审计与候选账本,迁移,reality-audit.md / survey-ledger.md 槽位 + 基线日志系统槽位（block=per_repo）；check_reality / check_survey 判断规则不变
+units-progress,1,selftest/cases/units-progress/verify.sh,,0,[OK] single 下前置交接单缺失拒绝派单 | [OK] single 下 gate 也核交接单 | [OK] brief coder 不带 --unit 被拒 | [OK] brief coder 落盘 state.units.current 与 unit-start 事件 | [OK] g,G07 执行模式·交接·逐单元,改写,交接并入槽位固定 `## 交接` 四节，handoff/ 目录取消；mode → state.policy；units → 逐单元槽位 IMPLEMENT-<DS>.md（block=per_unit），state 进度由槽位派生
+units-spec-root,1,check_units.py,gwt.md,1,S-02 | 没有任何验收契约引用,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+units-spec-root,2,check_units.py,.trustee/L3/DESIGN/gwt.md,1,S-02 | 没有任何验收契约引用,G06 DESIGN 设计单元与结构,迁移,workorders.md / gwt.md 槽位；check_units / check_granularity 判断不变；units-spec-root / checklist-paths 的路径断言随槽位目录改写
+vcs-agnostic,1,selftest/cases/vcs-agnostic/verify.sh,,0,[OK] 非 git 项目全流程走通：快照基线 / changed.txt / --at 快照 / 无 git 专属警告,G17 多仓与端到端,迁移,端仓成为槽位属性（block=per_repo）与 scope=repos；门禁逻辑不变；夹具目录名由 `<层>/<阶段>/` 改为 `<阶段>/`，命令参数跟着换
+verify-at-repos,1,selftest/cases/verify-at-repos/verify.sh,,0,多仓按仓快照核对 / 多仓日志求和 / 快照缺失整份退回并说明,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+verify-at-snapshot,1,selftest/cases/verify-at-snapshot/verify.sh,,0,按交付源码拦截 / 按勘察快照放行 / 快照取不到时说明基准,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+verify-evidence-scope,1,verify_evidence.py,reality-audit.md .,0,,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+verify-evidence-scope,2,verify_evidence.py,reality-audit-noinclude.md .,0,,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+verify-evidence-scope,3,verify_evidence.py,reality-audit-lie.md .,1,差异超 3 倍 | 核对口径,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+verify-evidence-scope,4,verify_evidence.py,reality-audit-zero.md .,1,勘察失实,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+verify-evidence-scope,5,verify_evidence.py,reality-audit-two.md .,0,,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+verify-evidence-scope,6,verify_evidence.py,reality-audit-two-lie.md .,1,neverAppearsAnywhere | 疑似幻觉证据,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+verify-evidence-scope,7,verify_evidence.py,reality-audit.md . --test-log pytest_skip_ok.txt,0,,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+verify-evidence-scope,8,verify_evidence.py,reality-audit.md . --test-log pytest_skip_lie.txt,1,基线数字失实,G11 事实回译·快照·覆盖反推,迁移,verify_evidence / rollup_coverage 判断不变；traceability 改为唯一 shared_ledger 槽位（按 kind 分节写入，每节归各自阶段 gate）
+write-scope,1,selftest/cases/write-scope/verify.sh,,0,运行期只写 .trustee/,G07 执行模式·交接·逐单元,改写,交接并入槽位固定 `## 交接` 四节，handoff/ 目录取消；mode → state.policy；units → 逐单元槽位 IMPLEMENT-<DS>.md（block=per_unit），state 进度由槽位派生

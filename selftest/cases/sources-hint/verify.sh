@@ -11,8 +11,8 @@ lc() { python3 "$ROOT/scripts/control/loopctl.py" "$@"; }
 fail=0
 
 lc init feat >/dev/null
-mkdir -p .trustee/crosscut/CHARTER
-cat > .trustee/crosscut/CHARTER/sources.md <<'EOF'
+mkdir -p .trustee/CHARTER
+cat > .trustee/CHARTER/sources.md <<'EOF'
 # SOURCES — 外部能力接入（样例）
 
 ## 可用外部能力
@@ -32,7 +32,7 @@ cat > .trustee/crosscut/CHARTER/sources.md <<'EOF'
 EOF
 
 # 0) 用户补充后登记的这份 sources.md 本身要过外部能力门禁
-python3 "$ROOT/scripts/L0/check_sources.py" .trustee/crosscut/CHARTER/sources.md --root . >/dev/null \
+python3 "$ROOT/scripts/L0/check_sources.py" .trustee/CHARTER/sources.md --root . >/dev/null \
   || { echo "[FAIL] 登记的 sources.md 没过 check_sources"; fail=1; }
 
 # 1) 可用项必须在 next 里被点名（名称、能提供什么、边界），不可用项不列
@@ -45,7 +45,7 @@ echo "$out" | grep -Fq "SRC-02" && { echo "[FAIL] 不可用项也被列出来了
 echo "$out" | grep -Fq "输入，不是证据" || { echo "[FAIL] 没提醒外部能力是输入不是证据"; fail=1; }
 
 # 2) 只登记「无可用外部能力」时不输出该块
-cat > .trustee/crosscut/CHARTER/sources.md <<'EOF'
+cat > .trustee/CHARTER/sources.md <<'EOF'
 # SOURCES — 外部能力接入（样例）
 
 ## 可用外部能力
@@ -64,7 +64,7 @@ out=$(lc next)
 echo "$out" | grep -Fq "外部能力（sources.md" && { echo "[FAIL] 无可用能力时仍打印外部能力块"; fail=1; }
 
 # 3) sources.md 尚未生成时不报错、不输出
-rm .trustee/crosscut/CHARTER/sources.md
+rm .trustee/CHARTER/sources.md
 out=$(lc next) || { echo "[FAIL] 没有 sources.md 时 next 非零退出"; fail=1; }
 echo "$out" | grep -Fq "外部能力（sources.md" && { echo "[FAIL] 没有 sources.md 时仍打印外部能力块"; fail=1; }
 

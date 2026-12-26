@@ -25,8 +25,10 @@
       "runner": "python",
       "script": "loopctl.py",
       "args": [
-        "enter",
-        "SPEC"
+        "status"
+      ],
+      "contains": [
+        "stage   : SPEC"
       ],
       "exit": 0
     },
@@ -36,9 +38,7 @@
       "args": [
         "gate",
         "SPEC",
-        "pass",
-        "--artifact",
-        "spec.md"
+        "pass"
       ],
       "exit": 1,
       "contains": [

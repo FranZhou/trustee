@@ -33,7 +33,7 @@ for pair in "L2/workorders.template.md:workorders.md" "L3/gwt.template.md:gwt.md
 done
 
 # 填好的文档 + 代码块里的花括号：必须放行
-cp "$ROOT/selftest/cases/golden/workorders.md" "$d/filled.md"
+cp "$ROOT/selftest/cases/golden/.trustee/DESIGN/workorders.md" "$d/filled.md"
 cat >> "$d/filled.md" <<'EOF'
 
 ### 示例（代码块里的花括号不是占位符）

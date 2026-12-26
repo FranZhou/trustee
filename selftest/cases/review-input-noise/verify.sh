@@ -30,7 +30,7 @@ step() {
 step 0 "建仓库" git init -q -b main .
 git config user.email t@t
 git config user.name t
-mkdir -p calcure tests .trustee/L2/DESIGN docs/evidence
+mkdir -p calcure tests .trustee/DESIGN docs/evidence
 printf 'VERSION = "1"\n' > calcure/__init__.py
 printf '<html>v1</html>\n' > index.html
 printf 'body {}\n' > styles.css
@@ -126,7 +126,7 @@ class Status:
     def __init__(self):
         self.ready = False
 PY
-cat > .trustee/L2/DESIGN/workorders.md <<'MD'
+cat > .trustee/DESIGN/workorders.md <<'MD'
 # WORK ORDERS — 重复事件统计
 
 ## DS-01 — 重复事件计数单元
@@ -158,7 +158,7 @@ sys.path[:0] = [f"{root}/scripts"] + [f"{root}/scripts/{d}" for d in
 import loopctl
 loopctl.write_review_input({"implement_base": base})
 PY
-OUT=.trustee/L4/VERIFY/review-input.md
+OUT=.trustee/VERIFY/review-input.md
 
 # 1. 包入口不再被判测试缺口
 if grep -q 'calcure/__main__.py` | 未找到' "$OUT"; then

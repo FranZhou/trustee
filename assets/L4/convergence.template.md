@@ -2,7 +2,7 @@
 
 - 独立性：{独立 — 载体：<三个互不可见的上下文标识>}（single 模式如实写 `降级 — 原因：单 agent 模式`）
 
-> 本文件是骨架，占位符未填时门禁会失败；完整样例见 `selftest/cases/golden/convergence.md`。
+> 本文件是骨架，占位符未填时门禁会失败；完整样例见 `selftest/cases/golden/.trustee/VERIFY/convergence.md`。
 
 > 收敛判据的唯一记录处。每次 loop 都追加，不覆盖历史。
 > 由 `scripts/L4/check_convergence.py convergence.md` 自动判定是否允许宣布完成。

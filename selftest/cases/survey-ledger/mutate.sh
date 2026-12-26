@@ -1,17 +1,18 @@
 #!/bin/sh
 # 还原基线后按场景改写账本/审计，供 expect.json 逐条断言失败口径。
 set -e
-cp base/survey-ledger.md survey-ledger.md
-cp base/reality-audit.md reality-audit.md
-cp base/baseline_tests.txt baseline_tests.txt
+mkdir -p .trustee/SURVEY
+cp base/survey-ledger.md .trustee/SURVEY/survey-ledger.md
+cp base/reality-audit.md .trustee/SURVEY/reality-audit.md
+cp base/baseline_tests.txt .trustee/SURVEY/baseline_tests.txt
 python3 - "$1" <<'PY'
 import sys
 from pathlib import Path
 
 sc = sys.argv[1]
-led = Path("survey-ledger.md")
-aud = Path("reality-audit.md")
-base = Path("baseline_tests.txt")
+led = Path(".trustee/SURVEY/survey-ledger.md")
+aud = Path(".trustee/SURVEY/reality-audit.md")
+base = Path(".trustee/SURVEY/baseline_tests.txt")
 
 def sub(path, old, new, count=1):
     t = path.read_text(encoding="utf-8")

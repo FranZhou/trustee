@@ -20,7 +20,7 @@
     项目级  项目根 `AGENTS.md` 的「命令契约」段。跨会话、跨工具——别的 agent 起手
             也要 build/test，所以它属于项目，不随本轮结束而失效。项目自己维护，
             本 skill **只读不写**。
-    本轮级  `.trustee/crosscut/CHARTER/commands.md`。本次开发自己的取值：临时加的
+    本轮级  `.trustee/CHARTER/commands.md`。本次开发自己的取值：临时加的
             `--run-tests`、换过的 scheme、只在这台机器上成立的参数。skill 产出，我们写。
   逐槽位合并，本轮覆盖项目。「产物只落一个家」约束的是**写入**；读取要看全两处——
   否则一次临时取值会顶掉项目长期事实，或者反过来没人记得本轮改过什么。
@@ -31,7 +31,7 @@
 
   --emit-contract  没有契约时打印待填模板 + 三个必答问题（直接拿去问用户）；
                    已有契约时原样回显并附实测状态。（旧名 --emit-agents 仍可用）
-  --write          把待填模板写到 `.trustee/crosscut/CHARTER/commands.md`（仅当文件不存在）。
+  --write          把待填模板写到 `.trustee/CHARTER/commands.md`（仅当文件不存在）。
                    写完仍是「未配置」，要走 CHARTER 门禁还得把命令填进去。
 
 状态:
@@ -352,7 +352,7 @@ def main() -> int:
             "root": str(root),
             "questions": QUESTIONS,
             "next": ("先问用户这三个问题（或让 AI 自行探索构建文件后填写），"
-                     "写进 .trustee/crosscut/CHARTER/commands.md 再重跑本探针"),
+                     "写进 .trustee/CHARTER/commands.md 再重跑本探针"),
         }
         if as_json:
             print(json.dumps(msg, ensure_ascii=False, indent=2))

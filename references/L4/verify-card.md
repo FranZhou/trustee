@@ -15,7 +15,7 @@
 | `convergence.md`（`assets/L4/convergence.template.md`） | 收敛判定 | `check_convergence.py` |
 | `backcheck.md`（`assets/L4/backcheck.template.md`） | 回看者（只看 `raw.md`，**不看 `spec.md`**） | `check_backcheck.py` |
 
-命令：`loopctl.py gate VERIFY pass --artifact evidence.md --artifact review.md --artifact convergence.md --artifact backcheck.md --run-checks`（`--run-checks` 真跑 build / test-log / lint 并写来源戳）。
+命令：`loopctl.py gate VERIFY pass --run-checks`（按槽位表一次裁决 VERIFY 全部待过槽位）（`--run-checks` 真跑 build / test-log / lint 并写来源戳）。
 
 > **动笔前先落日志，预检不会替你跑**：`gate VERIFY pass --dry-run` 在四份产物齐之前会直接退出，`--run-checks` 也不会执行。Verifier 写 `evidence.md` 前先自己拿一份带来源戳的当前日志（IMPLEMENT 门禁若已用 `--run-checks` / `--test-log` 登记过，可直接引用）：
 > `python3 scripts/dev/runtests.py --root . --slot test-log --out .trustee/L4/VERIFY/current_tests.txt`。

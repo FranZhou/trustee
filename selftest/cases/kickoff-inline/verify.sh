@@ -9,9 +9,9 @@ cd "$d"
 export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 
 fail=0
-cp "$ROOT/selftest/cases/kickoff-inline/intake.md" intake.md
+cp "$ROOT/selftest/cases/kickoff-inline/.trustee/CHARTER/intake.md" intake.md
 python3 "$ROOT/scripts/control/kickoff.py" intake.md --root . --force >/dev/null 2>&1 || { echo "[FAIL] kickoff 失败"; exit 1; }
-raw=.trustee/L0/CHARTER/raw.md
+raw=.trustee/CHARTER/raw.md
 for pat in '^# 购物车促销算价需求' '^## 一、金额与商品' '^| subtotalCents | 商品原价合计（分） |' '^- 满减规则从配置读取' '^## 目标$' '^## 二、满减'; do
   if ! grep -q "$pat" "$raw"; then
     echo "[FAIL] raw.md 缺少原文结构行: $pat"
@@ -38,7 +38,7 @@ if ! grep -q '不是纯文本' out.txt; then
   echo "[FAIL] 二进制来源没有明确报错"
   fail=1
 fi
-if [ -e sub/.trustee/L0/CHARTER/raw.md ]; then
+if [ -e sub/.trustee/CHARTER/raw.md ]; then
   echo "[FAIL] 二进制来源不应生成 raw.md"
   fail=1
 fi

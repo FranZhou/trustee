@@ -46,19 +46,34 @@ def set_indep(path: Path, value: str | None) -> None:
 def cases():
     return [
         ("review", "L4/check_review.py",
-         ["selftest/cases/golden/review.md"], ["review.md"]),
+         [("selftest/cases/golden/.trustee/VERIFY/review.md",
+           ".trustee/VERIFY/review.md")],
+         [".trustee/VERIFY/review.md"]),
         ("evidence", "L4/check_evidence.py",
-         ["selftest/cases/golden/evidence.md", "selftest/cases/golden/spec.md",
-          "selftest/cases/golden/build.txt", "selftest/cases/golden/build.txt.meta.json"],
-         ["evidence.md", "spec.md"]),
+         [("selftest/cases/golden/.trustee/VERIFY/evidence.md",
+           ".trustee/VERIFY/evidence.md"),
+          ("selftest/cases/golden/.trustee/SPEC/spec.md", ".trustee/SPEC/spec.md"),
+          ("selftest/cases/golden/.trustee/VERIFY/build.txt",
+           ".trustee/VERIFY/build.txt"),
+          ("selftest/cases/golden/.trustee/VERIFY/build.txt.meta.json",
+           ".trustee/VERIFY/build.txt.meta.json")],
+         [".trustee/VERIFY/evidence.md", ".trustee/SPEC/spec.md"]),
         ("convergence", "L4/check_convergence.py",
-         ["selftest/cases/golden/convergence.md"], ["convergence.md"]),
+         [("selftest/cases/golden/.trustee/VERIFY/convergence.md",
+           ".trustee/VERIFY/convergence.md")],
+         [".trustee/VERIFY/convergence.md"]),
         ("backcheck", "L0/check_backcheck.py",
-         ["selftest/cases/backcheck-ok/backcheck.md",
-          "selftest/cases/backcheck-ok/traceability.md",
-          "selftest/cases/backcheck-ok/spec.md",
-          "selftest/cases/backcheck-ok/raw.md", "selftest/cases/backcheck-ok/tests"],
-         ["backcheck.md", "traceability.md", "spec.md"]),
+         [("selftest/cases/backcheck-ok/.trustee/VERIFY/backcheck.md",
+           ".trustee/VERIFY/backcheck.md"),
+          ("selftest/cases/backcheck-ok/.trustee/SPEC/traceability.md",
+           ".trustee/SPEC/traceability.md"),
+          ("selftest/cases/backcheck-ok/.trustee/SPEC/spec.md",
+           ".trustee/SPEC/spec.md"),
+          ("selftest/cases/backcheck-ok/.trustee/CHARTER/raw.md",
+           ".trustee/CHARTER/raw.md"),
+          ("selftest/cases/backcheck-ok/tests", "tests")],
+         [".trustee/VERIFY/backcheck.md", ".trustee/SPEC/traceability.md",
+          ".trustee/SPEC/spec.md"]),
     ]
 
 
@@ -67,12 +82,14 @@ with tempfile.TemporaryDirectory() as td:
     for label, script, fixtures, args in cases():
         wd = tmp / label
         wd.mkdir()
-        for fx in fixtures:
+        for fx, dst in fixtures:
             src = ROOT / fx
+            dest = wd / dst
+            dest.parent.mkdir(parents=True, exist_ok=True)
             if src.is_dir():
-                shutil.copytree(src, wd / src.name)
+                shutil.copytree(src, dest)
             else:
-                shutil.copyfile(src, wd / src.name)
+                shutil.copyfile(src, dest)
         target = wd / args[0]
 
         rc, out = run(script, args, wd)
@@ -119,9 +136,9 @@ with tempfile.TemporaryDirectory() as td:
                           capture_output=True, text=True)
     if proc.returncode != 0:
         fail(f"init 失败：{proc.stdout}{proc.stderr}")
-    art = proj / ".trustee/L4/VERIFY/review.md"
+    art = proj / ".trustee/VERIFY/review.md"
     art.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(ROOT / "selftest/cases/golden/review.md", art)
+    shutil.copyfile(ROOT / "selftest/cases/golden/.trustee/VERIFY/review.md", art)
     set_indep(art, "降级（同上下文）— 原因：当前环境只能同上下文")
 
     for sub, want in (("status", "独立性未保证"), ("next", "[独立] 独立性未保证"),

@@ -1,5 +1,5 @@
 {
-  "why": "发布自检的每类检查都要能真能红：版本、CHANGELOG 四段、checks/脚本/模板数字、READER_OF 兑现、LAYER_OF/PURPOSE_OF 覆盖、目录白名单；且 README/SKILL 的声明被删或改写时，扫描锚点缺失必须报错而不是静默跳过——门禁「看起来在跑」比没有门禁更贵；角色卡与 loopctl.MODE_ROLES / paths.ROLE_CARDS 三方对拍（缺节、角色名漂移、多出未登记卡）也要真能红",
+  "why": "发布自检的每类检查都要能真能红：版本、CHANGELOG 四段、checks/脚本/模板数字、槽位单表自校验（读者合法且能被 next 点名、PURPOSE_OF、kind）、角色卡与 loopctl.MODE_ROLES / paths.ROLE_CARDS 对拍（缺节、角色名漂移、多出未登记卡）、loopctl 子命令在文档命令表里不漏项；且 README/SKILL 的声明被删或改写时，扫描锚点缺失必须报错而不是静默跳过——门禁「看起来在跑」比没有门禁更贵",
   "checks": [
     {
       "script": "selftest/cases/release-guard/guard.sh",
@@ -12,9 +12,12 @@
         "[OK] CHANGELOG 缺段被拦",
         "[OK] checks 徽章漂移被拦",
         "[OK] 缺示例输出声明被拦",
-        "[OK] 缺读者声明被拦",
-        "[OK] 缺 LAYER_OF 被拦",
-        "[OK] 未登记桶被拦",
+        "[OK] 槽位读者非法被拦",
+        "[OK] ai 读者不在 inputs 被拦",
+        "[OK] 缺槽位说明被拦",
+        "[OK] 槽位 kind 非法被拦",
+        "[OK] 未登记角色卡被拦",
+        "[OK] 命令清单漏子命令被拦",
         "[OK] 角色卡缺小节被拦",
         "[OK] 角色名漂移被拦",
         "[OK] 角色卡多出角色被拦"

@@ -10,9 +10,13 @@ new_copy() {
   # 整仓复制：check_release 会数发布物、脚本数、模板数、用例集数。少复制一类
   # 文件，基线就会因为"缺少发布物"报错——那是夹具的问题，不是被测行为的问题。
   python3 - "$ROOT" "$d" <<'PY'
-import shutil, sys
-shutil.copytree(sys.argv[1], sys.argv[2], dirs_exist_ok=True,
-                ignore=shutil.ignore_patterns(".git", "__pycache__", ".trustee"))
+import os, shutil, sys
+def _ignore(src, names):
+    skip = {".git", "__pycache__"}
+    if os.path.abspath(src) == os.path.abspath(sys.argv[1]):
+        skip.add(".trustee")  # 只跳仓库根的工作态；夹具里的 .trustee/ 是待测数据
+    return [n for n in names if n in skip]
+shutil.copytree(sys.argv[1], sys.argv[2], dirs_exist_ok=True, ignore=_ignore)
 PY
   echo "$d"
 }
@@ -118,58 +122,65 @@ expect_hit "缺 SKILL 计数声明被拦" "$out" "SKILL.md 缺「N 条检查 / N
 expect_hit "缺脚本数锚点被拦" "$out" "README 的脚本数找不到扫描锚点"
 rm -rf "$d"
 
-# 6) READER_OF 兑现：没声明读者、声明 ai 却不在 STAGE_READS——两种都要红。
+# 6) 槽位读者声明：非法取值 / 声明 ai 却不在任何槽位 inputs——两种都要红。
 d=$(new_copy)
-python3 - "$d/scripts/paths.py" "$d/scripts/control/loopctl.py" <<'PY'
-import re, sys
+python3 - "$d/scripts/model/slots.py" <<'PY'
+import sys
 from pathlib import Path
 p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
-t = re.sub(r'^    "spec\.md": "machine",.*\n', "", t, count=1, flags=re.M)
-p.write_text(t, encoding="utf-8")
-l = Path(sys.argv[2]); u = l.read_text(encoding="utf-8")
-u = u.replace('"raw.md", "charter.md", "constraints.md", "requirements-checklist.md"',
-              '"raw.md", "constraints.md", "requirements-checklist.md"', 1)
-l.write_text(u, encoding="utf-8")
-PY
-out=$(run "$d" || true)
-expect_hit "缺读者声明被拦" "$out" "工件 spec.md 没声明读者"
-expect_hit "ai 读者不在 STAGE_READS 被拦" "$out" "charter.md 声明读者是 ai，但不在 loopctl.STAGE_READS 里"
-rm -rf "$d"
-
-# 7) 层表与说明表覆盖：缺 LAYER_OF 会静默落回 .trustee/<文件名>；缺 PURPOSE_OF 视图缺格。
-d=$(new_copy)
-python3 - "$d/scripts/paths.py" <<'PY'
-import re, sys
-from pathlib import Path
-p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
-t = re.sub(r'^    "backcheck\.md": "L0",\n', "", t, count=1, flags=re.M)
-t = re.sub(r'^    "lint\.txt": "本轮.*\n', "", t, count=1, flags=re.M)
+old = '"gate": "check_spec", "template": "assets/L1/spec.template.md", "reader": "machine",'
+assert old in t, "slots.py 的 spec.md reader 锚点需要同步"
+t = t.replace(old, old.replace('"reader": "machine"', '"reader": "robot"'), 1)
+old2 = ('"template": "assets/L1/requirements-checklist.template.md", "reader": "ai",\n'
+        '     "block": "once", "optional": True, "handoff": False')
+assert old2 in t, "slots.py 的 requirements-checklist optional 锚点需要同步"
+t = t.replace(old2, old2.replace('"optional": True', '"optional": False'), 1)
 p.write_text(t, encoding="utf-8")
 PY
 out=$(run "$d" || true)
-expect_hit "缺 LAYER_OF 被拦" "$out" "工件 backcheck.md 没声明层"
-expect_hit "缺 PURPOSE_OF 被拦" "$out" "工件 lint.txt 没有一句话说明"
+expect_hit "槽位读者非法被拦" "$out" "槽位 spec.md 的读者「robot」不合法"
+expect_hit "ai 读者不在 inputs 被拦" "$out" "requirements-checklist.md 声明读者是 ai，但不在任何槽位的 inputs 里"
 rm -rf "$d"
 
-# 8) 目录白名单：references 下不许随手建未登记的桶。
+# 7) 槽位单表自校验：缺 PURPOSE_OF 视图缺格；kind 非法则分类失去语义。
 d=$(new_copy)
-mkdir -p "$d/references/other"
+python3 - "$d/scripts/paths.py" "$d/scripts/model/slots.py" <<'PY'
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
+t2 = re.sub(r'^    "lint\.txt": "本轮.*\n', "", t, count=1, flags=re.M)
+assert t2 != t, "paths.py 的 lint.txt 说明行锚点需要同步"
+p.write_text(t2, encoding="utf-8")
+s = Path(sys.argv[2]); u = s.read_text(encoding="utf-8")
+old = '{"id": "backcheck.md", "stage": "VERIFY", "kind": "review", "producer": "backchecker",'
+assert old in u, "slots.py 的 backcheck.md kind 锚点需要同步"
+u = u.replace(old, old.replace('"kind": "review"', '"kind": "mystery"'), 1)
+s.write_text(u, encoding="utf-8")
+PY
 out=$(run "$d" || true)
-expect_hit "未登记桶被拦" "$out" "references/other/ 不在层目录与登记桶（DIR_GLOSS）里"
+expect_hit "缺槽位说明被拦" "$out" "槽位 lint.txt 没有一句话说明 — 写进 paths.py 的 PURPOSE_OF"
+expect_hit "槽位 kind 非法被拦" "$out" "槽位 backcheck.md 的 kind「mystery」不在"
 rm -rf "$d"
 
-# 9) 门禁表与 paths.GATE_OF 对拍：文档表少写一个脚本，照表做的人就会漏跑那道检查。
+# 8) 角色卡未登记：references/roles/ 下多出一张没登记进 ROLE_CARDS 的卡，没人派到它。
+d=$(new_copy)
+printf '# 多余角色卡\n' > "$d/references/roles/stray.md"
+out=$(run "$d" || true)
+expect_hit "未登记角色卡被拦" "$out" "references/roles/stray.md 没有登记在 paths.ROLE_CARDS"
+rm -rf "$d"
+
+# 9) 命令清单覆盖：文档表漏一个子命令，照表找命令的人以为它不存在。
 d=$(new_copy)
 python3 - "$d/references/control/loop-controller.md" <<'PY'
 import sys
 from pathlib import Path
 p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
-t = t.replace("`check_convergence`（convergence.md）、", "", 1)
+assert "veto" in t, "loop-controller.md 里找不到 veto 子命令锚点"
+t = t.replace("veto", "vet0")
 p.write_text(t, encoding="utf-8")
 PY
 out=$(run "$d" || true)
-expect_hit "门禁表少脚本被拦" "$out" "loop-controller.md 的 VERIFY 门禁表与 paths.GATE_OF"
-expect_hit "门禁表点名缺哪个脚本" "$out" "缺少 check_convergence"
+expect_hit "命令清单漏子命令被拦" "$out" "loopctl 的子命令 veto 没出现在 loop-controller.md"
 rm -rf "$d"
 
 # 10) 角色卡：卡与 loopctl.MODE_ROLES / paths.ROLE_CARDS 三方对拍。

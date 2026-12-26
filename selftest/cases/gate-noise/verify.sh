@@ -16,13 +16,13 @@ mkdir work
 cd work
 git init -q .
 git config user.email t@t && git config user.name t
-mkdir -p src/pkg tests .trustee/L2/DESIGN
+mkdir -p src/pkg tests .trustee/DESIGN
 printf 'def run():\n    return 1\n' > src/pkg/mod.py
 printf 'from pkg.mod import run\n\n\ndef test_runs():\n    assert run() == 1\n' \
   > tests/test_weird_feature_name.py
 git add -A && git commit -qm base
 
-cat > .trustee/L2/DESIGN/workorders.md <<'EOF'
+cat > .trustee/DESIGN/workorders.md <<'EOF'
 # WORK ORDERS
 
 ## DS-01 — 一件小事
@@ -123,7 +123,7 @@ echo "$out" | grep -q "暂存区为空" || { echo "[FAIL] 有改动却没提示�
 python3 -c "
 import loopctl
 loopctl.write_review_input({'implement_base': 'HEAD'})" >/dev/null
-ri=.trustee/L4/VERIFY/review-input.md
+ri=.trustee/VERIFY/review-input.md
 grep -q '| `Runner.run` | 1 | 2 | run |' "$ri" \
   || { echo "[FAIL] 点号符号没有退到成员名计数：$(grep 'Runner.run' "$ri")"; fail=1; }
 

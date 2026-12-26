@@ -47,10 +47,11 @@ with tempfile.TemporaryDirectory() as td:
     if rc != 0:
         fail(f"init 失败：{out[:200]}")
     state = json.loads((proj / ".trustee/state.json").read_text(encoding="utf-8"))
-    if state.get("mode") != "single":
-        fail(f"init 未选模式应为 single，实得 {state.get('mode')!r}")
-    if state.get("acceptance_plan") != "no":
-        fail(f"init 未选验收应为 no，实得 {state.get('acceptance_plan')!r}")
+    pol = state.get("policy") or {}
+    if pol.get("mode") != "single":
+        fail(f"init 未选模式应为 single，实得 {pol.get('mode')!r}")
+    if pol.get("acceptance") != "no":
+        fail(f"init 未选验收应为 no，实得 {pol.get('acceptance')!r}")
     for sub, want in (
         ("status", "mode    : single"),
         ("status", "plan    : 启动选择 独立验收=no"),
@@ -83,29 +84,24 @@ with tempfile.TemporaryDirectory() as td:
     rc, out = run([*L, "init", "cardfeat", "--mode", "multi"], p_cards)
     if rc != 0:
         fail(f"角色卡用例 init 失败：{out[:200]}")
-    code = (
-        "import sys\n"
-        f"sys.path.insert(0, {str(ROOT / 'scripts/control')!r})\n"
-        f"sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
-        "import loopctl\n"
-        f"loopctl.set_root({str(p_cards)!r})\n"
-        "s = loopctl.load()\n"
-        "s['state'] = 'SPEC'\n"
-        "loopctl.log(s, 'enter', target='SPEC')\n"
-        "loopctl.save(s)\n"
-    )
-    rc, out = run(["-c", code], p_cards)
+    # 真过 CHARTER 门禁推进到 SPEC（夹具复用 loopctl-flow 的立项产物与可跑测试）
+    fx = ROOT / "selftest/cases/loopctl-flow"
+    shutil.copytree(fx / ".trustee/CHARTER", p_cards / ".trustee/CHARTER", dirs_exist_ok=True)
+    shutil.copytree(fx / "src", p_cards / "src")
+    shutil.copytree(fx / "tests", p_cards / "tests")
+    shutil.copytree(fx / "docs", p_cards / "docs")
+    rc, out = run([*L, "gate", "CHARTER", "pass"], p_cards)
     if rc != 0:
-        fail(f"置 SPEC 失败：{out[:300]}")
+        fail(f"角色卡用例 CHARTER 门禁失败：{out[:400]}")
     rc, out = run([*L, "next"], p_cards)
     for want in ("references/roles/perspective-writer.md",
                  "references/roles/spec-writer.md", "brief 固定五段"):
         if want not in out:
             fail(f"SPEC 的 multi next 输出缺「{want}」：{out[:400]}")
 
-    art = p_multi / ".trustee/L4/VERIFY/review.md"
+    art = p_multi / ".trustee/VERIFY/review.md"
     art.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(ROOT / "selftest/cases/golden/review.md", art)
+    shutil.copyfile(ROOT / "selftest/cases/golden/.trustee/VERIFY/review.md", art)
     set_indep(art, "降级（同上下文）— 原因：当前环境只能同上下文")
     for sub, want in (("status", "独立性未保证"), ("next", "[独立] 独立性未保证"),
                       ("view", "⚠ 未保证")):
@@ -118,8 +114,8 @@ with tempfile.TemporaryDirectory() as td:
     if rc != 0 or "multi → single" not in out:
         fail(f"mode single 切换失败：rc={rc} out={out[:200]}")
     state = json.loads((p_multi / ".trustee/state.json").read_text(encoding="utf-8"))
-    if state.get("mode") != "single":
-        fail(f"切换后 state.mode 应为 single，实得 {state.get('mode')!r}")
+    if (state.get("policy") or {}).get("mode") != "single":
+        fail(f"切换后 policy.mode 应为 single，实得 {(state.get('policy') or {}).get('mode')!r}")
     hist = state.get("history") or []
     if not any(h.get("event") == "mode" and h.get("to") == "single"
                and h.get("note") == "省 agent" for h in hist):
@@ -166,8 +162,9 @@ with tempfile.TemporaryDirectory() as td:
     if rc != 0 or "no → yes" not in out:
         fail(f"mode --acceptance yes 失败：rc={rc} out={out[:300]}")
     state = json.loads((p_multi / ".trustee/state.json").read_text(encoding="utf-8"))
-    if state.get("acceptance_plan") != "yes" or state.get("mode") != "multi":
-        fail(f"只改验收不应改模式：mode={state.get('mode')} plan={state.get('acceptance_plan')}")
+    pol2 = state.get("policy") or {}
+    if pol2.get("acceptance") != "yes" or pol2.get("mode") != "multi":
+        fail(f"只改验收不应改模式：mode={pol2.get('mode')} plan={pol2.get('acceptance')}")
     hist = state.get("history") or []
     if not any(h.get("event") == "acceptance-plan" and h.get("to") == "yes"
                and h.get("note") == "验收要独立" for h in hist):
@@ -192,8 +189,9 @@ with tempfile.TemporaryDirectory() as td:
     if rc != 0 or "mode=single" not in out or "acceptance=yes" not in out:
         fail(f"init --acceptance yes 输出不对：rc={rc} out={out[:200]}")
     s2 = json.loads((p2 / ".trustee/state.json").read_text(encoding="utf-8"))
-    if s2.get("mode") != "single" or s2.get("acceptance_plan") != "yes":
-        fail(f"init 显式选择没落进 state：{s2.get('mode')!r}/{s2.get('acceptance_plan')!r}")
+    pol2 = s2.get("policy") or {}
+    if pol2.get("mode") != "single" or pol2.get("acceptance") != "yes":
+        fail(f"init 显式选择没落进 state：{pol2.get('mode')!r}/{pol2.get('acceptance')!r}")
 
     p3 = tmp / "p3"
     p3.mkdir()
@@ -206,8 +204,9 @@ with tempfile.TemporaryDirectory() as td:
     if rc != 0 or "mode=multi" not in out or "独立验收=yes" not in out:
         fail(f"kickoff 显式选择失败：rc={rc} out={out[:300]}")
     s3 = json.loads((p3 / ".trustee/state.json").read_text(encoding="utf-8"))
-    if s3.get("mode") != "multi" or s3.get("acceptance_plan") != "yes":
-        fail(f"kickoff 显式选择没落进 state：{s3.get('mode')!r}/{s3.get('acceptance_plan')!r}")
+    pol3 = s3.get("policy") or {}
+    if pol3.get("mode") != "multi" or pol3.get("acceptance") != "yes":
+        fail(f"kickoff 显式选择没落进 state：{pol3.get('mode')!r}/{pol3.get('acceptance')!r}")
 
     # 9) 省略时取保守侧 single / no
     p4 = tmp / "p4"
@@ -221,41 +220,11 @@ with tempfile.TemporaryDirectory() as td:
     if rc != 0 or "mode=single" not in out or "独立验收=no" not in out:
         fail(f"kickoff 省略选择应取 single/no：rc={rc} out={out[:300]}")
     s4 = json.loads((p4 / ".trustee/state.json").read_text(encoding="utf-8"))
-    if s4.get("mode") != "single" or s4.get("acceptance_plan") != "no":
-        fail(f"kickoff 省略选择落 state 不对：{s4.get('mode')!r}/{s4.get('acceptance_plan')!r}")
-
-    # 10) 旧 state（2.2 口径，无 mode / acceptance_plan / acceptance 字段）按 single / no
-    p5 = tmp / "p5"
-    p5.mkdir()
-    run([*L, "init", "legacy"], p5)
-    code = (
-        "import json, sys\n"
-        f"sys.path.insert(0, {str(ROOT / 'scripts/control')!r})\n"
-        f"sys.path.insert(0, {str(ROOT / 'scripts')!r})\n"
-        "import loopctl\n"
-        f"p = {str(p5 / '.trustee/state.json')!r}\n"
-        "s = json.load(open(p, encoding='utf-8'))\n"
-        "for k in ('mode', 'acceptance_plan', 'acceptance'):\n"
-        "    s.pop(k, None)\n"
-        "fields = loopctl.LEGACY_SEALED_SETS[0][0]\n"
-        "s['seal'] = loopctl._digest_with(s, fields)\n"
-        "json.dump(s, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)\n"
-    )
-    rc, out = run(["-c", code], p5)
-    if rc != 0:
-        fail(f"构造旧口径 state 失败：{out[:300]}")
-    rc, out = run([*L, "status"], p5)
-    if rc != 0:
-        fail(f"旧口径 state status 失败：{out[:300]}")
-    if "按 2.2 的口径核对通过" not in out:
-        fail(f"旧口径 state 没打 NOTE：{out[:400]}")
-    if "mode    : single" not in out or "plan    : 启动选择 独立验收=no" not in out:
-        fail(f"旧 state 缺字段应按 single / no：{out[:300]}")
-    rc, out = run([*L, "next"], p5)
-    if "[MODE] single" not in out:
-        fail(f"旧 state 缺字段 next 应按 single：{out[:300]}")
+    pol4 = s4.get("policy") or {}
+    if pol4.get("mode") != "single" or pol4.get("acceptance") != "no":
+        fail(f"kickoff 省略选择落 state 不对：{pol4.get('mode')!r}/{pol4.get('acceptance')!r}")
 
 print("[OK] 执行模式与验收选择：未选取 single/no / 切换后独立性判定反转 / "
-      "acceptance 选择可改 / status·next·view 露出 / 旧 state 兼容"
+      "acceptance 选择可改 / status·next·view 露出"
       if not FAILS else f"[FAIL] 执行模式用例 {len(FAILS)} 项失败")
 sys.exit(1 if FAILS else 0)

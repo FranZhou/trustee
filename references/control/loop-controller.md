@@ -99,9 +99,8 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 ```bash
 python3 "$TRUSTEE/scripts/control/loopctl.py" status   # 我在哪、试了几次、卡在哪
 python3 "$TRUSTEE/scripts/control/loopctl.py" next     # 下一步跑什么
-python3 "$TRUSTEE/scripts/control/loopctl.py" gate DESIGN pass --artifact workorders.md
-python3 "$TRUSTEE/scripts/control/loopctl.py" gate DESIGN pass --artifact gwt.md
-python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
+python3 "$TRUSTEE/scripts/control/loopctl.py" gate DESIGN pass
+python3 "$TRUSTEE/scripts/control/loopctl.py" next
 ```
 
 `gate pass` 不是登记处，它跑两遍裁决：

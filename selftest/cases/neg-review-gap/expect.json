@@ -4,7 +4,7 @@
     {
       "script": "check_review.py",
       "args": [
-        "review.md"
+        ".trustee/VERIFY/review.md"
       ],
       "exit": 1,
       "contains": [

@@ -60,7 +60,7 @@ expect() {                                  # $1 文件 $2 期望 exit $3 期望
   got=$?
   set -e
   if [ "$got" != "$2" ]; then
-    echo "FAIL $1: exit=$got，期望 $2"
+    echo "FAIL $1: exit=${got}, 期望 ${2}"
     echo "$out"
     exit 1
   fi
@@ -74,7 +74,16 @@ expect() {                                  # $1 文件 $2 期望 exit $3 期望
 expect ok.md 0 ""
 expect zero-yes.md 1 "五项计数全是 0"
 expect work-no.md 1 "五项计数合计 9"
-expect same-view.md 1 "三个视角逐字相同"
+set +e
+out=$(python3 "$ROOT/scripts/L4/check_convergence.py" --part merge "$W/same-view.md" 2>&1)
+got=$?
+set -e
+if [ "$got" != 1 ] || ! printf '%s\n' "$out" | grep -q "三个视角逐字相同"; then
+  echo "FAIL same-view.md: exit=${got}，期望 1（perspective-merge 比对）"
+  echo "$out"
+  exit 1
+fi
+echo "ok same-view.md"
 expect unchecked.md 1 "还有 1 项没勾"
 expect word-count.md 1 "不是数字"
 rm -rf "$W"

@@ -3,10 +3,16 @@
   "checks": [
     {
       "script": "check_l0.py",
-      "args": ["traceability.md", "--source", "docs/requirements/scheduling.md"],
+      "args": [
+        ".trustee/SPEC/traceability.md",
+        "--source",
+        "docs/requirements/scheduling.md"
+      ],
       "exit": 0,
       "contains": [],
-      "not_contains": ["没进条款账本"]
+      "not_contains": [
+        "没进条款账本"
+      ]
     }
   ]
 }

@@ -87,12 +87,13 @@ with tempfile.TemporaryDirectory() as td:
     ev_fix = ROOT / "selftest/cases/neg-evidence-diff"
     ev_dir = tmp / "ev"
     shutil.copytree(ev_fix, ev_dir)
-    base_ev = (ev_fix / "evidence.md").read_text(encoding="utf-8")
-    ev_target = ev_dir / "evidence.md"
+    base_ev = (ev_fix / ".trustee/VERIFY/evidence.md").read_text(encoding="utf-8")
+    ev_target = ev_dir / ".trustee/VERIFY/evidence.md"
     ev_script = ROOT / "scripts/L4/check_evidence.py"
 
     ev_target.write_text(base_ev, encoding="utf-8")
-    rc, out = run(ev_script, ["evidence.md", "spec.md", "changed-ok.md"], ev_dir)
+    rc, out = run(ev_script, [".trustee/VERIFY/evidence.md", ".trustee/SPEC/spec.md",
+                              "changed-ok.md"], ev_dir)
     if rc != 0:
         fail(f"check_evidence 合规基线未能放行（夹具问题）: {out[:200]}")
     else:
@@ -117,7 +118,8 @@ with tempfile.TemporaryDirectory() as td:
     for name, fn, want in ev_mutations:
         TOTAL += 1
         ev_target.write_text(mutate(base_ev, fn), encoding="utf-8")
-        rc, out = run(ev_script, ["evidence.md", "spec.md", "changed-ok.md"], ev_dir)
+        rc, out = run(ev_script, [".trustee/VERIFY/evidence.md", ".trustee/SPEC/spec.md",
+                                  "changed-ok.md"], ev_dir)
         if rc == 0:
             fail(f"证据变异「{name}」漏报（检查器放行了）")
         elif want not in out:
@@ -139,14 +141,39 @@ with tempfile.TemporaryDirectory() as td:
     else:
         print("[OK] 收敛基线放行")
 
-    conv_mutations = [
-        ("三视角写成同一句话", lambda s: s.replace(
+    # 三视角比对 3.0 拆到 perspective-merge.md（check_convergence --part merge）
+    TOTAL += 1
+    pm_target = conv_dir / "perspective-merge.md"
+    pm_target.write_text(mutate(
+        conv_base,
+        lambda s: s.replace(
             "| P-02 | 重复回调不再延长 | 支付平台重发同一回调 | 同一 paymentId 第二次到达不得写入 |",
-            "| P-02 | 重复回调不再延长 | 重复回调不再延长 | 重复回调不再延长 |"),
-         "三个视角逐字相同"),
-        ("一致=no 却删掉消解依据", lambda s: s.replace(
+            "| P-02 | 重复回调不再延长 | 重复回调不再延长 | 重复回调不再延长 |")),
+        encoding="utf-8")
+    rc, out = run(conv_script, ["--part", "merge", "perspective-merge.md"], conv_dir)
+    if rc == 0:
+        fail("三视角比对变异「写成同一句话」漏报（检查器放行了）")
+    elif "三个视角逐字相同" not in out:
+        fail(f"三视角比对变异被拦但不是因为「三个视角逐字相同」: {out[:160]}")
+    else:
+        print("[OK] 三视角比对变异被拦：写成同一句话")
+
+    TOTAL += 1
+    pm_target.write_text(mutate(
+        conv_base,
+        lambda s: s.replace(
             "| 查 RQ-02 原文与 11-28 会议记录：字段单位为秒，旧代码注释亦标注 seconds since epoch |",
-            "| - |"), "分叉未消解"),
+            "| - |")),
+        encoding="utf-8")
+    rc, out = run(conv_script, ["--part", "merge", "perspective-merge.md"], conv_dir)
+    if rc == 0:
+        fail("三视角比对变异「一致=no 却删掉消解依据」漏报（检查器放行了）")
+    elif "分叉未消解" not in out:
+        fail(f"三视角比对变异被拦但不是因为「分叉未消解」: {out[:160]}")
+    else:
+        print("[OK] 三视角比对变异被拦：一致=no 却删掉消解依据")
+
+    conv_mutations = [
         ("回写缺影响面", lambda s: s.replace(
             "| 首轮验收发现幂等条件未写进 AC | EV-02 待重验 | yes |",
             "| 首轮验收发现幂等条件未写进 AC | - | yes |"), "缺少影响面"),
@@ -171,12 +198,14 @@ with tempfile.TemporaryDirectory() as td:
     bc_fix = ROOT / "selftest/cases/backcheck-ok"
     bc_dir = tmp / "backcheck"
     shutil.copytree(bc_fix, bc_dir)
-    bc_base = (bc_fix / "backcheck.md").read_text(encoding="utf-8")
-    bc_target = bc_dir / "backcheck.md"
+    bc_base = (bc_fix / ".trustee/VERIFY/backcheck.md").read_text(encoding="utf-8")
+    bc_target = bc_dir / ".trustee/VERIFY/backcheck.md"
     bc_script = ROOT / "scripts/L0/check_backcheck.py"
 
     bc_target.write_text(bc_base, encoding="utf-8")
-    rc, out = run(bc_script, ["backcheck.md", "traceability.md", "spec.md"], bc_dir)
+    rc, out = run(bc_script, [".trustee/VERIFY/backcheck.md",
+                              ".trustee/SPEC/traceability.md", ".trustee/SPEC/spec.md"],
+                  bc_dir)
     if rc != 0:
         fail(f"check_backcheck 合规基线未能放行（夹具问题）: {out[:200]}")
     else:
@@ -202,7 +231,9 @@ with tempfile.TemporaryDirectory() as td:
     for name, fn, want in bc_mutations:
         TOTAL += 1
         bc_target.write_text(mutate(bc_base, fn), encoding="utf-8")
-        rc, out = run(bc_script, ["backcheck.md", "traceability.md", "spec.md"], bc_dir)
+        rc, out = run(bc_script, [".trustee/VERIFY/backcheck.md",
+                              ".trustee/SPEC/traceability.md", ".trustee/SPEC/spec.md"],
+                  bc_dir)
         if rc == 0:
             fail(f"回看变异「{name}」漏报（检查器放行了）")
         elif want not in out:

@@ -3,20 +3,32 @@
   "checks": [
     {
       "script": "check_review.py",
-      "args": ["ok.md"],
+      "args": [
+        "ok.md"
+      ],
       "exit": 0
     },
     {
       "script": "check_review.py",
-      "args": ["no-disp.md"],
+      "args": [
+        "no-disp.md"
+      ],
       "exit": 1,
-      "contains": ["处置是空的", "裁决是 APPROVED，但有 1 条 P0"]
+      "contains": [
+        "处置是空的",
+        "裁决是 APPROVED，但有 1 条 P0"
+      ]
     },
     {
       "script": "check_review.py",
-      "args": ["vague.md"],
+      "args": [
+        "vague.md"
+      ],
       "exit": 1,
-      "contains": ["没有具体路径", "空着不等于审过了"]
+      "contains": [
+        "没有具体路径",
+        "空着不等于审过了"
+      ]
     }
   ]
 }
