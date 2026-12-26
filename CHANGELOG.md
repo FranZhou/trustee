@@ -142,9 +142,11 @@
 
 ### 升级要做什么
 
-- **没有强制动作**：既有项目继续可读，`state.json` 缺 `mode` / `acceptance_plan` 字段时按保守侧
-  `single` / 不做验收处理（旧流程本来也只有一个 agent），旧封印在第一次写入时自动重封
-  （`status` 会打一行 NOTE）。
+- **旧状态免手工迁移，新门禁字段照补**：既有项目的 `state.json` 继续可读——缺 `mode` /
+  `acceptance_plan` 字段时按保守侧 `single` / 不做验收处理（旧流程本来也只有一个 agent），旧封印在
+  第一次写入时自动重封（`status` 打一行 NOTE），不需要 reset 或重跑。但已进入或准备重过 SURVEY
+  及之后门禁的既有产物要补新门禁要求的字段（见下面「两种模式都写交接单」「已有项目补新字段」），
+  缺了会被对应门禁拒绝。
 - **新启动**：先问用户两项，再 `kickoff.py … --mode <single|multi> --acceptance <yes|no>`；
   老的 `kickoff.py` / `loopctl.py init` 不传时落 `single` / `no`，并提示当前取值。
 - **运行中改**：`loopctl.py mode single|multi`、`loopctl.py mode --acceptance yes|no`，可只传一项；
