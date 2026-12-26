@@ -18,6 +18,8 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 
 五层：L0 干系人需求 `RQ-` → L1 需求规格 `RS-` → L2 实施设计 `DS-` → L3 验收契约 `AC-`/`REG-` → L4 实现证据 `EV-`。下层条目挂 parent ID 并标 `[解释]`/`[补充]`/`[新增]`，`[新增]` 先回写上层。分层理由见 `references/crosscut/layer-model.md` 与 `references/crosscut/granularity-ladder.md`（只在争边界或写不下去时读）。
 
+**层与阶段是两条轴，不是一一对应**：层管工件结构、回哪层改、追溯分母（L0–L4 + AS-IS 只读锚）；阶段管流程与门禁（CHARTER→…→DONE，`state.json` 只记当前阶段）。映射多对多——CHARTER 产 L0 + 横切，SURVEY 产 AS-IS，DESIGN 产 L2+L3，VERIFY 跨 L4/L0/AS-IS。对照与理由见 `README.md`「阶段与层级：为什么拆两套」。
+
 **速查**
 
 | 现在要做什么 | 看哪节 | 唯一权威 |

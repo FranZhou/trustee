@@ -40,7 +40,7 @@
 | 层 | L0 / L1 / L2 / L3 / L4 / AS-IS / 横切 | `paths.LAYER_OF` | 改它等于改哪一层 |
 | 阶段 | CHARTER…VERIFY | `paths.STAGE_OF` | 它落在哪个目录、归哪个门禁 |
 
-三者互不推断：目录名承载阶段，不承载层（一个阶段可能产两层工件），也不承载读者。这张三轴表由 `paths.artifact_rows()` 唯一生成，写进 `references/ARTIFACT-MAP.md`，同时投影到项目里的 `.trustee/README.md`——**skill 里的总表和项目里的视图必须同源**，否则两边迟早对不上。
+三者互不推断：一个阶段可能产两层工件（`DESIGN` → L2+L3）、一个层可能横跨多个阶段（`VERIFY` → L4/L0/AS-IS），所以既不能按目录反推读者，也不能拿阶段替代层。`.trustee/` 目录按 `层/阶段/` 两级命名（第一级是层，第二级是阶段），`references/` 方法文档只按层分。这张三轴表由 `paths.artifact_rows()` 唯一生成，写进 `references/ARTIFACT-MAP.md`，同时投影到项目里的 `.trustee/README.md`——**skill 里的总表和项目里的视图必须同源**，否则两边迟早对不上。阶段与层级为什么拆两套，见 `README.md`「阶段与层级：为什么拆两套」与 `ARTIFACT-MAP.md`「为什么要这张表」。
 
 读者列还有一个硬约束：`machine` 必须真有脚本读它（`check_release.py` 核对），`ai` 必须真被 `next` 点名。兑不了现的工件，等于每轮产出一份无人打开的文件——早期版本的 20 份工件里 11 份没有任何读者，就是这么长出来的。
 

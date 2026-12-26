@@ -3,6 +3,7 @@
 > 本文件只论证**分层依据**：为什么 GWT 当不了拆解文档，为什么 L2 与 L3 必须分开。
 > 层级之外的三件事各有唯一出处：完成度公式在 `crosscut/layered-traceability.md`，
 > ID 前缀与层职责在 `crosscut/naming-system.md`，每份工件的读者/阶段/门禁在 `references/ARTIFACT-MAP.md`。
+> 层级与阶段是两条轴、为什么多对多不能并成一套，见 `README.md`「阶段与层级：为什么拆两套」。
 
 ## GWT 的能力边界
 
