@@ -6,7 +6,8 @@
 > `python3 scripts/paths.py --write-artifact-map` 生成，**不要手改**——`check_release.py`
 > 会逐行比对，改了下一次自检就红。
 > 唯一真相是 `scripts/model/slots.py` 的槽位表（33 个槽位）；本表是 `paths.artifact_rows()`
-> 的投影。判据列是槽位的 `gate` 键，落点列由 `stage` 派生，必过列是 `optional` 的反面。
+> 的投影。判据列是槽位的 `gate` 键，落点列由 `stage` 派生；必过列标出「是」或不可选的来源
+> （`optional`：`advisory` 无裁决器的辅助自检 / `event` 事件触发才落盘 / `policy` 策略或命令契约决定）。
 >
 > 排序即主序：**读者**决定要不要打开，**阶段**只决定它落在哪个目录与推进顺序，
 > **槽位**才是流程的一等对象。项目里同一份数据投影成 `.trustee/README.md` 的槽位表
@@ -26,6 +27,9 @@
 - **形态由 `block` 决定**：`once` 每需求一份；`per_unit` 每个设计单元一份
   （模板槽位 `IMPLEMENT-<DS>.md`，表内按模板槽位列一行；实际落盘文件名把 `<DS>` 换成
   `workorders.md` 的单元号，如 `DS-01`）；`per_repo` 日志/证据类按端仓各记一份。
+- **返工落点由阶段表派生**：`STAGE_TABLE` 的 `reworkable` 标出可作 `rework` 目标的阶段
+  （`SPEC / SURVEY / DESIGN / IMPLEMENT`），`back_to()` 按阶段序取前一阶段；例外
+  （`CHARTER` 立项锚不可回退、`VERIFY` 复核不是重跑目标、`DONE` 终点）连同理由写在表里。
 
 阶段之外没有「层」这一维需要查：五层只留在追溯的语义里（`spec.md` / `traceability.md`
 各自带 `需求层 / 内部层` 结构），不再给每份产物贴层号，也就不存在层与阶段的多对多。
@@ -40,8 +44,8 @@
 | machine | CHARTER | contract | `intake.md` | `.trustee/CHARTER/` | `exists` | 是 |
 | machine | CHARTER | anchor | `raw.md` | `.trustee/CHARTER/` | `l0_anchor` | 是 |
 | machine | CHARTER | contract | `sources.md` | `.trustee/CHARTER/` | `check_sources` | 是 |
-| machine | CHARTER | contract | `change-log.md` | `.trustee/CHARTER/` | `none` | 否 |
-| machine | CHARTER | contract | `impact.md` | `.trustee/CHARTER/` | `none` | 否 |
+| machine | CHARTER | contract | `change-log.md` | `.trustee/CHARTER/` | `none` | 否（event） |
+| machine | CHARTER | contract | `impact.md` | `.trustee/CHARTER/` | `none` | 否（event） |
 | machine | SPEC | view | `SPEC-perspective-a.md` | `.trustee/SPEC/` | `perspective` | 是 |
 | machine | SPEC | view | `SPEC-perspective-b.md` | `.trustee/SPEC/` | `perspective` | 是 |
 | machine | SPEC | view | `SPEC-perspective-c.md` | `.trustee/SPEC/` | `perspective` | 是 |
@@ -51,8 +55,8 @@
 | machine | SURVEY | evidence | `baseline_tests.txt` | `.trustee/SURVEY/` | `log_provenance` | 是 |
 | machine | SURVEY | current | `reality-audit.md` | `.trustee/SURVEY/` | `check_reality` | 是 |
 | machine | SURVEY | current | `survey-ledger.md` | `.trustee/SURVEY/` | `check_survey` | 是 |
-| machine | SURVEY | evidence | `build-baseline.txt` | `.trustee/SURVEY/` | `log_provenance` | 否 |
-| machine | SURVEY | evidence | `lint-baseline.txt` | `.trustee/SURVEY/` | `log_provenance` | 否 |
+| machine | SURVEY | evidence | `build-baseline.txt` | `.trustee/SURVEY/` | `log_provenance` | 否（policy） |
+| machine | SURVEY | evidence | `lint-baseline.txt` | `.trustee/SURVEY/` | `log_provenance` | 否（policy） |
 | machine | DESIGN | acceptance | `gwt.md` | `.trustee/DESIGN/` | `check_gwt` | 是 |
 | machine | DESIGN | design | `workorders.md` | `.trustee/DESIGN/` | `check_workorders` | 是 |
 | machine | IMPLEMENT | record | `IMPLEMENT-<DS>.md` | `.trustee/IMPLEMENT/` | `coder_unit` | 是 |
@@ -61,14 +65,14 @@
 | machine | VERIFY | evidence | `current_tests.txt` | `.trustee/VERIFY/` | `log_provenance` | 是 |
 | machine | VERIFY | evidence | `evidence.md` | `.trustee/VERIFY/` | `check_evidence` | 是 |
 | machine | VERIFY | review | `review.md` | `.trustee/VERIFY/` | `check_review` | 是 |
-| machine | VERIFY | evidence | `build.txt` | `.trustee/VERIFY/` | `log_provenance` | 否 |
-| machine | VERIFY | evidence | `changed.txt` | `.trustee/VERIFY/` | `exists` | 否 |
-| machine | VERIFY | evidence | `lint.txt` | `.trustee/VERIFY/` | `log_provenance` | 否 |
-| machine | VERIFY | record | `review-input.md` | `.trustee/VERIFY/` | `exists` | 否 |
-| machine | DONE | review | `acceptance.md` | `.trustee/DONE/` | `check_acceptance` | 否 |
+| machine | VERIFY | evidence | `build.txt` | `.trustee/VERIFY/` | `log_provenance` | 否（policy） |
+| machine | VERIFY | evidence | `changed.txt` | `.trustee/VERIFY/` | `exists` | 否（event） |
+| machine | VERIFY | evidence | `lint.txt` | `.trustee/VERIFY/` | `log_provenance` | 否（policy） |
+| machine | VERIFY | record | `review-input.md` | `.trustee/VERIFY/` | `exists` | 否（event） |
+| machine | DONE | review | `acceptance.md` | `.trustee/DONE/` | `check_acceptance` | 否（policy） |
 | ai | CHARTER | contract | `charter.md` | `.trustee/CHARTER/` | `exists` | 是 |
-| ai | CHARTER | contract | `constraints.md` | `.trustee/CHARTER/` | `none` | 否 |
-| ai | SPEC | spec | `requirements-checklist.md` | `.trustee/SPEC/` | `none` | 否 |
+| ai | CHARTER | contract | `constraints.md` | `.trustee/CHARTER/` | `none` | 否（event） |
+| ai | SPEC | spec | `requirements-checklist.md` | `.trustee/SPEC/` | `none` | 否（advisory） |
 
 <!-- table:end -->
 
@@ -81,8 +85,8 @@
 | `human` | 人只看这一份 | `render_view()` 从 `state.json` 现算的 `.trustee/README.md`，删掉自动重建 |
 
 `human` 只有一行（`.trustee/README.md`）：它是 state 的视图，不是需要维护的产物，
-所以不进门禁，判据列写 `—`。`ai` 槽位全部是 `optional`：它们是辅助阅读材料，
-不卡阶段完成。
+所以不进门禁，判据列写 `—`。`ai` 槽位全部可选（`advisory` 或 `event`）：它们是辅助阅读
+材料或事件记录，不卡阶段完成。
 
 **「判据」是这一份槽位的裁决器，不是整个阶段的门禁**：一次 `gate <阶段> pass` 会
 逐一裁决该阶段全部待过的必过槽位（`loopctl.py` 按 `gate` 键分发），阶段归属看本表第二列。

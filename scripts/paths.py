@@ -67,6 +67,9 @@ UNIT_SLOT_ID = _slots.UNIT_SLOT_ID
 KINDS = _slots.KINDS
 AUTO_GATES = _slots.AUTO_GATES
 LEDGER_PARTS = _slots.LEDGER_PARTS
+OPTIONAL_KINDS = _slots.OPTIONAL_KINDS
+REWORK_TARGETS = _slots.REWORK_TARGETS
+back_to = _slots.back_to
 
 
 def is_unit_slot(name: str) -> bool:
@@ -79,7 +82,7 @@ def unit_id_of(name: str) -> str:
 
 
 def gate_required(slot_id: str) -> bool:
-    """该槽位是否需要单独过一次门禁（有真实裁决器且非 optional）。"""
+    """该槽位是否需要单独过一次门禁（必过、有真实裁决器）。"""
     d = slot_def(slot_id) or {}
     return not d.get("optional") and d.get("gate") not in _slots.AUTO_GATES
 
@@ -305,6 +308,7 @@ def artifact_rows(existing_only: bool = False, root: Path | None = None) -> list
             "where": f"{TRUSTEE_DIR}/{s['stage']}/",
             "gate": s["gate"],
             "required": not s["optional"],
+            "optional": s.get("optional"),
         })
     rows.sort(key=lambda r: (READERS.index(r["reader"]) if r["reader"] in READERS else len(READERS),
                              STAGES.index(r["stage"]) if r["stage"] in STAGES else -1,
@@ -318,8 +322,9 @@ def index_table() -> str:
     lines = ["| 读者 | 阶段 | 声明 | 槽位 | 落点 | 判据 | 必过 |",
              "|---|---|---|---|---|---|---|"]
     for r in artifact_rows():
+        opt = "" if r["required"] else (f"（{r['optional']}）" if r.get("optional") else "")
         lines.append(f"| {r['reader']} | {r['stage']} | {r['kind']} | `{r['name']}` "
-                     f"| `{r['where']}` | `{r['gate']}` | {'是' if r['required'] else '否'} |")
+                     f"| `{r['where']}` | `{r['gate']}` | {'是' if r['required'] else '否' + opt} |")
     return "\n".join(lines)
 
 

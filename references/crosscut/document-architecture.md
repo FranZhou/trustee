@@ -40,7 +40,7 @@
 | 阶段 | CHARTER…DONE | 槽位表 `stage` | 它落在哪个目录、归哪个门禁 |
 | 槽位 | 槽位 id（如 `spec.md`、`IMPLEMENT-<DS>.md`） | 槽位表 `id` | 这份是什么、判据是谁 |
 | 落点 | `.trustee/<阶段>/` | `paths.target()` | 文件在哪 |
-| 判据 / 必过 | `gate` / `optional` | 槽位表 | 由谁裁决、是否参与完成判定 |
+| 判据 / 可选来源 | `gate` / `optional` | 槽位表 | 由谁裁决；必过，或可选来源（`advisory` / `event` / `policy`） |
 
 产物目录只有一级：`.trustee/<阶段>/<产物>`；`references/` 方法文档按阶段建桶（另设 `crosscut/` `control/` `roles/` `meta/` 四桶）。追溯层号（L0–L4）只剩需求追溯那一根轴（`RQ → RS → DS → AC → EV`），不再是目录维度，也不再需要「层与阶段映射表」——同一件事写两处，两处迟早对不上。这张表写进 `references/ARTIFACT-MAP.md`，同时投影到项目里的 `.trustee/README.md`——**skill 里的总表和项目里的视图必须同源**。
 

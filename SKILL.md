@@ -111,10 +111,14 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 阶段不存状态：`current_stage` = 第一个仍有必过槽位未通过的阶段；最后一个必过槽位 pass 即转入下一阶段。每阶段产出 → 独立自检 → 归桶 → 就地修复 → 重跑。`gate <槽位|阶段> pass|fail` 自己执行对应裁决脚本：`gate SPEC pass` 一次裁决该阶段全部待过必过槽位，`gate <槽位>` 只记该槽位；**没有 `--artifact`（槽位即产物）**。**拿不准就先预检**：同一条命令加 `--dry-run`——跑同一套裁决，但不写 state、不计连败、不落 `changed.txt` / `review-input.md`，修到通过再正式记。
 
+**可选槽位的 `optional` 标来源**：`None` 必过；`advisory` 无裁决器的辅助自检（`requirements-checklist.md`）；`event` 事件触发才产出（`change-log.md` / `constraints.md` / `impact.md` / `changed.txt` / `review-input.md`）；`policy` 由策略或命令契约决定（`acceptance.md` 看 `policy.acceptance`，build/lint 日志看 `commands.md` 是否配置）。可选项不参与阶段完成判定。
+
+**返工目标由阶段表派生**：`rework <槽位|阶段>` 只能落到 `STAGE_TABLE` 中 `reworkable` 的阶段（`SPEC / SURVEY / DESIGN / IMPLEMENT`；槽位目标按其 `stage` 派生）；`CHARTER` 是立项锚不可回退、`VERIFY` 是终点前复核不是可重跑目标、`DONE` 是终点。「上一层」按阶段序取前一阶段（`paths.back_to`），不再维护 `BACK_LAYER` / `REWORK_TARGETS` 常量。
+
 | 阶段 | 产出槽位（落 `.trustee/<阶段>/`） | 门禁判什么 |
 |---|---|---|
 | **CHARTER** | `raw.md` · `intake.md` · `charter.md` · `change-log.md` · `constraints.md` · `commands.md` · `sources.md` · `impact.md` | 绑定原文指纹、五槽位实测、外部能力登记；多来源清单与冲突裁决 |
-| **SPEC** | `SPEC-perspective-{a,b,c}.md` · `perspective-merge.md` · `spec.md` · `traceability.md` · `requirements-checklist.md`（optional） | 三视角条目与消解依据（分叉未消解不能进）、链路三表、RS 归属、Flow Views（四视角声明；UJM/TF/UF/SF 结构、收敛与悬空引用）、条款覆盖缺口为零；条款规范成分与转译保真四条（情态/量词缺失只 `[WARN]`） |
+| **SPEC** | `SPEC-perspective-{a,b,c}.md` · `perspective-merge.md` · `spec.md` · `traceability.md` · `requirements-checklist.md`（advisory 可选） | 三视角条目与消解依据（分叉未消解不能进）、链路三表、RS 归属、Flow Views（四视角声明；UJM/TF/UF/SF 结构、收敛与悬空引用）、条款覆盖缺口为零；条款规范成分与转译保真四条（情态/量词缺失只 `[WARN]`） |
 | **SURVEY** | `reality-audit.md` · `survey-ledger.md`（候选账本）· 逐仓日志 `baseline_tests*.txt` / `build-baseline*.txt` / `lint-baseline*.txt` | 勘察范围 / 能力地图 / 需求现状盘查（每条 RS 结论）/ 现状语义 / 行为证据 / 意图判定 / 活跃性 + 事实回译核对（行号/命中数/基线数字）+ 候选账本对账（13 类覆盖 / 原始输出行数 / 100% 处置 / 锚点 / 独立挑战含新增项反证 / 双向对账） |
 | **DESIGN** | `workorders.md`（`DS-`）· `gwt.md`（`AC-` / `REG-`） | 设计单元粒度、验收契约与失败样例、每个带现状勘察的 DS 有带锚点的 `复用检查`；收口钉 `implement_base` |
 | **IMPLEMENT** | 逐设计单元 `IMPLEMENT-<DS>.md`（含 `## 交接` 四节）· 代码 + 测试 · 现算 `changed.txt` / `review-input.md` | 改动对账与暂存区；逐单元槽位齐全（进度记在 `slots["IMPLEMENT-<DS>.md"].units`）；`replay_gate` 相对基线无新增失败（基线既有失败如实登记） |

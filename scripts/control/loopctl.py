@@ -76,11 +76,10 @@ FORWARD = {
     "IMPLEMENT": "VERIFY",
     "VERIFY": "DONE",
 }
-# 只允许从这些状态回退（返工），且必须指明目标
-# DONE 也在其中：交付后的可选独立验收发现问题时（acceptance 结论不通过），
-# 允许按归桶 rework 打开回退回合重跑，而不是让不通过只停在记录里。
-REWORK_SOURCES = {"DONE", "VERIFY", "IMPLEMENT", "DESIGN", "SURVEY", "SPEC"}
-REWORK_TARGETS = {"SPEC", "SURVEY", "DESIGN", "IMPLEMENT"}
+# 返工目标与「上一层」由 slots.STAGE_TABLE 与阶段序派生（paths.REWORK_TARGETS /
+# paths.back_to）：阶段序中除 CHARTER（立项锚，没有上游可回）外都可发起返工，
+# 可作目标的只有表里 reworkable 的阶段（VERIFY / DONE / CHARTER 的例外理由写在表里）。
+# DONE 也在可发起范围：验收结论不通过时按归桶 rework 打开回退回合重跑。
 
 # 执行模式：同一个角色由谁承担。它决定「独立性」怎么算，是 state 里的封印字段。
 #   multi  各角色由独立 subagent 身份承担：互不可见输入、互相交叉比对，发现问题上报；
@@ -546,8 +545,8 @@ def gate_hint(slot_or_stage: str) -> str:
 
 
 VIEW_BANNER = "本页由 loopctl 在每次状态变更时重写"
-DONE_HINT = ("交付完成；可选：让独立 subagent 按 references/DONE/acceptance.md 再做一次工作验收"
-             f"（loopctl.py gate acceptance.md pass，或直接结束；DONE 槽位 optional）")
+DONE_HINT = ("交付完成；可选（policy）：让独立 subagent 按 references/DONE/acceptance.md 再做一次工作验收"
+             f"（loopctl.py gate acceptance.md pass，或直接结束）")
 
 
 def acceptance_text(state: dict) -> str:
@@ -3869,7 +3868,7 @@ def _escalation(target: str, n: int, note: str) -> dict:
         "question": f"{target} 连续 {n} 次未通过门禁：{note or '原因未记录'}",
         "options": [
             {"label": "A", "text": "继续在本层修（需给出新假设）", "action": "stay"},
-            {"label": "B", "text": f"回退到上一层（{BACK_LAYER.get(target, '上层')}）修正规格/设计",
+            {"label": "B", "text": f"回退到上一层（{paths.back_to(target) or '上层'}）修正规格/设计",
              "action": "rework"},
             {"label": "C", "text": "人工接手", "action": "handoff"},
         ],
@@ -4880,7 +4879,7 @@ def cmd_veto(args) -> int:
     chosen = p["options"][idx]
     target = p.get("state", "SPEC")
     if chosen.get("action") == "rework":
-        target = BACK_LAYER.get(target, target)
+        target = paths.back_to(target) or target
     # 默认值已经被下游用过：只改回状态不够，还要清掉该层及之后的门禁，
     # 否则回到 SPEC 后旧的 pass 仍然有效，等于没有真的重做。
     invalidate_from(state, target)
@@ -4933,10 +4932,6 @@ def _resolve_choice(raw: str, options: list[dict]) -> int | None:
     return None
 
 
-BACK_LAYER = {"SPEC": "CHARTER", "SURVEY": "SPEC", "DESIGN": "SURVEY",
-              "IMPLEMENT": "DESIGN", "VERIFY": "IMPLEMENT"}
-
-
 def cmd_answer(args) -> int:
     state = load()
     if not state.get("escalation"):
@@ -4962,7 +4957,7 @@ def cmd_answer(args) -> int:
     if action == "rework":
         # 人选的是"回退上层"，就必须真的回退。原实现所有选项都恢复原状态，
         # 于是"回退"变成了"原地再试一次"——那句话等于装饰。
-        target = BACK_LAYER.get(origin, origin)
+        target = paths.back_to(origin) or origin
         state["attempts"][target] = 0
         (state.get("deny") or {}).pop(target, None)
         invalidate_from(state, target)
@@ -5378,21 +5373,21 @@ def cmd_rework(args) -> int:
     if cur == "BLOCKED":
         print("[DENY] 当前 BLOCKED，先 loopctl.py answer 回答升级事项再返工")
         return 1
-    if cur not in REWORK_SOURCES:
-        print(f"[DENY] 当前 {cur} 不允许返工")
+    if cur == "CHARTER":
+        print(f"[DENY] 当前 {cur} 不允许返工（立项锚没有上游可回；改原文 / 边界重新 kickoff）")
         return 1
     raw = (args.target or "").strip()
+    targets_txt = " / ".join(paths.REWORK_TARGETS)
     slot = paths.slot_of(raw)
     if slot:
         target = paths.stage_for(slot) or ""
-        if target not in REWORK_TARGETS:
-            print(f"[ERROR] 槽位 {slot} 不在可返工阶段（{', '.join(sorted(REWORK_TARGETS))}）")
+        if target not in paths.REWORK_TARGETS:
+            print(f"[ERROR] 槽位 {slot} 不在可返工阶段（{targets_txt}）")
             return 1
     else:
         target = raw.upper()
-        if target not in REWORK_TARGETS:
-            print(f"[ERROR] 返工目标必须是阶段 {', '.join(sorted(REWORK_TARGETS))} "
-                  "或某个槽位（如 spec.md）")
+        if target not in paths.REWORK_TARGETS:
+            print(f"[ERROR] 返工目标必须是阶段 {targets_txt} 或某个槽位（如 spec.md）")
             return 1
     used = len(self_reworks(state))
     if used >= MAX_REWORKS:

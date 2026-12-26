@@ -132,9 +132,9 @@ old = '"gate": "check_spec", "template": "assets/SPEC/spec.template.md", "reader
 assert old in t, "slots.py 的 spec.md reader 锚点需要同步"
 t = t.replace(old, old.replace('"reader": "machine"', '"reader": "robot"'), 1)
 old2 = ('"template": "assets/SPEC/requirements-checklist.template.md", "reader": "ai",\n'
-        '     "block": "once", "optional": True, "handoff": False')
+        '     "block": "once", "optional": "advisory", "handoff": False')
 assert old2 in t, "slots.py 的 requirements-checklist optional 锚点需要同步"
-t = t.replace(old2, old2.replace('"optional": True', '"optional": False'), 1)
+t = t.replace(old2, old2.replace('"optional": "advisory"', '"optional": None'), 1)
 p.write_text(t, encoding="utf-8")
 PY
 out=$(run "$d" || true)

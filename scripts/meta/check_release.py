@@ -221,8 +221,12 @@ def slot_model_self_check(root: Path, paths_mod, py_files: list[Path]) -> list[s
             probs.append(f"槽位 {sid} 的读者「{s['reader']}」不合法 — 只能是 {'/'.join(sorted(legal_readers))}")
         if not s.get("gate"):
             probs.append(f"槽位 {sid} 没有 gate 判据 — 必过槽位必须有裁决器")
-        if not s.get("optional") and s.get("gate") == "none":
-            probs.append(f"必过槽位 {sid} 的 gate 是 none — 没有裁决器的槽位只能 optional")
+        opt = s.get("optional")
+        if opt is not None and opt not in paths_mod.OPTIONAL_KINDS:
+            probs.append(f"槽位 {sid} 的 optional「{opt}」不合法 — 只能是 None 或 "
+                         f"{'/'.join(paths_mod.OPTIONAL_KINDS)}（标明为什么可选）")
+        if not opt and s.get("gate") == "none":
+            probs.append(f"必过槽位 {sid} 的 gate 是 none — 没有裁决器的槽位只能是可选槽位")
         for inp in s.get("inputs") or []:
             if inp not in known:
                 probs.append(f"槽位 {sid} 的输入 {inp} 不是已知槽位 — inputs 必须闭合")

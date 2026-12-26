@@ -42,8 +42,17 @@
 - **交接并入产物**：`handoff=True` 的槽位在产物末尾写 `## 交接` 四节（产出与落点 / 关键发现 /
   未决与风险 / 对下游的约束），视角槽位以 `## 理解条目` 表为交接体；`gate` 核本阶段交接槽位的节完整。
 - **流程对象调整**：`perspective-merge.md` 进 SPEC 槽位（`perspective_merge` 判三视角消解）；
-  `requirements-checklist.md`、`constraints.md` 等为 `optional`；`IMPLEMENT-<DS>.md` 为逐设计单元
-  槽位（`block=per_unit`，进度记在 `slots["IMPLEMENT-<DS>.md"].units`）；基线/测试日志为逐仓槽位。
+  `IMPLEMENT-<DS>.md` 为逐设计单元槽位（`block=per_unit`，进度记在
+  `slots["IMPLEMENT-<DS>.md"].units`）；基线/测试日志为逐仓槽位。
+- **`optional` 拆成三种来源**：不再是布尔——必过写 `None`；`advisory`（无裁决器的辅助自检，
+  `requirements-checklist.md`）、`event`（事件触发才落盘：`change-log.md` / `constraints.md` /
+  `impact.md` 与 IMPLEMENT 出口现算的 `changed.txt` / `review-input.md`）、`policy`（策略或命令契约
+  决定：`acceptance.md` 看 `policy.acceptance`，build/lint 日志看 `commands.md` 是否配置）。
+  `check_release.py` 校验枚举合法性，`ARTIFACT-MAP.md` 的必过列直接标出来源。
+- **返工落点由阶段表派生**：`slots.STAGE_TABLE` 逐阶段声明 `reworkable` 与例外理由；
+  `REWORK_TARGETS` 只含 `SPEC / SURVEY / DESIGN / IMPLEMENT`，`back_to()` 按阶段序取前一阶段；
+  `CHARTER` 是立项锚不可回退、`VERIFY` 是终点前复核不是可重跑目标、`DONE` 是终点。`loopctl`
+  删除 `BACK_LAYER` / `REWORK_SOURCES` / `REWORK_TARGETS` 常量，指令与升阶文案同源。
 - **命令面**：`brief <角色键> [--unit DS-xx]` 按槽位 `inputs` 生成派单；`gate <槽位|阶段>`
   `accept --artifact|--skip`、`mode`、`status` / `next` / `view` 全部按 v4 状态与槽位表渲染；
   角色卡 10 张重写为槽位产物与 `## 交接` 口径。

@@ -138,16 +138,20 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 | 阶段 | 槽位（落 `.trustee/<阶段>/`） | 判据 |
 |---|---|---|
 | CHARTER | `raw.md` · `intake.md` · `charter.md` · `change-log.md` · `constraints.md` · `commands.md` · `sources.md` · `impact.md` | `l0_anchor` · `exists` · `toolchain_probe` · `check_sources` |
-| SPEC | `SPEC-perspective-{a,b,c}.md` · `perspective-merge.md` · `spec.md` · `traceability.md` · `requirements-checklist.md`（可选） | `perspective` · `perspective_merge` · `check_spec` · `check_l0` |
+| SPEC | `SPEC-perspective-{a,b,c}.md` · `perspective-merge.md` · `spec.md` · `traceability.md` · `requirements-checklist.md`（可选·advisory） | `perspective` · `perspective_merge` · `check_spec` · `check_l0` |
 | SURVEY | `reality-audit.md` · `survey-ledger.md` · `baseline_tests*.txt` · `build-baseline*.txt` · `lint-baseline*.txt` | `check_reality` · `check_survey` · `log_provenance` |
 | DESIGN | `workorders.md` · `gwt.md` | `check_workorders` · `check_gwt` |
 | IMPLEMENT | `IMPLEMENT-<DS>.md`（逐设计单元） | `coder_unit` |
 | VERIFY | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · `review-input.md` · `current_tests*.txt` · `build*.txt` · `lint*.txt` · `changed.txt` | `check_evidence` · `check_review` · `check_convergence` · `check_backcheck` · `log_provenance` |
-| DONE | `acceptance.md`（可选） | `check_acceptance` |
+| DONE | `acceptance.md`（可选·policy） | `check_acceptance` |
 
 **这张表派生一切**：落点（`.trustee/<阶段>/`）、`next` 的下一步、`brief` 的五段输入、`gate` 跑哪个脚本、视图与两张索引（`references/ARTIFACT-MAP.md` / `DOC-MAP.md`）。门禁「`gate <槽位>`」只记一个槽位，「`gate <阶段> pass`」一次裁决该阶段全部待过必过槽位；没有 `--artifact`——槽位即产物。改表只需改 `slots.py` 一处，索引由 `paths.py --write-artifact-map` / `--write-doc-map` 重新生成，`check_release.py` 校验。
 
-三个容易混的点：**返工（`rework`）不是阶段**（只是把目标槽位及下游作废，不建目录）；**交接不是单独的文件**（带 `handoff=True` 的槽位在产物末尾写 `## 交接` 四节，不另建 `handoff/`）；**追溯层号（L0–L4）是需求追溯的层，不是目录**（目录按阶段分）。
+**可选槽位标明来源**：`optional` 不再是布尔——`None` = 必过；`advisory` = 无裁决器的辅助自检（`requirements-checklist.md`）；`event` = 事件触发才落盘（`change-log.md` / `constraints.md` / `impact.md` 与 IMPLEMENT 出口现算的 `changed.txt` / `review-input.md`）；`policy` = 策略或命令契约决定（`acceptance.md` 看 `policy.acceptance`，`build*.txt` / `lint*.txt` 看 `commands.md` 是否配置）。只有必过槽位参与阶段完成判定。
+
+**返工落点由阶段表派生**：`STAGE_TABLE` 逐阶段写 `reworkable` 与理由——可作 `rework` 目标的只有 `SPEC / SURVEY / DESIGN / IMPLEMENT`（`CHARTER` 是立项锚、`VERIFY` 是终点前复核、`DONE` 是终点）；「上一层」按阶段序取前一阶段（`paths.back_to`）。`loopctl` 不再维护 `BACK_LAYER` / `REWORK_TARGETS` 常量。
+
+三个容易混的点：**返工（`rework`）不是阶段**（只是把目标槽位及下游作废，不建目录；目标只能落在可返工阶段，`CHARTER` / `VERIFY` / `DONE` 不可作为目标）；**交接不是单独的文件**（带 `handoff=True` 的槽位在产物末尾写 `## 交接` 四节，不另建 `handoff/`）；**追溯层号（L0–L4）是需求追溯的层，不是目录**（目录按阶段分）。
 
 ---
 
