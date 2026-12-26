@@ -58,6 +58,22 @@
 
 完整推导链、风险优先、完成判据与反模式见 `references/crosscut/methodology.md`（每个阶段开工前必读）；更底层的十条原则收在 `SKILL.md`。
 
+**和 SDD 是什么关系：站在它上面，补的是「完成判据」这一层**
+
+trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub Spec Kit / Kiro）**：先写规格再写代码、User Story + EARS 验收标准、`[NEEDS CLARIFICATION]` 与澄清回合、规格 ≤ 2000 字、规格是唯一事实来源。这一半不新，不另起一套。
+
+增量在 SDD 停下的地方——**SDD 管「把需求说清楚」，靠人和 AI 读文档确认；trustee 管「说清楚之后，凭什么相信 AI 真做对了、做不对时怎么不靠人盯着回来」**：
+
+| | SDD 原生 | trustee 增量 |
+|---|---|---|
+| **完成判据** | 人和 AI 读文档判断 | 脚本退 exit code：覆盖、证据强度、事实回译、重放、交接单齐全 |
+| **事实锚** | 需求侧 spec | 加一只只读的现状锚：基线快照、勘察范围、现有能力地图、Blast Radius、`REG-xx` |
+| **独立性** | 同一上下文自评 / 人 review | 写与验分上下文，独立性如实声明；三视角归一、新增项反证 |
+| **返工** | 在对话里修 | 归桶回对应层，同层连败到上限停下问人，回答沉淀成规则 |
+| **状态** | 在对话与文件里 | 外置 `.trustee/state.json`，换会话从 `next` 续上 |
+
+所以更准确的定位是：**SDD 的规格工程 + 一套可被机器裁决的验收闭环**。只想要 SDD 的文档模板，直接用 Spec Kit / Kiro 更轻；需要「无人值守跑完并被追责」，才用得上下面的机制。相关讨论见 `references/crosscut/granularity-ladder.md` 与 `references/control/loop-controller.md`。
+
 **适不适合用，一眼判断**
 
 | 适合交给 trustee | 不适合（直接交给 agent 就好） |
