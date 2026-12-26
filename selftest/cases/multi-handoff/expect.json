@@ -1,0 +1,22 @@
+{
+  "why": "multi 模式主 Agent 只是调度者，信息与顺序不能靠对话转述：brief 在阶段不符或前置角色交接单未落盘时拒绝派单；gate 在 multi 下核本阶段每份交接单（四节齐全，Perspective 另有 `## 理解条目` 表），缺一份或结构不全不放行。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/multi-handoff/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "timeout": 120,
+      "contains": [
+        "[OK] 阶段不符拒绝派单",
+        "[OK] 前置视角未交回拒绝 spec-writer",
+        "[OK] gate 拦截缺节的交接单",
+        "[OK] gate 拦截无理解条目的 perspective",
+        "[OK] 补齐交接单后 SPEC 放行",
+        "[OK] surveyor 未交回拒绝 challenger",
+        "[OK] multi 模式：brief 卡阶段与前置交接单，gate 核四节与理解条目表"
+      ]
+    }
+  ]
+}

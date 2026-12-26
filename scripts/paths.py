@@ -49,6 +49,12 @@ STATE_NAME = "state.json"
 # 它是 state.json 的投影，由 render_view 每次状态变更重写。
 HUMAN_DOC = "README.md"
 
+# 角色交接单目录（`.trustee/handoff/`）：角色之间的接口（四节固定），不是工件——
+# 不进 STAGE_OF / 覆盖追溯矩阵。两种执行模式都必写，gate 核本阶段齐全
+#（DONE 的 `DONE-acceptor.md` 由 `accept` 登记时核）。名字放这里是因为
+# loopctl 与文档都要认它，各写一遍字面量就会各自漂。
+HANDOFF_DIR = "handoff"
+
 # 执行建议（`loopctl.py advice`）：落在 `.trustee/` 根下、不产自任何阶段、不参与门禁，
 # 所以也不进 STAGE_OF。名字放这里是因为有三处要认它（写、列、文档引用豁免），
 # 各写一遍字面量就会各自漂。
@@ -67,7 +73,9 @@ COMMANDS_NAME = "commands.md"
 
 # 阶段顺序 = loopctl 状态机的推进顺序。每个阶段都产工件：返工不占一格，
 # 它是对已有阶段的一次重新进入（`rework <目标>`），不产生新的目录或状态。
-STAGES = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY")
+# DONE 也占一格：它不产实现工件，只在用户选择做「交付后的可选独立验收」时
+# 落一份 acceptance.md（不做则显式 skip，不落文件）。
+STAGES = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY", "DONE")
 
 # ── 目录第二级：工件 → 阶段 ──────────────────────────────────────
 STAGE_OF = {
@@ -116,6 +124,9 @@ STAGE_OF = {
     # 交付前回看：拿原文核对交付物，不看 spec。它是 VERIFY 的产物，
     # 但写的是 L0 兑现与否，所以层归属记 L0 而不是 L4。
     "backcheck.md": "VERIFY",
+    # DONE 后的可选独立验收（不是第七道门禁）：用户选择做时，由未参与实现的
+    # subagent 对最终交付再做一次验收并落这一份；不做则 accept --skip，不落文件。
+    "acceptance.md": "DONE",
 }
 
 ARTIFACT_NAMES = tuple(STAGE_OF)
@@ -152,6 +163,7 @@ LAYER_OF = {
     "review.md": "L4",
     "convergence.md": "L4",
     "backcheck.md": "L0",
+    "acceptance.md": "L4",
 }
 
 # 层 → 目录名。L0–L4 / AS-IS 与层同名；横切的目录叫 `crosscut`，与
@@ -198,6 +210,7 @@ READER_OF = {
     "review.md": "machine",            # check_review：发现必须可定位，P0/P1 必须处置
     "convergence.md": "machine",       # check_convergence
     "backcheck.md": "machine",         # check_backcheck
+    "acceptance.md": "machine",        # check_acceptance：DONE 后可选独立验收记录
 }
 
 # 三类读者，排序即人打开页面时的默认顺序：先看我该看哪份，再看脚本读什么，
@@ -238,6 +251,7 @@ PURPOSE_OF = {
     "review.md": "独立上下文的审查结论，每条发现落到 文件:行，P0/P1 必须交代处置",
     "convergence.md": "三视角比对与收敛签字：规格 / 实现 / 证据三方是否对齐",
     "backcheck.md": "交付前回看需求原文与 Task Flow，把未完成项登记为 L0 欠账",
+    "acceptance.md": "交付后的可选独立验收：未参与实现的 subagent 对照用户验收口径逐条复核并给出结论（通过 / 有保留 / 不通过）",
     # 不在五层工件表里（它不参与任何门禁），但确实落在 `.trustee/` 根下，
     # 所以要有一句说明——否则用户看到它只能猜。
     "feedback.md": "执行建议：改 loop 本身，不改交付物（append-only）。不进门禁，是写给维护者的",
@@ -263,6 +277,9 @@ GATE_OF = {
     "VERIFY": ["check_evidence.py", "check_review.py", "rollup_coverage.py",
                "check_convergence.py", "check_backcheck.py", "check_survey.py",
                "replay_gate.py", "verify_evidence.py"],
+    # DONE 之后的可选独立验收（不是第七道门禁；由 `loopctl.py accept` 触发，
+    # 不阻塞交付，也不写 gates）。登记在这里是为了让索引表与命令检查能看见它。
+    "DONE": ["check_acceptance.py"],
 }
 
 # ── 阶段 → 状态级裁决（没有独立工件，只在 gate / enter 时刻执行） ──────
@@ -295,7 +312,7 @@ GATE_REQUIRED_ARTIFACTS = {
 # 分成 must / maybe 两档，是因为"一次会话通常只读 2 篇"这条纪律要能被执行——
 # 把 5 篇都写成必读，等于没有必读。
 # 路径相对 references/，第一段就是层目录；不服务任何单一层的进 crosscut / control / meta
-# 三个桶，见 CROSS_DOCS。
+# 四个桶（crosscut / control / roles / meta），见 CROSS_DOCS。
 # 每阶段必读控制在「操作卡」量级：must 只放产出够过门的操作卡（+ 全层共用的方法论），
 # 完整方法文档（为什么、反例、边界）全部降到 maybe——触发才读，而不是开工先读。
 GUIDE_OF = {
@@ -327,6 +344,10 @@ GUIDE_OF = {
         "maybe": ["L4/verify.md", "L4/rework-routing.md",
                   "L4/understanding-fidelity.md", "control/metrics.md"],
     },
+    "DONE": {
+        "must": ["L4/acceptance-card.md"],
+        "maybe": ["control/state-machine.md"],
+    },
 }
 
 # ── 跨阶段文档：路径（相对 references/） → (层, 什么时候读) ──────────
@@ -338,8 +359,9 @@ GUIDE_OF = {
 #              出现"一半文档无法分层"的假象。
 #   meta/      维护方法。改 skill 的人才读。
 #
-# 这三组不是"分层失败的剩余项"，而是层轴不适用时的三个正当归属。判据只有一条：
-# 这篇文档教人写**某一层**的产物吗？是 → 进那一层；不是 → 进上面三个桶之一。
+# 这四组不是"分层失败的剩余项"，而是层轴不适用时的四个正当归属（roles/ 是 subagent 角色卡）。
+# 判据只有一条：
+# 这篇文档教人写**某一层**的产物吗？是 → 进那一层；不是 → 进上面四个桶之一。
 CROSS_DOCS = {
     "crosscut/methodology.md": ("全层", "开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下"),
     "crosscut/naming-system.md": ("全层", "命名、ID 前缀、owns / does-not-own 有分歧"),
@@ -353,19 +375,56 @@ CROSS_DOCS = {
     "control/loop-controller.md": ("—", "loopctl 子命令语义、状态怎么落盘"),
     "control/autonomous-loop.md": ("—", "无人值守的边界、什么时候必须找人"),
     "control/metrics.md": ("—", "需要度量流程是否确实改善"),
+    "roles/perspective-writer.md": ("—", "SPEC：某视角 Writer 开工前读（multi 派单 / single 自查）"),
+    "roles/spec-writer.md": ("—", "SPEC：Spec Writer 开工前读（综合三视角、写 L1）"),
+    "roles/surveyor.md": ("—", "SURVEY：Surveyor 开工前读（只读盘点代码现状）"),
+    "roles/challenger.md": ("—", "SURVEY：独立挑战者开工前读（反证主勘察）"),
+    "roles/designer.md": ("—", "DESIGN：Designer 开工前读（设计单元与验收契约）"),
+    "roles/coder.md": ("—", "IMPLEMENT：Coder 开工前读（单设计单元实现）"),
+    "roles/reviewer.md": ("—", "VERIFY：Reviewer 开工前读（独立审查）"),
+    "roles/verifier.md": ("—", "VERIFY：Verifier 开工前读（逐条验收、组装证据）"),
+    "roles/backchecker.md": ("—", "VERIFY：回看者开工前读（拿原文回看交付物）"),
+    "roles/acceptor.md": ("—", "DONE：独立验收者开工前读（交付后的可选验收）"),
     "meta/methodology-map.md": ("—", "每层对标谁、下一步往哪演进"),
     "meta/tooling-map.md": ("—", "某项检查该自建还是用现成工具"),
     "meta/harness-survey.md": ("—", "调研可复用的 harness 组件，避免重复实现"),
     "meta/e2e-validation-findings.md": ("—", "查阅两轮实证中的失败案例，避免重复"),
 }
 
+# ── 角色卡：subagent 角色 → (阶段, 卡片路径相对 references/) ──────────
+# 与 loopctl.MODE_ROLES 的阶段角色一一对应（主 Agent 是派单方，不给自己派单）。
+# 卡里固定字段（`- 角色：` / `- 阶段：`）与固定小节由 check_release.py 核对：
+# 少一张卡、少一节、角色名与 MODE_ROLES 漂了都会红——派单方按卡加载，卡缺了角色就不专业。
+ROLE_CARDS = {
+    "Perspective Writer": ("SPEC", "roles/perspective-writer.md"),
+    "Spec Writer": ("SPEC", "roles/spec-writer.md"),
+    "Surveyor": ("SURVEY", "roles/surveyor.md"),
+    "独立挑战者": ("SURVEY", "roles/challenger.md"),
+    "Designer": ("DESIGN", "roles/designer.md"),
+    "Coder": ("IMPLEMENT", "roles/coder.md"),
+    "Reviewer": ("VERIFY", "roles/reviewer.md"),
+    "Verifier": ("VERIFY", "roles/verifier.md"),
+    "回看者": ("VERIFY", "roles/backchecker.md"),
+    "独立验收者": ("DONE", "roles/acceptor.md"),
+}
+# 每张卡必须具备的小节（二级标题，允许带副题；check_release 按前缀核对）。
+ROLE_CARD_SECTIONS = ("唯一职责", "三条最容易犯的错", "必读输入", "禁读输入",
+                      "工具权限", "作业程序", "输出契约", "完成判据与上报出口")
+
+
+def role_card_paths(stage: str) -> list[str]:
+    """某阶段由 subagent 承担的角色卡（相对 skill 根，供 next / 派单引用）。"""
+    return [f"references/{rel}" for name, (st, rel) in ROLE_CARDS.items() if st == stage]
+
+
 # 非层桶的读者含义：打开文件前先知道这一桶是给谁的。
 DIR_GLOSS = {
     "crosscut": "跨层规则（写工件）",
     "control": "流程控制（状态机与门禁）",
+    "roles": "角色卡（subagent 派单）",
     "meta": "维护方法（改 skill 的人）",
 }
-DIR_ORDER = ("crosscut", "control", "meta")
+DIR_ORDER = ("crosscut", "control", "roles", "meta")
 
 # 两张索引自身不是"被触发才读"的方法文档，登记在册但不算覆盖层。
 INDEX_DOCS = ("ARTIFACT-MAP.md", "DOC-MAP.md")
@@ -387,6 +446,7 @@ TEMPLATE_OF = {
     "review.md": "assets/L4/review.template.md",
     "convergence.md": "assets/L4/convergence.template.md",
     "backcheck.md": "assets/L4/backcheck.template.md",
+    "acceptance.md": "assets/L4/acceptance.template.md",
     "reality-audit.md": "assets/AS-IS/reality-audit.template.md",
     "survey-ledger.md": "assets/AS-IS/survey-ledger.template.md",
 }
@@ -408,6 +468,7 @@ SCRIPT_LAYER = {
     "check_evidence.py": "L4",
     "check_review.py": "L4",
     "check_convergence.py": "L4",
+    "check_acceptance.py": "L4",
     "rollup_coverage.py": "L4",
     "replay_gate.py": "L4",
     # AS-IS：第二只读锚

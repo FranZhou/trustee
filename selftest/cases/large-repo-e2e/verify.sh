@@ -83,6 +83,10 @@ with tempfile.TemporaryDirectory(prefix="trustee-large-") as tmp:
     shutil.copyfile(FIXTURE / "artifacts" / "sources.md", paths.target("sources.md", proj))
 
     def loop(*args: str, expect: int = 0, want: str | None = None) -> str:
+        if args and args[0] == "gate":
+            subprocess.run([sys.executable, str(ROOT / "scripts/dev/selftest.py"),
+                            "--seed-handoffs", str(proj)], cwd=str(proj),
+                           capture_output=True, text=True)
         return run([sys.executable, str(ROOT / "scripts/control/loopctl.py"), *args],
                    proj, expect=expect, want=want)
 

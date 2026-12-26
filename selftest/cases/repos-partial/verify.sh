@@ -10,6 +10,7 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 cd "$d"
+seed_handoffs() { python3 "$ROOT/scripts/dev/selftest.py" --seed-handoffs "$d" >/dev/null; }
 mkdir -p server app
 cat > server/calc.py <<'PY'
 def add(a, b):
@@ -88,6 +89,23 @@ cat > .trustee/AS-IS/SURVEY/reality-audit.md <<'EOF_MD'
 - 基线结果：1 passed, 0 failed
 - 基线构建：PASS
 
+## 勘察范围
+
+- 本轮改动片：SL-01 → 目录 `src/` 与相关测试（夹具）；`本轮沿用` 只查接口面，`另一轮` / `不做` 不盘
+- 排除：无（夹具）
+
+## 现有能力地图
+
+| 能力 | 代码叫法/别名 | 位置 | 现状语义 | 判定 |
+|---|---|---|---|---|
+| 服务端加法 | `add` | server/calc.py:1 | 接收两个数返回它们的和，无失败分支 | 可复用 |
+
+## 需求现状盘查
+
+| 需求 | 需求点 | 结论 | 依据 |
+|---|---|---|---|
+| RS-01 | 计算入口 | 可复用 | server/calc.py:1 `add()` 与 test_add 锁定语义 |
+
 ## C-01 — 计算入口
 
 - parent：RS-01
@@ -161,6 +179,7 @@ s["state"] = "SURVEY"
 loopctl.save(s)
 PY
 
+seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass \
       --artifact .trustee/AS-IS/SURVEY/reality-audit.md \
       --artifact .trustee/AS-IS/SURVEY/survey-ledger.md --run-checks 2>&1) || rc=$?
@@ -200,6 +219,7 @@ s["implement_base"] = dict(s["survey_base"])
 loopctl.save(s)
 PY
 printf '\n# changed\n' >> server/calc.py
+seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate IMPLEMENT pass --run-checks 2>&1) || rc=$?
 echo "$out" | grep -q "current_tests.server.txt" || say "没生成 server 当前日志：$out"
 echo "$out" | grep -q "改动清单 1 个文件" || say "改动清单数不对：$out"

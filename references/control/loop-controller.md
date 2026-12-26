@@ -58,18 +58,22 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 | 命令 | 作用 |
 |---|---|
-| `init <feature>` | 建状态文件，初始 CHARTER |
-| `status [--json]` | 当前状态、尝试次数、整轮回退计数、四个度量数（门禁次数 / 一次通过层数 / 升级次数 / 回退分布）、独立性未保证项、门禁结果、待答问题、已沉淀规则 |
-| `next` | **恢复入口**：输出下一步该跑什么、卡在哪，并打印本阶段清单、已沉淀的规矩、`sources.md` 里可用的外部能力与「中途补充先分类再落盘」的归位入口 |
+| `init <feature> [--mode multi\|single] [--acceptance yes\|no]` | 建状态文件，初始 CHARTER；`--mode` / `--acceptance` 记录启动时用户选择（未显式选择取保守侧 `single` / `no`） |
+| `status [--json]` | 当前状态、**执行模式（mode）**、**启动验收选择（plan）**、尝试次数、整轮回退计数、四个度量数（门禁次数 / 一次通过层数 / 升级次数 / 回退分布）、独立性未保证项、交付验收记录（DONE 后）、门禁结果、待答问题、已沉淀规则 |
+| `mode [multi\|single] [--acceptance yes\|no] [--note ...]` | 查看或设置工作方式：执行模式（`multi` 多身份 subagent，各角色独立上下文、互相比对、发现问题上报 / `single` 单 agent，保守默认）与 DONE 后独立验收（`yes` 要 / `no` 不做，保守默认）。可只传其一；改动记 history，决定独立性声明怎么算与 DONE 后验收走法 |
+| `brief <角色键> [--unit DS-xx]` | 按 `TASK_SPECS` 生成固定五段派单 brief（角色卡 / 目标 / 输入清单含上游交接单 / 产物与契约 / 完成判据）与交接单落点；阶段不符、`BLOCKED`、当前门禁已过、或前置角色交接单未落盘时拒绝（顺序闸，两种模式同一规则）；`coder --unit` 还会拒绝已完成单元/依赖未完成单元，并把当前单元记进 `state.units`（`status` / `next` 显示单元进度）；`--help` 列全部角色键 |
+| `next` | **恢复入口**：输出下一步该跑什么、卡在哪，并打印当前模式与阶段角色、本阶段清单、已沉淀的规矩、`sources.md` 里可用的外部能力与「中途补充先分类再落盘」的归位入口 |
 | `view` | 打印人那一页视图（`.trustee/README.md`，现算），并顺带重写它；不用记路径 |
-| `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass |
+| `enter <STATE>` | 推进；校验转移合法 + 当前层门禁已 pass。`enter DONE` 时结算未到期默认值；启动选择 `--acceptance no` 则直接记为跳过，`yes` 则提示做独立验收 |
+| `accept --artifact <acceptance.md> [--note ...]` | **DONE 之后**登记可选独立验收：先核独立验收者交接单 `.trustee/handoff/DONE-acceptor.md`（四节齐全），再跑 `check_acceptance.py` 裁决记录（独立性、五小节、逐条验收表、独立执行、发现、结论自洽），通过后把结论（通过 / 有保留 / 不通过）与 artifact + sha 记进 state 封印；结论「不通过」也登记并按提示 `rework <SPEC|SURVEY|DESIGN|IMPLEMENT>` 开回退。不阻塞交付、不写 gates |
+| `accept --skip [--note ...]` | 显式跳过可选交付验收并记下理由（不落 `acceptance.md`、不影响交付结论） |
 | `gate <STATE> pass\|fail [--artifact] [--test-log] [--repo] [--run-checks] [--run-tests] [--trust-log] [--note] [--dry-run]` | 记 pass 时**自己跑产物校验器 + 状态级裁决脚本**，任一 exit≠0 即拒绝；`--run-checks` 先真跑 build 与 test 并各盖来源戳（`--run-tests` 是它的子集，只跑测试）；测试命令非零退出不直接拒：日志照样留下并登记，打 WARN 交给 `replay_gate` 相对基线裁决（只放过基线既有失败）；`--trust-log --note` 是显式降级；`--repo`（可重复）限定本轮端仓，`--test-log`（可重复）可写 `<仓>=<路径>`。fail 累计尝试，连败超限进 BLOCKED。`--dry-run` 预检：同一套裁决但不写 state、不计 `attempts` / `deny`、不落 `changed.txt` / `review-input.md`（`--run-checks` 仍真跑测试并留日志，只是不记状态）；通过 exit 0，会被拦 exit 1 并逐条列出原因 |
 | `escalate "问题" --one-way --option "A\|做法（含代价）\|rework" [--recommend A]` | 不可逆取舍：进 `BLOCKED` 停下等人。第三段 `action` = stay / rework / handoff |
 | `escalate "问题" --reversible --option "A\|默认做法" [--default A] [--window 4h]` | 可逆取舍：登记默认值后**继续跑**，窗口内可推翻，超时自动采纳。`--reversible` / `--one-way` 必填，没有默认路径 |
 | `veto <Q-01> --choose B [--reason ...]` | 推翻可逆取舍的默认值：回到提出它的那一层，该层及之后的门禁全部作废（默认值已被下游用过） |
 | `confirm <Q-01> [--note ...]` | 提前确认默认值，关掉窗口；不阻塞、不改状态 |
 | `answer <字母\|序号> --rule "..."` | 回答 `BLOCKED` 的选择题并执行该选项绑定的动作，答案可沉淀为规则 |
-| `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 门禁 fail 后定向回退，**清空该层及之后每一层的门禁**（一次 pass 是对当时那一版上游的裁决，上游改了就得逐层重跑）；`--reason` 即归桶结论；自驱回退到整轮上限（6）时拒绝并整轮止损进 BLOCKED |
+| `rework <SPEC\|SURVEY\|DESIGN\|IMPLEMENT> --reason` | 门禁 fail 后定向回退，**清空该层及之后每一层的门禁**（一次 pass 是对当时那一版上游的裁决，上游改了就得逐层重跑）；`--reason` 即归桶结论；自驱回退到整轮上限（6）时拒绝并整轮止损进 BLOCKED；DONE 后验收不通过同样用它回到回退回合（同时作废旧验收记录） |
 | `amend "新需求" [--reason ...]` | 把追加的需求写进 `.trustee/L0/CHARTER/change-log.md`，并强制回到 SPEC 重跑门禁；同时生成 `impact.md`（已有工件清单），VERIFY 的回看要求逐项处置 |
 | `rule "项目规范" [--scope commands]` | 项目/工具约定沉淀到 state，并出现在 `.trustee/README.md`。不写项目根 AGENTS.md，不回退状态 |
 | `constrain "新约束" [--reason ...]` | 约束变化写入 `.trustee/crosscut/CHARTER/constraints.md`，**发一个 `C-xx` 编号**，并回到 SPEC 重跑。编号是后来能否被裁决的唯一抓手：SPEC 必须转成 CON 挂到 RS，审查必须逐条表态 |
@@ -80,7 +84,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 用户补充是随机、逐句来的（一开始说不全很常见）：任何一句先按「改变了什么」归类——需求→`amend`、约束→`constrain`、长期规范→`rule`、外部能力/信息源→`source`、只改进 loop→`advice`、术语/取舍/边界理由→`charter.md` 对应节；一句跨多类拆开分别落位，拿不准用选择题问人，不能静默丢弃。`next` 每次都会把这套归位入口再打一遍，跨会话的 AI 不靠记忆也能接上。
 
-`.trustee/` 根下只有六种东西：`state.json`、`README.md`、`feedback.md`、层目录、`archive/`、`.snapshots/`（非 git 项目的文件快照基线，见「版本管理红线」）。前三种是运行态（状态源、人的视图、执行建议），`archive/` 是**上一轮的唯一去处**——没有这个位置时，agent 会自己发明 `_previous_run_v2/` 之类的新目录，把整套旧工件混进运行目录，同一个 `spec.md` 出现两份，改错版本就是整轮返工。
+`.trustee/` 根下只有七种东西：`state.json`、`README.md`、`feedback.md`、层目录、`archive/`、`.snapshots/`（非 git 项目的文件快照基线，见「版本管理红线」）、`handoff/`（角色交接单，两种模式都必写，`gate` 核本阶段齐全、DONE 的由 `accept` 核）。前三种是运行态（状态源、人的视图、执行建议），`archive/` 是**上一轮的唯一去处**——没有这个位置时，agent 会自己发明 `_previous_run_v2/` 之类的新目录，把整套旧工件混进运行目录，同一个 `spec.md` 出现两份，改错版本就是整轮返工。
 
 工件路径按 `.trustee/<层>/<阶段>/` 组织（层决定回哪一层改，阶段决定谁产出），由 `scripts/paths.py` 统一解析；旧项目根目录与 `.ai-workflow/` 里的文件继续可读——只读回退，没有搬迁工具，新写入一律落 v4。状态文件同理，且读与写是两个入口：读 `paths.state_read_file()`（v4 优先，旧代 `.ai-workflow/state.json` 认），写只落 `paths.state_file()`——只认写入位的话，v1/v2 项目连 `status` 都起不来；写跟着读到哪写到哪的话，旧代项目永远升不到 v4。老项目第一次写入就在 `.trustee/state.json` 建出新基线，旧文件留在原地不再被读。用户只需要看 `.trustee/README.md`——它是 `state.json` 的视图，每次状态变更自动重写。
 
@@ -122,6 +126,13 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" enter IMPLEMENT
 | DESIGN | 每份产物各跑 `check_units` + `check_granularity` | — | `workorders.md` **和** `gwt.md` 都要记 pass |
 | IMPLEMENT | — | `replay_gate.py <基线> <当前> --require-green`；出口另写 `changed.txt`（git 仓用 `git diff --name-only <implement_base>` + 未跟踪文件，非 git 项目用 `snap-…` 文件快照与当前文件清单比对，带来源戳；`implement_base` 在 `enter IMPLEMENT` 时钉住为 `survey_base`，git 仓回退当前 HEAD，使实现轮内的修复提交仍计入清单）与 workorders 声明的文件对账（源码改了没声明 → 拒；测试/文档/工程文件不在源码对账里，但提交时仍须在「改动边界」或「测试分层」里申报，否则暂存区核对会拒），并生成 `review-input.md`（改动规模按 200/400 分档；测试缺口；返工热点；申报偏差；已有同名实现；结构原语分散；本轮约束 `C-xx`） | 当前日志须由 `--run-checks` 产出、或带来源戳（`<日志>.meta.json`） |
 | VERIFY | 每份产物各跑对应校验器：`check_evidence`（evidence.md，含与 `changed.txt` 双向对账）、`check_review`（review.md，`OK(tool: …)` 要能在本轮日志里找到）、`check_convergence`（convergence.md）、`check_backcheck`（backcheck.md） | `replay_gate --require-green` + `rollup_coverage` + `verify_evidence` + `check_survey`（候选账本与 reality-audit 存在时复核双向对账） | 四份产物全要记 pass，缺一份 `enter` 即拒；`--run-checks` 跑 `build`、`test-log`（契约配置了 `lint` 时加跑 `lint`）并写 `build.txt` / `current_tests.txt` / `lint.txt` 及来源戳——`evidence.md` 的 build/test-log/lint 结论按来源戳与 SURVEY 基线判新增（build 告警新增 0、lint 新增 0），不能靠手写 PASS |
+| DONE | `check_acceptance.py`（仅 `accept --artifact` 时执行） | — | 可选：交付后独立 subagent 的验收记录 `acceptance.md`（或 `accept --skip` 显式跳过）；它不是第七道门禁，不阻塞交付、不写 `gates` |
+
+**角色卡**：每个 subagent 角色一张卡（`references/roles/`，10 张），是角色职责的唯一权威；`next` 在每个阶段头部打印本阶段角色卡路径。派单固定五段 brief（角色卡 / 目标 / 输入 / 产物契约 / 完成判据），由 `loopctl.py brief <角色键> [--unit DS-xx]` 生成并卡阶段内顺序；角色交回前自己写 `.trustee/handoff/<文件>.md`（四节：产出与落点 / 关键发现 / 未决与风险 / 对下游的约束；Perspective Writer 另含 `## 理解条目`；Coder 每个 DS 一份 `IMPLEMENT-<DS>.md`），`gate` 核本阶段交接单齐全（`check_handoffs`，两种模式同一规则），缺一份不放行；`mode` 只决定谁承担角色与独立性声明怎么写。卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 由 `check_release.py` 对拍。
+
+**执行模式（`state.mode`，封印字段）与验收选择（`state.acceptance_plan`，封印字段）**：两项都在启动时由用户选定、不预设推荐（`kickoff.py --mode/--acceptance`、`init` 同名参数）；未选或无法问取保守侧 `single` / `no`，旧 state 缺字段同此。`multi` 下各角色由独立 subagent 身份承担，独立角色产物须声明 `独立 — 载体：<subagent 标识>`；`single` 下同一个 agent 依次承担全部角色，声明 `降级 — 原因：单 agent 模式` 是如实记录、不标告警。运行中 `loopctl.py mode [multi|single] [--acceptance yes|no]` 查看 / 重设（记 history；用户要改时 AI 重出选择框再执行它）；`status` / `next` / `view` 都露出当前模式、验收选择与「本阶段角色」。
+
+**交付后的可选独立验收**：启动选择 `--acceptance yes` → `enter DONE` 后让未参与实现的 subagent 按 `references/L4/acceptance-card.md` 写 `.trustee/L4/DONE/acceptance.md`，再 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`（`check_acceptance.py` 裁决）；`--acceptance no`（或未选）→ `enter DONE` 直接记为跳过，仍可随时补做成 `accept --artifact`，也可 `accept --skip --note '<理由>'`。它不阻塞交付、不写 `gates`；结论、artifact 与 sha 记进 `state.acceptance`（封印保护），记录被改动会标失效；结论 `不通过` 时按提示 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 回到回退回合（返工作废对应层及下游放行并清掉旧验收记录）。
 
 **多端 / 多仓（需求工作区根下 `server/`、`app/` 各一个代码仓，可以是 git、其他版本管理工具或不带版本管理的普通目录）**：
 

@@ -78,6 +78,29 @@ elif sc == "ind-bad":
 elif sc == "ind-degraded":
     sub(led, "- 独立性：独立 — 载体：夹具-新上下文",
         "- 独立性：降级（同上下文）— 原因：当前环境只能同上下文")
+elif sc == "add-recheck-missing":
+    sub(aud, "- 行为证据：基线测试 test_alpha",
+        "- 变更分类：新增\n- 行为证据：基线测试 test_alpha")
+    t = "\n".join(ln for ln in led.read_text(encoding="utf-8").splitlines()
+                  if not ln.startswith("- 新增项反证："))
+    led.write_text(t + "\n", encoding="utf-8")
+elif sc == "add-recheck-uncovered":
+    sub(aud, "- 行为证据：基线测试 test_alpha",
+        "- 变更分类：新增\n- 行为证据：基线测试 test_alpha")
+    sub(aud, "- 行为证据：探针输出",
+        "- 变更分类：新增\n- 行为证据：探针输出")
+    sub(led, "- 新增项反证：无（本轮无新增项）",
+        "- 新增项反证：C-01（换词 `grep -rn \"alpha\" src/` 命中 0 处 → 维持新增）")
+elif sc == "add-recheck-no-anchor":
+    sub(aud, "- 行为证据：基线测试 test_alpha",
+        "- 变更分类：新增\n- 行为证据：基线测试 test_alpha")
+    sub(led, "- 新增项反证：无（本轮无新增项）",
+        "- 新增项反证：C-01 已经反查过了，确实没有现成的实现")
+elif sc == "add-recheck-ok":
+    sub(aud, "- 行为证据：基线测试 test_alpha",
+        "- 变更分类：新增\n- 行为证据：基线测试 test_alpha")
+    sub(led, "- 新增项反证：无（本轮无新增项）",
+        "- 新增项反证：C-01（换词 `grep -rn \"alpha\" src/` 命中 0 处；从入口查无现成能力 → 维持新增）")
 else:
     raise SystemExit(f"[mutate] 未知场景 {sc}")
 PY

@@ -59,6 +59,7 @@
 
 - 基线快照：见 reality-audit.md（无 git，工作区快照 / 基线 3 条用例全绿）
 - 关联变更项：C-01、C-02
+- 复用检查：按 reality-audit 的 C-01 结论核对既有实现（夹具：查过别名与入口，无重复实现）
 - 变更分类：复用（C-01）/ 新增（C-02）
 - 复用点（若有）：src/intervals/core.py:5 的 Interval，直接复用它表达区间，不另立结构
 
@@ -120,6 +121,7 @@
 
 - 基线快照：见 reality-audit.md（无 git，工作区快照 / 基线 3 条用例全绿）
 - 关联变更项：C-03
+- 复用检查：按 reality-audit 的 C-03 结论核对既有实现（夹具：查过别名与入口，无重复实现）
 - 变更分类：调整
 - 调整项（若有）：C-03 → Blast Radius 见 reality-audit.md R5；回归契约见 REG-01
 

@@ -5,6 +5,7 @@
   python3 kickoff.py intake.md [--feature 名称] [--root .] [--force] [--dry-run]
   python3 kickoff.py --from docs/req.md [--goal ...] [--not-do ...] [--accept ...]
                      [--scope ...] [--constraint ...] [--redline ...]
+                     [--mode multi|single] [--acceptance yes|no]
 
 它做四件事，顺序不可交换:
   1. 解析 intake 条件表（由 AI 填，不是由人填）
@@ -488,6 +489,13 @@ def main() -> int:
     ap.add_argument("--current", default="", help="--from 用：已知现状（可留空）")
     ap.add_argument("--redline", default="", help="--from 用：授权红线（留空取默认）")
     ap.add_argument("--command-policy", default="", help="--from 用：命令/工具约束，如「用 Xcodebuild MCP，不用 xcodebuild CLI」")
+    ap.add_argument("--mode", choices=list(loopctl.MODES), default=loopctl.DEFAULT_MODE,
+                    help="执行模式：single 单 agent（未显式选择时的保守默认）/ multi 多身份 subagent"
+                         "（各角色独立上下文、互相比对与上报）。启动时必须先问用户再传，不要替用户选")
+    ap.add_argument("--acceptance", choices=list(loopctl.ACCEPTANCE_PLANS),
+                    default=loopctl.DEFAULT_ACCEPTANCE_PLAN,
+                    help="DONE 后是否让未参与实现的独立 subagent 再做一次验收：yes / no（默认不做）。"
+                         "启动时与 --mode 一起问用户")
     ap.add_argument("--intake-out", default="", help="--from 生成的条件表路径，默认 .trustee/L0/CHARTER/intake.md")
     ap.add_argument("--origin", default="",
                     help="--from 用：原文出处（Confluence 链接 / Jira 工单号）。"
@@ -670,14 +678,21 @@ def main() -> int:
         "history": [],
         "intake": str(intake_path.resolve()),
         "l0": l0_anchor,
+        # 执行模式（single / multi）与 DONE 后的独立验收选择（yes / no）都由启动时
+        # 用户选定；未显式选择取保守侧（single / no）。
+        "mode": args.mode,
+        "acceptance_plan": args.acceptance,
+        "acceptance": None,
         # 「我读到了什么」只在这里留摘要；页面由 loopctl.render_view 渲染，
         # 否则同一张表会有两个作者，改一处漏一处。
         "charter": charter_summary(fields, source, source_text),
     }
-    loopctl.log(state, "init", feature=feature, source="kickoff")
+    loopctl.log(state, "init", feature=feature, source="kickoff", mode=args.mode,
+                acceptance_plan=args.acceptance)
     loopctl.save(state)
 
-    print(f"[OK] {feature} → CHARTER")
+    print(f"[OK] {feature} → CHARTER（mode={args.mode}：{loopctl.MODE_LABEL[args.mode]}；"
+          f"独立验收={args.acceptance}：{loopctl.ACCEPTANCE_PLAN_LABEL[args.acceptance]}）")
     print(f"  charter.md          {paths.target('charter.md', root)}")
     print(f"  sources.md          {paths.target('sources.md', root)}（已铺骨架：按当前会话清点填三节）")
     print(f"  人轨入口            {paths.trustee_file('README.md')}")

@@ -50,6 +50,7 @@ sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
 
 import argparse
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -113,6 +114,57 @@ def build_env(case_dir: Path, check: dict) -> dict[str, str]:
     for k, v in (check.get("env") or {}).items():
         env[str(k)] = str(v).replace("{case}", str(case_dir))
     return env
+
+
+def _seed_handoff_doc(role: str, perspective: bool = False) -> str:
+    body = [
+        f"# 交接单 — {role}（夹具占位）\n",
+        "## 产出与落点\n- 夹具占位：产出已按阶段落盘\n",
+        "## 关键发现\n- 夹具占位：无（本文件只用于让门禁通过，不参与断言）\n",
+        "## 未决与风险\n- 无\n",
+        "## 对下游的约束\n- 遵守 spec.md 与各层产物\n",
+    ]
+    if perspective:
+        body.append(
+            "\n## 理解条目\n\n| ID | 条目 | 依据 |\n|---|---|---|\n"
+            "| P-01 | 夹具理解条目 | raw.md 第 1 节 |\n")
+    return "\n".join(body)
+
+
+def seed_handoffs(target: Path) -> int:
+    """给夹具铺一套结构合规的 `.trustee/handoff/*.md`（夹具专用，不是产品行为）。
+
+    两种模式同一规则：gate 核本阶段角色的交接单（DONE 的由 accept 核）。流程夹具
+    要测的是门禁本身，不该被「没写交接单」挡住；隔离复制后默认铺一份结构齐全的
+    占位交接单。要测「缺交接单被拒」的用例，在 expect.json 写 `"seed_handoffs": false`
+    （或像 multi-handoff 那样自建项目目录）。已有文件不覆盖：夹具可以先放畸形交接单
+    再调用本函数只补缺的。coder 的单元按当前 workorders.md 的 `## DS-xx` 生成。
+    """
+    import loopctl  # noqa: PLC0415
+
+    hdir = target / ".trustee" / "handoff"
+    hdir.mkdir(parents=True, exist_ok=True)
+
+    def write(name: str, role: str, perspective: bool = False) -> None:
+        p = hdir / name
+        if not p.exists():
+            p.write_text(_seed_handoff_doc(role, perspective), encoding="utf-8")
+
+    units: list[str] = []
+    for wo in sorted(target.rglob("workorders.md")):
+        if ".git" in wo.parts:
+            continue
+        text = wo.read_text(encoding="utf-8", errors="ignore")
+        for uid in re.findall(r"^##\s+((?:DS|W|U|T)-\d+)", text, flags=re.M):
+            if uid not in units:
+                units.append(uid)
+    for key, spec in loopctl.TASK_SPECS.items():
+        if spec.get("unit"):
+            for uid in units:
+                write(spec["handoff"].replace("<unit>", uid), f"{key}({uid})")
+        else:
+            write(spec["handoff"], key, key.startswith("perspective-"))
+    return 0
 
 
 def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str], list[str]]:
@@ -210,6 +262,10 @@ def main() -> int:
             if not meta.get("keep_state"):
                 ignore.append(".trustee")
             shutil.copytree(case, workdir, ignore=shutil.ignore_patterns(*ignore))
+            # 夹具默认铺一份结构合规的交接单：流程夹具要测的是门禁本身，
+            # 不是「要不要写交接单」；要测缺失就在 expect.json 写 "seed_handoffs": false。
+            if meta.get("seed_handoffs", True) and not meta.get("keep_state"):
+                seed_handoffs(workdir)
         rows: list[tuple] = []
         for check in meta.get("checks", []):
             label = " ".join([check["script"], *map(str, check.get("args", []))])
@@ -298,4 +354,8 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # 夹具脚本（verify.sh / e2e.py）自建项目目录时用它补交接单；不进 argparse 的
+    # 公开用法，避免被当成用户命令。
+    if len(sys.argv) == 3 and sys.argv[1] == "--seed-handoffs":
+        sys.exit(seed_handoffs(Path(sys.argv[2]).resolve()))
     sys.exit(main())

@@ -1,0 +1,25 @@
+{
+  "why": "IMPLEMENT 逐单元状态（state.units）：brief coder 必须带 --unit 并记当前单元，已完成单元不能再派单，gate IMPLEMENT 逐单元核交接单并结算 done，next/status/view 露出进度，rework 清空 units；同时锁住两种模式统一的交接单规则（默认 single 下 brief 缺前置交接单同样拒单、gate 同样核本阶段交接单）。",
+  "isolate": true,
+  "seed_handoffs": false,
+  "checks": [
+    {
+      "script": "selftest/cases/units-progress/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "timeout": 120,
+      "contains": [
+        "[OK] single 下前置交接单缺失拒绝派单",
+        "[OK] single 下 gate 也核交接单",
+        "[OK] brief coder 不带 --unit 被拒",
+        "[OK] brief coder 落盘 state.units.current 与 unit-start 事件",
+        "[OK] gate IMPLEMENT 逐单元核：缺 DS-02 交接单不放行",
+        "[OK] 已完成单元再派单被拒",
+        "[OK] gate IMPLEMENT 结算 state.units.done",
+        "[OK] rework 回退清空 state.units",
+        "[OK] IMPLEMENT 逐单元状态与两模式统一的交接单/顺序闸"
+      ]
+    }
+  ]
+}

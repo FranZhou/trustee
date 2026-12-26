@@ -127,8 +127,8 @@ p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
 t = re.sub(r'^    "spec\.md": "machine",.*\n', "", t, count=1, flags=re.M)
 p.write_text(t, encoding="utf-8")
 l = Path(sys.argv[2]); u = l.read_text(encoding="utf-8")
-u = u.replace('"raw.md", "charter.md", "constraints.md"',
-              '"raw.md", "constraints.md"', 1)
+u = u.replace('"raw.md", "charter.md", "constraints.md", "requirements-checklist.md"',
+              '"raw.md", "constraints.md", "requirements-checklist.md"', 1)
 l.write_text(u, encoding="utf-8")
 PY
 out=$(run "$d" || true)
@@ -170,6 +170,35 @@ PY
 out=$(run "$d" || true)
 expect_hit "门禁表少脚本被拦" "$out" "loop-controller.md 的 VERIFY 门禁表与 paths.GATE_OF"
 expect_hit "门禁表点名缺哪个脚本" "$out" "缺少 check_convergence"
+rm -rf "$d"
+
+# 10) 角色卡：卡与 loopctl.MODE_ROLES / paths.ROLE_CARDS 三方对拍。
+#     卡缺固定小节 → 派单方拿不到完整契约；角色名在 loopctl 与卡之间漂了 → 该角色没有卡可读。
+d=$(new_copy)
+python3 - "$d/references/roles/designer.md" <<'INNER'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
+t = t.replace("## 输出契约", "## 产出说明", 1)
+p.write_text(t, encoding="utf-8")
+INNER
+out=$(run "$d" || true)
+expect_hit "角色卡缺小节被拦" "$out" "角色卡 references/roles/designer.md 缺少固定小节：输出契约"
+rm -rf "$d"
+
+d=$(new_copy)
+python3 - "$d/scripts/control/loopctl.py" <<'INNER'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1]); t = p.read_text(encoding="utf-8")
+old = '"SURVEY": "Surveyor + 独立挑战者（新上下文 subagent）"'
+assert old in t, "loopctl.MODE_ROLES 的 SURVEY 行变了，本用例的锚点需要同步"
+t = t.replace(old, '"SURVEY": "Surveyor + 审查员（新上下文 subagent）"', 1)
+p.write_text(t, encoding="utf-8")
+INNER
+out=$(run "$d" || true)
+expect_hit "角色名漂移被拦" "$out" "MODE_ROLES 提到 ['审查员']"
+expect_hit "角色卡多出角色被拦" "$out" "ROLE_CARDS 给 SURVEY 登记了 ['独立挑战者']"
 rm -rf "$d"
 
 exit $fail

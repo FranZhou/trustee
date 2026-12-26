@@ -26,6 +26,7 @@
 
 
 from __future__ import annotations
+import ast
 import sys
 from pathlib import Path
 
@@ -220,6 +221,102 @@ def gate_table_parity(root: Path, paths_mod, script_stems: set[str]) -> list[str
                 f"loop-controller.md 的 {state} 门禁表与 paths.GATE_OF / STATE_GATE_EXTRA 不一致"
                 f"（{'；'.join(bits)}）— 照表做的人会漏跑或多跑检查，改一边必须改另一边")
     return problems
+
+
+def _loopctl_mode_roles(root: Path) -> dict[str, str] | None:
+    """读 loopctl.py 的 MODE_ROLES 字面量（AST 求值，不 import 脚本、不碰状态文件）。"""
+    lp = root / "scripts" / "control" / "loopctl.py"
+    if not lp.exists():
+        return None
+    try:
+        tree = ast.parse(lp.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return None
+    for node in tree.body:
+        targets = node.targets if isinstance(node, ast.Assign) else [getattr(node, "target", None)]
+        if any(isinstance(t, ast.Name) and t.id == "MODE_ROLES" for t in targets if t is not None):
+            try:
+                val = ast.literal_eval(node.value)
+            except (ValueError, TypeError):
+                return None
+            return val if isinstance(val, dict) else None
+    return None
+
+
+def _mode_role_tokens(value: str) -> list[str]:
+    """把 MODE_ROLES 的值拆成角色名：去掉括号注记与 ×3，按 + 分隔。"""
+    s = re.sub(r"（[^）]*）", "", str(value))
+    out: list[str] = []
+    for part in s.split("+"):
+        p = re.sub(r"\s*×\s*\d+\s*$", "", part.strip()).strip()
+        if p:
+            out.append(p)
+    return out
+
+
+def role_card_parity(root: Path, paths_mod, mode_roles: dict[str, str] | None) -> list[str]:
+    """角色卡 ↔ loopctl.MODE_ROLES ↔ paths.ROLE_CARDS 三方对拍。
+
+    角色卡是 multi 模式派给 subagent 的唯一职责来源：缺一张卡、卡缺固定小节、
+    角色名在 loopctl 与卡之间漂了，派单方就拿不到完整契约——「不同身份互相比对」
+    会退化成口头分派。所以它与门禁表对拍同级：改一边必须改另一边。
+    """
+    probs: list[str] = []
+    if paths_mod is None:
+        return probs
+    cards = dict(getattr(paths_mod, "ROLE_CARDS", {}))
+    sections = tuple(getattr(paths_mod, "ROLE_CARD_SECTIONS", ()))
+    if not cards:
+        return ["paths.ROLE_CARDS 为空 — 角色卡表失踪，角色卡对拍会静默跳过"]
+    cards_dir = root / "references" / "roles"
+    for name, pair in cards.items():
+        stage, rel = (pair if isinstance(pair, (tuple, list)) and len(pair) == 2 else ("", ""))
+        path = root / "references" / rel
+        if not path.exists():
+            probs.append(f"角色 {name} 的角色卡 references/{rel} 不存在 — 派单方按卡加载会走进 404")
+            continue
+        text = path.read_text(encoding="utf-8")
+        m = re.search(r"^-\s*角色[：:]\s*(.+?)\s*$", text, re.M)
+        got = m.group(1) if m else "缺失"
+        if got != name:
+            probs.append(f"角色卡 references/{rel} 的「- 角色：」应写 {name}（实得 {got}）— "
+                         "元数据与 paths.ROLE_CARDS 不一致")
+        ms = re.search(r"^-\s*阶段[：:]\s*([A-Za-z\-]+)", text, re.M)
+        got_stage = ms.group(1) if ms else "缺失"
+        if got_stage != stage:
+            probs.append(f"角色卡 references/{rel} 的「- 阶段：」应写 {stage}（实得 {got_stage}）")
+        heads = [ln.lstrip("#").strip() for ln in text.splitlines() if ln.startswith("## ")]
+        missing = [sec for sec in sections if not any(h.startswith(sec) for h in heads)]
+        if missing:
+            probs.append(f"角色卡 references/{rel} 缺少固定小节：{'、'.join(missing)} — "
+                         "职责 / 边界 / 输出契约不完整就不是可派单的卡")
+    if cards_dir.is_dir():
+        listed = {rel for _, rel in cards.values()}
+        for p in sorted(cards_dir.glob("*.md")):
+            rel = p.relative_to(root / "references").as_posix()
+            if rel not in listed:
+                probs.append(f"references/{rel} 没有登记在 paths.ROLE_CARDS — "
+                             "没人派到的卡不会生效，要么登记进角色表，要么删掉")
+    if mode_roles is None:
+        probs.append("loopctl.py 里读不到 MODE_ROLES — 角色卡与执行模式的对应无法核对")
+        return probs
+    by_stage: dict[str, set[str]] = {}
+    for name, (stage, _) in cards.items():
+        by_stage.setdefault(stage, set()).add(name)
+    for stage in sorted(set(mode_roles) | set(by_stage)):
+        if stage not in mode_roles:
+            probs.append(f"阶段 {stage} 有角色卡但 loopctl.MODE_ROLES 没有这个阶段 — "
+                         "next 不会打印本阶段角色与角色卡")
+            continue
+        tokens = [t for t in _mode_role_tokens(mode_roles[stage]) if t != "主 Agent"]
+        actual, expected = set(tokens), by_stage.get(stage, set())
+        if actual - expected:
+            probs.append(f"{stage} 的 loopctl.MODE_ROLES 提到 {sorted(actual - expected)}，"
+                         "但 paths.ROLE_CARDS 里没有对应角色卡 — 派单时该角色没有卡可读")
+        if expected - actual:
+            probs.append(f"paths.ROLE_CARDS 给 {stage} 登记了 {sorted(expected - actual)}，"
+                         "但 loopctl.MODE_ROLES 里没有 — next 打印的角色与角色卡对不上")
+    return probs
 
 
 def main() -> int:
@@ -891,6 +988,11 @@ def main() -> int:
         #     每道门该跑什么。两边漂了，文档表就成了一本过期的操作手册。
         script_stems = {n[:-3] for n in script_names if n.endswith(".py")}
         problems.extend(gate_table_parity(root, paths_mod, script_stems))
+
+        # 14. 角色卡 ↔ loopctl.MODE_ROLES ↔ paths.ROLE_CARDS 三方对拍。
+        #     角色卡是 multi 模式派给 subagent 的唯一职责来源；缺卡 / 缺小节 / 角色名漂移
+        #     时派单只剩口头描述，独立性最强的执行模式反而最没有专业边界。
+        problems.extend(role_card_parity(root, paths_mod, _loopctl_mode_roles(root)))
 
         try:
             for msg in paths_mod.layer_dir_mismatch():

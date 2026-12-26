@@ -46,6 +46,10 @@ with tempfile.TemporaryDirectory(prefix="trustee-dryrun-") as tmp:
     shutil.copytree(FIXTURE / "before", proj, dirs_exist_ok=True)
 
     def loop(*args: str, expect=None, want=None):
+        if args and args[0] == "gate":
+            subprocess.run([sys.executable, str(ROOT / "scripts/dev/selftest.py"),
+                            "--seed-handoffs", str(proj)], cwd=str(proj),
+                           capture_output=True, text=True)
         return run([sys.executable, str(ROOT / "scripts/control/loopctl.py"), *args],
                    proj, expect=expect, want=want)
 

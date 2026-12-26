@@ -9,23 +9,54 @@
 
 直接让 AI"实现这个功能"，会退化成一个漂移循环：生成 → 偏离 → 临时修补 → 再偏离。根因是缺少三样东西：上下文约束、决策边界、模型对自己产出的确认偏差。状态机用强制的阶段性产物和门禁把这些补上。
 
+## 执行模式：一个角色由谁承担
+
+同一个角色可以由不同数量的上下文承担，这件事记录在 `state.json` 的 `mode` 字段（封印保护）。启动时由用户选定、不预设推荐（未选或无法问取 `single`）；`loopctl.py mode` 可查看 / 运行中切换（用户要求改时 AI 重出选择框），`kickoff.py --mode` 在启动时记录：
+
+| 模式 | 谁承担角色 | 独立性声明口径 | 适用 |
+|---|---|---|---|
+| `multi` | 每个角色由一个**独立 subagent 身份**承担：Perspective Writer ×3、Spec Writer、Surveyor、独立挑战者、Designer、Coder（单设计单元上下文）、Reviewer、Verifier、回看者各自独立上下文、互不可见输入 | 必须写 `独立 — 载体：<subagent 身份>`；写 `降级` / 缺声明会在 `status` / `next` / `view` 标「独立性未保证」 | 用户选择：不同 agent 能交叉比对，发现问题及时上报 |
+| `single` | 保守侧（用户未选 / 无法问时）或用户不想多花 agent 时指定：**同一个 agent** 依次承担全部角色（本流程原先的模式） | 如实写 `降级 — 原因：单 agent 模式`；`status` / `next` / `view` 不再把降级当告警，但声明为 `独立` 会因与模式不符被标出 | 成本优先、单会话小任务 |
+
+**跨身份比对与上报（`multi`）**：多身份模式下各 subagent 只看自己该看的输入（见「独立性声明（两级）」的隔离输入矩阵），产出的理解 / 发现由下游身份交叉比对——三视角交接单由 Spec Writer 直读三份归一（比对表写进 `convergence.md`）、审查发现对照 `evidence.md` 与 `review-input.md`、回看对照原文；对不上或越界的问题有两种上报路径：
+
+- 写进本角色的产物（`review.md` 的发现、`convergence.md` 的分叉、`backcheck.md` 的缺口、`survey-ledger.md` 的缺口与回写），由脚本门禁与处置表接住；
+- 需要人拍板的（不可逆取舍、意图冲突）或机制卡死时，交主 Agent 用 `loopctl.py escalate` 升级，不自行决定、不静默丢弃。
+
+**角色卡是派单的唯一权威**：每个 subagent 角色有一张卡（`references/roles/`，共 10 张；索引见 `references/DOC-MAP.md` 表 B，`next` 在每阶段头部打印本阶段卡路径）。卡固定八节：唯一职责 / 三条最容易犯的错 / 必读输入 / 禁读输入（独立性）/ 工具权限 / 作业程序 / 输出契约 / 完成判据与上报出口。每种角色派单都固定五段 brief，不得用一句「你是资深 XX」代替：
+
+| 段 | 内容 |
+|---|---|
+| 1 角色卡 | `references/roles/<角色>.md` — 先读卡、按卡执行；主 Agent 不得口头改写职责 |
+| 2 本次目标 | 一句话 + 当前阶段 / 设计单元（如 `DS-02`） |
+| 3 输入清单 | 本次可读文件与禁读清单（与卡的「禁读输入」一致，不扩大） |
+| 4 产物与契约 | 落点、模板 / 校验器（`check_*.py`）、要求返回什么 |
+| 5 完成判据 | 卡上的完成判据 + 通过后交回主 Agent 记门禁 / 发现问题走哪条上报路径 |
+
+**派单由脚本生成、交接靠文件（两种模式同一规则）**：`loopctl.py brief <角色键> [--unit DS-xx]` 按 `loopctl.TASK_SPECS` 生成五段 brief（角色键见 `next`），**不手写 brief**。`brief` 同时是顺序闸：阶段不符、`BLOCKED`、当前门禁已过，或前置角色的交接单（三视角→Spec Writer、Surveyor→挑战者、Designer→Coder）未落盘时拒绝；`coder --unit` 必填，拒绝已完成单元与依赖未完成单元。每个角色交回前必须自己写 `.trustee/handoff/<文件>.md`，四节固定 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`（Perspective Writer 另含 `## 理解条目` 表；Coder 每个 `DS-xx` 一份 `IMPLEMENT-<DS>.md`）；**关键发现、未决风险、对下游的约束只认交接单，不认主 Agent 转述**。下游 brief 必须带出上游交接单并列为必读输入；`gate` 核本阶段交接单齐全、四节完整（`check_handoffs`：SPEC 四份、SURVEY 两份、DESIGN 一份、IMPLEMENT 每 DS 一份、VERIFY 三份），缺一份不放行；DONE 的 `.trustee/handoff/DONE-acceptor.md` 由 `accept` 登记时核。`mode` 只决定谁承担角色与独立性声明怎么写。三视角条目由各自落盘、Spec Writer 直读三份交接单归一。`state.units` 记单元进度（`plan` / `current` / `done`）：`coder --unit` 写当前单元，`gate IMPLEMENT` 逐单元核交接单、全部齐全才放行，`next` / `status` / `view` 可见。
+
+平台的 subagent 定义（`name / description / tools / model` 等）按卡的「工具权限」与「建议模型档位」映射；平台不支持指定模型时忽略档位，角色边界与输出契约不变。`single` 模式下同一个 agent 依次按本阶段角色卡执行，独立性如实写降级。卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 由 `check_release.py` 三方对拍：少卡、缺节、角色名漂移都会红。
+
 ## 角色划分
 
 职责分离是这套流程的骨架。区分"任务组织"与"工作责任"两个维度：
 
-| 角色 | 职责 | 是否可写 | 上下文 |
-|---|---|---|---|
-| 主 Agent | 维护状态、驱动自检循环、汇总证据、升级时向人发选择题 | 只写状态文件，不写业务代码 | 核心上下文，全程持有 |
-| Perspective Writer ×3 | 从 L0 各生成一份独立理解（功能/场景/约束反例） | 写理解条目到 convergence.md | 三个互不可见的上下文，禁止看彼此产出 |
-| Spec Writer | 交叉比对三视角、歧义狩猎、产出 L1 可验证规格 | 写 spec.md + 消解记录 | 独立，只看 L0 与三份理解，不看作者推理 |
-| Surveyor | 只读盘点代码现状：基线快照、语义字段（现状语义/行为证据/意图判定/活跃性）、差距矩阵、变更三分法、Blast Radius | 写 reality-audit.md | 独立，先看代码再看 L1，禁止假设 |
-| Designer | 只读产出 L2 实施设计（结构/组织）与 L3 验收契约，引用 C-xx | 写 workorders.md / gwt.md | 独立，只看 spec + reality-audit + 代码 |
-| Coder | 按单个设计单元实现 | 写业务代码 + 测试 | 单设计单元上下文，用完即弃 |
-| 改动对账（自主 diff） | ① 自主 diff：`gate IMPLEMENT` 现算 `changed.txt` 核对改动范围，`check_evidence.py` 在 VERIFY 把边界表与 `changed.txt` 双向对账；范围/夹带/约定/测试同步自检 | 实现者写 evidence 边界表，对账结论由脚本判 | 确定性改动清单（git diff / 文件快照）+ 独立脚本，不看作者推理 |
-| Reviewer | ② 独立审查：换上下文看契约与 diff，每条发现落到 `文件:行` | 只读，写 review.md | 与实现者不共享上下文，看不到作者推理与 evidence 自评 |
-| Verifier | 执行验收、组装证据包 | 写 evidence.md | 全新上下文，只看规格与产物 |
-| 闸门（Gatekeeper：`loopctl gate` 调脚本） | **持批准权**：重放基线/当前测试日志，任何受保护行为回归即否决回写转正 | 只读日志，写裁决 | 确定性脚本 `replay_gate.py`，不看 AI 自述、不评路径只看结果 |
-| 人（司令员） | 仅四类异常时做选择题：意图冲突、不可逆取舍、连败、越红线；回答后沉淀规则 | 全部 | 全程，但默认不被打断 |
+| 角色 | 职责 | 是否可写 | 上下文 | 角色卡 |
+|---|---|---|---|---|
+| 主 Agent | 维护状态、驱动自检循环、汇总证据、生成派单（`brief` 五段）、升级时向人发选择题 | 只写状态文件，不写业务代码 | 核心上下文，全程持有 | —（派单方） |
+| Perspective Writer ×3 | 从 L0 各生成一份独立理解（功能/场景/约束反例） | 写本视角交接单（含 `## 理解条目` 表）到 `.trustee/handoff/SPEC-perspective-{a\|b\|c}.md` | 三个互不可见的上下文，禁止看彼此产出 | `references/roles/perspective-writer.md` |
+| Spec Writer | 交叉比对三视角、歧义狩猎、产出 L1 可验证规格 | 写 spec.md + 消解记录 | 独立，只看 L0 与三份理解，不看作者推理 | `references/roles/spec-writer.md` |
+| Surveyor | 只读盘点代码现状：基线快照、语义字段（现状语义/行为证据/意图判定/活跃性）、差距矩阵、变更三分法、Blast Radius | 写 reality-audit.md 与 survey-ledger.md（Q/H/行为证据） | 独立，先看代码再看 L1，禁止假设 | `references/roles/surveyor.md` |
+| 独立挑战者 | 反证主勘察一轮：抽查原始输出与行数、换词重查「不存在」、核对行为证据锚点 | 只写 survey-ledger.md 的 `## 独立挑战` 节 | 新上下文，未参与主勘察；只看落盘产物与代码 | `references/roles/challenger.md` |
+| Designer | 只读产出 L2 实施设计（结构/组织）与 L3 验收契约，引用 C-xx | 写 workorders.md / gwt.md | 独立，只看 spec + reality-audit + 代码 | `references/roles/designer.md` |
+| Coder | 按单个设计单元实现 | 写业务代码、测试与本单元 `IMPLEMENT-<DS>.md` 交接单 | 单设计单元上下文，用完即弃 | `references/roles/coder.md` |
+| 改动对账（自主 diff） | ① 自主 diff：`gate IMPLEMENT` 现算 `changed.txt` 核对改动范围，`check_evidence.py` 在 VERIFY 把边界表与 `changed.txt` 双向对账；范围/夹带/约定/测试同步自检 | 实现者写 evidence 边界表，对账结论由脚本判 | 确定性改动清单（git diff / 文件快照）+ 独立脚本，不看作者推理 | —（确定性脚本） |
+| Reviewer | ② 独立审查：换上下文看契约与 diff，每条发现落到 `文件:行` | 只读，写 review.md | 与实现者不共享上下文，看不到作者推理与 evidence 自评 | `references/roles/reviewer.md` |
+| Verifier | 执行验收、组装证据包；回填 traceability 的 L4 证据段 | 写 evidence.md；`traceability.md` 的 `## L4 实现证据` | 全新上下文，只看规格与产物 | `references/roles/verifier.md` |
+| 回看者 | 交付前拿 `raw.md` 回看交付物（逐条 RQ、流程回放、目标复核），不打开 `spec.md` | 写 backcheck.md | 未参与实现的新上下文，禁读 spec 与实现推理 | `references/roles/backchecker.md` |
+| 独立验收者 | 交付后可选验收：对照验收口径逐条复核、自己新跑命令、写结论 | 写 acceptance.md | 未参与实现的 subagent（与 mode 无关） | `references/roles/acceptor.md` |
+| 闸门（Gatekeeper：`loopctl gate` 调脚本） | **持批准权**：重放基线/当前测试日志，任何受保护行为回归即否决回写转正 | 只读日志，写裁决 | 确定性脚本 `replay_gate.py`，不看 AI 自述、不评路径只看结果 | —（确定性脚本） |
+| 人（司令员） | 仅四类异常时做选择题：意图冲突、不可逆取舍、连败、越红线；回答后沉淀规则 | 全部 | 全程，但默认不被打断 | — |
 
 **状态文件由 `scripts/control/loopctl.py` 管理**：状态、尝试次数、门禁结果外置到 `.trustee/state.json`，新会话跑 `next` 即可续跑；语义以本文件为准，持久化以实现为准（见 `control/loop-controller.md`）。
 
@@ -47,24 +78,26 @@
 | `convergence.md` | 三视角 Writer ×3 | 彼此产出（互不可见） | 同上 |
 | `survey-ledger.md` | 独立挑战者 | 主勘察推理（只看落盘原始输出与代码） | 同上 |
 | `backcheck.md` | 回看者 | `spec.md` 与实现推理（只看 `raw.md`、交付物，以及主 Agent 抄来的 assumed 枝干清单：`BR-xx` + 原假设一句） | 同上 |
+| `acceptance.md`（DONE 后可选） | 独立验收者（未参与实现的 subagent） | 实现过程与实现者推理（对照 `charter.md` / `spec.md` 与交付物自行重跑） | `- 独立性：独立 — 载体：<subagent 身份>`（验收者总是另起上下文，与 `mode` 无关） |
 
-- `独立 — 载体：<会话/子代理/模型标识>`：确实另开了上下文（平台无关：换会话、独立子代理、另一模型都行）。
-- `降级 — 原因：<为什么只能同上下文>`：环境不支持时**诚实写**——不阻断流程，但校验器打提醒，`status` / `view` / `next` 与 `enter DONE` 会标「独立性未保证」，交付结论可信度低于独立档。能开新上下文就不要降级。
+- `独立 — 载体：<会话/子代理/模型标识>`：确实另开了上下文（平台无关：换会话、独立子代理、另一模型都行）。`mode=multi` 下每个角色一个 subagent 身份；载体写清是哪个身份（如 `子代理：spec-writer-1`）。
+- `降级 — 原因：<为什么只能同上下文>`：环境不支持或用户指定 `mode=single` 时**诚实写**——不阻断流程，但校验器打提醒；`status` / `view` / `next` 与 `enter DONE` 在 `multi` 下标「独立性未保证」，交付结论可信度低于独立档。`single` 模式下降级是如实声明（不告警），声明「独立」反而因与模式不符被标出。能开新上下文就不要降级。
 - 脚本只核对声明格式（有没有写载体/原因），**不判声明是否属实**；造假声明与伪造证据同罪，靠流程外复核（`review-input.md` 指纹、落盘原始输出、回放日志）。
-- 只有上表五份产物需要独立性声明；门禁脚本的确定性检查与产出者自跑脚本不在此列。
+- 只有上表六份产物需要独立性声明；门禁脚本的确定性检查与产出者自跑脚本不在此列。前五份由 `check_review.py` / `check_evidence.py` / `check_convergence.py` / `check_survey.py` / `check_backcheck.py` 在对应门禁核对（`survey-ledger.md` 在 SURVEY，其余在 VERIFY），`acceptance.md` 由 `check_acceptance.py` 在 `loopctl.py accept` 登记时核对。
 
 ### 角色 → 产物 → 门禁
 
 | 阶段 | 产出角色 | 落盘产物 | 门禁脚本（确定性） | 独立上下文产物 |
 |---|---|---|---|---|
 | CHARTER | 主 Agent | `charter.md` · `raw.md` · `commands.md` · `sources.md` | `toolchain-probe.py` · `check_sources.py` · `check_l0_anchor` | — |
-| SPEC | Perspective Writer ×3 · Spec Writer | `spec.md` · `traceability.md` · `convergence.md`（理解视角比对） | `check_spec.py` · `check_granularity.py` · `check_l0.py` | `convergence.md`（三视角） |
+| SPEC | Perspective Writer ×3 · Spec Writer | `spec.md` · `traceability.md` · `convergence.md`（理解视角比对） | `check_spec.py` · `check_granularity.py` · `check_l0.py` | `handoff/SPEC-perspective-{a,b,c}.md`（三视角交接单，含 `## 理解条目`） |
 | SURVEY | Surveyor · 独立挑战者 | `reality-audit.md` · `survey-ledger.md` · 基线日志 | `check_reality.py` · `check_survey.py` · `verify_evidence.py` | `survey-ledger.md` 独立挑战 |
 | DESIGN | Designer | `workorders.md` · `gwt.md` | `check_units.py` · `check_granularity.py` | — |
 | IMPLEMENT | Coder | 代码 · 测试 · `changed.txt` · `review-input.md` | `replay_gate.py` · 状态级检查（申报对账 / 暂存区 / git 红线） | — |
 | VERIFY | Verifier · Reviewer · 回看者 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` | `check_evidence.py` · `check_review.py` · `rollup_coverage.py` · `check_convergence.py` · `check_backcheck.py` · `check_survey.py` · `replay_gate.py` · `verify_evidence.py` | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` |
+| DONE | 独立验收者（可选，未参与实现的 subagent） | `acceptance.md`（启动时选 `--acceptance yes` 才做；不做时 `enter DONE` 记为跳过，也可 `--skip`） | `check_acceptance.py`（登记时裁决，不阻塞交付） | `acceptance.md` |
 
-> `convergence.md` 在 SPEC 写入理解视角比对，随 loop 追加，在 VERIFY 随其余三份产物共同过门禁。原先的 Spec / Reality / Unit Auditor 职责由门禁脚本承担，不再单列角色与报告。
+> `convergence.md` 在 SPEC 写入理解视角比对，随 loop 追加，在 VERIFY 随其余三份产物共同过门禁；「回写记录 / Loop 轮次 / 收敛签字」由主 Agent（loop 持有者）维护。`traceability.md` 的 `## L4 实现证据` 由 Verifier 按 `evidence.md` 回填（`rollup_coverage.py` 的完成度反推靠它，空着时 `证据=0`）。原先的 Spec / Reality / Unit Auditor 职责由门禁脚本承担，不再单列角色与报告。
 
 ## 状态转换规则
 
@@ -94,7 +127,7 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### SPEC（AC-centric 澄清，对标 SDD）
 进入：拿到干系人需求。
-动作：三个 Perspective Writer 从 L0 各生成独立理解（互不可见）→ 交叉比对，分叉点逐条消解（比对表写入 `convergence.md` 的「理解视角比对」）→ Spec Writer 产 L1（User Story + EARS Acceptance Criteria，≤2000 字）→ 澄清回合：AI 反审规格，未定项打 [NEEDS CLARIFICATION] 并以选择题升级，人答后回写 → 每条 RS 打变更维度标签（D-VISUAL/D-DATA/D-DOMAIN/D-INTERFACE/D-INTERACTION）→ 门禁自检（`check_spec.py` + `check_l0.py` + `check_granularity.py`）→ 归桶就地修复 → 重跑，至失败预算上限。
+动作：三个 Perspective Writer 从 L0 各写一份独立理解交接单（互不可见）→ Spec Writer 直读三份交接单交叉比对，分叉点逐条消解（比对表写入 `convergence.md`）→ 产 L1（User Story + EARS Acceptance Criteria，≤2000 字）→ 澄清回合：AI 反审规格，未定项打 [NEEDS CLARIFICATION] 并以选择题升级，人答后回写 → 每条 RS 打变更维度标签（D-VISUAL/D-DATA/D-DOMAIN/D-INTERFACE/D-INTERACTION）→ 门禁自检（`check_spec.py` + `check_l0.py` + `check_granularity.py`）→ 归桶就地修复 → 重跑，至失败预算上限。
 退出条件（自检通过，默认自动放行）：
 - 模糊词 Hunting 清单已清空，无残留 [NEEDS CLARIFICATION]
 - 每条需求有唯一 ID、EARS/GWT Acceptance Criteria 与**维度标签**；各维度强制 AC 齐全（DATA→显式 `- 迁移：` / `- 查询范围：`；VISUAL/INTERACTION→能观察到渲染/交互结果的证据，方式随项目；DOMAIN→失败路径；X-NFR→量化阈值）；模糊词/维度词表只作 `[WARN]` 提示，语义由模型写在字段里
@@ -107,24 +140,26 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 
 ### SURVEY（AS-IS 现状勘察，DESIGN 强制前置）
 进入：L1 自检通过。
-动作：Surveyor 只读盘点代码 → 记录基线快照（commit + 全量测试命令 + 结果）→ 针对每条 L1 搜索现状并留 `文件:行号` 与命令证据，八类符号 + 五类跨进程耦合逐类检索写进候选账本 `survey-ledger.md`（Q-xx 落盘原始输出、命中数按行数核、H-xx 100% 处置）→ 同时写清行为语义、行为证据、意图判定与调整项活跃性 → 差距归入 C-xx 并标复用/新增/调整、每个 C 挂账本依据 → 对每个调整项做 R1–R6 Blast Radius → 导出 REG-xx 索引 → 新上下文独立挑战一轮并回写缺口 → 门禁复核（`check_reality.py` + `check_survey.py` + `verify_evidence.py`）→ 归桶修复 → 重跑，至失败预算上限。
+动作：Surveyor 只读盘点代码 → 记录基线快照（commit + 全量测试命令 + 结果）→ **圈 `## 勘察范围`**（只看 `SL` 的 `本轮改动` 片 → 端仓/目录/入口 + 排除项与理由；`本轮沿用` 只查接口面、`另一轮`/`不做` 不盘）→ **先写 `## 现有能力地图`**（相关现有能力、代码叫法/别名、位置、现状语义、判定 已实现/可复用/需调整/无关）→ 针对每条 L1 搜索现状（含别称与入口反查）并留 `文件:行号` 与命令证据，八类符号 + 五类跨进程耦合逐类检索写进候选账本 `survey-ledger.md`（Q-xx 落盘原始输出 = 全量分母，命中数按行数核；H-xx 只登记进入判断的候选，大量无关命中可按范围合并一行处置，100% 处置）→ **写 `## 需求现状盘查`**（逐条 RS 结论 已实现 / 可复用 / 需开发 + 依据）→ 同时写清行为语义、行为证据、意图判定与调整项活跃性 → 差距归入 C-xx 并标复用/新增/调整、每个 C 挂账本依据 → 对每个调整项做 R1–R6 Blast Radius → 导出 REG-xx 索引 → 新上下文独立挑战一轮（含逐个新增项换词/换入口反证）并回写缺口 → 门禁复核（`check_reality.py --spec` + `check_survey.py` + `verify_evidence.py`）→ 归桶修复 → 重跑，至失败预算上限。
 退出条件（自检通过，默认自动放行）：
+- `## 勘察范围` 存在且带锚点；范围按 `SL` 的 `本轮改动` 片圈定（`本轮沿用` 只查接口面、`另一轮`/`不做` 不盘）
 - 基线快照可复现，命令来自 CHARTER（且已被 `toolchain-probe.py` 实测确认可用）
 - 每个 C-xx 有 parent（RS-xx）、需求侧、现状侧定位、勘察证据
+- `## 现有能力地图` 至少一条（绿地写 `- 无现有能力：<依据+锚点>`）；`## 需求现状盘查` 覆盖 spec 每条 RS，结论只能是 已实现 / 可复用 / 需开发 且带依据（C-xx 的 parent 必须被覆盖）
 - 每个 C-xx 有现状语义（带 `→` 的行为链）、行为证据、意图判定（有意/遗留/不确定/缺失），且勘察证据 / 行为证据 / 意图依据均带可核对锚点（`文件:行号` / 反引号命令或符号 / ID / commit / 测试名 / 计数）；调整项有活跃性
 - 复用项有具体位置；新增项有搜索记录；调整项有六层 Blast Radius 与 REG
-- **格式门禁**：`check_reality.py reality-audit.md` 通过（格式 + 语义字段；传 `gwt.md` 时另做 REG 交叉校验，但 SURVEY 阶段还没有 gwt.md，`gate` 只传前者）
-- **账本门禁**：`check_survey.py survey-ledger.md reality-audit.md` 通过——13 类覆盖；Q-xx 原始输出落盘且行数=命中数；H-xx 100% 处置且落点可核对；每个 C-xx 有可执行行为证据锚点（基线 PASS 用例名或落盘非空输出文件）与 `- 账本依据：`；每个 `处置=改` 的 H-xx 与 C 双向对账；独立挑战五字段齐全、抽查条目至少 2 个真实 ID
+- **格式门禁**：`check_reality.py reality-audit.md --spec spec.md` 通过（格式 + 勘察范围 + 能力地图 + 需求现状盘查 + 语义字段；传 `gwt.md` 时另做 REG 交叉校验）
+- **账本门禁**：`check_survey.py survey-ledger.md reality-audit.md` 通过——13 类覆盖；Q-xx 原始输出落盘且行数=命中数；H-xx 100% 处置且落点可核对；每个 C-xx 有可执行行为证据锚点（基线 PASS 用例名或落盘非空输出文件）与 `- 账本依据：`；每个 `处置=改` 的 H-xx 与 C 双向对账；独立挑战字段齐全、抽查条目至少 2 个真实 ID、有新增项时 `新增项反证` 逐个覆盖所有新增 C
 - **事实门禁**：`verify_evidence.py reality-audit.md <项目根> --test-log <基线日志>` 通过——把文档声称的文件:行号、命中数、可见性、基线数字回译到真实代码库核对。实证中前者放行而后者抓出 5 项造假的案例，说明**两道门必须都过**。多仓时逐仓 `--test-log`（可重复，按各仓通过数之和核对基线总数）、`--at 仓库=<sha>` 逐仓绑勘察快照
 - 基线测试日志落盘（单仓 `baseline_tests.txt`，多仓按端仓 `baseline_tests.<仓>.txt`，都落在 `.trustee/AS-IS/SURVEY/`），供 VERIFY 的 `replay_gate` 使用
-升级条件：现状与需求严重不符（需要重新定义需求边界）、改动会触及安全/资金/不可逆数据且人需决定。**"不知道现状"不是升级理由——去读代码；读不到才升级。****"grep 一下说没有"也不是证据——verify_evidence 会重跑你的搜索命令。**
+升级条件：现状与需求严重不符（需要重新定义需求边界）、改动会触及安全/资金/不可逆数据且人需决定。**"不知道现状"不是升级理由——去读代码；读不到才升级。** **"grep 一下说没有"也不是证据——`verify_evidence.py` 会重跑你的搜索命令。**
 纪律：Surveyor 只读，不改代码；L0 与代码现状都是只读锚；独立挑战必须换新上下文，不能自己证实自己。
 
 ### DESIGN（产出 L2 实施设计 + L3 验收契约）
 进入：SURVEY 自检通过（无 reality-audit 不准写设计单元）。
 动作：Designer 只读浏览代码库，不写代码 → 先产出 workorders.md（模块/接口/状态机/依赖/规模，**引用 C-xx 变更分类与基线快照**）→ 再展开 gwt.md（每条设计单元的 Happy Path / 边界 / 异常 + 失败样例 + **调整项对应的 REG-xx**）→ 门禁自检（`check_units.py` + `check_granularity.py`）→ 归桶修复 → 重跑。
 退出条件（自检通过，默认自动放行）：
-- 设计单元：明确"会改哪些模块/哪些不能动"、接口契约/状态流转/异常恢复写清、规模≤200 行、依赖无环、挂 parent 与关系标记、引用 C-xx 与基线快照
+- 设计单元：明确"会改哪些模块/哪些不能动"、接口契约/状态流转/异常恢复写清、规模≤200 行、依赖无环、挂 parent 与关系标记、引用 C-xx 与基线快照、每个 DS 有带锚点的 `- 复用检查：`（`需求现状盘查` 标「已实现」的只设计验证不重做）
 - GWT：每条设计单元至少一条 GWT，每条有 Given-When-Then + parent + 类型 + 证据钩子，失败样例表已填；每个调整类 C-xx 有 REG 承接
 - `check_units.py workorders.md` 与 `check_units.py gwt.md` 均通过
 - L1→L2 覆盖缺口=0，L2→L3 覆盖缺口=0（每个设计单元都有 GWT 承接）
@@ -132,14 +167,15 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 升级条件：需要新架构决策（超出 CHARTER 授权）、影响产品行为的方案取舍。**"细节不够"不算升级理由——补边界和补 GWT 是门禁脚本能自动验的，应在循环内解决。**
 
 ### IMPLEMENT
-进入：G2 通过。
-动作：一次会话只做一个设计单元。先写失败测试 → 实现 → 跑绿 → 留证据片段。
+进入：G2 通过。进入时 state.units 初始化计划单元（来自 workorders.md）。
+动作：一次会话只做一个设计单元——先 `loopctl.py brief coder --unit DS-xx`（拒绝已完成单元与依赖未完成单元，并把 current 记进 state.units）→ 先写失败测试 → 实现 → 跑绿 → 留证据片段 → 写 `IMPLEMENT-<DS>.md` 交接单（落盘即该单元完成）。
 每个设计单元的自动门禁：
 - 失败测试先于实现存在（否则退回本单元重来）
 - 相关 build 通过、test 相对基线无新增失败（基线既有失败如实登记，见 `L4/verify.md`）
 - diff 在 workorders.md 声明的"改动边界"内，无范围外改动
 - 每个 REG-xx 对应的回归测试已执行且 PASS（不只是本设计单元的新测试）
 - 全量测试结果与 reality-audit.md 的基线快照对比，无新增 FAIL
+退出条件：每个计划单元都有合规的 `IMPLEMENT-<DS>.md` 交接单（`gate` 的 `check_handoffs` 逐单元核；`next` / `status` 显示已完成 x/n）。
 全部设计单元通过后执行 **① 自主 diff**（`gate IMPLEMENT` 现算 `changed.txt` 并与 workorders 声明对账，实现者按 diff 自检范围/夹带/约定/测试同步/新规则检测），结论写进 `evidence.md` 的「改动边界」一节，VERIFY 由 `check_evidence.py` 与 `changed.txt` 双向对账；通过后进入 VERIFY 的 ② 独立 review。
 
 > 五个流程（自主 diff / 独立 review / 验证 / 回写 / 重新 loop）的输入输出与门禁详见 `crosscut/execution-flows.md`；本文件只定义状态转换。
@@ -162,6 +198,8 @@ VERIFY ──(根因在 L1/L2)──> 回写闭环 ──(带原因/影响面/�
 动作：本轮产物留在原处作为下次的上下文资产（`.trustee/archive/` 只放**上一轮**整套产物，不由 DONE 自动搬）；若本轮发生过人工升级，把人的回答沉淀到 `charter.md` 的术语表 / 架构决策（ADR）/ 通用边界清单，或 `loopctl.py rule`。
 **沉淀前的批准闸门**：任何候选规则/修复要写回 CHARTER 或长期记忆成为"以后所有任务的隐形前提"之前，必须过 `replay_gate.py`——提案权归 AI，批准权归闸门。实证：UIC+Capital One 数据中 55% 的自我修复是"修好触发失败、破坏原本正常功能"，没有这道闸门，这些回归会被沉淀成污染后续所有任务的错误前提。闸门否决时，本次修复连同其候选规则一并驳回，重新归因后再试。
 注意：归档是"代码数字孪生"的一部分——把隐性知识结构化留存，避免重复思考。沉淀这一步是升级次数单调下降的前提，不可省略；但**未经闸门批准的沉淀比不沉淀更危险**。
+
+**可选交付验收（DONE 之后，不阻塞交付）**：启动时用户已选定 `acceptance_plan`（`yes` / `no`，封印字段；未选按 `no`）。`yes` → 交付后由未参与实现的独立 subagent 按 `references/L4/acceptance-card.md` 产出 `.trustee/L4/DONE/acceptance.md`（对照 `charter.md` 验收口径与 `AC-xx` 逐条复核、自己新跑命令、写发现与结论），`loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md` 登记；`no` → `enter DONE` 记为跳过（`acceptance.result=skipped`），仍可随时补做。结论 `不通过` 时按发现 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 从 DONE 回到回退回合重跑（返工作废对应层及下游放行，并清掉旧验收记录）；`有保留` 时交付说明必须如实写出未验证项与保留理由。运行中改选择：`loopctl.py mode --acceptance yes|no`。
 
 ## 状态文件
 

@@ -40,7 +40,7 @@
 | 层 | L0 / L1 / L2 / L3 / L4 / AS-IS / 横切 | `paths.LAYER_OF` | 改它等于改哪一层 |
 | 阶段 | CHARTER…VERIFY | `paths.STAGE_OF` | 它落在哪个目录、归哪个门禁 |
 
-三者互不推断：目录名承载阶段，不承载层（一个阶段可能产两层工件），也不承载读者。这张三轴表由 `paths.artifact_rows()` 唯一生成，写进 `references/ARTIFACT-MAP.md`，同时投影到项目里的 `.trustee/README.md`——**skill 里的总表和项目里的视图必须同源**，否则两边迟早对不上。
+三者互不推断：一个阶段可能产两层工件（`DESIGN` → L2+L3）、一个层可能横跨多个阶段（`VERIFY` → L4/L0/AS-IS），所以既不能按目录反推读者，也不能拿阶段替代层。`.trustee/` 目录按 `层/阶段/` 两级命名（第一级是层，第二级是阶段），`references/` 方法文档只按层分。这张三轴表由 `paths.artifact_rows()` 唯一生成，写进 `references/ARTIFACT-MAP.md`，同时投影到项目里的 `.trustee/README.md`——**skill 里的总表和项目里的视图必须同源**，否则两边迟早对不上。阶段与层级为什么拆两套，见 `README.md`「阶段与层级：为什么拆两套」与 `ARTIFACT-MAP.md`「为什么要这张表」。
 
 读者列还有一个硬约束：`machine` 必须真有脚本读它（`check_release.py` 核对），`ai` 必须真被 `next` 点名。兑不了现的工件，等于每轮产出一份无人打开的文件——早期版本的 20 份工件里 11 份没有任何读者，就是这么长出来的。
 
@@ -66,7 +66,7 @@
 
 这条规则来自一次真实事故：某个 agent 为了保住上一轮的工件，自己发明了 `.trustee/_previous_run_v2/`，把 12 个旧文件挪了进去。人打开 `.trustee/` 看到 30 份文件，分不清哪些算数——**归档不是错，「归档了但没人知道它不是本轮、该放哪」才是**。
 
-只点名不够：没有固定去处的规则，下一个人还会发明第三个目录名。所以 `.trustee/` 根下只允许六项——`state.json`、`README.md`、`feedback.md`、层目录、`archive/<label>/`、`.snapshots/`（非 git 项目的文件快照基线，不算工件）。上一轮的一整套产物用 `loopctl.py archive <路径>` 收进归档位：仍在 `.trustee` 一处，但不混在运行目录里；层目录或 `层/阶段/` 目录、状态文件、越界路径与重名一律拒绝。
+只点名不够：没有固定去处的规则，下一个人还会发明第三个目录名。所以 `.trustee/` 根下只允许七项——`state.json`、`README.md`、`feedback.md`、层目录、`archive/<label>/`、`.snapshots/`（非 git 项目的文件快照基线，不算工件）、`handoff/`（角色之间的交接单，不算工件，不进覆盖/追溯矩阵）。上一轮的一整套产物用 `loopctl.py archive <路径>` 收进归档位：仍在 `.trustee` 一处，但不混在运行目录里；层目录或 `层/阶段/` 目录、状态文件、越界路径与重名一律拒绝。
 
 ## 五层工件在视图上露出什么
 
@@ -152,7 +152,7 @@ L4 实现证据 ──── 完成度/异常/回看 ──> 视图「现在在�
 
 ```
 主循环（脚本裁决、AI 执行）：
-  SPEC(L1) → SURVEY(AS-IS) → DESIGN(L2 实施设计 + L3 验收契约) → IMPLEMENT(L4)
+  CHARTER(L0) → SPEC(L1) → SURVEY(AS-IS) → DESIGN(L2 实施设计 + L3 验收契约) → IMPLEMENT(L4)
      → ①自主 diff → ②独立 review → ③验证
      → 有问题？ → ④回写(L2/L1，必要时升级) → ⑤重新 loop
      → 无问题 → 收敛判据 → DONE

@@ -2314,7 +2314,9 @@ def main() -> int:
     if size > SPEC_MAX_CHARS:
         warn(
             f"规格 {size} 字 > {SPEC_MAX_CHARS} — 规格越长，模型注意力越散、越容易自相矛盾。"
-            "先拆 feature，或把实现细节下沉到 workorders.md（L2 才是它的位置）")
+            "把实现细节下沉到 workorders.md（L2 才是它的位置），或按 SL 切片拆成多轮："
+            "跨轮片在 SL 表标 `另一轮`，本轮只交付 `本轮改动` 片；"
+            "下一轮用同一份 raw.md 重跑（把该片改成本轮改动，从 CHARTER 重新走）")
 
     if WARNINGS:
         print(f"[WARN] {path} — {len(WARNINGS)} 项提示（不拦放行）:")

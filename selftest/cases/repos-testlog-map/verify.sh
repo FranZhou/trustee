@@ -10,6 +10,7 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 cd "$d"
+seed_handoffs() { python3 "$ROOT/scripts/dev/selftest.py" --seed-handoffs "$d" >/dev/null; }
 mkdir -p server app
 cat > server/calc.py <<'PY'
 def add(a, b):
@@ -94,6 +95,25 @@ cat > .trustee/AS-IS/SURVEY/reality-audit.md <<'EOF_MD'
 - 基线结果：2 passed, 0 failed
 - 基线构建：PASS
 
+## 勘察范围
+
+- 本轮改动片：SL-01 → 目录 `src/` 与相关测试（夹具）；`本轮沿用` 只查接口面，`另一轮` / `不做` 不盘
+- 排除：无（夹具）
+
+## 现有能力地图
+
+| 能力 | 代码叫法/别名 | 位置 | 现状语义 | 判定 |
+|---|---|---|---|---|
+| 服务端加法 | `add` | server/calc.py:1 | 接收两个数返回它们的和，无失败分支 | 可复用 |
+| 客户端展示 | `render` | app/view.py:1 | 把传入值转成字符串用于展示 | 可复用 |
+
+## 需求现状盘查
+
+| 需求 | 需求点 | 结论 | 依据 |
+|---|---|---|---|
+| RS-01 | 计算入口 | 可复用 | server/calc.py:1 `add()` 与 test_add 锁定语义 |
+| RS-02 | 展示结果 | 可复用 | app/view.py:1 `render()` 与 test_render 锁定语义 |
+
 ## C-01 — 计算入口
 
 - parent：RS-01
@@ -166,6 +186,7 @@ s = loopctl.load()
 s["state"] = "SURVEY"
 loopctl.save(s)
 PY
+seed_handoffs
 python3 "$ROOT/scripts/control/loopctl.py" gate SURVEY pass \
   --artifact .trustee/AS-IS/SURVEY/reality-audit.md \
   --artifact .trustee/AS-IS/SURVEY/survey-ledger.md --run-checks >/dev/null
@@ -210,6 +231,13 @@ print("[OK] distribute_logs：标签>来源戳>不猜，同仓重复拒")
 PY
 
 # ---- 集成：乱序显式映射能记 pass ----
+mkdir -p .trustee/L2/DESIGN
+cat > .trustee/L2/DESIGN/workorders.md <<'EOF_MD'
+## DS-01 — 多仓日志归属（夹具）
+
+- 依赖：无
+EOF_MD
+
 python3 - <<'PY'
 import loopctl
 s = loopctl.load()
@@ -225,6 +253,7 @@ python3 "$ROOT/scripts/dev/runtests.py" --root . --repo server --slot test-log \
 python3 "$ROOT/scripts/dev/runtests.py" --root . --repo app --slot test-log \
   --out .trustee/AS-IS/VERIFY/current_tests.app.txt >/dev/null 2>&1
 
+seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate IMPLEMENT pass \
   --test-log "app=.trustee/AS-IS/VERIFY/current_tests.app.txt" \
   --test-log "server=.trustee/AS-IS/VERIFY/current_tests.server.txt" 2>&1) || rc=$?
@@ -245,12 +274,14 @@ s.pop("current_log", None)
 s["state"] = "IMPLEMENT"
 loopctl.save(s)
 LOY
+seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate IMPLEMENT pass \
   --test-log .trustee/AS-IS/VERIFY/current_tests.server.txt 2>&1) && rc=0 || rc=$?
 [ "$rc" = 1 ] || say "只给一个仓的日志应被拦，实得 exit=$rc"
 echo "$out" | grep -q "还缺端仓: app" || say "缺端口径不对：$out"
 
 # ---- 同仓两份：拒绝 ----
+seed_handoffs
 out=$(python3 "$ROOT/scripts/control/loopctl.py" gate IMPLEMENT pass \
   --test-log "server=.trustee/AS-IS/VERIFY/current_tests.server.txt" \
   --test-log "server=.trustee/AS-IS/VERIFY/current_tests.app.txt" 2>&1) && rc=0 || rc=$?

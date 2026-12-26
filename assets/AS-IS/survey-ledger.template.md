@@ -42,6 +42,8 @@
 > `处置` 三选一，**100% 非空**：`改`（由某个 `C-xx` 承接，落点写 `C-xx`）/
 > `回归点`（落点写 `REG-xx` 或 `C-xx`）/ `无关`（落点写带锚点的理由，如 `test_x 已覆盖，语义不同`）。
 > 位置写 `文件:行号` 或可核对符号；不允许「待定」「后续看」。
+> **大仓口径**：`Q` 的落盘输出是全量分母（命中数 = 落盘非注释行数），但 `H` 只登记**进入判断的候选**——
+> 不要求 H 条数 = 命中总数；同一范围里大量无关命中可合并成一条 `无关` 行（位置与依据写成可核对锚点）。
 
 | H | 位置 | 来源 | 处置 | 依据/落点 |
 |---|---|---|---|---|
@@ -49,6 +51,7 @@
 | H-02 | `billing/subscription:88` `expiresAt` | Q-06 | 改 | C-02（新增延长方法，读取路径沿用） |
 | H-03 | `billing/payment_delegate:30` `handleCallback()` | Q-12 | 改 | C-03（增加幂等键） |
 | H-04 | `tests/billing/payment_tests:12` `test_payment_delegate_legacy` | Q-08 | 回归点 | C-03 / REG-01 |
+| H-05 | `billing/vendor/**` 57 处（第三方镜像） | Q-01 | 无关 | 不在 C/REG 范围，见 `billing/vendor/README.md:1` |
 
 ## 行为证据
 
@@ -77,4 +80,5 @@
 - 挑战方式：抽查 Q-01 / Q-06 原始输出；换用 `grep -rn "extend\|prolong" billing/ tests/` 与 `find . -iname '*renew*'` 重查新增项的「不存在」断言；复跑探针 `python3 tools/probe_expiry.py`
 - 抽查条目：Q-01、Q-06、H-01、H-03、C-02、REG-01
 - 结论：抽查一致；重查未发现被遗漏的延长实现；探针输出与 C-03 的重复回调行为相符
+- 新增项反证：C-02（换词 `grep -rniE "extend|prolong|renew|expire" <源码目录> <测试目录>` 与入口反查 `billing/` 写路径，命中仅只读展示，无延长实现 → 维持新增）；无新增项写 `无（本轮无新增项）`
 - 缺口与回写：无 — 抽查 6 条与重查 2 条均未发现缺口

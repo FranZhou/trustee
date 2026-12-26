@@ -115,7 +115,8 @@ with tempfile.TemporaryDirectory() as td:
     proj = tmp / "proj"
     proj.mkdir()
     L = [sys.executable, str(ROOT / "scripts/control/loopctl.py")]
-    proc = subprocess.run([*L, "init", "feat"], cwd=str(proj), capture_output=True, text=True)
+    proc = subprocess.run([*L, "init", "feat", "--mode", "multi"], cwd=str(proj),
+                          capture_output=True, text=True)
     if proc.returncode != 0:
         fail(f"init 失败：{proc.stdout}{proc.stderr}")
     art = proj / ".trustee/L4/VERIFY/review.md"

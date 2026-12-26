@@ -3,6 +3,8 @@
 > 这是 VERIFY 阶段的**操作卡**：照它写出能过 G3 的 `evidence.md`、`review.md`、
 > `convergence.md`、`backcheck.md`。角色隔离的理由、分级判据、反例与完整版见按需文档
 > `references/L4/verify.md`；返工归桶见 `references/L4/rework-routing.md`。
+> 两种模式同一规则：本阶段由各角色按角色卡执行——Reviewer 见 `references/roles/reviewer.md`、
+> Verifier 见 `references/roles/verifier.md`、回看者见 `references/roles/backchecker.md`（角色卡是角色职责的唯一权威；`single` 下同一 agent 依次按卡自查）。
 
 ## 产出四件套（缺一不可，逐份记 pass）
 
@@ -21,9 +23,11 @@
 > `--dry-run` 预检通过再去掉它正式记——预检不计连败。
 
 > 每份独立角色产物（evidence / review / convergence / backcheck，以及 SURVEY 的 survey-ledger）**头部必须写一行 `- 独立性：`**，二选一：
-> `独立 — 载体：<会话/子代理/模型标识>`（真换了上下文）或 `降级 — 原因：<为什么只能同上下文>`。
-> 降级不阻断流程，但校验器打提醒，`status` / `view` / `next` 与 `enter DONE` 标「独立性未保证」——
+> `独立 — 载体：<subagent/会话/模型标识>`（启动时用户选 `multi` 模式：每个角色由独立 subagent 身份承担，互相交叉比对）
+> 或 `降级 — 原因：<为什么只能同上下文>`（用户指定 `single` 单 agent 模式时写 `降级 — 原因：单 agent 模式`）。
+> `multi` 下降级不阻断流程，但校验器打提醒，`status` / `view` / `next` 与 `enter DONE` 标「独立性未保证」；
 > 脚本只核声明格式，不判真假。矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。
+> 交付（`enter DONE`）之后另有**可选的独立交付验收**（不阻塞交付、不是第七道门禁），见 `references/L4/acceptance-card.md`。
 
 ## evidence.md
 
@@ -39,6 +43,7 @@
   - 写「未配置：<理由>」⇒ 理由去空白后实质字符 ≥6；存在 `Package.swift` / `*.xcodeproj` / `go.mod` 等构建描述文件时说未配置被拒。
 - **`## 回归裁决`**：`replay_gate.py baseline_tests.txt current_tests.txt --require-green` 的结果（现有通过项零回归且无新增失败；基线既有失败仍在不算回归但须如实写出失败数，删/改名/skip 既有失败会被否决）。
 - **`## 残余风险`**：所有 BLOCKED 涉及的 RS / CT 必须逐条点名。
+- **`traceability.md` 的 `## L4 实现证据`**：由 Verifier 按 `evidence.md` 逐条回填 `| EV-xx | <AC-xx> | 结果 | 强度 | 说明 |`（每 AC/REG 一行、结果与强度逐字一致、不留空）。`rollup_coverage.py` 的完成度反推与「兑现缺口」全靠这张表；空着时会报 `证据=0、兑现缺口=全部 AC`。
 
 ## 界面与交互验收（D-VISUAL / D-INTERACTION / 全链路）
 
@@ -64,7 +69,8 @@
 
 ## convergence.md
 
-- **理解视角比对**：`| ID | A 功能视角 | B 场景视角 | C 约束反例视角 | 一致 | 消解依据 |`——三列都有内容且**互不相同**（写成同一句话拒）；`一致=no` 的必须给消解依据。
+- **理解视角比对**：`| ID | A 功能视角 | B 场景视角 | C 约束反例视角 | 一致 | 消解依据 |`——三列都有内容且**互不相同**（写成同一句话拒）；`一致=no` 的必须给消解依据。本节由 Spec Writer 写。
+- **回写记录 / Loop 轮次 / 收敛签字**：由主 Agent（loop 持有者）在记 `gate VERIFY` 之前填——它不是任何单个角色的独立产物，别等子代理替它填。
 - **回写记录（append-only）**：`| 轮次 | 回写层 | 变更 ID | 原因 | 影响面（失效的 RS/AC/EV） | 有信息增量 |`。
 - **Loop 轮次**：`| 轮次 | 新增GWT | 改设计 | 新发现P0P1 | 消解分叉 | 新增auto证据 | 有信息增量 |`——五个计数列缺一即拒；写 `yes`/`no` 必须与计数合计一致（全 0 写 yes、合计 >0 写 no 都拒）。
 - **收敛签字**：三行签字都勾。

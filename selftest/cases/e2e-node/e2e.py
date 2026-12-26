@@ -153,6 +153,10 @@ def walk_to_done(proj: Path) -> str:
     )
 
     def loop(*args: str, expect: int = 0, want: str | None = None):
+        if args and args[0] == "gate":
+            subprocess.run([sys.executable, str(ROOT / "scripts/dev/selftest.py"),
+                            "--seed-handoffs", str(proj)], cwd=str(proj),
+                           capture_output=True, text=True)
         return run([sys.executable, str(LOOPCTL), *args], proj,
                    expect=expect, want=want)
 

@@ -1,0 +1,15 @@
+{
+  "why": "交付后的可选独立验收：DONE 之后可让未参与实现的独立 subagent 写 acceptance.md 并由 loopctl accept 登记（check_acceptance 裁决独立性 / 五小节 / 逐条验收表 / 独立执行 / 发现 / 结论自洽），或 accept --skip 显式跳过；它不阻塞交付、不写 gates，但记录进 state 封印、被改动要标失效、结论不通过要能 rework 回退并清掉旧记录。用例钉住 checker 的合规放行与占位符/结论矛盾/缺独立性拦截，以及 accept / skip / 失效 / rework / gate DONE 被拒的行为。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/acceptance/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 交付验收：accept 登记 / skip / 失效 / 结论自洽 / rework 回退"
+      ]
+    }
+  ]
+}
