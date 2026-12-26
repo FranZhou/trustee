@@ -1,35 +1,35 @@
-# 资料索引：层 → 阶段 → 文件
+# 资料索引：阶段 → 文档 / 脚本 / 模板
 
 <!-- 读者：机器 / 维护者；生成器：python3 scripts/paths.py --write-doc-map；不要手改 -->
 
 > **读者：机器 + 维护者**（不是给人从头读到尾的散文）。三张表由 `python3 scripts/paths.py --write-doc-map` 生成，**不要手改**——
 > `check_release.py` 会逐行比对，改了下一次自检就红。
-> 判断依据在 `scripts/paths.py`：`GUIDE_OF`（阶段 → 必读 / 按需）、`CROSS_DOCS`（跨阶段 → 层 + 触发条件）、
-> `SCRIPT_LAYER`（脚本 → 层）、`TEMPLATE_OF`（工件 → 模板），以及工件侧的
-> （`STAGE_OF` / `LAYER_OF` / `GATE_OF` + `STATE_GATE_EXTRA` / `READER_OF`）。
+> 判断依据在 `scripts/paths.py`：`GUIDE_OF`（阶段 → 必读 / 按需）、`CROSS_DOCS`（跨阶段 → 适用 + 触发条件）、
+> `SCRIPT_LAYER`（脚本 → 层目录）、`TEMPLATE_OF`（槽位 → 模板），以及 `scripts/model/slots.py`
+> 的槽位表（阶段、槽位、判据）。
 
-## 目录为什么按层分
+## 目录为什么按阶段分
 
-判据只有一条：**这篇文档教人写某一层的产物吗？**
+判据只有一条：**这篇文档是在讲某一份槽位产物 / 某个阶段的读法吗？**
 
-- 是 → 进 `references/L0..L4/`。`spec.md` 教 L1、`design.md` 教 L2、`verify.md` 教 L4，一对一，不含糊。
-- 不是 → 进四个桶之一，而且必须是诚实的桶名：
-  - `crosscut/` 管多层。`layer-model.md` 管 L1–L3 的边界、`granularity-ladder.md` 判全链下沉——
-    归入任何单层都会把另一层的读者挡在外面。
-  - `control/` 管理流程控制。状态机、loop 与度量服务的是流程本身，为其标注层号并不成立。
+- 是 → 进 `references/<阶段>/`，目录名与 `slots.py` 的 `STAGES` 逐字一致：`CHARTER/`、`SPEC/`、
+  `DESIGN/`、`IMPLEMENT/`、`VERIFY/`，外加现状勘察的 `SURVEY/`。`spec.md` 教 SPEC、`design.md` 教 DESIGN、
+  `verify.md` 教 VERIFY，一对一，不含糊。
+- 不是 → 进四个跨界桶之一，而且必须是诚实的桶名：
+  - `crosscut/` 管跨阶段规则。`document-architecture.md` 管「给谁看、落哪个槽位」、
+    `granularity-ladder.md` 判全链下沉——归入任何单阶段都会把另一阶段的读者挡在外面。
+  - `control/` 管理流程控制。状态机、loop 与度量服务的是流程本身，不属于某一阶段。
   - `roles/` 管角色派单。每个 subagent 角色一张卡（唯一职责 / 禁读输入 / 工具权限 / 作业程序 /
-    输出契约 / 完成判据），服务的是「谁来执行」而不是某一层；跨阶段共用，所以也不进单层目录。
+    输出契约 / 完成判据），服务的是「谁来执行」而不是某一阶段；跨阶段共用，所以也不进阶段目录。
     卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 三方对拍由 `check_release.py` 守。
   - `meta/` 管方法自身。对标谁、自建还是用现成、遇到过哪些问题——改 skill 的人才读。
-- `AS-IS/` 是第四种：它不属 L0–L4，是与 L0 并列的第二只读锚（代码现状）。
 
-**目录第一级按层、第二级按阶段。** `references/` 按层建目录，因为方法文档问的是
-「教哪一层」；`.trustee/` 按 `层/阶段/` 两级建目录，因为一个阶段可能产两层工件
-（`DESIGN` 出 L2 的 `workorders.md` 与 L3 的 `gwt.md`），同一个阶段跨层时产物不同
-（`VERIFY` 在 L4 留证据、在 L0 记欠账、在 AS-IS 存测试日志）。两边的连接由表 A
-一行一行给出，不靠目录名对齐。
+**文档按阶段分桶，项目工件也按阶段落盘。** `references/<阶段>/` 与 `.trustee/<阶段>/` 同名不同根：
+前者是「读什么方法」，后者是「产出落到哪」；表 A 一行一行把两者与槽位、模板、判据连起来。
+`scripts/` 仍按代码层级分目录（`L0..L4 / AS-IS / crosscut / control / meta / dev`），
+那是脚本实现位置，不是流程坐标系；槽位 → 判据 → 脚本的对应由表 A 的判据列给出。
 
-**空目录不建。** `scripts/` 下没有 `L3/`：L3 的验收契约没有独立门禁，由 `check_units.py` 兼判
+**空目录不建。** `scripts/` 下没有 `IMPLEMENT/`：L3 的验收契约没有独立门禁，由 `check_units.py` 兼判
 （它同时看 `workorders.md` 与 `gwt.md`）。建一个空目录只会让人以为这一层有东西没写。
 
 ## 表 A：项目侧——一个阶段读什么、写什么
@@ -39,20 +39,20 @@
 <!-- table:a:begin 由 paths.py --write-doc-map 生成 -->
 | 阶段 | 开工必读（`references/`） | 按需（触发才读） | 产出槽位 → 落点 | 模板 | 判据 |
 |---|---|---|---|---|---|
-| **CHARTER** | `crosscut/methodology.md`<br>`L0/agents-contract.md` | `control/one-shot.md`<br>`L0/command-contract.md` | `raw.md`<br>`intake.md`<br>`charter.md`<br>`change-log.md`<br>`constraints.md`<br>`commands.md`<br>`sources.md`<br>`impact.md` → `.trustee/CHARTER/` | `assets/L0/intake.template.md`<br>`assets/L0/commands.template.md`<br>`assets/L0/sources.template.md` | `l0_anchor` + `exists` + `none` + `toolchain_probe` + `check_sources` |
-| **SPEC** | `crosscut/methodology.md`<br>`L1/spec-card.md` | `L1/spec.md`<br>`L1/change-dimensions.md`<br>`crosscut/granularity-ladder.md` | `SPEC-perspective-a.md`<br>`SPEC-perspective-b.md`<br>`SPEC-perspective-c.md`<br>`perspective-merge.md`<br>`spec.md`<br>`traceability.md`<br>`requirements-checklist.md` → `.trustee/SPEC/` | `assets/L1/spec.template.md`<br>`assets/L1/traceability.template.md`<br>`assets/L1/requirements-checklist.template.md` | `perspective` + `perspective_merge` + `check_spec` + `check_l0` + `none` |
-| **SURVEY** | `crosscut/methodology.md`<br>`AS-IS/survey-card.md` | `AS-IS/codebase-reality.md`<br>`crosscut/layered-traceability.md`<br>`AS-IS/harness-discipline.md` | `reality-audit.md`<br>`survey-ledger.md`<br>`baseline_tests.txt`<br>`build-baseline.txt`<br>`lint-baseline.txt` → `.trustee/SURVEY/` | `assets/AS-IS/reality-audit.template.md`<br>`assets/AS-IS/survey-ledger.template.md` | `check_reality` + `check_survey` + `log_provenance` |
-| **DESIGN** | `crosscut/methodology.md`<br>`L2/design-card.md` | `L2/design.md`<br>`crosscut/granularity-ladder.md` | `workorders.md`<br>`gwt.md` → `.trustee/DESIGN/` | `assets/L2/workorders.template.md`<br>`assets/L3/gwt.template.md` | `check_workorders` + `check_gwt` |
-| **IMPLEMENT** | `crosscut/methodology.md`<br>`L3/implement.md` | `L3/debug-fix.md` | `IMPLEMENT-<DS>.md` → `.trustee/IMPLEMENT/` | — | `coder_unit` |
-| **VERIFY** | `crosscut/methodology.md`<br>`L4/verify-card.md` | `L4/verify.md`<br>`L4/rework-routing.md`<br>`L4/understanding-fidelity.md`<br>`control/metrics.md` | `current_tests.txt`<br>`build.txt`<br>`lint.txt`<br>`changed.txt`<br>`review-input.md`<br>`evidence.md`<br>`review.md`<br>`convergence.md`<br>`backcheck.md` → `.trustee/VERIFY/` | `assets/L4/evidence.template.md`<br>`assets/L4/review.template.md`<br>`assets/L4/convergence.template.md`<br>`assets/L4/backcheck.template.md` | `log_provenance` + `exists` + `check_evidence` + `check_review` + `check_convergence` + `check_backcheck` |
-| **DONE** | `L4/acceptance-card.md` | `control/state-machine.md` | `acceptance.md` → `.trustee/DONE/` | `assets/L4/acceptance.template.md` | `check_acceptance` |
+| **CHARTER** | `crosscut/methodology.md`<br>`CHARTER/agents-contract.md` | `control/one-shot.md`<br>`CHARTER/command-contract.md` | `raw.md`<br>`intake.md`<br>`charter.md`<br>`change-log.md`<br>`constraints.md`<br>`commands.md`<br>`sources.md`<br>`impact.md` → `.trustee/CHARTER/` | `assets/CHARTER/intake.template.md`<br>`assets/CHARTER/commands.template.md`<br>`assets/CHARTER/sources.template.md` | `l0_anchor` + `exists` + `none` + `toolchain_probe` + `check_sources` |
+| **SPEC** | `crosscut/methodology.md`<br>`SPEC/spec-card.md` | `SPEC/spec.md`<br>`SPEC/change-dimensions.md`<br>`crosscut/granularity-ladder.md` | `SPEC-perspective-a.md`<br>`SPEC-perspective-b.md`<br>`SPEC-perspective-c.md`<br>`perspective-merge.md`<br>`spec.md`<br>`traceability.md`<br>`requirements-checklist.md` → `.trustee/SPEC/` | `assets/SPEC/spec.template.md`<br>`assets/SPEC/traceability.template.md`<br>`assets/SPEC/requirements-checklist.template.md` | `perspective` + `perspective_merge` + `check_spec` + `check_l0` + `none` |
+| **SURVEY** | `crosscut/methodology.md`<br>`SURVEY/survey-card.md` | `SURVEY/codebase-reality.md`<br>`crosscut/layered-traceability.md`<br>`SURVEY/harness-discipline.md` | `reality-audit.md`<br>`survey-ledger.md`<br>`baseline_tests.txt`<br>`build-baseline.txt`<br>`lint-baseline.txt` → `.trustee/SURVEY/` | `assets/SURVEY/reality-audit.template.md`<br>`assets/SURVEY/survey-ledger.template.md` | `check_reality` + `check_survey` + `log_provenance` |
+| **DESIGN** | `crosscut/methodology.md`<br>`DESIGN/design-card.md` | `DESIGN/design.md`<br>`crosscut/granularity-ladder.md` | `workorders.md`<br>`gwt.md` → `.trustee/DESIGN/` | `assets/DESIGN/workorders.template.md`<br>`assets/DESIGN/gwt.template.md` | `check_workorders` + `check_gwt` |
+| **IMPLEMENT** | `crosscut/methodology.md`<br>`IMPLEMENT/implement.md` | `IMPLEMENT/debug-fix.md` | `IMPLEMENT-<DS>.md` → `.trustee/IMPLEMENT/` | — | `coder_unit` |
+| **VERIFY** | `crosscut/methodology.md`<br>`VERIFY/verify-card.md` | `VERIFY/verify.md`<br>`VERIFY/rework-routing.md`<br>`VERIFY/understanding-fidelity.md`<br>`control/metrics.md` | `current_tests.txt`<br>`build.txt`<br>`lint.txt`<br>`changed.txt`<br>`review-input.md`<br>`evidence.md`<br>`review.md`<br>`convergence.md`<br>`backcheck.md` → `.trustee/VERIFY/` | `assets/VERIFY/evidence.template.md`<br>`assets/VERIFY/review.template.md`<br>`assets/VERIFY/convergence.template.md`<br>`assets/VERIFY/backcheck.template.md` | `log_provenance` + `exists` + `check_evidence` + `check_review` + `check_convergence` + `check_backcheck` |
+| **DONE** | `VERIFY/acceptance-card.md` | `control/state-machine.md` | `acceptance.md` → `.trustee/DONE/` | `assets/VERIFY/acceptance.template.md` | `check_acceptance` |
 
 <!-- table:a:end -->
 
 ## 表 B：跨阶段的四桶——按触发条件挑，不要通读
 
-这些文档不属于任何一个阶段。第二列是**层**：只有确实服务某一层的才有值，
-`control/`、`roles/` 与 `meta/` 整列是「—」——那不是缺失，是它们本就不在层的坐标系里。
+这些文档不属于任何一个阶段。「适用」列写它覆盖的槽位或链路；
+`control/`、`roles/` 与 `meta/` 整列是「—」——它们服务的是流程、角色或方法本身，不在阶段轴上。
 
 <!-- table:b:begin 由 paths.py --write-doc-map 生成 -->
 | 文档（`references/`） | 适用 | 什么时候读 |
@@ -85,63 +85,52 @@
 
 <!-- table:b:end -->
 
-## 表 C：每个文档、脚本、模板属于哪一层
+## 表 C：每个文档、脚本、模板属于哪个桶
 
-表 A 按阶段查「这一阶段读什么」，表 B 按触发查「什么时候读」，表 C 按层查
-「这一层到底有哪些东西」。三张表同源，所以不存在第三份要手工同步的清单。
+表 A 按阶段查「这一阶段读什么」，表 B 按触发查「什么时候读」，表 C 按归属查
+「这个桶 / 层目录到底有哪些东西」。三张表同源，所以不存在第三份要手工同步的清单。
+
+「归属」列：文档与模板写所在的 `references/` / `assets/` 桶名（阶段名或四桶）；
+脚本写所在的 `scripts/` 子目录（`L0..L4 / AS-IS / crosscut / control / meta / dev`），
+因为脚本目录仍按代码层级组织，不随槽位改名。
 
 `—` 只有两类：两张索引自身，以及 `scripts/paths.py` / `cli.py` 这两个被所有层共用的模块。
 
 <!-- table:c:begin 由 paths.py --write-doc-map 生成 -->
 | 归属 | 种类 | 文件 | 位置 |
 |---|---|---|---|
-| L0 | 文档 | `agents-contract.md` | `references/L0/agents-contract.md` |
-| L0 | 文档 | `command-contract.md` | `references/L0/command-contract.md` |
-| L0 | 脚本 | `check_backcheck.py` | `scripts/L0/check_backcheck.py` |
-| L0 | 脚本 | `check_l0.py` | `scripts/L0/check_l0.py` |
-| L0 | 脚本 | `check_sources.py` | `scripts/L0/check_sources.py` |
-| L0 | 脚本 | `toolchain-probe.py` | `scripts/L0/toolchain-probe.py` |
-| L0 | 模板 | `commands.template.md` | `assets/L0/commands.template.md` |
-| L0 | 模板 | `intake.template.md` | `assets/L0/intake.template.md` |
-| L0 | 模板 | `sources.template.md` | `assets/L0/sources.template.md` |
-| L1 | 文档 | `change-dimensions.md` | `references/L1/change-dimensions.md` |
-| L1 | 文档 | `spec-card.md` | `references/L1/spec-card.md` |
-| L1 | 文档 | `spec.md` | `references/L1/spec.md` |
-| L1 | 脚本 | `check_spec.py` | `scripts/L1/check_spec.py` |
-| L1 | 模板 | `requirements-checklist.template.md` | `assets/L1/requirements-checklist.template.md` |
-| L1 | 模板 | `spec.template.md` | `assets/L1/spec.template.md` |
-| L1 | 模板 | `traceability.template.md` | `assets/L1/traceability.template.md` |
-| L2 | 文档 | `design-card.md` | `references/L2/design-card.md` |
-| L2 | 文档 | `design.md` | `references/L2/design.md` |
-| L2 | 脚本 | `check_units.py` | `scripts/L2/check_units.py` |
-| L2 | 模板 | `workorders.template.md` | `assets/L2/workorders.template.md` |
-| L3 | 文档 | `debug-fix.md` | `references/L3/debug-fix.md` |
-| L3 | 文档 | `implement.md` | `references/L3/implement.md` |
-| L3 | 模板 | `gwt.template.md` | `assets/L3/gwt.template.md` |
-| L4 | 文档 | `acceptance-card.md` | `references/L4/acceptance-card.md` |
-| L4 | 文档 | `rework-routing.md` | `references/L4/rework-routing.md` |
-| L4 | 文档 | `understanding-fidelity.md` | `references/L4/understanding-fidelity.md` |
-| L4 | 文档 | `verify-card.md` | `references/L4/verify-card.md` |
-| L4 | 文档 | `verify.md` | `references/L4/verify.md` |
-| L4 | 脚本 | `check_acceptance.py` | `scripts/L4/check_acceptance.py` |
-| L4 | 脚本 | `check_convergence.py` | `scripts/L4/check_convergence.py` |
-| L4 | 脚本 | `check_evidence.py` | `scripts/L4/check_evidence.py` |
-| L4 | 脚本 | `check_review.py` | `scripts/L4/check_review.py` |
-| L4 | 脚本 | `replay_gate.py` | `scripts/L4/replay_gate.py` |
-| L4 | 脚本 | `rollup_coverage.py` | `scripts/L4/rollup_coverage.py` |
-| L4 | 模板 | `acceptance.template.md` | `assets/L4/acceptance.template.md` |
-| L4 | 模板 | `backcheck.template.md` | `assets/L4/backcheck.template.md` |
-| L4 | 模板 | `convergence.template.md` | `assets/L4/convergence.template.md` |
-| L4 | 模板 | `evidence.template.md` | `assets/L4/evidence.template.md` |
-| L4 | 模板 | `review.template.md` | `assets/L4/review.template.md` |
-| AS-IS | 文档 | `codebase-reality.md` | `references/AS-IS/codebase-reality.md` |
-| AS-IS | 文档 | `harness-discipline.md` | `references/AS-IS/harness-discipline.md` |
-| AS-IS | 文档 | `survey-card.md` | `references/AS-IS/survey-card.md` |
-| AS-IS | 脚本 | `check_reality.py` | `scripts/AS-IS/check_reality.py` |
-| AS-IS | 脚本 | `check_survey.py` | `scripts/AS-IS/check_survey.py` |
-| AS-IS | 脚本 | `verify_evidence.py` | `scripts/AS-IS/verify_evidence.py` |
-| AS-IS | 模板 | `reality-audit.template.md` | `assets/AS-IS/reality-audit.template.md` |
-| AS-IS | 模板 | `survey-ledger.template.md` | `assets/AS-IS/survey-ledger.template.md` |
+| CHARTER | 文档 | `agents-contract.md` | `references/CHARTER/agents-contract.md` |
+| CHARTER | 文档 | `command-contract.md` | `references/CHARTER/command-contract.md` |
+| CHARTER | 模板 | `commands.template.md` | `assets/CHARTER/commands.template.md` |
+| CHARTER | 模板 | `intake.template.md` | `assets/CHARTER/intake.template.md` |
+| CHARTER | 模板 | `sources.template.md` | `assets/CHARTER/sources.template.md` |
+| SPEC | 文档 | `change-dimensions.md` | `references/SPEC/change-dimensions.md` |
+| SPEC | 文档 | `spec-card.md` | `references/SPEC/spec-card.md` |
+| SPEC | 文档 | `spec.md` | `references/SPEC/spec.md` |
+| SPEC | 模板 | `requirements-checklist.template.md` | `assets/SPEC/requirements-checklist.template.md` |
+| SPEC | 模板 | `spec.template.md` | `assets/SPEC/spec.template.md` |
+| SPEC | 模板 | `traceability.template.md` | `assets/SPEC/traceability.template.md` |
+| DESIGN | 文档 | `design-card.md` | `references/DESIGN/design-card.md` |
+| DESIGN | 文档 | `design.md` | `references/DESIGN/design.md` |
+| DESIGN | 模板 | `gwt.template.md` | `assets/DESIGN/gwt.template.md` |
+| DESIGN | 模板 | `workorders.template.md` | `assets/DESIGN/workorders.template.md` |
+| IMPLEMENT | 文档 | `debug-fix.md` | `references/IMPLEMENT/debug-fix.md` |
+| IMPLEMENT | 文档 | `implement.md` | `references/IMPLEMENT/implement.md` |
+| VERIFY | 文档 | `acceptance-card.md` | `references/VERIFY/acceptance-card.md` |
+| VERIFY | 文档 | `rework-routing.md` | `references/VERIFY/rework-routing.md` |
+| VERIFY | 文档 | `understanding-fidelity.md` | `references/VERIFY/understanding-fidelity.md` |
+| VERIFY | 文档 | `verify-card.md` | `references/VERIFY/verify-card.md` |
+| VERIFY | 文档 | `verify.md` | `references/VERIFY/verify.md` |
+| VERIFY | 模板 | `acceptance.template.md` | `assets/VERIFY/acceptance.template.md` |
+| VERIFY | 模板 | `backcheck.template.md` | `assets/VERIFY/backcheck.template.md` |
+| VERIFY | 模板 | `convergence.template.md` | `assets/VERIFY/convergence.template.md` |
+| VERIFY | 模板 | `evidence.template.md` | `assets/VERIFY/evidence.template.md` |
+| VERIFY | 模板 | `review.template.md` | `assets/VERIFY/review.template.md` |
+| SURVEY | 文档 | `codebase-reality.md` | `references/SURVEY/codebase-reality.md` |
+| SURVEY | 文档 | `harness-discipline.md` | `references/SURVEY/harness-discipline.md` |
+| SURVEY | 文档 | `survey-card.md` | `references/SURVEY/survey-card.md` |
+| SURVEY | 模板 | `reality-audit.template.md` | `assets/SURVEY/reality-audit.template.md` |
+| SURVEY | 模板 | `survey-ledger.template.md` | `assets/SURVEY/survey-ledger.template.md` |
 | crosscut | 文档 | `document-architecture.md` | `references/crosscut/document-architecture.md` |
 | crosscut | 文档 | `execution-flows.md` | `references/crosscut/execution-flows.md` |
 | crosscut | 文档 | `granularity-ladder.md` | `references/crosscut/granularity-ladder.md` |
@@ -174,10 +163,25 @@
 | meta | 文档 | `tooling-map.md` | `references/meta/tooling-map.md` |
 | meta | 脚本 | `check_doc_commands.py` | `scripts/meta/check_doc_commands.py` |
 | meta | 脚本 | `check_release.py` | `scripts/meta/check_release.py` |
+| L4 | 脚本 | `check_acceptance.py` | `scripts/L4/check_acceptance.py` |
+| L0 | 脚本 | `check_backcheck.py` | `scripts/L0/check_backcheck.py` |
+| L4 | 脚本 | `check_convergence.py` | `scripts/L4/check_convergence.py` |
+| L4 | 脚本 | `check_evidence.py` | `scripts/L4/check_evidence.py` |
+| L0 | 脚本 | `check_l0.py` | `scripts/L0/check_l0.py` |
+| AS-IS | 脚本 | `check_reality.py` | `scripts/AS-IS/check_reality.py` |
+| L4 | 脚本 | `check_review.py` | `scripts/L4/check_review.py` |
+| L0 | 脚本 | `check_sources.py` | `scripts/L0/check_sources.py` |
+| L1 | 脚本 | `check_spec.py` | `scripts/L1/check_spec.py` |
+| AS-IS | 脚本 | `check_survey.py` | `scripts/AS-IS/check_survey.py` |
+| L2 | 脚本 | `check_units.py` | `scripts/L2/check_units.py` |
 | — | 脚本 | `cli.py` | `scripts/cli.py` |
 | — | 脚本 | `paths.py` | `scripts/paths.py` |
+| L4 | 脚本 | `replay_gate.py` | `scripts/L4/replay_gate.py` |
+| L4 | 脚本 | `rollup_coverage.py` | `scripts/L4/rollup_coverage.py` |
 | dev | 脚本 | `runtests.py` | `scripts/dev/runtests.py` |
 | dev | 脚本 | `selftest.py` | `scripts/dev/selftest.py` |
+| L0 | 脚本 | `toolchain-probe.py` | `scripts/L0/toolchain-probe.py` |
+| AS-IS | 脚本 | `verify_evidence.py` | `scripts/AS-IS/verify_evidence.py` |
 | — | 索引 | `ARTIFACT-MAP.md` | `references/ARTIFACT-MAP.md` |
 | — | 索引 | `DOC-MAP.md` | `references/DOC-MAP.md` |
 
@@ -189,22 +193,25 @@
 |---|---|---|
 | 现在这个阶段该读什么 | 表 A 对应那一行 | 不要通读 `references/`——一次会话通常只读 2 篇，第 3 篇起基本是跑偏 |
 | 这份跨阶段文档什么时候读 | 表 B 的「什么时候读」 | 不要按文件名猜场景 |
-| **这份文档 / 脚本属于哪一层** | 表 C | 不要只凭文件名猜——查表 C（工件则是 `ARTIFACT-MAP.md`） |
+| **这份文档 / 脚本属于哪个桶** | 表 C | 不要只凭文件名猜——查表 C（工件则是 `ARTIFACT-MAP.md`） |
 | 我新写了一篇/一个脚本，索引要改吗 | 下面「登记规则」 | 不要手改表——补 dict，再重新生成 |
 
 ## 登记规则
 
-`check_release.py` 核对四个方向，任一不成立就红：
+`check_release.py` 核对三个方向，任一不成立就红：
 
 1. **索引不落后于目录**：`references/` 下每个 `.md` 必须在 `GUIDE_OF` 或 `CROSS_DOCS` 里
    （两张索引自身除外）；`scripts/` 下每个 `.py` 必须在 `SCRIPT_LAYER` 或 `SCRIPT_SHARED` 里；
-   `assets/` 下每个 `.template.md` 必须挂在某个工件上，或登记为独立模板。
+   `assets/` 下每个 `.template.md` 必须挂在某个槽位上，或登记为独立模板。
    理由：索引一旦落后，按索引加载的人永远读不到新文档——那篇文档等于没写。
 2. **索引不领先于目录**：表里点到的路径必须真实存在（死链检查覆盖）。
 3. **声明与目录一致**：`SCRIPT_LAYER` 写 L1，文件就必须位于 `scripts/L1/`；
    `scripts/` 根只允许 `paths.py` 与 `cli.py`。搬了文件忘了改表、或改了表忘了搬，都会红。
-4. **层目录不许混**：`references/` 的每个子目录名必须是 `L0`–`L4`、`AS-IS`、`crosscut`、
-   `control`、`meta` 之一——新的桶要显式加进 `DIR_GLOSS`，不得随意建立"其他"分类。
+   另外两张索引本身也逐行比对（表与 `paths.py` 现算结果不一致即红），所以手改表没有意义。
+
+**桶名约定**（靠评审守，不靠脚本卡）：`references/` 的子目录只用六个阶段名
+（`CHARTER / SPEC / SURVEY / DESIGN / IMPLEMENT / VERIFY`）与四个跨界桶
+（`crosscut / control / roles / meta`），新的分类先想清楚归哪个桶，不随意建「其他」。
 
 所以新增一篇文档的正常动作是三步：写文件 → 在 `scripts/paths.py` 的对应 dict 里加一行 →
 跑 `python3 scripts/paths.py --write-doc-map`。漏了第二步，自检会告诉你漏了哪一篇。

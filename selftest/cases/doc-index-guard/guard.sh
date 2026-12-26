@@ -81,10 +81,10 @@ else
   fail=1
 fi
 
-# 5) 文档位于错误层级。跨层规则被归入单层目录，也是一种"表与实物分离"。
+# 5) 文档位于错误桶。跨阶段规则被归入单阶段目录，也是一种"表与实物分离"。
 d5=$(new_copy)
-mkdir -p "$d5/references/L2"
-mv "$d5/references/crosscut/layer-model.md" "$d5/references/L2/layer-model.md"
+mkdir -p "$d5/references/DESIGN"
+mv "$d5/references/crosscut/layer-model.md" "$d5/references/DESIGN/layer-model.md"
 out=$(run "$d5" || true)
 if echo "$out" | grep -q "引用了不存在的路径 crosscut/layer-model.md"; then
   echo "[OK] 文档位于错误层级被拦"

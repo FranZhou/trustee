@@ -7,7 +7,7 @@
 reality-audit.md 回答「差距是什么」；survey-ledger.md 回答「凭什么说找全了」。
 本脚本只做**机械核对**，不做语义判定，不绑定任何语言、框架或检索工具：
   - 检索记录 Q-xx：字段齐全；覆盖类别是登记集里的 13 类且全部被覆盖
-    （八类符号耦合 + 五类跨进程耦合，见 references/AS-IS/codebase-reality.md）；
+    （八类符号耦合 + 五类跨进程耦合，见 references/SURVEY/codebase-reality.md）；
     原始输出文件真实存在，去掉空行与 `#` 注释后的行数 = 声称命中数。
   - 候选命中 H-xx：来源 Q-xx 存在；处置 100% 非空且只能是 改 / 回归点 / 无关；
     落点可核对（改 → 指向真实 C-xx；回归点 → 指向真实 REG-xx 或 C-xx；无关 → 给依据）。
@@ -46,7 +46,7 @@ try:
 except Exception:  # 解析器不可用不应让账本门禁整体失效
     _detect_cases = None
 
-# 与 references/AS-IS/codebase-reality.md 的八类符号耦合 + 五类跨进程耦合逐字一致。
+# 与 references/SURVEY/codebase-reality.md 的八类符号耦合 + 五类跨进程耦合逐字一致。
 # 这是登记集，不是语义词表：脚本只核对「每一类都被搜过」，不判断搜法对不对。
 CATEGORIES = (
     "符号实现",
@@ -372,7 +372,7 @@ def main(argv: list[str] | None = None) -> int:
             if cat not in covered:
                 problems.append(
                     f"检索记录未覆盖类别『{cat}』— 八类符号耦合 + 五类跨进程耦合"
-                    "逐类搜过（见 references/AS-IS/codebase-reality.md）")
+                    "逐类搜过（见 references/SURVEY/codebase-reality.md）")
 
     # ---- 候选命中 H-xx ----
     h_body = section(ledger_text, "候选命中")

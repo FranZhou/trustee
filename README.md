@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-2.3.0-blue?style=flat-square" alt="version"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.0.0-blue?style=flat-square" alt="version"></a>
   <a href="#验证"><img src="https://img.shields.io/badge/gates-617%20checks-brightgreen?style=flat-square" alt="gates"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square" alt="python"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/deps-stdlib%20only-lightgrey?style=flat-square" alt="deps"></a>
@@ -16,7 +16,7 @@
   <a href="#为什么值得用"><b>为什么值得用</b></a> ·
   <a href="#一张图看全貌">核心机制</a> ·
   <a href="#五层工件每层消灭一类不确定性">五层工件</a> ·
-  <a href="#阶段与层级为什么拆两套">阶段与层级</a> ·
+  <a href="#槽位流程的唯一对象">槽位</a> ·
   <a href="#一条需求怎么走完">流程与门禁</a> ·
   <a href="#快速开始"><b>快速开始</b></a> ·
   <a href="#运行中补充与外部能力">运行中补充</a> ·
@@ -31,7 +31,7 @@
 > [!WARNING]
 > **重型 skill，没有轻量 / 降级模式。** 它把「想清边界与验收、留可复核证据」的成本一次性付清，只在大任务上划算。动手前先**预估工作难度**：改文案、调按钮、写个小脚本、解释一段代码这类简单需求，**直接交给 agent** 就行。
 
-![trustee 主循环：你给原文、范围、验收、禁区，AI 按方法论与五层工件推进（brief 五段派单、写四节交接单），脚本门禁逐层裁决；通过则交付（可选独立验收），不过则归桶返工，不可逆 / 意图冲突 / 连败超限 / 越红线时停下给人选择题、回答沉淀成规则](assets/images/diagram-loop.png)
+![trustee 主循环：你给原文、范围、验收、禁区，AI 按方法论与槽位表推进（brief 五段派单、产物末尾写 `## 交接` 四节），脚本门禁按槽位裁决；通过则交付（可选独立验收），不过则归桶返工，不可逆 / 意图冲突 / 连败超限 / 越红线时停下给人选择题、回答沉淀成规则](assets/images/diagram-loop.png)
 
 ---
 
@@ -43,7 +43,7 @@
 |---|---|---|
 | **需求在传递中衰减** | 在对话里反复复述、反复纠正 | 五层工件逐层下沉，每层消灭一类不确定性；原文每句话都有去向 |
 | **写代码和验代码是同一人** | AI 自评「已完成」 | 门禁是脚本不是自述；独立审查、重放测试、双向对账 |
-| **返工混在一起处理** | 在对话里临时修补，同类错误反复出现 | 返工归桶回到对应层；同层连败或整轮自驱回退到上限停下问人 |
+| **返工混在一起处理** | 在对话里临时修补，同类错误反复出现 | `rework <槽位\|阶段>` 作废目标及下游放行；同阶段连败或整轮自驱回退到上限停下问人 |
 
 两个判断决定了全部设计：
 
@@ -67,7 +67,7 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 
 | | SDD 原生 | trustee 增量 |
 |---|---|---|
-| **完成判据** | 人和 AI 读文档判断 | 脚本退 exit code：覆盖、证据强度、事实回译、重放、交接单齐全 |
+| **完成判据** | 人和 AI 读文档判断 | 脚本退 exit code：覆盖、证据强度、事实回译、重放、`## 交接` 齐全 |
 | **事实锚** | 需求侧 spec | 加一只只读的现状锚：基线快照、勘察范围、现有能力地图、Blast Radius、`REG-xx` |
 | **独立性** | 同一上下文自评 / 人 review | 写与验分上下文，独立性如实声明；三视角归一、新增项反证 |
 | **返工** | 在对话里修 | 归桶回对应层，同层连败到上限停下问人，回答沉淀成规则 |
@@ -89,7 +89,7 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 
 ## 一张图看全貌
 
-![trustee 全貌：输入与约定（原文锚、项目契约、代码现状、启动时选定的执行模式）→ 七阶段状态机（CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE，角色间靠四节交接单传递）→ 五层工件与证据 → 脚本门禁（逐层 gate、交接单齐、事实回译、重放）；不通过回到状态机，通过进入交付](assets/images/diagram-overview.png)
+![trustee 全貌：输入与约定（原文锚、项目契约、代码现状、启动时选定的执行模式）→ 七阶段流程（CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE，角色间靠产物末尾的 `## 交接` 传递）→ 槽位产物与证据 → 脚本门禁（按槽位 gate、`## 交接` 齐、事实回译、重放）；不通过回到流程，通过进入交付](assets/images/diagram-overview.png)
 
 | 能力面 | 它做什么 | 关键落点 |
 |---|---|---|
@@ -98,12 +98,12 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 | **三重闭合** | 需求闭合 + 行为闭合 + 现状闭合，缺一项不算完成；交付前回看对照 charter 的 goal 做目标复核（不成立必写处理去向） | 覆盖反推 + 证据强度 + 重放闸门 + `backcheck.md` |
 | **证据强度** | `auto` > `review`/`manual` > `self`；自报不是证据 | `evidence.md` 逐条 AC 对账 |
 | **独立验证** | 写的人与验的人分离：独立审查、回看原文、独立重放；产物头部声明 `- 独立性：独立 — 载体：…`，做不到就如实 `降级 — 原因：…`（`multi` 下不阻断但标「独立性未保证」） | `review.md` · `backcheck.md` · `replay_gate.py` · `loopctl.py status` |
-| **执行模式** | 启动时由用户选择：多身份 subagent（各角色独立上下文、互相比对、发现问题上报）或单 agent 一人完成（独立性如实写降级）；话没说完随时可重选；两种模式走同一套角色卡、brief 与交接单 | `kickoff.py --mode` · `loopctl.py mode` · `state.mode` |
+| **执行模式** | 启动时由用户选择：多身份 subagent（各角色独立上下文、互相比对、发现问题上报）或单 agent 一人完成（独立性如实写降级）；话没说完随时可重选；两种模式走同一套角色卡、brief 与交接 | `kickoff.py --mode` · `loopctl.py mode` · `policy.mode` |
 | **角色卡** | 每个 subagent 角色一张卡（10 张）：唯一职责、三条易错、必读/禁读输入、工具权限、作业程序、输出契约、完成判据；派单按五段 brief 走卡，不得口头改写 | `references/roles/` · `next` 阶段头 · `check_release.py` 三方对拍 |
-| **派单与交接单** | `brief <角色键>` 生成五段派单，同时是顺序闸（阶段不符、BLOCKED、门禁已过、前置交接单未落盘都拒）；角色交回前自己写四节交接单到 `.trustee/handoff/`，下游必读、门禁核齐 | `loopctl.py brief` · `.trustee/handoff/*.md` · `check_handoffs` |
-| **逐单元进度** | IMPLEMENT 一次只做一个设计单元：`brief coder --unit DS-xx` 记当前单元并拒已完成/依赖未完成；`state.units` 记计划与完成进度，`next` / `status` / `view` 可见 | `state.units` · `loopctl.py brief coder --unit` · `.trustee/handoff/IMPLEMENT-<DS>.md` |
-| **交付后可选验收** | 启动时选择 DONE 后要不要由未参与实现的独立 subagent 再做一次工作验收；不做记为跳过；不阻塞交付 | `acceptance.md` · `loopctl.py accept` · `references/L4/acceptance-card.md` |
-| **返工归桶** | 同类错误回到它该去的那一层，只犯一次 | `references/L4/rework-routing.md` |
+| **派单与交接** | `brief <角色键>` 生成五段派单，同时是顺序闸（阶段不符、BLOCKED、前置槽位未产出都拒）；角色交回前在产物末尾写 `## 交接` 四节，下游必读、门禁核齐 | `loopctl.py brief` · 产物末尾 `## 交接` |
+| **逐单元进度** | IMPLEMENT 一次只做一个设计单元：`brief coder --unit DS-xx` 记当前单元并拒已完成/依赖未完成；进度记在 `slots["IMPLEMENT-<DS>.md"].units`，`next` / `status` / `view` 可见 | `slots["IMPLEMENT-<DS>.md"].units` · `loopctl.py brief coder --unit` · `.trustee/IMPLEMENT/IMPLEMENT-<DS>.md` |
+| **交付后可选验收** | 启动时选择 DONE 后要不要由未参与实现的独立 subagent 再做一次工作验收；不做记为跳过；不阻塞交付 | `acceptance.md` · `loopctl.py accept` · `references/VERIFY/acceptance-card.md` |
+| **返工归桶** | 同类错误回到它该去的那一层，只犯一次 | `references/VERIFY/rework-routing.md` |
 | **任务类型起手式** | 新功能 / 缺陷修复 / 重构 / 依赖升级 / 性能优化各有做法与完成口径 | `implement.md` · `debug-fix.md` |
 | **零散补充归位** | 用户途中补充的任何一句，先分类再当场落盘 | `loopctl.py amend / constrain / rule / source / advice` |
 | **外部能力接入** | 清点可用的 skill / MCP / 代码索引，在对应时机点名调用 | `sources.md`（`SRC-xx` / `U-xx`） |
@@ -131,45 +131,29 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 
 ---
 
-## 阶段与层级：为什么拆两套
+## 槽位：流程的唯一对象
 
-两套词都在用，但回答的是两个不同问题，不是一套东西的两种叫法：
+`scripts/model/slots.py` 是唯一表（33 个槽位）：每个槽位声明**产物、读者、阶段、判据、模板、是否带 `## 交接` 四节**。阶段只是分组——当前阶段 = 第一个仍有必过槽位未通过的阶段，最后一个必过槽位通过即转入下一阶段（没有 `enter`）。
 
-- **层级（L0–L4 + AS-IS）是工件的结构**：这份东西是什么、彼此谁解释谁、**出问题该回哪一层改**。信息沿 `L0 原文 → L1 规格 → L2 设计 → L3 验收 → L4 证据` 逐层消解不确定性；L0 原文与 AS-IS 代码现状是两只只读锚。
-- **阶段（CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE）是工作的流程**：**现在谁动手、产什么、过哪些门禁才准往下走**。`state.json` 只记一个当前阶段。
-
-**两者是多对多，不是一一对应**——这是必须拆两套的直接原因：
-
-| 阶段 | 产出的工件 | 落在哪一层 |
+| 阶段 | 槽位（落 `.trustee/<阶段>/`） | 判据 |
 |---|---|---|
-| CHARTER | 原文锚 + 项目契约（`raw.md` / `charter.md` / `commands.md` / `sources.md`） | L0（原文）+ 横切 |
-| SPEC | 需求规格（`spec.md` / `traceability.md`） | L1 |
-| SURVEY | 代码现状与基线（`reality-audit.md` / `survey-ledger.md`） | **AS-IS**（第二只读锚，不占 L0–L4 层号） |
-| DESIGN | 实施设计 + 验收契约（`workorders.md` / `gwt.md`） | L2 + L3（一个阶段产两层） |
-| IMPLEMENT | 代码 + 测试（改动边界记入 `evidence.md`） | L4 的实物（代码在端仓，无独立工件） |
-| VERIFY | 证据 / 审查 / 收敛 / 回看（`evidence.md` / `review.md` / `convergence.md` / `backcheck.md`） | L4 + L0（回看原文）+ AS-IS（测试日志） |
-| DONE | 交付视图（`.trustee/README.md`）+ 可选 `acceptance.md` | L4（可选） |
+| CHARTER | `raw.md` · `intake.md` · `charter.md` · `change-log.md` · `constraints.md` · `commands.md` · `sources.md` · `impact.md` | `l0_anchor` · `exists` · `toolchain_probe` · `check_sources` |
+| SPEC | `SPEC-perspective-{a,b,c}.md` · `perspective-merge.md` · `spec.md` · `traceability.md` · `requirements-checklist.md`（可选） | `perspective` · `perspective_merge` · `check_spec` · `check_l0` |
+| SURVEY | `reality-audit.md` · `survey-ledger.md` · `baseline_tests*.txt` · `build-baseline*.txt` · `lint-baseline*.txt` | `check_reality` · `check_survey` · `log_provenance` |
+| DESIGN | `workorders.md` · `gwt.md` | `check_workorders` · `check_gwt` |
+| IMPLEMENT | `IMPLEMENT-<DS>.md`（逐设计单元） | `coder_unit` |
+| VERIFY | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · `review-input.md` · `current_tests*.txt` · `build*.txt` · `lint*.txt` · `changed.txt` | `check_evidence` · `check_review` · `check_convergence` · `check_backcheck` · `log_provenance` |
+| DONE | `acceptance.md`（可选） | `check_acceptance` |
 
-硬并成一套至少三处别扭：DESIGN 一个阶段要出两层产物；SURVEY 产的是「现状锚」而没有层号；VERIFY 的产物同时落在 L4、L0 和 AS-IS。
+**这张表派生一切**：落点（`.trustee/<阶段>/`）、`next` 的下一步、`brief` 的五段输入、`gate` 跑哪个脚本、视图与两张索引（`references/ARTIFACT-MAP.md` / `DOC-MAP.md`）。门禁「`gate <槽位>`」只记一个槽位，「`gate <阶段> pass`」一次裁决该阶段全部待过必过槽位；没有 `--artifact`——槽位即产物。改表只需改 `slots.py` 一处，索引由 `paths.py --write-artifact-map` / `--write-doc-map` 重新生成，`check_release.py` 校验。
 
-**两条轴各管各的机制**（别拿阶段当层、或拿层当阶段）：
-
-| 机制 | 挂在哪条轴 | 例子 |
-|---|---|---|
-| 推进与门禁 | 阶段 | `loopctl.py next` 看当前阶段；`gate SPEC` / `gate IMPLEMENT` 判该阶段产物 |
-| 回写与归桶 | 层 | 验收不过，按 `rework-routing` 判断回 L1 还是 L2 改；`rework` 只把状态退回对应阶段 |
-| 追溯与覆盖率分母 | 层 | `traceability.md` 的 `RQ → RS → DS → AC → EV` |
-| 落盘目录 | 两级都挂 | `.trustee/层/阶段/`：第一级说出问题回哪层，第二级说哪道门禁产它（如 `.trustee/L3/DESIGN/gwt.md`） |
-
-两个容易混的点：**返工（`rework`）不是阶段**（不建目录、不占状态，只是把状态退到某阶段）；**角色与交接单不是层**（`.trustee/handoff/` 存角色之间的四节交接单，不进五层追溯）。
-
-读法只有一句：**问「下一步做什么、敲什么命令」看阶段；问「这份文档归谁管、出问题回哪改」看层。**
+三个容易混的点：**返工（`rework`）不是阶段**（只是把目标槽位及下游作废，不建目录）；**交接不是单独的文件**（带 `handoff=True` 的槽位在产物末尾写 `## 交接` 四节，不另建 `handoff/`）；**追溯层号（L0–L4）是需求追溯的层，不是目录**（目录按阶段分）。
 
 ---
 
 ## 一条需求怎么走完
 
-![一条需求怎么走完：CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE；返工按归桶表回到对应层（含 SURVEY），连败超限 / 意图冲突 / 不可逆取舍 / 越红线进入 BLOCKED 等人做选择题，回答后沉淀成规则](assets/images/diagram-stages.png)
+![一条需求怎么走完：CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE；返工用 rework 作废目标及下游槽位（含 SURVEY），连败超限 / 意图冲突 / 不可逆取舍 / 越红线进入 BLOCKED 等人做选择题，回答后沉淀成规则](assets/images/diagram-stages.png)
 
 | 阶段 | 它做什么 | 你会看到 |
 |---|---|---|
@@ -177,7 +161,7 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 | **SPEC** | 逐句承接原文，转译成可验证规格（链路分片 / Contract Edge / 端到端验收 / Flow Views（UJM / UF / SF）/ Task Flow（TF）） | 条款覆盖缺口为零，转译限定词不丢 |
 | **SURVEY** | 先圈勘察范围（按 SL 本轮改动片）再看代码现状与基线测试：现有能力地图、每条 RS 的现状盘查（已实现 / 可复用 / 需开发）、行为链、意图、活跃性、Blast Radius、候选账本（逐类检索落盘、100% 处置、新增项反证） | 现状审计 + 候选账本 + Regression Invariant（禁止凭记忆描述代码） |
 | **DESIGN** | 定怎么拆、怎么证明 | 设计单元 + 验收契约（含失败样例） |
-| **IMPLEMENT** | 一次一个设计单元：`brief coder --unit` → 失败测试 → 实现 → 写本单元交接单；新功能 / 缺陷修复 / 重构等各有起手式 | 逐单元交接单齐全（`state.units` 进度）、每片 build 通过、test 相对基线无新增失败、改动清单对账 |
+| **IMPLEMENT** | 一次一个设计单元：`brief coder --unit` → 失败测试 → 实现 → 写本单元 `IMPLEMENT-<DS>.md`（含 `## 交接`）；新功能 / 缺陷修复 / 重构等各有起手式 | 逐单元槽位齐全（进度记在 `slots["IMPLEMENT-<DS>.md"].units`）、每片 build 通过、test 相对基线无新增失败、改动清单对账 |
 | **VERIFY** | 独立审查、重放测试、界面与交互验收、组装证据、回看原文 | 证据包 + 收敛结论 + 未做到清单 |
 | **DONE** | 交付；可选再用未参与实现的独立 subagent 做一次工作验收（或显式跳过，不阻塞交付） | `.trustee/README.md` 一页总结 + `acceptance.md` 或跳过记录 |
 
@@ -188,15 +172,17 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 
 模板在 `assets/`（15 个），填好的完整样例在 `selftest/cases/golden/`。
 
-| 阶段 | 产出 | `gate <阶段> pass` 实际执行的裁决 |
+| 阶段 | 产出槽位（落 `.trustee/<阶段>/`） | `gate <阶段> pass` 实际执行的裁决 |
 |---|---|---|
-| **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约）+ `sources.md`（外部能力清点与取用记录；没有可用能力也要显式写一行） | `check_l0_anchor`（原文指纹）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛）+ `check_sources.py`（能力登记、取用落点、冲突裁决） |
-| **SPEC** | `spec.md`（链路分片 SL（端/仓库列标端仓：单仓 `.`，多仓 `端 @ 仓路径`） + Contract Edge（CT）+ 端到端验收 E2E + Flow Views（User Journey Map / User Flow / Screen Flow，按改动选用）+ Task Flow（TF）+ Happy Path 表 + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款同样承接成 RQ） | `check_l0_anchor`（原文指纹）+ `check_spec.py`（链路三表 + RS 归属 + 端到端覆盖 + Flow Views）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0；情态/量词漂移只 `[WARN]`） |
-| **SURVEY** | `reality-audit.md`（基线 + 勘察范围 + 现有能力地图 + 需求现状盘查 + `C-xx` 语义字段 + Blast Radius + REG）+ `survey-ledger.md`（候选账本：Q-xx 检索与落盘原始输出、H-xx 候选 100% 处置、C-xx 行为证据锚点、独立挑战含新增项反证）+ 本阶段两份交接单（`handoff/` 下） | `check_reality.py`（格式 + 勘察范围 + 能力地图/需求现状盘查 + 现状语义/行为证据/意图判定/活跃性）+ `check_survey.py`（13 类覆盖 / 原始输出行数 / 100% 处置 / 锚点 / 独立挑战 / 双向对账）+ `verify_evidence.py`（要基线日志，回译文件/行号/命中数/基线数字）+ 交接单齐全（`check_handoffs`） |
-| **DESIGN** | `workorders.md`（每个 DS 带一张**新增符号表**：调用方数 / 不做的代价，以及带锚点的 `复用检查`）+ `gwt.md` + 本阶段交接单（`handoff/` 下） | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份 `enter` 即拒；交接单齐全；走完时打一行「新增对外符号 N 个，其中只有 1 个调用方的 M 个」 |
-| **IMPLEMENT** | 代码 + 测试（**逐片**记进 `evidence.md` 的改动边界表）+ 每个 `DS-xx` 一份 `IMPLEMENT-<DS>.md` 交接单 + 出口现算 `changed.txt`（改动清单） | 先红后绿（或等价复现证据）+ 每片 build 通过、test 无新增失败（基线既有失败如实登记） + 改动范围内 + 逐单元交接单齐全（`state.units`）+ `replay_gate.py` |
-| **VERIFY** | `evidence.md`（改动边界=逐片表，**工程/锁文件与生成物单列**，与 `changed.txt` 双向对账；生不出清单须声明「不可用 + 为什么」）+ `review.md`（含「审查输入」指纹绑定本轮 `review-input.md`；需求侧发现；质量维度每条标 `OK(tool:)`/`OK(code:)`）+ `convergence.md` + `backcheck.md` | `check_evidence.py` + `check_review.py` + `check_convergence.py`（信息增量与五项计数对账）+ `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
-| **DONE**（可选） | `acceptance.md`（未参与实现的独立 subagent 的验收记录；不做则 `loopctl.py accept --skip`） | `check_acceptance.py`：独立性 / 五小节 / 逐条验收表 / 独立执行 / 发现 / 结论自洽——不阻塞交付、不写 `gates` |
+| **CHARTER** | `charter.md` + `raw.md` + `commands.md`（命令契约）+ `sources.md`（外部能力清点与取用记录；没有可用能力也要显式写一行）+ `intake.md` / `change-log.md` / `constraints.md` / `impact.md` | `check_l0_anchor`（原文指纹）+ `toolchain-probe.py`（五槽位各实测一遍；`test` 是硬门槛）+ `check_sources.py`（能力登记、取用落点、冲突裁决） |
+| **SPEC** | `SPEC-perspective-{a,b,c}.md`（三视角独立理解，交接体是 `## 理解条目` 表）+ `perspective-merge.md`（逐条比对与消解依据）+ `spec.md`（链路分片 SL（端/仓库列标端仓：单仓 `.`，多仓 `端 @ 仓路径`） + Contract Edge（CT）+ 端到端验收 E2E + Flow Views（UJM / TF / UF / SF）+ Happy Path 表 + 起始状态 S + 枝干清单 BR + 交互闭环表）+ `traceability.md`（含原文条款账本，别端条款同样承接成 RQ）+ `requirements-checklist.md`（可选自检清单） | `perspective` + `perspective_merge`（三视角逐条比对，分叉未消解不能进 spec）+ `check_l0_anchor`（原文指纹）+ `check_spec.py`（链路三表 + RS 归属 + 端到端覆盖 + Flow Views）+ `check_granularity.py` + `check_l0.py`（条款覆盖 = 0；情态/量词漂移只 `[WARN]`） |
+| **SURVEY** | `reality-audit.md`（基线 + 勘察范围 + 现有能力地图 + 需求现状盘查 + `C-xx` 语义字段 + Blast Radius + REG）+ `survey-ledger.md`（候选账本：Q-xx 检索与落盘原始输出、H-xx 候选 100% 处置、C-xx 行为证据锚点、独立挑战含新增项反证）+ 逐仓日志 `baseline_tests*.txt` / `build-baseline*.txt` / `lint-baseline*.txt` | `check_reality.py`（格式 + 勘察范围 + 能力地图/需求现状盘查 + 现状语义/行为证据/意图判定/活跃性）+ `check_survey.py`（13 类覆盖 / 原始输出行数 / 100% 处置 / 锚点 / 独立挑战 / 双向对账）+ `verify_evidence.py`（要基线日志，回译文件/行号/命中数/基线数字）+ 交接四节齐全 |
+| **DESIGN** | `workorders.md`（每个 DS 带一张**新增符号表**：调用方数 / 不做的代价，以及带锚点的 `复用检查`）+ `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`，缺一份不放行；缺交接不计 pass；收口钉 `implement_base`；走完时打一行「新增对外符号 N 个，其中只有 1 个调用方的 M 个」 |
+| **IMPLEMENT** | 代码 + 测试 + 每个 `DS-xx` 一份 `IMPLEMENT-<DS>.md`（含四节 `## 交接`）+ 出口现算 `changed.txt`（改动清单）/ `review-input.md` | 先红后绿（或等价复现证据）+ 每片 build 通过、test 无新增失败（基线既有失败如实登记）+ 改动范围内 + 逐设计单元槽位齐全（`slots["IMPLEMENT-<DS>.md"].units`）+ `replay_gate.py` |
+| **VERIFY** | `evidence.md`（改动边界=逐片表，**工程/锁文件与生成物单列**，与 `changed.txt` 双向对账；生不出清单须声明「不可用 + 为什么」）+ `review.md`（含「审查输入」指纹绑定本轮 `review-input.md`；需求侧发现；质量维度每条标 `OK(tool:)`/`OK(code:)`）+ `convergence.md`（收敛签字）+ `backcheck.md` + 现算日志 `current_tests.txt` / `build.txt` / `lint.txt` | `check_evidence.py` + `check_review.py` + `check_convergence.py`（信息增量与五项计数对账）+ `check_backcheck.py`（拿原文回看交付物）+ `rollup_coverage.py` + `replay_gate.py` |
+| **DONE**（可选） | `acceptance.md`（未参与实现的独立 subagent 的验收记录；不做则自动 / `loopctl.py accept --skip` 显式跳过） | `check_acceptance.py`：独立性 / 五小节 / 逐条验收表 / 独立执行 / 发现 / 结论自洽——不阻塞交付 |
+
+`gate VERIFY pass` 收口即进 DONE；DONE 是终点，不再是可 `gate` 的阶段。
 
 </details>
 
@@ -235,7 +221,7 @@ python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.m
   --not-do "不动发票流程" \
   --accept "pytest -q 全绿，且新到期日 = 原到期日 + 30 天" \
   --mode single --acceptance no
-# → .trustee/L0/CHARTER/{intake,raw}.md + .trustee/crosscut/CHARTER/charter.md
+# → .trustee/CHARTER/{intake,raw}.md + .trustee/CHARTER/charter.md
 #   + .trustee/state.json + .trustee/README.md
 ```
 
@@ -243,7 +229,7 @@ python3 "$TRUSTEE/scripts/control/kickoff.py" --from docs/requirements/renewal.m
 
 AI 先问用户两项、不预设推荐：**执行模式**（`--mode multi` 多身份 subagent 各自独立上下文、互相比对并上报 / `--mode single` 单 agent 依次承担全部角色）和 **DONE 后要不要独立验收**（`--acceptance yes|no`）。用户没选或无法问时取保守侧 `single` / `no`。运行中想改说一句（「换成单 agent」「要独立验收」），AI 会重出选择框并用 `loopctl.py mode <single|multi> --acceptance <yes|no>` 重设。
 
-AI 收到后先问上面两项，选完再走六步：`kickoff.py` 生成起点 → 念 `.trustee/README.md` 的「我读到了什么」十秒查看（不阻塞，有误可 `amend`/`veto`） → 按 `loopctl.py next` 逐层推进、每层记一次 `gate` → 门禁 fail 就归桶自修重跑，同层连败或整轮自驱回退到上限才升级 → VERIFY 全过给出收敛结论 → 交付后按启动时的验收选择走（要独立验收：`loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`；不做：`enter DONE` 直接记为跳过）。
+AI 收到后先问上面两项，选完再走六步：`kickoff.py` 生成起点 → 念 `.trustee/README.md` 的「我读到了什么」十秒查看（不阻塞，有误可 `amend`/`veto`） → 按 `loopctl.py next` 逐阶段推进、每个阶段记一次 `gate` → 门禁 fail 就归桶自修重跑，同阶段连败或整轮自驱回退到上限才升级 → VERIFY 全过给出收敛结论 → 交付后按启动时的验收选择走（要独立验收：`loopctl.py accept --artifact .trustee/DONE/acceptance.md`；不做：`gate VERIFY pass` 收口时已自动记为跳过）。
 
 > [!IMPORTANT]
 > 加载不是命令，是检索：没命中不会报错，只会悄悄退化成一次普通编码任务——没有门禁，也没有证据。显式说「按 trustee 跑」命中率最高；进入协议后 AI 第一句会自报当前阶段，没自报就是没命中。
@@ -277,11 +263,10 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" view
 
 ## 一、现在在哪
 
-| 阶段 | **SPEC**（CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE） |
-| 本阶段门禁 | 已通过 |
+| 阶段 | **SURVEY**（CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE） |
+| 本阶段槽位 | 3/5 已过，待过：`reality-audit.md` · `survey-ledger.md` · `baseline_tests.txt` |
 | 连续未通过 | gate fail 0/3 · 记 pass 被拦 0/5 |
-| 已裁决产物 | spec.md |
-| 下一步 | `loopctl.py gate SURVEY pass --run-checks` |
+| 下一步 | `loopctl.py gate SURVEY pass` |
 
 ## 二、我读到了什么
 
@@ -352,22 +337,18 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
   state.json     # 流程状态（只经 loopctl 改，手改会被封印校验发现）
   README.md      # 给人看：现在在哪、哪些决定在等你、目录里每份文件谁读、什么意思（随状态重写）
   feedback.md    # 执行建议：改 loop 本身，不改交付物（append-only，不进门禁）
-  handoff/       # 角色之间的交接单（四节固定，两种模式都必写；不是工件，不进覆盖矩阵）
-  L0/CHARTER/    # 原文、变更账本、来源清单与冲突裁决
-  L0/VERIFY/     # 交付前回看原文
-  L1/SPEC/       # 规格、追溯矩阵、需求自检清单
-  AS-IS/SURVEY/  # 现状审计（C-xx 语义字段与 Blast Radius）、候选账本（evidence/ 落检索原始输出）与基线日志
-  AS-IS/VERIFY/  # 当前测试日志（含来源戳）
-  L2/DESIGN/     # 实施设计              L3/DESIGN/     # 验收契约
-  L4/VERIFY/     # 证据、审查、收敛结论、改动清单与审查输入
-  crosscut/CHARTER/  # 章程、约束、命令契约、外部能力清单
+  CHARTER/       # 原文、变更账本、章程、约束、命令契约、外部能力清单
+  SPEC/          # 三视角理解、消解比对、规格、追溯矩阵、需求自检清单
+  SURVEY/        # 现状审计（C-xx 语义字段与 Blast Radius）、候选账本（evidence/ 落检索原始输出）与基线日志
+  DESIGN/        # 实施设计 workorders.md + 验收契约 gwt.md
+  IMPLEMENT/     # 逐设计单元 IMPLEMENT-<DS>.md（含 ## 交接）
+  VERIFY/        # 证据、审查、收敛结论、回看、改动清单、审查输入与当前日志
+  DONE/          # 交付后的可选独立验收 acceptance.md
   .snapshots/    # 非 git 项目的基线快照（清单 + 源码副本；不算工件、不进改动清单）
   archive/       # 上一轮整套产物
 ```
 
-**目录是「层 / 阶段」两级**：层回答「出了问题回哪一层改」，阶段回答「谁产出的」。同一个阶段会出现在多个层，且产物不同——`VERIFY` 在 L4 产证据、在 L0 记欠账、在 AS-IS 留测试日志。
-
-`.trustee/README.md` 第四节就是**这个目录的说明书**：一张表，每行写清一份文件**谁读**（人 / 机器 / AI）、**哪一层**、**哪个阶段产出**、**现在有没有**、**一句话它到底在讲什么**——还没产出的工件也占一行，免得后面每多一份文件都是一次意外。
+**目录按「阶段 / 产物」一级**：先看阶段，再看槽位表。`.trustee/README.md` 第四节就是**这个目录的说明书**：一张表，每行写清一份文件**谁读**（人 / 机器 / AI）、**哪个阶段**、**现在有没有**、**一句话它到底在讲什么**——还没产出的槽位也占一行，免得后面每多一份文件都是一次意外。
 
 **本轮产物只写 `.trustee/`，零例外。** `AGENTS.md` 是你自己的文件：本 skill 只在 `install.sh --with-agents` 被显式要求时写一段入口标记（`--uninstall` 可撤销），那是安装钩子，不是产物。
 
@@ -376,11 +357,11 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 ```text
 1. 问用户三件事：怎么构建 / 测试怎么跑 / 结果怎么看到逐条用例
 2. 不答就读 package.json·pyproject.toml·go.mod·Cargo.toml·pom.xml·*.xcodeproj 试出来
-3. 写进 .trustee/crosscut/CHARTER/commands.md 的五槽位（build / test / test-log / lint / coverage）
+3. 写进 .trustee/CHARTER/commands.md 的五槽位（build / test / test-log / lint / coverage）
 4. toolchain-probe.py --root . --write   # 契约不存在时建待填模板；填完再 --root . 实测一遍（--write 不代替实测）
 ```
 
-`test-log` 可留空，退回 `test` 槽位。`replay_gate.py` 认九种日志格式（含 Node.js `node --test` 的 TAP / spec 报告），认不出时明确报错，不静默放行。命令契约读两级：项目 `AGENTS.md` 的 `PROJECT` + 本轮 `.trustee/crosscut/CHARTER/commands.md` 的 `RUN`；`RUN` 覆盖 `PROJECT` 的槽位必须在「与 PROJECT 的偏离」表登记，否则 CHARTER 不放行。
+`test-log` 可留空，退回 `test` 槽位。`replay_gate.py` 认九种日志格式（含 Node.js `node --test` 的 TAP / spec 报告），认不出时明确报错，不静默放行。命令契约读两级：项目 `AGENTS.md` 的 `PROJECT` + 本轮 `.trustee/CHARTER/commands.md` 的 `RUN`；`RUN` 覆盖 `PROJECT` 的槽位必须在「与 PROJECT 的偏离」表登记，否则 CHARTER 不放行。
 
 ---
 
@@ -469,18 +450,17 @@ gate-formats      replay_gate.py ...           1     PASS(拦截)
 
 ## 资料怎么找（给想深入的人）
 
-`references/` 的目录名就是**层号**：
+`references/` 的目录名就是**阶段**：
 
 ```
-L0/ L1/ L2/ L3/ L4/     单层方法：这一层的产物怎么写才对
-AS-IS/                  代码现状——与 L0 并列的第二只读锚
-crosscut/               跨层规则：管理 L1–L3、判定全链下沉，归入任何单一层都不正确
-control/                流程控制：状态机、loop、度量，服务的是流程本身而非某一层
-roles/                  角色卡：每个 subagent 角色一张（唯一职责 / 输入 / 权限 / 契约 / 判据）
-meta/                   维护方法：供维护本 skill 的读者使用
+CHARTER/ SPEC/ SURVEY/ DESIGN/ IMPLEMENT/ VERIFY/   # 阶段文档：这一阶段读什么、怎么写才对
+crosscut/                # 跨阶段规则：方法论、层号模型、粒度、归因流程、命名与追溯
+control/                 # 流程控制：状态机、loop、控制器与度量，服务的是流程本身
+roles/                   # 角色卡：每个 subagent 角色一张（唯一职责 / 输入 / 权限 / 契约 / 判据）
+meta/                    # 维护方法：供维护本 skill 的读者使用
 ```
 
-后四个桶不是"分层失败的剩余项"：一篇 `crosscut/layer-model.md` 同时管 L1–L3，强行标注层号才会出现"半张表分不出层"的假象；`roles/` 服务的是「谁来执行」而不是哪一层。判据只有一条——**这篇文档教人写某一层的产物吗？**是就进那一层，不是就进四个桶之一。
+后四个桶不是"分阶段失败的剩余项"：`crosscut/layer-model.md` 同时管追溯层的边界；`roles/` 服务的是「谁来执行」而不是哪一阶段。判据只有一条——**这篇文档教人写某一阶段的产物吗？**是就进那一阶段，不是就进四个桶之一。
 
 四种问法，四条路径：
 
@@ -488,10 +468,10 @@ meta/                   维护方法：供维护本 skill 的读者使用
 |---|---|
 | 这个阶段读什么、写什么、抄哪份模板、落在哪 | `references/DOC-MAP.md` 表 A |
 | 某个跨阶段规则什么时候该读 | `references/DOC-MAP.md` 表 B（按触发条件挑，不要通读） |
-| **每个文档 / 脚本 / 模板属于哪一层** | `references/DOC-MAP.md` 表 C（一次登记一行，按层排） |
-| 某份工件属于哪层、谁读、归哪个门禁 | `references/ARTIFACT-MAP.md` |
+| **每个文档 / 脚本 / 模板属于哪一桶** | `references/DOC-MAP.md` 表 C（一次登记一行） |
+| 某个槽位谁读、归哪个门禁、被判据是什么 | `references/ARTIFACT-MAP.md` |
 
-两张索引表同源于 `scripts/paths.py`，`check_release.py` 逐行比对，并核对目录里没有未登记的文件、没有放错层的文件。所以「新写了一篇没有索引可查到的文档」和「表里写 L1、文件位于 crosscut」都会被抓住。
+两张索引同源于 `scripts/model/slots.py` 与 `scripts/paths.py`，`check_release.py` 逐行比对，并核对目录里没有未登记的文件、没有放错桶的文件。所以「新写了一篇没有索引可查到的文档」和「表里写 SPEC、文件却位于 crosscut」都会被抓住。
 
 ---
 
@@ -500,20 +480,23 @@ meta/                   维护方法：供维护本 skill 的读者使用
 ```
 SKILL.md                  # AI 入口（何时用、原则、状态机、补充归类、去哪找文档）
 install.sh                # 安装程序（探测客户端与解释器 / 自检后原子替换）
-references/               # 方法论正文（AI 读），按层分目录
-  DOC-MAP.md              # 机器索引：阶段读什么 / 跨阶段读什么 / 每个文件属于哪层
-  ARTIFACT-MAP.md         # 机器索引：工件读者 → 层 → 阶段 → 门禁
-  L0/ L1/ L2/ L3/ L4/     # 单层方法，目录名 = 工件层号
-  AS-IS/                  # 代码现状（第二只读锚）
-  crosscut/ control/ roles/ meta/  # 跨层规则 / 跑流程 / 角色卡 / 维护方法
-assets/                   # 15 个可复制模板（按 L0–L4 / AS-IS 分目录）+ images/ 静态流程图 + vale/ 词表规则
-scripts/                  # 28 个脚本（含仓库根的 install.sh）：根只放 paths.py 与 cli.py
-  L0/ L1/ L2/ L4/         # 每层门禁；L3 没有独立脚本，验收契约由 check_units 兼判
-  AS-IS/ crosscut/        # 现状核验 / 层间粒度判定
+references/               # 方法论正文（AI 读），按阶段分目录
+  DOC-MAP.md              # 机器索引：阶段读什么 / 跨阶段读什么 / 每个文件属于哪一桶
+  ARTIFACT-MAP.md         # 机器索引：槽位 → 读者 / 阶段 / 落点 / 判据 / 必过
+  CHARTER/ SPEC/ SURVEY/ DESIGN/ IMPLEMENT/ VERIFY/  # 阶段方法，目录名 = 阶段名
+  crosscut/ control/ roles/ meta/                    # 跨阶段规则 / 跑流程 / 角色卡 / 维护方法
+assets/                   # 15 个可复制模板（按阶段分目录）+ images/ 静态流程图 + vale/ 词表规则
+scripts/
+  model/slots.py          # 槽位唯一表（33 个槽位）
+  paths.py cli.py         # 路径投影与统一入口（根只放这两个）
+  L0/ L1/ L2/ L4/ AS-IS/  # 门禁：判定规则在 check_*.py；L3 没有独立脚本，验收契约由 check_units 兼判
+  crosscut/               # 跨层粒度判定
   control/                # 启动器、状态机、AGENTS 注入
   dev/ meta/              # 自检与测试执行器 / skill 自身的发布自检
 selftest/                 # 门禁自身的回归矩阵（170 个用例集 / 617 条检查）
 ```
+
+仓库共 28 个脚本（27 个 `.py` + `install.sh`）：其中 17 个判据由 `gate <槽位|阶段>` 自动调用，其余是启动器、状态机与维护/自检工具。
 
 ---
 

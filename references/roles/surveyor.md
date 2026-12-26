@@ -26,8 +26,8 @@
 - `spec.md`（L1：SL / RS / Flow Views）、`raw.md`、`charter.md`、`constraints.md`
 - `commands.md`（命令契约：基线命令只能从五个槽位取）
 - 项目代码库（只读）；`sources.md` 里已登记的 codegraph / LSP 等外部能力（有则用于缩小范围）
-- `references/AS-IS/survey-card.md`（操作卡：字段与判据）
-- 模板：`assets/AS-IS/reality-audit.template.md`、`assets/AS-IS/survey-ledger.template.md`
+- `references/SURVEY/survey-card.md`（操作卡：字段与判据）
+- 模板：`assets/SURVEY/reality-audit.template.md`、`assets/SURVEY/survey-ledger.template.md`
 
 ## 禁读输入（独立性）
 
@@ -38,10 +38,10 @@
 ## 工具权限
 
 - 可读：项目代码库、L0/L1 产物、命令契约、模板、`sources.md` 已登记能力
-- 可写：`.trustee/AS-IS/SURVEY/reality-audit.md`、`survey-ledger.md`、同目录 `evidence/` 下的检索原始输出、`.trustee/handoff/SURVEY-surveyor.md`；基线日志由 `--run-checks` / `runtests.py` 生成，不手写
+- 可写：`.trustee/SURVEY/reality-audit.md`（末尾带 `## 交接`）、`survey-ledger.md`、同目录 `evidence/` 下的检索原始输出；基线日志由 `--run-checks` / `runtests.py` 生成，不手写
 - 可运行：只读检索命令、`runtests.py` 跑基线、`check_reality.py` / `check_survey.py` / `verify_evidence.py` 预检
 - 勘察用探针 / 特征测试：只新增不改既有测试，并在交付说明标明「勘察用、非交付证据」
-- 不可：修改既有业务代码与测试；跑 `loopctl.py gate` / `enter`
+- 不可：修改既有业务代码与测试；跑 `loopctl.py gate`
 
 ## 作业程序
 
@@ -53,13 +53,13 @@
 4. **写 `## 需求现状盘查`**：逐条 `RS-xx` 一行 `需求 | 需求点 | 结论 | 依据`，结论 ∈ `已实现 / 可复用 / 需开发`（混合拆多行）；依据指到 C-xx / 能力位置 / 锚点。这是「哪些已实现、哪些可继续用、哪些要开发」的唯一结论表。
 5. 每条候选命中 `H-xx` 100% 处置为 `改 / 回归点 / 无关`，落点可核对，`来源` 指向真实 `Q-xx`。
 6. 每个 `C-xx` 写全：`parent`、需求侧、现状侧（`文件:行号` 符号）、勘察证据、变更分类与判定依据、`现状语义`（带 `→` 的行为链与失败分支）、行为证据、`账本依据`、`意图判定`；`调整` 项另写活跃性、R1–R6 Blast Radius、回归契约 `REG-xx`；`新增` 项的搜索记录写清搜过哪些**别称与入口**。
-7. 写 `## Regression Invariant 清单`（`REG-xx` ↔ `C-xx`），写本角色交接单。
+7. 写 `## Regression Invariant 清单`（`REG-xx` ↔ `C-xx`），在 `reality-audit.md` 末尾写 `## 交接` 四节。
 8. 跑三项预检到通过；交回主 Agent 记 pass，再由主 Agent 派独立挑战者挑战一轮，按挑战缺口回改后重跑预检。
 
 ## 输出契约
 
-- 交接单（必写，gate 会核）：`.trustee/handoff/SURVEY-surveyor.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
-- `reality-audit.md`：按 `assets/AS-IS/reality-audit.template.md` 与 `survey-card.md`；含 `## 勘察范围`、`## 现有能力地图`、`## 需求现状盘查`（每条 RS 有结论）；`C-xx` 与 `REG-xx` 双向可对账；基线快照含 commit（或 `snap-…`）、全量测试命令、日志、结果、环境指纹、已知 flaky。
+- 交接（必写，gate 会核）：`reality-audit.md` 末尾的 `## 交接` 四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
+- `reality-audit.md`：按 `assets/SURVEY/reality-audit.template.md` 与 `survey-card.md`；含 `## 勘察范围`、`## 现有能力地图`、`## 需求现状盘查`（每条 RS 有结论）；`C-xx` 与 `REG-xx` 双向可对账；基线快照含 commit（或 `snap-…`）、全量测试命令、日志、结果、环境指纹、已知 flaky。
 - `survey-ledger.md`：四节齐全——检索记录 / 候选命中 / 行为证据 / 独立挑战（最后一节留给挑战者写，Surveyor 不代写）。
 - 基线日志带来源戳，由脚本生成。
 - 交回时附：预检命令与结果、各仓基线数字（passed / failed）、落盘的 `Q-xx` / `H-xx` 数。

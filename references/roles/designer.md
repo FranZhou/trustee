@@ -26,8 +26,8 @@
 - `spec.md`、`reality-audit.md`（含 `## 现有能力地图`、`## 需求现状盘查`）、`traceability.md`（L1 已建部分）
 - `constraints.md`（`C-xx` 约束必须在设计中承接）
 - 项目代码库（只读：核对接口、调用方、既有模式）
-- `references/L2/design-card.md`（操作卡）；边界有争议时再读 `references/crosscut/layer-model.md`
-- 模板：`assets/L2/workorders.template.md`、`assets/L3/gwt.template.md`
+- `references/DESIGN/design-card.md`（操作卡）；边界有争议时再读 `references/crosscut/layer-model.md`
+- 模板：`assets/DESIGN/workorders.template.md`、`assets/DESIGN/gwt.template.md`
 
 ## 禁读输入（独立性）
 
@@ -37,9 +37,9 @@
 ## 工具权限
 
 - 可读：`spec.md` / `reality-audit.md` / `traceability.md` / `constraints.md` / 代码库（只读）
-- 可写：`.trustee/L2/DESIGN/workorders.md`、`.trustee/L3/DESIGN/gwt.md`、`.trustee/L1/SPEC/traceability.md` 的 `## 链接 L1→L2` 与 `## 链接 L2→L3` 两节、`.trustee/handoff/DESIGN-designer.md`
+- 可写：`.trustee/DESIGN/workorders.md`（末尾带 `## 交接`）、`.trustee/DESIGN/gwt.md`、`.trustee/SPEC/traceability.md` 的 `## 链接 L1→L2` 与 `## 链接 L2→L3` 两节
 - 可运行：`python3 scripts/L2/check_units.py`、`python3 scripts/crosscut/check_granularity.py` 预检
-- 不可：写业务代码与测试；改 `spec.md` / `reality-audit.md`；跑 `loopctl.py gate` / `enter`
+- 不可：写业务代码与测试；改 `spec.md` / `reality-audit.md`；跑 `loopctl.py gate`
 
 ## 作业程序
 
@@ -51,9 +51,9 @@
 
 ## 输出契约
 
-- 交接单（必写，gate 会核）：`.trustee/handoff/DESIGN-designer.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
-- `workorders.md`：按 `assets/L2/workorders.template.md`；每个 `DS-xx` 字段齐全、改动边界两条（会改的模块 / 明确不能动的模块）、`- 复用检查：` 带锚点。
-- `gwt.md`：按 `assets/L3/gwt.template.md`；`AC-xx` / `REG-xx` 可被 `check_units.py` 单判。
+- 交接（必写，gate 会核）：写进 `workorders.md` 末尾的 `## 交接` 四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
+- `workorders.md`：按 `assets/DESIGN/workorders.template.md`；每个 `DS-xx` 字段齐全、改动边界两条（会改的模块 / 明确不能动的模块）、`- 复用检查：` 带锚点。
+- `gwt.md`：按 `assets/DESIGN/gwt.template.md`；`AC-xx` / `REG-xx` 可被 `check_units.py` 单判。
 - 覆盖缺口 0：L1→L2 每个 RS 有 DS 承接；L2→L3 每个 DS 有 AC 承接；每个调整类 `C-xx` 有 REG。
 - 交回时附：预检命令与结果、DS 数量与规模估算、哪些调整项挂了 REG。
 

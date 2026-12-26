@@ -25,7 +25,7 @@
 
 - `workorders.md`（当前 `DS-xx` 与改动边界）、`gwt.md`（当前单元的 `AC-xx` / `REG-xx`）
 - `spec.md` 相关 RS、`reality-audit.md` 相关 `C-xx`（复用位置 / 不可动模块）、`commands.md`、`constraints.md`
-- `references/L3/implement.md`（新功能 TDD 主链；缺陷修复 / 重构 / 依赖升级 / 性能优化读 `references/L3/debug-fix.md`）
+- `references/IMPLEMENT/implement.md`（新功能 TDD 主链；缺陷修复 / 重构 / 依赖升级 / 性能优化读 `references/IMPLEMENT/debug-fix.md`）
 - 项目代码库（读写）
 
 ## 禁读输入（独立性）
@@ -37,26 +37,26 @@
 ## 工具权限
 
 - 可读：项目代码、L0–L3 产物、命令契约
-- 可写：当前 `DS-xx` 改动边界内的源码与测试（可新增测试文件）、`.trustee/handoff/IMPLEMENT-<DS-xx>.md`
+- 可写：当前 `DS-xx` 改动边界内的源码与测试（可新增测试文件）、`.trustee/IMPLEMENT/IMPLEMENT-<DS-xx>.md`
 - 可运行：`commands.md` 的 build / test / lint；`git add` / `commit` / `status` / `diff` / `log`（可自行提交；`push`、`reset --hard`、`checkout --`、改已推送历史要问）
-- 不可：改 `.trustee` 下上游产物（`spec.md` / `workorders.md` / `gwt.md`）；跑 `loopctl.py gate` / `enter`
+- 不可：改 `.trustee` 下上游产物（`spec.md` / `workorders.md` / `gwt.md`）；跑 `loopctl.py gate`
 
 ## 作业程序
 
 1. 读当前 `DS-xx` 的改动边界、`AC-xx` / `REG-xx`、`- 复用检查：` 与相关 `C-xx`；列出要改的文件与不可动模块。
-2. **落笔前确认没有重复造轮子**：对要新增的符号/行为，按同义别名、入口与既有能力地图搜全仓与依赖；找到可复用实现而 workorders 未安排 → 停手，写进交接单并交主 Agent 回 `DESIGN`/`SURVEY`，不越界改设计、不复制一份新实现。若 `复用检查` 标「已实现（零改动）」，不写业务代码，只补验收用例并确认它直接通过（不为先红而改实现）。
+2. **落笔前确认没有重复造轮子**：对要新增的符号/行为，按同义别名、入口与既有能力地图搜全仓与依赖；找到可复用实现而 workorders 未安排 → 停手，写进 `IMPLEMENT-<DS-xx>.md` 的 `## 交接` 并交主 Agent 回 `DESIGN`/`SURVEY`，不越界改设计、不复制一份新实现。若 `复用检查` 标「已实现（零改动）」，不写业务代码，只补验收用例并确认它直接通过（不为先红而改实现）。
 3. 按 `implement.md` 的 TDD 主链：
    1. 先写**失败的开发期测试**；
    2. 跑一次确认变红且失败原因符合预期（不是编译错误）；
    3. 写最小实现，跟随既有模式，不复刻现状审计标出的缺陷；
    4. 跑 build 与测试到绿：相对基线无新增失败；每个 `REG-xx` 对应的回归测试执行且 PASS。
-4. 留证据片段：测试 / build 的命令、输出摘要与退出码，写进交接单 `## 关键发现`，交回主 Agent / Verifier（Verifier 自己实跑并写 `evidence.md`）。
+4. 留证据片段：测试 / build 的命令、输出摘要与退出码，写进 `IMPLEMENT-<DS-xx>.md` 的 `## 关键发现`，交回主 Agent / Verifier（Verifier 自己实跑并写 `evidence.md`）。
 5. 自查：改动全在边界内；无夹带、无调试残留、无硬编码结果；基线既有失败如实记录不掩盖。
-6. 提交 commit（关联 `RS-xx` 与 `DS-xx`）；写本单元交接单 `.trustee/handoff/IMPLEMENT-<DS-xx>.md`（落盘即视为该单元完成，`brief coder --unit` 与 `state.units` 靠它记进度）；可先跑 `loopctl.py gate IMPLEMENT pass --dry-run` 预检，预检不计连败。
+6. 提交 commit（关联 `RS-xx` 与 `DS-xx`）；写本单元槽位 `.trustee/IMPLEMENT/IMPLEMENT-<DS-xx>.md`（末尾带 `## 交接`；落盘并记 pass 即该单元完成，`brief coder --unit` 与 `slots["IMPLEMENT-<DS>.md"].units` 靠它记进度）；可先跑 `loopctl.py gate IMPLEMENT-DS-xx.md pass --dry-run` 预检，预检不计连败。
 
 ## 输出契约
 
-- 交接单（必写，gate 会核）：`.trustee/handoff/IMPLEMENT-<DS-xx>.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
+- 交接（必写，gate 会核）：`IMPLEMENT-<DS-xx>.md` 末尾的 `## 交接` 四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
 - 变更：源码 + 测试，全部位于当前 `DS-xx` 改动边界内；能证明失败测试先于实现存在（测试文件与运行记录；若 `workorders.md` 把持久用例划给其他设计单元，可先用临时探针/`python3 -c` 留红→绿记录并注明用例归属，不越界写别人的测试文件）。
 - 证据片段：命令 / 输出 / 退出码，按 `evidence.md` 所需粒度给出；不替 Verifier 写 `evidence.md`。
 - 如实记录：失败过的用例与原因、残余风险、对相邻单元的连带影响。

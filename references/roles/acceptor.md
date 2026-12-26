@@ -26,7 +26,7 @@
 - `charter.md`（验收口径 `ACC-xx`、goal）、`raw.md`
 - `spec.md`、`gwt.md`（`AC-xx` 验收契约）
 - 交付物（代码、测试、可复核证据）、`commands.md`
-- `references/L4/acceptance-card.md`（操作卡）与 `assets/L4/acceptance.template.md`
+- `references/VERIFY/acceptance-card.md`（操作卡）与 `assets/VERIFY/acceptance.template.md`
 
 ## 禁读输入（独立性）
 
@@ -36,9 +36,9 @@
 ## 工具权限
 
 - 可读：上列验收依据与交付物
-- 可写：只写 `.trustee/L4/DONE/acceptance.md` 与 `.trustee/handoff/DONE-acceptor.md`；不改交付物与上游产物
-- 可运行：`commands.md` 的 build / test / lint 与验收所需只读命令；`python3 scripts/L4/check_acceptance.py .trustee/L4/DONE/acceptance.md` 预检；登记：`loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`（由主 Agent 或按环境约定执行）
-- 不可：改代码 / 测试 / 上游产物；`loopctl.py gate` / `enter`
+- 可写：只写 `.trustee/DONE/acceptance.md`（末尾带 `## 交接` 四节）；不改交付物与上游产物
+- 可运行：`commands.md` 的 build / test / lint 与验收所需只读命令；`python3 scripts/L4/check_acceptance.py .trustee/DONE/acceptance.md` 预检；登记：`loopctl.py accept --artifact .trustee/DONE/acceptance.md`（由主 Agent 或按环境约定执行）
+- 不可：改代码 / 测试 / 上游产物；`loopctl.py gate`
 
 ## 作业程序
 
@@ -50,12 +50,12 @@
    - 通过 → 无 FAIL / 未验证 / P0 / P1 / 未执行；
    - 有保留 → 无 FAIL / P0，且有未验证项或 P1；
    - 不通过 → 有 FAIL 行或 P0。
-6. 跑 `check_acceptance.py` 预检到通过；交主 Agent `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md` 登记。
+6. 跑 `check_acceptance.py` 预检到通过；交主 Agent `loopctl.py accept --artifact .trustee/DONE/acceptance.md` 登记。
 
 ## 输出契约
 
-- 交接单（必写，`accept` 登记时核）：`.trustee/handoff/DONE-acceptor.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
-- `acceptance.md`：按 `assets/L4/acceptance.template.md`；头部含 `- 验收者`、`- 独立性：独立 — 载体：<subagent 身份>`（验收者始终另起上下文）、`- 验收时间`。
+- 交接（必写，`accept` 登记时核）：`acceptance.md` 末尾的 `## 交接` 四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
+- `acceptance.md`：按 `assets/VERIFY/acceptance.template.md`；头部含 `- 验收者`、`- 独立性：独立 — 载体：<subagent 身份>`（验收者始终另起上下文）、`- 验收时间`。
 - 五小节齐全且无 `{…}` 占位符；结论只一条且与表 / 发现自洽。
 - 交回时附：预检命令与结果、结论、自己新跑的命令摘要。
 

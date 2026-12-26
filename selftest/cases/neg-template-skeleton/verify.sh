@@ -19,7 +19,7 @@ run() {
     out=$(cat "$d/out.txt")
 }
 
-for pair in "L2/workorders.template.md:workorders.md" "L3/gwt.template.md:gwt.md"; do
+for pair in "DESIGN/workorders.template.md:workorders.md" "DESIGN/gwt.template.md:gwt.md"; do
     src=${pair%%:*}; dst=${pair##*:}
     cp "$ROOT/assets/$src" "$d/$dst"
     run "$dst"

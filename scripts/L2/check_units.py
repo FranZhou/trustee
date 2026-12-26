@@ -601,8 +601,8 @@ def spec_start_states(gwt_path: Path) -> dict[str, str] | None:
     cands: list[Path] = [gwt_path.parent / "spec.md"]
     try:
         import paths as _paths                     # noqa: PLC0415
-        # 按**工件所属的项目根**解析，不按 cwd：gwt 在 `.trustee/L3/DESIGN/`，
-        # spec 在 `.trustee/L1/SPEC/`，两个目录不同；而从哪个目录敲的命令是不定的。
+        # 按**工件所属的项目根**解析，不按 cwd：gwt 在 `.trustee/DESIGN/`，
+        # spec 在 `.trustee/SPEC/`，两个目录不同；而从哪个目录敲的命令是不定的。
         # 解析不到就跳过（"没得比"≠"不一致"），所以一旦基准错了，这道双向核对
         # 就静默消失——跳过设计得越温和，基准就越不能靠 cwd。
         cands.append(_paths.resolve("spec.md", _paths.root_of(gwt_path)))

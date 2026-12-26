@@ -4,7 +4,7 @@
 
 > **顺序与阈值不在这里定义。** 状态怎么转以 `control/state-machine.md` 为准；失败预算只在 `control/loop-controller.md`「三个外置」写一次；每阶段要逐项做完什么，由 `next` 打印。本文只补一件别处没有的事：**每一步的输入、输出、失败路径**。
 
-> 文档结构（谁看什么、每层怎么继承）见 `crosscut/document-architecture.md`；理解保真与审查可信度的原理见 `L4/understanding-fidelity.md`；**代码现状勘察（SURVEY）是 DESIGN 的强制前置阶段（CHARTER → SPEC → SURVEY → DESIGN），勘察范围、能力地图与需求现状盘查见 `AS-IS/codebase-reality.md` 与 `AS-IS/survey-card.md`**。本文件只讲**怎么执行**。
+> 文档结构（谁看什么、每层怎么继承）见 `crosscut/document-architecture.md`；理解保真与审查可信度的原理见 `VERIFY/understanding-fidelity.md`；**代码现状勘察（SURVEY）是 DESIGN 的强制前置阶段（CHARTER → SPEC → SURVEY → DESIGN），勘察范围、能力地图与需求现状盘查见 `SURVEY/codebase-reality.md` 与 `SURVEY/survey-card.md`**。本文件只讲**怎么执行**。
 
 ## 总览：五流程如何串成一个 loop
 
@@ -31,7 +31,7 @@ IMPLEMENT 产代码
 
 **贯穿全程的两条纪律**：
 1. 视图不单独刷新：每次状态落盘（`state.json` 写入）都会重写 `.trustee/README.md`，它没有"需要更新"这个状态。
-2. 每个流程的失败都必须归桶（表在 `L4/rework-routing.md`「判定表」），不允许"凭感觉再改改"。
+2. 每个流程的失败都必须归桶（表在 `VERIFY/rework-routing.md`「判定表」），不允许"凭感觉再改改"。
 
 ---
 
@@ -73,7 +73,7 @@ IMPLEMENT 产代码
 |---|---|---|---|
 | 审查者 | `raw.md` + `spec.md` + `gwt.md` + diff | 作者推理、evidence 自评 | 没按契约实现、实现有错、契约漏了原文的要求 |
 
-> 「原文说了的，交付物做到了吗」由 `backcheck.md` 负责（它直接看 `raw.md`，不看 spec）；「原文的每句话都有人管吗」由 `check_l0.py` 的条款账本在 G1 拦；「孤儿需求」由回看的「未承接」栏 + `rollup_coverage.py` 负责。原先的 B/C 两路因此并掉，见 `L4/verify.md`。
+> 「原文说了的，交付物做到了吗」由 `backcheck.md` 负责（它直接看 `raw.md`，不看 spec）；「原文的每句话都有人管吗」由 `check_l0.py` 的条款账本在 G1 拦；「孤儿需求」由回看的「未承接」栏 + `rollup_coverage.py` 负责。原先的 B/C 两路因此并掉，见 `VERIFY/verify.md`。
 
 **动作**：
 1. 审查者通读原文、契约与 diff，产出结论（P0/P1/P2 + `文件:行`）。
@@ -121,7 +121,7 @@ IMPLEMENT 产代码
 - **执行角色**：主 Agent 归桶，对应层的产出者执行回写，门禁脚本复核。
 - **输入**：问题描述（拆条后）、归因判定、受影响的追溯链接。
 
-**归因判定**：写回哪一层、重进哪个阶段，查 `L4/rework-routing.md`「判定表」——那张表是唯一副本，这里不重复。本流程只关心一件事：**归因结论必须进 `--reason`**，否则 `state.json` 的 history 里只留下"回退过"，留不下"为什么"。
+**归因判定**：写回哪一层、重进哪个阶段，查 `VERIFY/rework-routing.md`「判定表」——那张表是唯一副本，这里不重复。本流程只关心一件事：**归因结论必须进 `--reason`**，否则 `state.json` 的 history 里只留下"回退过"，留不下"为什么"。
 
 **回写四要素（缺一不可，否则视为无效回写）**：
 1. **原因**：为什么改（哪条验收暴露的）；
@@ -150,7 +150,7 @@ IMPLEMENT 产代码
 2. **信息增量检查**：本轮是否新增/修改了 GWT、设计、P0/P1 发现、分叉消解、auto 证据？连续 2 轮无增量 → 判定无信息增量的循环，强制换视角重审或升级。
 3. **计数器**：记同层连续未通过，门禁 pass 或重新进入该层即清零；同一层内换桶不重置。到上限 → 连败触顶，结构化升级。
 4. **升级请求**：必须是选择题（失败条目 + 已试修复 + 根因假设 + 2–3 选项及代价 + 推荐项），人 10 秒能答。
-5. **沉淀**：人答完后立即写回 `charter.md` 的术语表 / 架构决策（ADR）/ 通用边界清单（格式见 `references/L0/agents-contract.md`），代码风格写 `loopctl.py rule`，让同类问题不再问第二次。
+5. **沉淀**：人答完后立即写回 `charter.md` 的术语表 / 架构决策（ADR）/ 通用边界清单（格式见 `references/CHARTER/agents-contract.md`），代码风格写 `loopctl.py rule`，让同类问题不再问第二次。
 
 - **输出**：更新后的 `.trustee/state.json`（当前状态、失败计数、回写记录、升级与沉淀记录）。
 - **门禁**：`check_convergence.py` 三组判据全过 + 无连续无信息增量。

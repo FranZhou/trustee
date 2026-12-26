@@ -29,8 +29,8 @@ test ! -d .trustee/_previous_run_v2 || { echo "旧目录还留着"; exit 1; }
 out=$(python3 "$LC" status)
 echo "$out" | grep -q "stray" && { echo "归档后仍报 stray"; echo "$out"; exit 1; }
 
-# 拒绝：搬层目录 / 搬层/阶段目录 / 搬状态 / 越界 / 重名
-# 两级布局下 `L0/` 与 `L0/CHARTER/` 都是"本轮工件容器"，只拒前者会放过后者。
+# 拒绝：搬阶段目录 / 搬阶段内工件 / 搬状态 / 越界 / 重名
+# 阶段目录本身和它里面的本轮工件都是"本轮容器"，只拒其一不够。
 mkdir -p .trustee/CHARTER
 printf '# raw\n' > .trustee/CHARTER/raw.md
 set +e

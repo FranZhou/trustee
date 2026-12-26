@@ -64,7 +64,7 @@
 | `REG-xx` | Regression Invariant | `gwt.md` | AI，必须挂 `C-xx` | `check_units.py` |
 | `EV-xx` | 证据条目 | `evidence.md` | 验证者 | `check_evidence.py` |
 | `Q-xx` | 待人回答的取舍 | `state.json` 的 `pendings` | `loopctl.py escalate` | `loopctl.py` |
-| `P-xx` | 视角理解条目 | `convergence.md` 的三视角比对 | 三个独立上下文 | `check_convergence.py` |
+| `P-xx` | 视角理解条目 | 三视角 `SPEC-perspective-*.md` 的 `## 理解条目` 表，归并见 `perspective-merge.md` | 三个独立上下文 | `perspective_merge` |
 
 > L1 `spec.md` 里每条 RS 的 `- AC：` 是 Acceptance Criteria 陈述，不分配 ID；带 ID 的 `AC-xx` 只属于 L3 `gwt.md`。
 
@@ -95,7 +95,7 @@
 - **Does not own**：模块划分、接口签名、数据结构、状态机、任务切片、实现步骤——**这些一律是 L2**
 - **写入者**：AI 起草；**人可纠正解释**（视图「我读到了什么」是通知与否决窗口，不阻塞推进）
 - **入口**：L0 覆盖缺口为 0
-- **出口门禁**：`check_spec.py` 静默（含 `CON-xx` 双向一致）+ `check_granularity.py` 层级无越界 + 澄清回合闭合（无残留 `[NEEDS CLARIFICATION]`）+ 需求质量清单无否决项（三视角比对写入 `convergence.md`，G3 由 `check_convergence.py` 裁决）
+- **出口门禁**：`check_spec.py` 静默（含 `CON-xx` 双向一致）+ `check_granularity.py` 层级无越界 + 澄清回合闭合（无残留 `[NEEDS CLARIFICATION]`）+ 需求质量清单无否决项（三视角比对写入 `perspective-merge.md`，由 `perspective_merge` 在 SPEC 门禁裁决）
 - **失败回流**：解释偏差回 L1；诉求本身矛盾升级到人
 
 ### L2 实施设计
@@ -129,7 +129,7 @@
 
 每层向下交接时，必须显式给出"下层可以假设什么、不许假设什么"。少了这一段，AI 就会自行补空白——这是需求漂移的机械成因。
 
-> 这里说的是**工件层与层之间**的契约；`.trustee/handoff/` 存的是同阶段**角色与角色之间**的交接单（四节固定），两者不是一回事。
+> 这里说的是**工件层与层之间**的契约；角色与角色之间的交接写在产物末尾的 `## 交接` 四节（`handoff=True` 的槽位），两者不是一回事。
 
 | 交接 | 上层必须保证 | 下层只可假设 | 下层禁止 |
 |---|---|---|---|
@@ -155,7 +155,7 @@
 
 ## 第二层命名：五个变更维度
 
-维度回答的是"这次改动**动了什么对象**"，不是"在哪个阶段做"。此处只钉名字——**判定信号、边界裁决、每维的 AC 模板、与 SURVEY 的联动都在 `L1/change-dimensions.md`**，不在本文件重述：
+维度回答的是"这次改动**动了什么对象**"，不是"在哪个阶段做"。此处只钉名字——**判定信号、边界裁决、每维的 AC 模板、与 SURVEY 的联动都在 `SPEC/change-dimensions.md`**，不在本文件重述：
 
 | 维度 | 正式名 | 一句话 |
 |---|---|---|
@@ -167,7 +167,7 @@
 
 `D-INTERFACE` 单独成维的理由：**不要让 CLI/API 受 UI 维度约束**——一个只在命令行跑的改动，若只能标 D-INTERACTION，就不得不伪造一份界面证据。分界线只有一条：人会"看"的归交互，机器能"断言"的归接口。
 
-`X-INTERFACE` / `X-NFR` 是横切标签，不占维度位，但会追加硬性要求（兼容 AC 与 `REG-xx`；数字 + 单位阈值）——要求内容见 `L1/change-dimensions.md`，判定由 `check_spec.py` 执行。
+`X-INTERFACE` / `X-NFR` 是横切标签，不占维度位，但会追加硬性要求（兼容 AC 与 `REG-xx`；数字 + 单位阈值）——要求内容见 `SPEC/change-dimensions.md`，判定由 `check_spec.py` 执行。
 
 ### 旧维度名的问题
 
@@ -200,7 +200,7 @@
 - [ ] 这个名词是否已有正式名？有就引用，不造同义词
 - [ ] 层名是否回答了"产出什么"？出现"顶层/中间层/底层"就是位置词，改
 - [ ] 是否用记法代替了工件？（GWT/EARS 是写法，AC 才是工件）
-- [ ] 维度标签是否与改动对象对得上？对不上说明维度选错，先回 `L1/change-dimensions.md` 裁决
+- [ ] 维度标签是否与改动对象对得上？对不上说明维度选错，先回 `SPEC/change-dimensions.md` 裁决
 - [ ] 契约类改动是否带了 `X-INTERFACE`？质量属性是否带了数字？
 - [ ] 新增术语是否同步写进本文件的迁移表？
 

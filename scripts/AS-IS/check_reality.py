@@ -334,7 +334,7 @@ def main() -> int:
             for log_name, n_claim in log_items:
                 log_path = Path(log_name)
                 if not log_path.is_absolute():
-                    # 文档里写的是裸文件名：老项目在文档旁边，v4 在 .trustee/AS-IS/SURVEY/，v3 在 .trustee/SURVEY/。
+                    # 文档里写的是裸文件名：老项目在文档旁边，v4 在 .trustee/SURVEY/，v3 在 .trustee/SURVEY/。
                     cand = path.parent / log_path
                     if not cand.exists():
                         # 回退按**本轮项目根**解析，不按 cwd；多仓日志文件名带仓键，

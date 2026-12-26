@@ -522,7 +522,7 @@ def check(path: Path) -> tuple[list[str], list[str]]:
         warnings.append(lexicon.independence_warning(detail))
 
     sections = parse_sections(text)
-    # 日志与 review.md 同目录（.trustee/L4/VERIFY/）：OK(tool: …) 要拿它们对账。
+    # 日志与 review.md 同目录（.trustee/VERIFY/）：OK(tool: …) 要拿它们对账。
     rv_dir = path.parent
 
     # ---- 1. 必需小节 ----

@@ -58,7 +58,7 @@ VAGUE_TERMS = [
 
 ACCEPTANCE_MARKERS = ["Given ", "When ", "While ", "The ", "- [RS-", "- [R-"]
 CONFIRMATION_RE = re.compile(r"\[NEEDS CONFIRMATION[^\]]*\]", re.I)
-# 规模纪律：SKILL.md 与 references/L1/spec.md 都写着"单份规格 ≤ 2000 字"。
+# 规模纪律：SKILL.md 与 references/SPEC/spec.md 都写着"单份规格 ≤ 2000 字"。
 # 1.2.0 及之前这句话没有任何裁决者——文档声明、脚本不管，正是本 skill 自己定义的
 # F12（声明存在，机制缺失）。口径：剥掉代码块/行内代码/引用块后按非空白字符计，
 # 否则表格分割线与代码符号会被算成"字"，逼人为了过闸门去删格式。

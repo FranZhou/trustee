@@ -1146,8 +1146,8 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
     # verify.md 承诺本脚本「检查测试日志是否被引用」，旧版从未实现；这里落地为
     # 「说到就要在」。不强制要求写日志，但写了就必须找得到——否则它只是一句自述。
     # 日志落点也是统一解析的：v4 布局下 current_tests.txt 在
-    # `.trustee/AS-IS/VERIFY/`、build.txt 在 `.trustee/L4/VERIFY/`，
-    # 而证据包在 `.trustee/L4/VERIFY/`。只看证据目录与项目根会把
+    # `.trustee/VERIFY/`、build.txt 在 `.trustee/VERIFY/`，
+    # 而证据包在 `.trustee/VERIFY/`。只看证据目录与项目根会把
     # 裸名 `current_tests.txt` 判成不存在——文档与模板让人写的就是裸名。
     roots = [ev_path.parent, Path.cwd()]
     for ref in sorted(set(LOG_REF_RE.findall(evidence))):
@@ -1156,7 +1156,7 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
         problems.append(f"引用的日志不存在: {ref} — 证据里点了名就应当能找到")
 
     # ---- 7. gwt 里点名的证据路径必须落地 ----
-    # 实测现场：契约写着 `docs/evidence/pty-snapshot.txt`，实际存到了 `.trustee/L4/`。
+    # 实测现场：契约写着 `docs/evidence/pty-snapshot.txt`，实际存到了 `.trustee/VERIFY/`。
     # 契约里的路径与真实位置对不上时，「证据在此」就只是一句承诺——审查者按图索骥
     # 找不到，等于没交。只查带目录的二进制/日志类后缀：`.md`/源码后缀是引用不是证据。
     problems.extend(check_declared_evidence_paths(roots))
@@ -1171,7 +1171,7 @@ def misplaced_hint(ev_dir: Path, name: str) -> str:
     """这份日志其实躺在布局规定的落点里吗——「写对阶段、放错目录」的典型现场。
 
     证据包在实现期写，落点却是 VERIFY 目录。放错时门禁只说「build.txt 不存在」，
-    人看不出真正的原因是把证据包写进了 `.trustee/L4/IMPLEMENT/`；实测那次因此
+    人看不出真正的原因是把证据包写进了 `.trustee/IMPLEMENT/`；实测那次因此
     复制了三份日志去凑。这里把它点名，且不自动改读别处——落点错就是落点错。
     """
     try:

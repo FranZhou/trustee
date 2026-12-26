@@ -94,7 +94,7 @@ MODE_LABEL = {
     "single": "单 agent（同一 agent 依次承担全部角色，独立性按降级）",
 }
 # 启动时还要问的一项：DONE 之后要不要让未参与实现的独立 subagent 再做一次验收。
-# 和模式一样不预设推荐；没得选时取保守侧（不做）。值写进 state.acceptance_plan。
+# 和模式一样不预设推荐；没得选时取保守侧（不做）。值写进 state.policy.acceptance。
 ACCEPTANCE_PLANS = ("yes", "no")
 DEFAULT_ACCEPTANCE_PLAN = "no"
 ACCEPTANCE_PLAN_LABEL = {
@@ -909,9 +909,8 @@ def render_view(state: dict) -> str:
         "「现在」空着的那几行是还没产出的，不是漏了：轮到它的时候会自动填上，"
         "换行不会变，所以这一页可以一直开着看。",
         "",
-        f"目录约定 `{paths.TRUSTEE_DIR}/<层>/<阶段>/<工件>`：同一个阶段可能跨层，"
-        "而同一阶段在不同层的产物不一样（`VERIFY` 在 L4 留证据、在 L0 记欠账、在 AS-IS 存测试日志）。"
-        "所以找文件先想「哪一层的问题」，比想「哪个阶段」省一次翻找。",
+        f"目录约定 `{paths.TRUSTEE_DIR}/<阶段>/<工件>`：先看阶段，再看槽位表；"
+        "`references/ARTIFACT-MAP.md` 按读者与阶段列全 33 个槽位。",
         "",
         f"**本轮产物只写 `{paths.TRUSTEE_DIR}/`，没有第二处。** `AGENTS.md` 是**你自己**"
         "维护的文件：本 skill 只在 `install.sh --with-agents` 被显式要求时往它首尾写一段"
@@ -3523,7 +3522,7 @@ def cmd_accept(args) -> int:
 
     它不是第七道门禁：交付在 enter DONE 已经完成，验收不阻塞交付，也不写 gates。
     它把「跑完之后要不要再用 subagent 验收一次」变成一条有记录的显式选择：
-      - 要做 → 独立 subagent 按 assets/L4/acceptance.template.md 产出 acceptance.md，
+      - 要做 → 独立 subagent 按 assets/VERIFY/acceptance.template.md 产出 acceptance.md，
                check_acceptance 裁决记录格式与结论一致性，登记 artifact + sha；
       - 不做 → --skip --note 留下为什么不做。
     结论「不通过」也登记（这是真发现）；随后的回退按归桶走 `loopctl.py rework <目标>`。
@@ -3555,7 +3554,7 @@ def cmd_accept(args) -> int:
         return 1
     if ap.name != "acceptance.md":
         print(f"[DENY] 验收记录文件名必须是 acceptance.md（当前 {ap.name}）— "
-              "照 assets/L4/acceptance.template.md 写，落 .trustee/DONE/acceptance.md")
+              "照 assets/VERIFY/acceptance.template.md 写，落 .trustee/DONE/acceptance.md")
         return 1
     blocking = run_artifact_checks("acceptance.md")
     if blocking:
@@ -5223,7 +5222,7 @@ def cmd_source(args) -> int:
             sec_start = i
             break
     if sec_start is None:
-        print(f"[ERROR] sources.md 缺少「## {SRC_SECTION}」小节 — 先按 assets/L0/sources.template.md "
+        print(f"[ERROR] sources.md 缺少「## {SRC_SECTION}」小节 — 先按 assets/CHARTER/sources.template.md "
               "补出三节再登记；本次未改动文件")
         return 1
     sec_end = len(lines)
@@ -5438,7 +5437,7 @@ def cmd_archive(args) -> int:
     就是这么来的）。给一个位，乱放才成为可以拒绝的行为。
 
     拒绝的情况都只讲一件事——**别让归档挡住运行目录**：
-    搬层目录或 `层/阶段/` 目录会把本轮的工件搬走；搬 state.json 等于把状态机存档。
+    搬阶段目录或 `state.json` 会把本轮的工件/状态机搬走。
     """
     base = run_root() / paths.TRUSTEE_DIR
     if not base.is_dir():
@@ -5595,7 +5594,7 @@ def main() -> int:
     p.add_argument("--note", default="", help="改动原因（记进 history）")
     p.set_defaults(func=cmd_mode)
 
-    p = sub.add_parser("brief", help="生成某角色的派单 brief（五段），并卡阶段/前置交接单顺序")
+    p = sub.add_parser("brief", help="生成某角色的派单 brief（五段），并卡阶段/前置槽位顺序")
     p.add_argument("task", choices=list(TASK_ORDER),
                    help="角色键：perspective-a|perspective-b|perspective-c|spec-writer|surveyor|"
                         "challenger|designer|coder|reviewer|verifier|backchecker|acceptor")

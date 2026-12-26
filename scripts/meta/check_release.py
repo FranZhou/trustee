@@ -604,7 +604,7 @@ def main() -> int:
     }
     doc_pat = re.compile(
         r"((?:references/|assets/|scripts/|selftest/"
-        r"|(?:references/)?(?:L0|L1|L2|L3|L4|AS-IS|crosscut|control|meta)/)"
+        r"|(?:references/)?(?:CHARTER|SPEC|DESIGN|IMPLEMENT|VERIFY|SURVEY|crosscut|control|meta)/)"
         r"[A-Za-z0-9_\-./]*[A-Za-z0-9_\-]"
         r"\.(?:md|py|txt|json|jsonl|sh|ini|yml|toml|cfg))(?![A-Za-z0-9])")
     TRUSTEE_PREFIX = ".trustee/"
@@ -625,7 +625,8 @@ def main() -> int:
             # 排除条件必须对"根相对路径"成立：rel 形如 selftest/cases/x/SKILL.md，
             # 开头没有前导斜杠，所以不能用 "/selftest/cases/" in rel —— 那样永远
             # 匹配不到，负向用例里故意造的失效引用会被当成真缺陷报出来。
-            if rel in skip_files or rel.startswith("selftest/cases/") or ".git/" in rel:
+            if (rel in skip_files or rel.startswith("selftest/cases/")
+                    or rel.startswith("proposals/") or ".git/" in rel):
                 continue
             try:
                 text = md.read_text(encoding="utf-8")
@@ -638,19 +639,19 @@ def main() -> int:
                     continue
                 seen_m.add(m)
                 # `.trustee/` 下的路径是**运行时产物**，仓库里本来就没有：产物的
-                # 层目录名（`L0/`、`crosscut/`）与 references 的层目录同名，正则
+                # 层目录名（`CHARTER/`、`crosscut/`）与 references 的层目录同名，正则
                 # 一定会把它们当成本仓库路径。判据只能看它前面有没有 `.trustee/`。
                 if text[max(0, mm.start() - len(TRUSTEE_PREFIX)):mm.start()] == TRUSTEE_PREFIX:
                     continue
                 if m in DOC_PATH_EXEMPT or any(ch in m for ch in "*<>{}…"):
                     continue
                 # 解析基准有三个：仓库根、引用它的那个文件所在目录（references 内部
-                # 常用相对写法）、以及 references/（文档里写 `L1/spec.md` 时，
+                # 常用相对写法）、以及 references/（文档里写 `SPEC/spec.md` 时，
                 # 真身在 references/<层>/ 下，而正文常写成相对 references/ 的短路径）。
                 # 宁可多一个基准也不要误报——误报会让人学会忽略这条门禁。
                 candidates = [root / m, md.parent / m]
-                if m.split("/")[0] in {"L0", "L1", "L2", "L3", "L4", "AS-IS",
-                                       "crosscut", "control", "meta"}:
+                if m.split("/")[0] in {"CHARTER", "SPEC", "DESIGN", "IMPLEMENT",
+                                       "VERIFY", "SURVEY", "crosscut", "control", "meta"}:
                     candidates.append(root / "references" / m)
                 if not any(os.path.exists(c) for c in candidates):
                     problems.append(

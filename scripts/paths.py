@@ -372,7 +372,8 @@ def file_index_table() -> str:
     for rel in TEMPLATE_OF.values():
         add(rel.split("/")[1], "模板", os.path.basename(rel), rel)
 
-    order = ("L0", "L1", "L2", "L3", "L4", "AS-IS", "crosscut", "control", "roles", "meta")
+    order = ("CHARTER", "SPEC", "DESIGN", "IMPLEMENT", "VERIFY", "SURVEY",
+             "crosscut", "control", "roles", "meta")
     kind_rank = {"文档": 0, "脚本": 1, "模板": 2, "索引": 3}
     rows = sorted(seen.values(), key=lambda r: (
         order.index(r[0]) if r[0] in order else 99, kind_rank.get(r[1], 9), r[2]))
@@ -402,34 +403,34 @@ def doc_map_tables(doc: Path | None = None) -> tuple[str, str, str]:
 # ── 阶段文档读法（references/ 索引） ────────────────────────────────
 GUIDE_OF = {
     "CHARTER": {
-        "must": ["crosscut/methodology.md", "L0/agents-contract.md"],
-        "maybe": ["control/one-shot.md", "L0/command-contract.md"],
+        "must": ["crosscut/methodology.md", "CHARTER/agents-contract.md"],
+        "maybe": ["control/one-shot.md", "CHARTER/command-contract.md"],
     },
     "SPEC": {
-        "must": ["crosscut/methodology.md", "L1/spec-card.md"],
-        "maybe": ["L1/spec.md", "L1/change-dimensions.md",
+        "must": ["crosscut/methodology.md", "SPEC/spec-card.md"],
+        "maybe": ["SPEC/spec.md", "SPEC/change-dimensions.md",
                   "crosscut/granularity-ladder.md"],
     },
     "SURVEY": {
-        "must": ["crosscut/methodology.md", "AS-IS/survey-card.md"],
-        "maybe": ["AS-IS/codebase-reality.md", "crosscut/layered-traceability.md",
-                  "AS-IS/harness-discipline.md"],
+        "must": ["crosscut/methodology.md", "SURVEY/survey-card.md"],
+        "maybe": ["SURVEY/codebase-reality.md", "crosscut/layered-traceability.md",
+                  "SURVEY/harness-discipline.md"],
     },
     "DESIGN": {
-        "must": ["crosscut/methodology.md", "L2/design-card.md"],
-        "maybe": ["L2/design.md", "crosscut/granularity-ladder.md"],
+        "must": ["crosscut/methodology.md", "DESIGN/design-card.md"],
+        "maybe": ["DESIGN/design.md", "crosscut/granularity-ladder.md"],
     },
     "IMPLEMENT": {
-        "must": ["crosscut/methodology.md", "L3/implement.md"],
-        "maybe": ["L3/debug-fix.md"],
+        "must": ["crosscut/methodology.md", "IMPLEMENT/implement.md"],
+        "maybe": ["IMPLEMENT/debug-fix.md"],
     },
     "VERIFY": {
-        "must": ["crosscut/methodology.md", "L4/verify-card.md"],
-        "maybe": ["L4/verify.md", "L4/rework-routing.md",
-                  "L4/understanding-fidelity.md", "control/metrics.md"],
+        "must": ["crosscut/methodology.md", "VERIFY/verify-card.md"],
+        "maybe": ["VERIFY/verify.md", "VERIFY/rework-routing.md",
+                  "VERIFY/understanding-fidelity.md", "control/metrics.md"],
     },
     "DONE": {
-        "must": ["L4/acceptance-card.md"],
+        "must": ["VERIFY/acceptance-card.md"],
         "maybe": ["control/state-machine.md"],
     },
 }

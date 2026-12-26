@@ -28,13 +28,13 @@
 
 > 启动时问两项、不预设推荐（用户没选或无法问取保守侧）：
 > **执行模式**——`multi` 多身份 subagent 各自独立上下文、互相比对、发现问题上报；`single` 同一个 agent
-> 依次承担全部角色（独立角色产物写 `降级 — 原因：单 agent 模式`）。两种模式用同一套角色卡与交接单：
+> 依次承担全部角色（独立角色产物写 `降级 — 原因：单 agent 模式`）。两种模式用同一套角色卡与交接规则：
 > 每个角色按 `loopctl.py brief <角色键> [--unit DS-xx]` 生成五段 brief（角色卡 / 目标 / 输入 / 产物契约 / 完成判据），
-> 交回前把四节交接单写到 `.trustee/handoff/<文件>.md`（产出与落点 / 关键发现 / 未决与风险 / 对下游的约束）；
-> 阶段内顺序由 brief 卡（前置交接单未落盘就不派单），本阶段交接单不齐时 `gate` 不放行。
-> **验收选择**——`yes` 交付后让未参与实现的独立 subagent 按 `references/L4/acceptance-card.md` 产出
-> `.trustee/L4/DONE/acceptance.md` 后 `loopctl.py accept --artifact .trustee/L4/DONE/acceptance.md`；
-> `no` 时 `enter DONE` 直接记为跳过（也可 `loopctl.py accept --skip --note '<理由>'`）。不阻塞交付；
+> 交回前在产物末尾写 `## 交接` 四节（产出与落点 / 关键发现 / 未决与风险 / 对下游的约束）；
+> 阶段内顺序由 brief 卡（前置槽位未产出合规产物就不派单），本阶段交接槽位不齐时 `gate` 不放行。
+> **验收选择**——`yes` 交付后让未参与实现的独立 subagent 按 `references/VERIFY/acceptance-card.md` 产出
+> `.trustee/DONE/acceptance.md` 后 `loopctl.py accept --artifact .trustee/DONE/acceptance.md`；
+> `no` 时 `gate VERIFY pass` 收口时直接记为跳过（也可 `loopctl.py accept --skip --note '<理由>'`）。不阻塞交付；
 > 结论「不通过」时按提示 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 回退重跑。
 > 运行中想改说一句（「换成单 agent」「不用独立验收了」），AI 重出选择框并 `loopctl.py mode … --acceptance …` 重设。
 
@@ -44,7 +44,7 @@
 
 1. **脚本在技能根，不在项目里。** 用 `$TRUSTEE` 或项目 `AGENTS.md` 里 `trustee:begin` 块记录的绝对路径，不要猜测 cwd 或客户端目录。
 2. **第 1 步不要手工复制模板。** `--from` 缺项会直接告诉你加哪个参数；条件表标题格式不对时脚本报的是**格式问题**，不是「你缺四项」。
-3. **派单与交接靠文件，不靠对话。** 进阶段后先看 `loopctl.py next` 打印的角色键与交接单落点；每个角色开工前跑 `loopctl.py brief <角色键>`，收工前把四节交接单落盘，否则下一角色派不了单、`gate` 也不会放行。
+3. **派单与交接靠产物，不靠对话。** 进阶段后先看 `loopctl.py next` 打印的角色键与槽位落点；每个角色开工前跑 `loopctl.py brief <角色键>`，收工前把 `## 交接` 四节写进产物末尾，否则下一角色派不了单、`gate` 也不会放行。
 
 启动时人只需答代码库里读不出来的四件事（缺哪问哪，不自己编）：
 

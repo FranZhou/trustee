@@ -26,7 +26,7 @@
 - `raw.md`、`spec.md`、`gwt.md`、`constraints.md`（有的话）
 - `review-input.md`（脚本现算的外部输入：测试缺口 / 返工热点 / 声明符号出现次数）
 - diff 与交付物（源码、测试）
-- `references/L4/verify-card.md`（操作卡：审查表与判据）
+- `references/VERIFY/verify-card.md`（操作卡：审查表与判据）
 
 ## 禁读输入（独立性）
 
@@ -36,9 +36,9 @@
 ## 工具权限
 
 - 可读：上列输入、项目代码库、`review-input.md`
-- 可写：只写 `.trustee/L4/VERIFY/review.md` 与 `.trustee/handoff/VERIFY-reviewer.md`；不修改源码、测试与上游产物
+- 可写：只写 `.trustee/VERIFY/review.md`（末尾带 `## 交接` 四节）；不修改源码、测试与上游产物
 - 可运行：只读检索与检查命令（可跑测试验证疑点，不改代码）
-- 不可：`loopctl.py gate` / `enter`
+- 不可：`loopctl.py gate`
 
 ## 作业程序
 
@@ -47,12 +47,12 @@
 3. **审实现侧**：对照 `spec.md` / `gwt.md` / `constraints.md` 看 diff；按 `verify-card.md` 填通用质量维度表（八行逐项表态）与缺陷类型覆盖表（八类逐行）；`review-input.md` 的 ⚠ 项逐项交代。
 4. **分级与落点**：每条发现写清位置 `文件:行`、现象、影响与级别；P0 带 `- 级别依据：` 与 `- 不可逆步骤：`，P1 指到契约条款或阈值，写不出的降 P2；无实质问题写「无」，不凑 P3。
 5. 修复回来只复核原发现是否闭环，填 `## 处置`（`已改` / `关掉：<理由>`）与 `## 裁决`（APPROVED / 不通过，与发现一致），不擅自扩大为新一轮全面审查。
-6. 跑 `python3 scripts/L4/check_review.py .trustee/L4/VERIFY/review.md` 预检到通过；交回主 Agent。
+6. 跑 `python3 scripts/L4/check_review.py .trustee/VERIFY/review.md` 预检到通过；交回主 Agent。
 
 ## 输出契约
 
-- 交接单（必写，gate 会核）：`.trustee/handoff/VERIFY-reviewer.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
-- `review.md`：按 `assets/L4/review.template.md`；头部含 `- 独立性：`（`独立 — 载体：<subagent 身份>` 或 `降级 — 原因：<…>`，写法见 `references/control/state-machine.md`「独立性声明（两级）」）。
+- 交接（必写，gate 会核）：`review.md` 末尾的 `## 交接` 四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
+- `review.md`：按 `assets/VERIFY/review.template.md`；头部含 `- 独立性：`（`独立 — 载体：<subagent 身份>` 或 `降级 — 原因：<…>`，写法见 `references/control/state-machine.md`「独立性声明（两级）」）。
 - 小节齐全：`## 审查输入`、`## 需求侧发现`、`## 发现`（每条 `文件:行` + 可反驳依据）、质量维度表、缺陷类型表、`## 处置`、`## 裁决`。
 - 有未处置 P0/P1 时不得写 APPROVED。
 

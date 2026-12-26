@@ -156,7 +156,7 @@ OpenFastTrace（OFT）是 Java 写的需求追溯套件，2026-08 发布 4.7.0�
 2. OFT 是 JVM 工具：非 JVM 技术栈（iOS / Go / Node / Rust 等）要为它引入 JVM 运行时与构建集成，成本不低；
 3. 我们还需要 OFT 没有的层位检查（`check_granularity`）与自我验证防护（`verify_evidence` / `replay_gate`），换掉反而要拼两套。
 
-**决策**：轻量/单人项目继续用 `rollup_coverage.py`；**多人协作、需要交付审计或进入受监管行业的项目，直接整接 OFT**，我们只保留层位与自我证明两道自建闸门。已在 `toolchain-probe.py` 加入探测，装了就在 `.trustee/crosscut/CHARTER/commands.md` 里登记。
+**决策**：轻量/单人项目继续用 `rollup_coverage.py`；**多人协作、需要交付审计或进入受监管行业的项目，直接整接 OFT**，我们只保留层位与自我证明两道自建闸门。已在 `toolchain-probe.py` 加入探测，装了就在 `.trustee/CHARTER/commands.md` 里登记。
 
 **立刻可做的借鉴**：把 `duplicate`、`unwanted`、`transitive defect` 三个检查维度补进 `rollup_coverage.py` 的报告段——不需要换引擎，加上检查项即可。三项均已落地，见第七节采纳清单。
 
@@ -197,7 +197,7 @@ Skill 里对 checklist 的定义很锋利：**"Checklists are UNIT TESTS FOR REQ
 
 **为什么它对我们有额外价值**：脚本只能查"有没有写"，查不出"写得够不够具体"。checklist 补的正是这个空档，而且是**可交给 AI 逐条判、也可交给人抽查**的形态（比让人读 2000 字规格高效得多）。
 
-落地为 `assets/L1/requirements-checklist.template.md`，并在 `check_granularity.py` 同源约束下检查条目形态（不能以 Verify/Test 开头）。
+落地为 `assets/SPEC/requirements-checklist.template.md`，并在 `check_granularity.py` 同源约束下检查条目形态（不能以 Verify/Test 开头）。
 
 ## 五、接入原则：探测 + 降级，不做硬依赖
 
@@ -228,7 +228,7 @@ toolchain-probe.py 探测 → 装了 → 门禁调用外部工具
 |---|---|
 | 生成 `assets/vale/` 配置与中文规则集（INCOSE R7/R8/R9/R10 可自动化部分） | ✅ 完成，**已实测**：6/6 命中，代码块正确跳过 |
 | `toolchain-probe.py` 探测 vale/muter/oft/swiftlint | ✅ 完成 |
-| `assets/L1/requirements-checklist.template.md`（Spec Kit 形态） | ✅ 完成 |
+| `assets/SPEC/requirements-checklist.template.md`（Spec Kit 形态） | ✅ 完成 |
 | `check_granularity.py` 校验清单条目形态（禁实现式问句、必须问句） | ✅ 完成并实测拦截 |
 | `rollup_coverage.py` 补 `duplicate` 检查 | ✅ 完成（同 ID 同版本重复定义 → 阻断） |
 | `rollup_coverage.py` 补 `unwanted`/`transitive defect` | ✅ 完成（表内 parent 与链接表不一致；上游未 reviewed 则下游证据不计分） |

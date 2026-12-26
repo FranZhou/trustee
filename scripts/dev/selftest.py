@@ -26,7 +26,7 @@ case 目录约定:
     文件**里有没有这句话。有些承诺不在 stdout 里，而在 `.trustee/README.md` 这种
     「用户唯一会看」的文件里——只看 stdout 的用例发现不了它已经停在第一天。
   - cwd: 相对用例目录的执行位置，默认用例根。真实工程里命令是从
-    `.trustee/L1/SPEC/` 这类阶段目录敲出来的，「换个目录就找不到根」必须能测。
+    `.trustee/SPEC/` 这类阶段目录敲出来的，「换个目录就找不到根」必须能测。
   - requires: 该条检查依赖的外部命令名列表（如 ["node"]）。本机没有时标为
     SKIP 而不是 FAIL——install.sh 会在用户机器上跑整份自检，依赖非 Python
     工具链的用例（多语言工程 e2e）缺工具不该让安装失败。CI 与开发机用
@@ -210,7 +210,7 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str], list[s
     env = build_env(case_dir, check)
     limit = int(check.get("timeout") or TIMEOUT)
     # cwd: 默认在用例根跑。要钉「在阶段目录里跑也成立」时必须能站在别处——
-    # AI 在真实工程里就是从 `.trustee/L1/SPEC/` 这种目录敲命令的。
+    # AI 在真实工程里就是从 `.trustee/SPEC/` 这种目录敲命令的。
     cwd = case_dir
     if check.get("cwd"):
         cwd = (case_dir / str(check["cwd"])).resolve()

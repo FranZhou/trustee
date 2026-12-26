@@ -222,7 +222,7 @@ with tempfile.TemporaryDirectory() as td:
         fail(f"缺「## 交接」四节应被 accept 拒：rc={rc} out={out[:400]}")
 
     # 2) 模板照抄被拒（占位符）
-    tpl = (ROOT / "assets/L4/acceptance.template.md").read_text(encoding="utf-8")
+    tpl = (ROOT / "assets/VERIFY/acceptance.template.md").read_text(encoding="utf-8")
     acc.write_text(tpl + "\n## 交接\n\n### 产出与落点\n- 见上\n\n"
                    "### 关键发现\n- 无\n\n### 未决与风险\n- 无\n\n"
                    "### 对下游的约束\n- 无\n", encoding="utf-8")

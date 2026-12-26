@@ -6,6 +6,71 @@
 这里只写变化与代价。版本号随合并提交递增：一次合并涨一个 minor。
 没做的事不进本文件：未采纳的方案、放弃的选项只留在 commit message 里。
 
+## [3.0.0] — 2026-12-26
+
+流程对象收敛为**槽位**：33 个槽位写在 `scripts/model/slots.py` 一张表里，阶段只是槽位的分组标签；
+目录改为 `.trustee/<阶段>/<产物>` 一级布局，状态文件升到 v4，命令面去掉 `enter` 与 `--artifact`，
+交接并入产物末尾。这是一次不做向下兼容的结构重排：旧项目的状态与工件不会被读取。
+
+### 为什么改
+
+- **流程描述有三份，彼此对不上**：阶段清单、层归属、门禁脚本各维护一份「有哪些产物、谁裁决」，
+  改一处就要追另外两处；产物新增或合并时最常漏的是视图、索引与门禁分发。
+- **两套坐标系同时存在**：「五层」回答改哪里，「阶段」回答什么时候做，但目录、ID 前缀、追溯矩阵
+  和门禁在不同地方各用其中一套，读一份产物要先做一次心算映射（同一个阶段可能产两层工件）。
+- **交接单是独立文件却与产物同生命周期**：`.trustee/handoff/` 让「一次写入」变成两处落盘，
+  角色交回时容易忘写、重跑时容易留旧单，门禁还要额外核一份不承载内容的清单。
+- **状态记录的是「走到哪」的结果，不是「凭什么走到这」的证据**：顶层 `state` / `mode` / `gates`
+  与产物互不校验，手改状态或重跑旧的 `enter` 就能越过尚未裁决的产物。
+- **命令面要求人给出行动目标**：`enter <阶段>` 与 `gate … --artifact <路径>` 把「阶段推进」
+  变成需要额外维护的状态位，而不是从槽位结果自动派生的事实。
+
+### 改了什么
+
+- **槽位单表（`scripts/model/slots.py`）**：33 个槽位，每个槽位一行定义 `stage / kind / producer /
+  inputs / gate / template / reader / block / optional / handoff / shared_ledger`；目录、`next` /
+  `brief` / `gate` / 视图 / 两张索引表全部由这张表现算，不再另存映射表。
+- **`.trustee/<阶段>/<产物>` 一级布局**：`CHARTER / SPEC / SURVEY / DESIGN / IMPLEMENT / VERIFY / DONE`
+  七个阶段目录，根下只留 `state.json`、`README.md`、`feedback.md`、阶段目录、`archive/`、`.snapshots/`；
+  删除 `.trustee/handoff/` 与旧层目录；`paths.py` 只解析这一处，不再回退旧代布局。
+- **状态文件 v4**：`slots[<槽位 id>] = {result, at, note, sha, provenance, sections, repos, units}`、
+  `policy = {mode, acceptance, survey_base, implement_base}`、`attempts[阶段]` / `deny[阶段]`；
+  删除顶层 `state` / `mode` / `gates` / `units` / `acceptance_plan` 等字段。
+- **阶段由槽位结果派生**：`current_stage(state)` = 第一个仍有必过槽位未通过的阶段；`gate <阶段> pass`
+  一次裁决该阶段全部待过必过槽位，`gate <槽位> pass` 只记该槽位；`gate VERIFY pass` 收口进 `DONE`；
+  `DONE` 是终点，`gate DONE` 被拒；移除 `enter` 与 `gate --artifact`。
+- **交接并入产物**：`handoff=True` 的槽位在产物末尾写 `## 交接` 四节（产出与落点 / 关键发现 /
+  未决与风险 / 对下游的约束），视角槽位以 `## 理解条目` 表为交接体；`gate` 核本阶段交接槽位的节完整。
+- **流程对象调整**：`perspective-merge.md` 进 SPEC 槽位（`perspective_merge` 判三视角消解）；
+  `requirements-checklist.md`、`constraints.md` 等为 `optional`；`IMPLEMENT-<DS>.md` 为逐设计单元
+  槽位（`block=per_unit`，进度记在 `slots["IMPLEMENT-<DS>.md"].units`）；基线/测试日志为逐仓槽位。
+- **命令面**：`brief <角色键> [--unit DS-xx]` 按槽位 `inputs` 生成派单；`gate <槽位|阶段>`
+  `accept --artifact|--skip`、`mode`、`status` / `next` / `view` 全部按 v4 状态与槽位表渲染；
+  角色卡 10 张重写为槽位产物与 `## 交接` 口径。
+- **文档与模板按阶段分桶**：`references/<阶段>/` 与 `assets/<阶段>/`（`CHARTER / SPEC / SURVEY / DESIGN /
+  IMPLEMENT / VERIFY`），跨界文档留 `crosscut / control / roles / meta`；`DOC-MAP.md` 表 A/B/C 与
+  `ARTIFACT-MAP.md` 槽位总表由 `paths.py --write-doc-map` / `--write-artifact-map` 重生成；
+  `README.md`、`SKILL.md` 与 `references/` 全部同步为槽位 / 阶段口径。
+
+### 升级要做什么
+
+- **3.0 不读旧布局与旧状态**：从 2.x 升上来不要原地复用 `.trustee/`。把旧的 `.trustee/` 移走备份后
+  用 3.0 重新 `kickoff`；或在新布局下从 `CHARTER` 重新走（`loopctl.py reset` 回到 CHARTER）。
+- **命令替换**：`enter <阶段>` → `gate <阶段> pass`；`gate … --artifact <文件>` → `gate <槽位|阶段> pass`；
+  `state.mode` / `state.acceptance_plan` → `policy.mode` / `policy.acceptance`。
+- **交接单**：不再写 `.trustee/handoff/*.md`，改为在对应槽位产物末尾写 `## 交接`（视角槽位为
+  `## 理解条目`）；旧交接文件不作为输入。
+- **文档路径**：`references/L0..L4` 改为 `references/<阶段>/`（如 `references/SPEC/spec.md`），
+  模板 `assets/<阶段>/`；脚本目录与 `scripts/` 路径不变。
+
+### 验证
+
+- `python3 scripts/dev/selftest.py --jobs 8 --strict-tools`：**170 个用例集 / 617 条检查，0 unexpected**；
+  `python3 scripts/meta/check_release.py --root .` 与 `python3 scripts/meta/check_doc_commands.py --root .`
+  全绿。
+- 布局、状态机与命令面按槽位表逐项对拍：夹具覆盖槽位单表自校验、逐单元 `IMPLEMENT-<DS>.md`、
+  逐仓日志、`gate <阶段> pass` 收口、`accept --artifact|--skip`、`mode` 切换与旧状态拒绝。
+
 ## [2.3.0] — 2026-12-26
 
 加入执行模式与交付后的独立验收选择：启动时先让用户选两项——执行模式（`multi` 多身份 subagent /

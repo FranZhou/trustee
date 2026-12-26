@@ -11,7 +11,7 @@
   一次真实执行。把基线日志复制成当前日志，闸门照样放行。
 
   本脚本是整条链里唯一真正执行测试的地方：命令按「本轮 → 项目」逐槽位合并取
-  （本轮 = `.trustee/crosscut/CHARTER/commands.md`，项目 = `AGENTS.md` 的命令契约段），
+  （本轮 = `.trustee/CHARTER/commands.md`，项目 = `AGENTS.md` 的命令契约段），
   输出由自己去捕获，跑完写两个文件：
      <out>            原始逐 case 输出（喂 replay_gate）
      <out>.meta.json  命令、退出码、HEAD、时间、日志的 sha256
@@ -56,7 +56,7 @@ def _strip_tee(command: str) -> str:
 # 命令契约分两级，不是一个文件：
 #   PROJECT  项目根 `AGENTS.md` 的「命令契约」段——跨会话、跨工具，别的 agent 也要用。
 #            项目自己维护，本 skill **只读不写**。
-#   RUN      `.trustee/crosscut/CHARTER/commands.md`——本次开发自己的取值：临时加的
+#   RUN      `.trustee/CHARTER/commands.md`——本次开发自己的取值：临时加的
 #            `--run-tests`、换过的 scheme、只在这台机器上成立的参数。skill 产出，我们写。
 # 合并规则：逐槽位覆盖，RUN 有就用 RUN，RUN 没配就落回 PROJECT。「只写一个家」说的是
 # **写入**；读取要看全两处，否则本次的临时取值会顶掉项目长期事实，或者反过来。

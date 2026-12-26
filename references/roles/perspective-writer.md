@@ -6,7 +6,7 @@
 
 - 角色：Perspective Writer
 - 阶段：SPEC
-- 产物：本视角交接单 `.trustee/handoff/SPEC-perspective-{a|b|c}.md`（含 `## 理解条目` 表）
+- 产物：本视角槽位 `.trustee/SPEC/SPEC-perspective-{a|b|c}.md`（以 `## 理解条目` 表作交接体）
 - 校验器：`check_convergence.py`（VERIFY 统一裁决）
 - 独立性：独立上下文；三份 Writer 互不可见
 - 建议模型档位：标准（三份并行，广度靠视角独立，单份深度由输入与模板界定）
@@ -18,14 +18,14 @@
 ## 三条最容易犯的错
 
 1. **越界替 Spec Writer 下结论**：理解条目只写「我读到的」；冲突与歧义标 `[待消解]`，消解是 Spec Writer 的职责。
-2. **偷看另外两视角产出或代码库**：一旦看了，三份理解不再独立；`convergence.md` 三列写成同一句话会被 `check_convergence.py` 拒。
+2. **偷看另外两视角产出或代码库**：一旦看了，三份理解不再独立；`perspective-merge.md` 三列写成同一句话会被 `check_convergence.py --part merge` 拒。
 3. **把原文限定词读丢**：「必须 / 不得 / 至少 / 仅 / 除…外」以及后半句的条件、例外、角色主体。
 
 ## 必读输入
 
-- `.trustee/L0/CHARTER/raw.md`（原文，只读，逐句读）
-- `.trustee/crosscut/CHARTER/charter.md`（目标 / 不做 / 验收口径）
-- `.trustee/crosscut/CHARTER/constraints.md`（有的话）
+- `.trustee/CHARTER/raw.md`（原文，只读，逐句读）
+- `.trustee/CHARTER/charter.md`（目标 / 不做 / 验收口径）
+- `.trustee/CHARTER/constraints.md`（有的话）
 - 派单 brief 指定的视角（三选一）：
   - **A 功能视角**：系统必须做出哪些可观察行为、输入输出与状态变化；
   - **B 场景视角**：谁在什么触发下期望得到什么，一趟任务从起点到终点的完整路径；
@@ -40,7 +40,7 @@
 ## 工具权限
 
 - 可读：上列 L0 文件与 `references/control/state-machine.md` 的独立性声明口径
-- 可写：只写 `.trustee/handoff/SPEC-perspective-{a|b|c}.md`（按派单视角取对应字母；先读卡再落盘，写完交回）
+- 可写：只写 `.trustee/SPEC/SPEC-perspective-{a|b|c}.md`（按派单视角取对应字母；先读卡再落盘，写完交回）
 - 可运行：无需运行项目命令
 - 不可：代码搜索、构建/测试命令、版本管理写操作
 
@@ -49,15 +49,15 @@
 1. 逐句通读 `raw.md`，按派单指定的视角把理解归一成 `P-xx`（一行一个可判定命题）。
 2. 每条带出处：原文锚点（逐字片段）或 charter 条款；不许只写概括。
 3. 定向判断：原文明说 → 直接写；原文没说但本视角需要 → 标 `[待消解]` 并写清两种读法与各自依据。
-4. 把 `## 理解条目` 表与四节交接单写进自己的交接单文件（不由主 Agent 转述）；
+4. 把 `## 理解条目` 表写进自己的视角产物（`## 交接` 四节齐全；不由主 Agent 转述）；
 5. 按「三条错」自查后交回：是否越界、是否引用禁读输入、是否丢了限定词。
 
 ## 输出契约
 
-- 交接单（必写，gate 会核）：`.trustee/handoff/SPEC-perspective-{a|b|c}.md`，固定四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
-- 交接单：`.trustee/handoff/SPEC-perspective-{a|b|c}.md`，四节齐全，另含 `## 理解条目` 表；
+- 交接（必写，gate 会核）：`.trustee/SPEC/SPEC-perspective-{a|b|c}.md` 的 `## 交接` 四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
+- 交接体：同文件另含 `## 理解条目` 表；
 - 表行：`| P-xx | 本视角理解 | 原文锚点（或 [待消解] 两种读法） |`（Spec Writer 直接读三份文件归一，主 Agent 不转述）。
-- 条目须能填进 `convergence.md`「理解视角比对」的对应列（三列都要有内容且互不相同）。
+- 条目须能填进 `perspective-merge.md`「理解视角比对」的对应列（三列都要有内容且互不相同）。
 - 编号 `P-xx` 只是本视角内的顺序号：三份 Writer 互不可见，编号不要求彼此对齐；同一原文关注点靠**逐字锚点**对齐。三份归一到同一组 `P-xx` 是 Spec Writer 的职责。
 
 ## 完成判据与上报出口
