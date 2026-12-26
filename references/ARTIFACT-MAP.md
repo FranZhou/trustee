@@ -104,6 +104,8 @@
 | 3.0 | `.trustee/<阶段>/<产物>` + `.trustee/state.json` | 唯一支持的布局，写入只认这里 |
 | 2.x 及更早 | `.trustee/<层>/<阶段>/`、`.trustee/<阶段>/`、`.trustee/L0..L4/`、根级散落 | **不读、不迁移、不兼容** |
 
-3.0 不做向下兼容：目录结构、`state.json` 结构与命令面（无 `enter`、无 `--artifact`）
-都是新设计，旧项目需重新 `kickoff` 走一遍流程，而不是在旧状态上打补丁。
-`paths.resolve()` 只查 `.trustee/<阶段>/<产物>` 一处。
+3.0 不做向下兼容：目录结构、`state.json` 结构与命令面（无 `enter`；`gate` 不再带
+`--artifact`，只有 `accept --artifact` 仍按产物登记验收）都是新设计，旧项目需重新
+`kickoff` 走一遍流程，而不是在旧状态上打补丁。`paths.resolve()` 只查
+`.trustee/<阶段>/<产物>` 一处（唯一保留的旧口径：工件摊在项目根的项目按「无基线」
+处理，改动清单写 `- 改动清单：不可用`）。

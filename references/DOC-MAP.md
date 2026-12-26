@@ -26,11 +26,12 @@
 
 **文档按阶段分桶，项目工件也按阶段落盘。** `references/<阶段>/` 与 `.trustee/<阶段>/` 同名不同根：
 前者是「读什么方法」，后者是「产出落到哪」；表 A 一行一行把两者与槽位、模板、判据连起来。
-`scripts/` 仍按代码层级分目录（`L0..L4 / AS-IS / crosscut / control / meta / dev`），
-那是脚本实现位置，不是流程坐标系；槽位 → 判据 → 脚本的对应由表 A 的判据列给出。
+`scripts/` 仍按代码层级分目录（`L0 / L1 / L2 / L4 / AS-IS / crosscut / control / meta / dev`，加上唯一的
+槽位表 `model/slots.py`），那是脚本实现位置，不是流程坐标系；槽位 → 判据 → 脚本的对应由表 A 的判据列给出。
 
-**空目录不建。** `scripts/` 下没有 `IMPLEMENT/`：L3 的验收契约没有独立门禁，由 `check_units.py` 兼判
-（它同时看 `workorders.md` 与 `gwt.md`）。建一个空目录只会让人以为这一层有东西没写。
+**空目录不建。** `scripts/` 下没有 `L3/`：验收契约（`gwt.md`）由 `check_units.py` 与
+`check_granularity.py` 兼判（同时看 `workorders.md` 与 `gwt.md`），实现侧由 `replay_gate.py` 与
+`loopctl.py` 的状态级检查守，不单设一层目录。建一个空目录只会让人以为这一层有东西没写。
 
 ## 表 A：项目侧——一个阶段读什么、写什么
 
@@ -91,7 +92,7 @@
 「这个桶 / 层目录到底有哪些东西」。三张表同源，所以不存在第三份要手工同步的清单。
 
 「归属」列：文档与模板写所在的 `references/` / `assets/` 桶名（阶段名或四桶）；
-脚本写所在的 `scripts/` 子目录（`L0..L4 / AS-IS / crosscut / control / meta / dev`），
+脚本写所在的 `scripts/` 子目录（`L0 / L1 / L2 / L4 / AS-IS / crosscut / control / meta / dev`），
 因为脚本目录仍按代码层级组织，不随槽位改名。
 
 `—` 只有两类：两张索引自身，以及 `scripts/paths.py` / `cli.py` 这两个被所有层共用的模块。
@@ -201,7 +202,8 @@
 `check_release.py` 核对三个方向，任一不成立就红：
 
 1. **索引不落后于目录**：`references/` 下每个 `.md` 必须在 `GUIDE_OF` 或 `CROSS_DOCS` 里
-   （两张索引自身除外）；`scripts/` 下每个 `.py` 必须在 `SCRIPT_LAYER` 或 `SCRIPT_SHARED` 里；
+   （两张索引自身除外）；`scripts/` 下每个 `.py` 必须在 `SCRIPT_LAYER` 或 `SCRIPT_SHARED` 里
+   （槽位表 `model/slots.py` 单列）；
    `assets/` 下每个 `.template.md` 必须挂在某个槽位上，或登记为独立模板。
    理由：索引一旦落后，按索引加载的人永远读不到新文档——那篇文档等于没写。
 2. **索引不领先于目录**：表里点到的路径必须真实存在（死链检查覆盖）。

@@ -154,9 +154,9 @@ L4 实现证据 ──── 完成度/异常/回看 ──> 视图「现在在�
 
 ```
 主循环（脚本裁决、AI 执行）：
-  CHARTER(L0) → SPEC(L1) → SURVEY(AS-IS) → DESIGN(L2 实施设计 + L3 验收契约) → IMPLEMENT(L4)
-     → ①自主 diff → ②独立 review → ③验证
-     → 有问题？ → ④回写(L2/L1，必要时升级) → ⑤重新 loop
+  CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT
+     → ①自主 diff → ②独立 review → ③验证（VERIFY）
+     → 有问题？ → ④回写（L1/L2，必要时升级） → ⑤重新 loop
      → 无问题 → 收敛判据 → DONE
 ```
 

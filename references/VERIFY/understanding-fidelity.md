@@ -128,7 +128,7 @@ AI 很容易用这种方式伪造收敛：
 全 0 写 `yes`、合计 > 0 写 `no`，`check_convergence.py` 都拒。不对账的时候，一条无信息增量的轮次
 只要在最后一列填个 `yes` 就能过，而「连续 2 轮 no」这条判据永远等不到它要的两个 `no`——
 它防的那个无信息增量的循环，恰好可以绕过它自己。三视角比对同理：三列写成同一句话不是「三人都想到了」，
-是「一个人写了三遍」，脚本判得出来（归一化后逐字相同）。
+是「一个人写了三遍」，SPEC 门禁的 `perspective_merge`（`check_convergence.py perspective-merge.md --part merge`）判得出来（归一化后逐字相同）。
 
 ## 机制六：回写纪律（AI 可以回写，但不能改锚）
 
@@ -153,7 +153,7 @@ AI 很容易用这种方式伪造收敛：
 - [ ] `rollup_coverage.py` 各层覆盖缺口 = 0
 
 **理解侧**
-- [ ] 三视角交叉比对无未消解分叉点（或每条都有消解依据）
+- [ ] 三视角交叉比对无未消解分叉点（或每条都有消解依据）——SPEC 门禁 `perspective_merge` 已判
 - [ ] `backcheck.md` 确认交付物与 L0 原文无偏差（回看不看 spec）
 - [ ] `backcheck.md` 的「流程回放」逐趟走完，断点与「新增需求」不矛盾
 - [ ] `spec.md` 的每个 `TF-xx` 四段齐全，影响面三行有位置指针与结论
@@ -164,7 +164,7 @@ AI 很容易用这种方式伪造收敛：
 - [ ] 至少一轮有信息增量（证明存在信息增量）
 - [ ] 最近 2 轮无 no-op
 
-**谁判哪一组**：`check_convergence.py convergence.md` 只判 loop 侧（信息增量、无进展轮次）与理解侧的分叉消解、回写原因与影响面——它读不到代码；代码侧由括号里的脚本各判各的（`check_review.py` / `rollup_coverage.py`），回看项由 `check_backcheck.py` 判。`gate VERIFY` 把这些一起跑，三组全绿才放行；任一失败则 loop 继续，连续失败触发升级。
+**谁判哪一组**：`check_convergence.py convergence.md` 只判 loop 侧（信息增量、无进展轮次）与回写原因与影响面、收敛签字——它读不到代码；理解侧的分叉消解由 SPEC 的 `perspective_merge`（`check_convergence.py --part merge`）判，回看项由 `check_backcheck.py` 判，代码侧由括号里的脚本各判各的（`check_review.py` / `rollup_coverage.py`）。`gate VERIFY` 把这些一起跑，三组全绿才放行；任一失败则 loop 继续，连续失败触发升级。
 
 ## 人工介入的新定位
 

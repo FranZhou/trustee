@@ -1,22 +1,12 @@
 # CONVERGENCE — {FEATURE_NAME}
 
-- 独立性：{独立 — 载体：<三个互不可见的上下文标识>}（single 模式如实写 `降级 — 原因：单 agent 模式`）
+- 独立性：{独立 — 载体：<未参与实现的 loop 持有者上下文标识>}（single 模式如实写 `降级 — 原因：单 agent 模式`）
 
 > 本文件是骨架，占位符未填时门禁会失败；完整样例见 `selftest/cases/golden/.trustee/VERIFY/convergence.md`。
-
+>
 > 收敛判据的唯一记录处。每次 loop 都追加，不覆盖历史。
-> 由 `scripts/L4/check_convergence.py convergence.md` 自动判定是否允许宣布完成。
-
-## 理解视角比对
-
-> 三个独立上下文的 Agent 各自从 L0 生成理解，互不可见。归一化到同一 ID 后逐条比对。
-> 一致填 `yes`；任一视角不同填 `no`，并**必须**在"消解依据"写明：查 L0 原文结论 / CHARTER 约定 / 已升级待答。
-> 三列不能写成同一句话——那说明比对没有真的发生（是「一个人写了三遍」），`check_convergence.py` 会拒。
-
-| ID | A 功能视角 | B 场景视角 | C 约束反例视角 | 一致 | 消解依据 |
-|---|---|---|---|---|---|
-| P-01 | {系统必须做的动作} | {谁在什么触发下期望什么} | {绝不能发生什么/边界} | yes | - |
-| P-02 | ... | ... | ... | no | {查原文 3.2：重复回调只加一次，统一为幂等} |
+> 由 `scripts/L4/check_convergence.py convergence.md` 自动判定。三视角理解比对不在本文件：
+> 它在 SPEC 的 `perspective-merge.md`，由 `check_convergence.py perspective-merge.md --part merge` 裁决。
 
 ## 回写记录（append-only）
 
@@ -45,5 +35,5 @@
 > （每条必须落到 `file:line`，P0/P1 必须有处置）。本文件只管"收敛"。
 
 - [ ] 代码侧：`review.md` 无未处置的 P0/P1、无 self 证据、覆盖缺口 = 0
-- [ ] 理解侧：无未消解分叉、`backcheck.md` 确认交付物与 L0 无偏差、逐层承接完整
+- [ ] 理解侧：`backcheck.md` 确认交付物与 L0 无偏差、逐层承接完整
 - [ ] loop 侧：至少一轮有信息增量、最近 2 轮无 no-op

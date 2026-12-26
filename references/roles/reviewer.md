@@ -31,7 +31,7 @@
 ## 禁读输入（独立性）
 
 - 实现过程与实现者推理、`evidence.md` 自评、上一轮 `review.md` 结论
-- `convergence.md` / `backcheck.md` 的结论（三路各自独立，避免互相带偏）
+- `convergence.md` / `backcheck.md` 的结论（各角色独立，避免互相带偏）
 
 ## 工具权限
 

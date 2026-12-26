@@ -545,7 +545,7 @@ def gate_hint(slot_or_stage: str) -> str:
 
 
 VIEW_BANNER = "本页由 loopctl 在每次状态变更时重写"
-DONE_HINT = ("交付完成；可选（policy）：让独立 subagent 按 references/DONE/acceptance.md 再做一次工作验收"
+DONE_HINT = ("交付完成；可选（policy）：让独立 subagent 按 references/VERIFY/acceptance-card.md 再做一次工作验收"
              f"（loopctl.py gate acceptance.md pass，或直接结束）")
 
 
@@ -3480,7 +3480,7 @@ def _feedback_count() -> int:
 
 
 def settle_on_done(state: dict) -> None:
-    """VERIFY 收口进入 DONE 时的交付结算（旧 enter DONE 的语义，enter 取消后归到这里）。
+    """VERIFY 收口进入 DONE 时的交付结算（`gate VERIFY pass` 收口时执行）。
 
     三件必须在交付那一刻做的事：未到期的可逆默认值按默认落地并逐条列出（人看报告时
     是唯一能推翻的时点）；报 advice 累计条数；按启动选择登记验收（no → skipped）。
@@ -3511,7 +3511,7 @@ def settle_on_done(state: dict) -> None:
               "loopctl.py accept --artifact .trustee/DONE/acceptance.md")
     else:
         print("[NOTE] 启动时选择要独立验收：让未参与实现的独立 subagent 按 "
-              "references/DONE/acceptance.md 产出 .trustee/DONE/acceptance.md，")
+              "references/VERIFY/acceptance-card.md 产出 .trustee/DONE/acceptance.md，")
         print("       然后 loopctl.py accept --artifact .trustee/DONE/acceptance.md"
               "（改主意用 loopctl.py mode --acceptance no）")
 
@@ -3519,7 +3519,7 @@ def settle_on_done(state: dict) -> None:
 def cmd_accept(args) -> int:
     """DONE 之后的可选独立验收：记录一次独立 subagent 的验收结论，或显式跳过。
 
-    它不是第七道门禁：交付在 enter DONE 已经完成，验收不阻塞交付，也不写 gates。
+    它不是第七道门禁：交付在 `gate VERIFY pass` 收口时已经完成，验收不阻塞交付，也不写 gates。
     它把「跑完之后要不要再用 subagent 验收一次」变成一条有记录的显式选择：
       - 要做 → 独立 subagent 按 assets/VERIFY/acceptance.template.md 产出 acceptance.md，
                check_acceptance 裁决记录格式与结论一致性，登记 artifact + sha；
@@ -3882,7 +3882,7 @@ HUMAN_TOUCH = ("answer", "veto", "veto-confirmed", "amend", "constrain")
 INDEP_ARTIFACTS = (
     ("review.md", "审查"),
     ("evidence.md", "验证"),
-    ("convergence.md", "三视角"),
+    ("convergence.md", "收敛"),
     ("survey-ledger.md", "独立挑战"),
     ("backcheck.md", "回看"),
 )
@@ -4623,7 +4623,7 @@ def cmd_next(args) -> int:
         if not acc:
             if plan_ == "yes":
                 print("[DONE] 已收敛。启动时选择要独立验收：让未参与实现的独立 subagent 按 "
-                      "references/DONE/acceptance.md 产出 .trustee/DONE/acceptance.md")
+                      "references/VERIFY/acceptance-card.md 产出 .trustee/DONE/acceptance.md")
                 print("       然后 loopctl.py accept --artifact .trustee/DONE/acceptance.md"
                       "（或 loopctl.py gate acceptance.md pass）")
             else:

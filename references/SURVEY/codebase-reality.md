@@ -52,7 +52,7 @@ L0 意图（只读） ──下行推导──> L1 → L2 → L3 → L4
 流程变为：
 
 ```
-CHARTER → SPEC(L1) → SURVEY(现状勘察) → DESIGN(L2 实施设计 + L3 验收契约) → IMPLEMENT(L4) → … → VERIFY
+CHARTER → SPEC → SURVEY（现状勘察）→ DESIGN（实施设计 + 验收契约）→ IMPLEMENT → VERIFY → DONE
 ```
 
 SURVEY 产出两件：`reality-audit.md`回答「差距是什么」，与 `traceability.md` 平行维护——追溯矩阵管"需求怎么传下来"，现状审计管"代码实际被怎么动"；`survey-ledger.md`（候选账本）回答「凭什么说找全了」——检索了什么、命中了什么、每条候选怎么处置、每个变更项的行为证据锚点在哪、新上下文反证的结果是什么。二者一起由 `gate SURVEY` 裁决（`check_reality.py` + `check_survey.py` + `verify_evidence.py`）。

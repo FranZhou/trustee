@@ -1,17 +1,22 @@
 # SPEC 操作卡（必读）
 
-> 这是 SPEC 阶段的**操作卡**：照它写出能过 G1 的 `spec.md` 与 `traceability.md`。
+> 这是 SPEC 阶段的**操作卡**：照它写出能过 SPEC 门禁的 `SPEC-perspective-{a,b,c}.md`（三视角）与 `perspective-merge.md`、`spec.md`、`traceability.md`。
 > 为什么这样要求、反例与完整边界见按需文档 `references/SPEC/spec.md`；维度 AC 模板见
 > `references/SPEC/change-dimensions.md`——触发才读，不必先读。
 > 两种模式同一规则：本阶段由各角色按角色卡执行——Perspective Writer 见 `references/roles/perspective-writer.md`、
 > Spec Writer 见 `references/roles/spec-writer.md`（角色卡是角色职责的唯一权威；`single` 下同一 agent 依次按卡自查）。
 
-## 产出两件
+## 产出五份槽位产物
 
 | 文件 | 落点（模板） | 谁裁决 |
 |---|---|---|
+| `SPEC-perspective-{a,b,c}.md` | `.trustee/SPEC/`（无模板；以 `## 理解条目` 表作交接体） | `gate SPEC` 视角槽位（`perspective` 核表） |
+| `perspective-merge.md` | `.trustee/SPEC/perspective-merge.md`（无模板） | `check_convergence.py perspective-merge.md --part merge` |
 | `spec.md` | `.trustee/SPEC/spec.md`（`assets/SPEC/spec.template.md`） | `check_spec.py spec.md` + `check_granularity.py` |
 | `traceability.md` | `.trustee/SPEC/traceability.md`（`assets/SPEC/traceability.template.md`） | `check_l0.py traceability.md --spec spec.md` |
+
+三视角各写自己的 `## 理解条目`（`| P-xx | 本视角理解 | 原文锚点 / [待消解] |`）；Spec Writer 直读三份归一到 `perspective-merge.md` 的
+`## 理解视角比对` 表 `| ID | A 功能视角 | B 场景视角 | C 约束反例视角 | 一致 | 消解依据 |`——三列都要有内容且互不相同，`一致=no` 必须写 `消解依据`。
 
 记门禁：`loopctl.py gate SPEC pass`（按槽位表一次裁决 SPEC 全部待过槽位）（这一条会把两份的裁决
 和状态级 `check_l0_anchor` 一起跑）。拿不准先加 `--dry-run` 预检，不计连败。

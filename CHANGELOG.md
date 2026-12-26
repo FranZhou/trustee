@@ -60,6 +60,12 @@
   IMPLEMENT / VERIFY`），跨界文档留 `crosscut / control / roles / meta`；`DOC-MAP.md` 表 A/B/C 与
   `ARTIFACT-MAP.md` 槽位总表由 `paths.py --write-doc-map` / `--write-artifact-map` 重生成；
   `README.md`、`SKILL.md` 与 `references/` 全部同步为槽位 / 阶段口径。
+- **一致性核对与瘦身**：`README.md` 重排为「为什么值得用 → 全貌 → 五层 → 槽位 → 一条需求怎么走完 →
+  快速开始 → 运行中补充 → 何时找人 → 产物与目录 → 三类读者 → 资料怎么找 → 验证 → 常见问题」，
+  与 `SKILL.md` 去重（仓库结构并入「资料怎么找」）；`convergence.md` 模板与 golden 夹具删去已迁往
+  SPEC 的「理解视角比对」节；角色卡、`state-machine.md`、`verify.md` / `verify-card.md` 统一
+  `perspective-merge.md` 与 `--part merge` 的归属、`convergence.md` 的 loop 持有者口径，以及
+  「独立性产物」与 `INDEP_ARTIFACTS` 的同一份清单；旧层号 / 旧路径 / 旧命令引用按槽位与阶段重述。
 
 ### 升级要做什么
 

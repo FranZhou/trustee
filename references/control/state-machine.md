@@ -18,7 +18,7 @@
 | `multi` | 每个角色由一个**独立 subagent 身份**承担：Perspective Writer ×3、Spec Writer、Surveyor、独立挑战者、Designer、Coder（单设计单元上下文）、Reviewer、Verifier、回看者各自独立上下文、互不可见输入 | 必须写 `独立 — 载体：<subagent 身份>`；写 `降级` / 缺声明会在 `status` / `next` / `view` 标「独立性未保证」 | 用户选择：不同 agent 能交叉比对，发现问题及时上报 |
 | `single` | 保守侧（用户未选 / 无法问时）或用户不想多花 agent 时指定：**同一个 agent** 依次承担全部角色（本流程原先的模式） | 如实写 `降级 — 原因：单 agent 模式`；`status` / `next` / `view` 不再把降级当告警，但声明为 `独立` 会因与模式不符被标出 | 成本优先、单会话小任务 |
 
-**跨身份比对与上报（`multi`）**：多身份模式下各 subagent 只看自己该看的输入（见「独立性声明（两级）」的隔离输入矩阵），产出的理解 / 发现由下游身份交叉比对——三视角交接单由 Spec Writer 直读三份归一（比对表写进 `perspective-merge.md`）、审查发现对照 `evidence.md` 与 `review-input.md`、回看对照原文；对不上或越界的问题有两种上报路径：
+**跨身份比对与上报（`multi`）**：多身份模式下各 subagent 只看自己该看的输入（见「独立性声明（两级）」的隔离输入矩阵），产出的理解 / 发现由下游身份交叉比对——三视角产物由 Spec Writer 直读三份归一（比对表写进 `perspective-merge.md`）、审查发现对照 `evidence.md` 与 `review-input.md`、回看对照原文；对不上或越界的问题有两种上报路径：
 
 - 写进本角色的产物（`review.md` 的发现、`perspective-merge.md` 的分叉、`backcheck.md` 的缺口、`survey-ledger.md` 的缺口与回写），由脚本门禁与处置表接住；
 - 需要人拍板的（不可逆取舍、意图冲突）或机制卡死时，交主 Agent 用 `loopctl.py escalate` 升级，不自行决定、不静默丢弃。
@@ -45,7 +45,7 @@
 |---|---|---|---|---|
 | 主 Agent | 维护状态、驱动自检循环、汇总证据、生成派单（`brief` 五段）、升级时向人发选择题 | 只写状态文件，不写业务代码 | 核心上下文，全程持有 | —（派单方） |
 | Perspective Writer ×3 | 从 L0 各生成一份独立理解（功能/场景/约束反例） | 写本视角槽位 `.trustee/SPEC/SPEC-perspective-{a\|b\|c}.md`（含 `## 理解条目` 表） | 三个互不可见的上下文，禁止看彼此产出 | `references/roles/perspective-writer.md` |
-| Spec Writer | 交叉比对三视角、歧义狩猎、产出 L1 可验证规格 | 写 spec.md + 消解记录 | 独立，只看 L0 与三份理解，不看作者推理 | `references/roles/spec-writer.md` |
+| Spec Writer | 交叉比对三视角、歧义狩猎、产出 L1 可验证规格 | 写 `perspective-merge.md` + `spec.md` + `traceability.md` | 独立，只看 L0 与三份理解，不看作者推理 | `references/roles/spec-writer.md` |
 | Surveyor | 只读盘点代码现状：基线快照、语义字段（现状语义/行为证据/意图判定/活跃性）、差距矩阵、变更三分法、Blast Radius | 写 reality-audit.md 与 survey-ledger.md（Q/H/行为证据） | 独立，先看代码再看 L1，禁止假设 | `references/roles/surveyor.md` |
 | 独立挑战者 | 反证主勘察一轮：抽查原始输出与行数、换词重查「不存在」、核对行为证据锚点 | 只写 survey-ledger.md 的 `## 独立挑战` 节 | 新上下文，未参与主勘察；只看落盘产物与代码 | `references/roles/challenger.md` |
 | Designer | 只读产出 L2 实施设计（结构/组织）与 L3 验收契约，引用 C-xx | 写 workorders.md / gwt.md | 独立，只看 spec + reality-audit + 代码 | `references/roles/designer.md` |
@@ -75,7 +75,7 @@
 |---|---|---|---|
 | `review.md` | Reviewer | 实现者推理、`evidence.md` 自评、上一轮 review 结论 | `- 独立性：独立 — 载体：<…>` / `降级 — 原因：<…>` |
 | `evidence.md` | Verifier | 实现过程与实现者自评 | 同上 |
-| `convergence.md` | 三视角 Writer ×3 | 彼此产出（互不可见） | 同上 |
+| `convergence.md` | 主 Agent（loop 持有者） | 实现者自评（只按落盘产物记账） | 同上 |
 | `survey-ledger.md` | 独立挑战者 | 主勘察推理（只看落盘原始输出与代码） | 同上 |
 | `backcheck.md` | 回看者 | `spec.md` 与实现推理（只看 `raw.md`、交付物，以及主 Agent 抄来的 assumed 枝干清单：`BR-xx` + 原假设一句） | 同上 |
 | `acceptance.md`（DONE 后可选） | 独立验收者（未参与实现的 subagent） | 实现过程与实现者推理（对照 `charter.md` / `spec.md` 与交付物自行重跑） | `- 独立性：独立 — 载体：<subagent 身份>`（验收者总是另起上下文，与 `mode` 无关） |
@@ -94,7 +94,7 @@
 | SURVEY | Surveyor · 独立挑战者 | `reality-audit.md` · `survey-ledger.md` · 基线日志 | `check_reality.py` · `check_survey.py` · `verify_evidence.py` | `survey-ledger.md` 独立挑战 |
 | DESIGN | Designer | `workorders.md` · `gwt.md` | `check_units.py` · `check_granularity.py` | — |
 | IMPLEMENT | Coder | 代码 · 测试 · `changed.txt` · `review-input.md` | `replay_gate.py` · 状态级检查（申报对账 / 暂存区 / git 红线） | — |
-| VERIFY | Verifier · Reviewer · 回看者 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` | `check_evidence.py` · `check_review.py` · `rollup_coverage.py` · `check_convergence.py` · `check_backcheck.py` · `check_survey.py` · `replay_gate.py` · `verify_evidence.py` | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` |
+| VERIFY | Verifier · Reviewer · 回看者 · 主 Agent（`convergence.md`） | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` | `check_evidence.py` · `check_review.py` · `rollup_coverage.py` · `check_convergence.py` · `check_backcheck.py` · `check_survey.py` · `replay_gate.py` · `verify_evidence.py` | `evidence.md` · `review.md` · `backcheck.md` |
 | DONE | 独立验收者（可选，未参与实现的 subagent） | `acceptance.md`（启动时选 `--acceptance yes` 才做；不做时收口自动记为跳过，也可 `--skip`） | `check_acceptance.py`（登记时裁决，不阻塞交付） | `acceptance.md` |
 
 > 理解视角比对在 SPEC 的独立槽位 `perspective-merge.md`（由 `perspective_merge` 在 SPEC 门禁裁决，分叉未消解不能进 spec）；`convergence.md` 只留「回写记录 / Loop 轮次 / 收敛签字」，由主 Agent（loop 持有者）维护、在 VERIFY 过门禁。`traceability.md` 的 `## L4 实现证据` 由 Verifier 按 `evidence.md` 回填（`rollup_coverage.py` 的完成度反推靠它，空着时 `证据=0`）。原先的 Spec / Reality / Unit Auditor 职责由门禁脚本承担，不再单列角色与报告。

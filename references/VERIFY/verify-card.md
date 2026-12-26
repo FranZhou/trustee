@@ -6,13 +6,13 @@
 > 两种模式同一规则：本阶段由各角色按角色卡执行——Reviewer 见 `references/roles/reviewer.md`、
 > Verifier 见 `references/roles/verifier.md`、回看者见 `references/roles/backchecker.md`（角色卡是角色职责的唯一权威；`single` 下同一 agent 依次按卡自查）。
 
-## 产出四件套（缺一不可，逐份记 pass）
+## 产出四件套（缺一不可，`gate VERIFY pass` 一次核完）
 
 | 文件 | 谁写 | 谁裁决 |
 |---|---|---|
 | `evidence.md`（`assets/VERIFY/evidence.template.md`） | Verifier | `check_evidence.py` + `rollup_coverage.py` + `verify_evidence.py` + `replay_gate.py` |
 | `review.md`（`assets/VERIFY/review.template.md`） | 独立审查者（全新上下文） | `check_review.py` |
-| `convergence.md`（`assets/VERIFY/convergence.template.md`） | 收敛判定 | `check_convergence.py` |
+| `convergence.md`（`assets/VERIFY/convergence.template.md`） | 主 Agent（loop 持有者） | `check_convergence.py` |
 | `backcheck.md`（`assets/VERIFY/backcheck.template.md`） | 回看者（只看 `raw.md`，**不看 `spec.md`**） | `check_backcheck.py` |
 
 命令：`loopctl.py gate VERIFY pass --run-checks`（按槽位表一次裁决 VERIFY 全部待过槽位）（`--run-checks` 真跑 build / test-log / lint 并写来源戳）。
@@ -22,7 +22,7 @@
 > 四份产物写完、正式记门禁之前，单跑校验器逐份预检：`python3 scripts/L4/check_evidence.py <evidence.md> <spec.md> [changed.txt]`（第三个参数是 IMPLEMENT 出口落盘的改动清单，带上它才会做「改动边界 ↔ 改动清单」双向对账）。
 > `--dry-run` 预检通过再去掉它正式记——预检不计连败。
 
-> 每份独立角色产物（evidence / review / convergence / backcheck，以及 SURVEY 的 survey-ledger）**头部必须写一行 `- 独立性：`**，二选一：
+> 每份需声明独立性的产物（evidence / review / convergence / backcheck，以及 SURVEY 的 survey-ledger）**头部必须写一行 `- 独立性：`**（`convergence.md` 由未参与实现的 loop 持有者维护，`single` 下照实写降级），二选一：
 > `独立 — 载体：<subagent/会话/模型标识>`（启动时用户选 `multi` 模式：每个角色由独立 subagent 身份承担，互相交叉比对）
 > 或 `降级 — 原因：<为什么只能同上下文>`（用户指定 `single` 单 agent 模式时写 `降级 — 原因：单 agent 模式`）。
 > `multi` 下降级不阻断流程，但校验器打提醒，`status` / `view` / `next` 标「独立性未保证」；
@@ -69,8 +69,8 @@
 
 ## convergence.md
 
-- **理解视角比对**：`| ID | A 功能视角 | B 场景视角 | C 约束反例视角 | 一致 | 消解依据 |`——三列都有内容且**互不相同**（写成同一句话拒）；`一致=no` 的必须给消解依据。本节由 Spec Writer 写。
-- **回写记录 / Loop 轮次 / 收敛签字**：由主 Agent（loop 持有者）在记 `gate VERIFY` 之前填——它不是任何单个角色的独立产物，别等子代理替它填。
+- 三视角的 `## 理解视角比对` 不在本文件：它在 SPEC 的 `perspective-merge.md`，由 `perspective_merge`（`check_convergence.py perspective-merge.md --part merge`）在 SPEC 门禁裁决。
+- **回写记录 / Loop 轮次 / 收敛签字**：由主 Agent（loop 持有者）在记 `gate VERIFY` 之前填——它不是任何单个子代理角色的产物，别等子代理替它填；头部的 `- 独立性：` 按 loop 持有者上下文照实声明。
 - **回写记录（append-only）**：`| 轮次 | 回写层 | 变更 ID | 原因 | 影响面（失效的 RS/AC/EV） | 有信息增量 |`。
 - **Loop 轮次**：`| 轮次 | 新增GWT | 改设计 | 新发现P0P1 | 消解分叉 | 新增auto证据 | 有信息增量 |`——五个计数列缺一即拒；写 `yes`/`no` 必须与计数合计一致（全 0 写 yes、合计 >0 写 no 都拒）。
 - **收敛签字**：三行签字都勾。

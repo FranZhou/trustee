@@ -7,7 +7,7 @@
 - 角色：Spec Writer
 - 阶段：SPEC
 - 产物：`perspective-merge.md`（三视角比对与消解依据）、`spec.md`（末尾带 `## 交接`）、`traceability.md`
-- 校验器：`check_spec.py`、`check_granularity.py`、`check_l0.py`；消解表由 `check_convergence.py` 在 VERIFY 统一裁决
+- 校验器：`check_spec.py`、`check_granularity.py`、`check_l0.py`；消解表由 `check_convergence.py --part merge` 在 SPEC 门禁（`perspective_merge`）裁决
 - 独立性：独立上下文；只看 L0 与三份视角条目，不看任何作者推理
 - 建议模型档位：高推理（跨文综合、歧义狩猎、转译保真判断）
 
@@ -28,7 +28,7 @@
   `.trustee/SPEC/SPEC-perspective-{a,b,c}.md`（直接读文件，不靠主 Agent 转述）
 - `references/SPEC/spec-card.md`（操作卡：固定骨架与判据）
 - `references/SPEC/change-dimensions.md`（按变更维度选 AC 模板时）
-- 模板：`assets/SPEC/spec.template.md`、`assets/SPEC/traceability.template.md`、`assets/VERIFY/convergence.template.md`
+- 模板：`assets/SPEC/spec.template.md`、`assets/SPEC/traceability.template.md`（`perspective-merge.md` 无模板，表头见 `spec-card.md` 与 `check_convergence.py --part merge`）
 
 ## 禁读输入（独立性）
 
@@ -55,7 +55,7 @@
 - 交接（必写，gate 会核）：`spec.md` 末尾的 `## 交接` 四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
 - `spec.md`：按 `assets/SPEC/spec.template.md` 与 `spec-card.md` 骨架；每条 RS 有维度、链片、EARS AC、边界、证据；零占位、零模糊词。
 - `traceability.md`：`## 原文条款` 表 + `## L0→L1 解释契约`（由 `check_l0.py` 判）。
-- `perspective-merge.md`：只维护「理解视角比对」表（含 `消解依据`）。
+- `perspective-merge.md`：只维护「理解视角比对」表（`| ID | A 功能视角 | B 场景视角 | C 约束反例视角 | 一致 | 消解依据 |`）。
 - 交回时附：预检命令与结果、被拒后改了什么、仍未消解项（应为 0 或已升级）。
 
 ## 完成判据与上报出口
