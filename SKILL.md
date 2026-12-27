@@ -1,7 +1,7 @@
 ---
 name: trustee
 version: 3.0.0
-description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现完整功能、一次交付不来回返工、能证明真的做完了。五层工件（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV）逐层消灭一类不确定性，以代码现状为第二只读锚（基线快照、Blast Radius、Regression Invariant），脚本门禁裁决覆盖、证据强度与层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论要能被机器回译、重放、反证。状态外置 .trustee/state.json，门禁 pass 才推进，同层连败到上限强制升级。一句话启动：给原文 + 范围/验收/禁区，自动填表、逐层过门禁，只在意图冲突、不可逆取舍、连败超限或越红线时问人。也用于需求漂移、自我验证、幻觉复用、反复返工。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
+description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现完整功能、一次交付不来回返工、能证明真的做完了。流程由槽位组织、需求按五层追溯（干系人需求 RQ → 需求规格 RS → 实施设计 DS → 验收契约 AC → 实现证据 EV），逐层消灭一类不确定性，以代码现状为第二只读锚（基线快照、Blast Radius、Regression Invariant），脚本门禁裁决覆盖、证据强度与层位错配。核心信条：AI 说"做完了"是陈述不是证据，结论要能被机器回译、重放、反证。状态外置 .trustee/state.json，门禁 pass 才推进，同阶段连败到上限强制升级。一句话启动：给原文 + 范围/验收/禁区，自动填表、逐阶段过门禁，只在意图冲突、不可逆取舍、连败超限或越红线时问人。也用于需求漂移、自我验证、幻觉复用、反复返工。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 user-invocable: true
 argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 trustee 跑”]"
@@ -11,14 +11,14 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 
 受托人只欠两样东西：**把事办成**、**向你交账**。其余都是手段。
 
-它改造「需求 → spec → AI 写代码 → 人工 review → 临时修补」这条不断漏损的链路。定位上它站在 SDD 之上——继承「先规格后代码、意图逐层传递」的骨架，补的是完成判据的机器裁决、代码现状锚与独立复核（SDD 管把需求说清楚，trustee 管凭什么相信 AI 真做对了）。两条信条：
+它改造「需求 → spec → AI 写代码 → 人工 review → 临时修补」这条不断漏损的链路。定位上它站在 SDD 之上——继承「先规格后代码、意图沿追溯层传递」的骨架，补的是完成判据的机器裁决、代码现状锚与独立复核（SDD 管把需求说清楚，trustee 管凭什么相信 AI 真做对了）。两条信条：
 
 1. **AI 说"做完了"是陈述，不是证据。** 只有能被机器回译、重放、反证的东西才算数。
-2. **AI 现场要自己发明的东西越多，幻觉越多。** 五层工件写到下游不必再决定的深度。
+2. **AI 现场要自己发明的东西越多，幻觉越多。** 五条追溯层的槽位产物写到下游不必再决定的深度。
 
-**追溯按五层**：L0 干系人需求 `RQ-` → L1 需求规格 `RS-` → L2 实施设计 `DS-` → L3 验收契约 `AC-`/`REG-` → L4 实现证据 `EV-`。下层条目挂 parent ID 并标 `[解释]`/`[补充]`/`[新增]`，`[新增]` 先回写上层。分层理由见 `references/crosscut/layer-model.md` 与 `references/crosscut/granularity-ladder.md`（只在争边界或写不下去时读）。
+**追溯按五层**：L0 干系人需求 `RQ-` → L1 需求规格 `RS-` → L2 实施设计 `DS-` → L3 验收契约 `AC-`/`REG-` → L4 实现证据 `EV-`。这五层是**需求链的语义标签**（不是阶段、不是目录、不是返工目标）；下游条目挂 parent ID 并标 `[解释]`/`[补充]`/`[新增]`，`[新增]` 先回写上游槽位。分层理由见 `references/crosscut/layer-model.md` 与 `references/crosscut/granularity-ladder.md`（只在争边界或写不下去时读）。
 
-**流程按槽位组织**：`scripts/model/slots.py`（33 个槽位）是唯一对象表——每个槽位声明产物、读者、阶段、判据、模板与是否带 `## 交接`；产物落 `.trustee/<阶段>/<产物>`。阶段由槽位状态派生（第一个仍有必过槽位未通过的阶段就是当前阶段），不单独存；最后一个必过槽位通过即转入下一阶段（没有 `enter`）。总表见 `references/ARTIFACT-MAP.md`。
+**流程按槽位组织**：`scripts/model/slots.py`（33 个槽位）是唯一对象表——每个槽位声明产物、读者、阶段、判据、模板与是否带 `## 交接`；产物落 `.trustee/<阶段>/<产物>`。阶段是槽位的分组（由槽位状态派生：第一个仍有必过槽位未通过的阶段就是当前阶段），不单独存；最后一个必过槽位通过即转入下一阶段（没有 `enter`）。**槽位 / 阶段 / 追溯层三者的边界与对照见 `references/crosscut/slots-vs-layers.md`**；槽位总表见 `references/ARTIFACT-MAP.md`。
 
 **速查**
 
@@ -40,11 +40,11 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 
 1. **规格是唯一事实来源，且必须可验证。** 不可验证等于没有规格；变更先改规格，再改代码。
 2. **写的人与验的人必须分离。** 各角色由独立上下文承担，执行模式**由用户在启动时选定、不预设推荐**：选 `multi`——各角色由独立 subagent 身份执行，互不可见输入、交叉比对，问题写进本角色产物或 `escalate` 上报；选 `single`（或无法问时的保守侧）——同一个 agent 依次承担全部角色。产物头部写 `- 独立性：独立 — 载体：<subagent/会话/模型标识>` 或 `降级 — 原因：<…>`（`single` 下写 `降级 — 原因：单 agent 模式`）；脚本只核声明格式，`multi` 下降级 / 缺声明会被标「独立性未保证」，`single` 下声明独立因与模式不符被标出——矩阵见 `references/control/state-machine.md`「独立性声明（两级）」。每个 subagent 角色有一张角色卡（`references/roles/`），派单按卡、不得口头改写职责。验证只看规格与 diff，不看作者推理。
-3. **返工必须归桶回流，不许在对话里临时修补。** 同类错误回到它该去的那一层，只犯一次（见 `references/VERIFY/rework-routing.md`）。
-4. **完成度必须可反推，分母不能由自己写。** 覆盖率与兑现率的分母只来自原文句子（条款账本，由脚本从 `raw.md` 切句）与上一层追溯节点（`RQ→RS→DS→AC`），不来自 AI 刚写的表。Task Flow（`TF-xx`）、交付面控件清单与 Flow Views 是**需求发现锚点**，不进覆盖率分母，但每条流程与控件清单每一行都必须写清 `- 来源：`（`原文 — "<原句>"` 反查 `raw.md` 逐字命中 / `现有 <清单> — <位置>` / `推导 — <依据 + 锚点>`）。Flow Views 四视角：UJM（User Journey Map，角色×阶段×触点×想法/感受×痛点/机会，写明改哪一环并收敛到 TF/RS/BR）、TF（Task Flow，一趟正常走完的 Happy Path，必用）、UF（User Flow，挂回 TF 的合法多路径、条件与回退落点）、SF（Screen Flow，屏/浮层/状态节点与出口）；UJM 每个 TF 必须落进某阶段，UF/SF 至少被一条 AC 引用（`- User Flow：UF-xx` / `- Screen Flow：SF-xx`），不用的视角写清核对过什么；定义与字段见 `references/SPEC/spec-card.md`。
+3. **返工必须归桶回流，不许在对话里临时修补。** 同类错误回到它该去的阶段与槽位，只犯一次（见 `references/VERIFY/rework-routing.md`）。
+4. **完成度必须可反推，分母不能由自己写。** 覆盖率与兑现率的分母只来自原文句子（条款账本，由脚本从 `raw.md` 切句）与上游追溯节点（`RQ→RS→DS→AC`），不来自 AI 刚写的表。Task Flow（`TF-xx`）、交付面控件清单与 Flow Views 是**需求发现锚点**，不进覆盖率分母，但每条流程与控件清单每一行都必须写清 `- 来源：`（`原文 — "<原句>"` 反查 `raw.md` 逐字命中 / `现有 <清单> — <位置>` / `推导 — <依据 + 锚点>`）。Flow Views 四视角：UJM（User Journey Map，角色×阶段×触点×想法/感受×痛点/机会，写明改哪一环并收敛到 TF/RS/BR）、TF（Task Flow，一趟正常走完的 Happy Path，必用）、UF（User Flow，挂回 TF 的合法多路径、条件与回退落点）、SF（Screen Flow，屏/浮层/状态节点与出口）；UJM 每个 TF 必须落进某阶段，UF/SF 至少被一条 AC 引用（`- User Flow：UF-xx` / `- Screen Flow：SF-xx`），不用的视角写清核对过什么；定义与字段见 `references/SPEC/spec-card.md`。
 5. **验证左移，人工只在异常时介入。** 默认自动放行，仅机制检测出的异常升级；人的成本随需求积累单调下降。
 6. **loop 不得用自己的输出当验证基准。** 理解须经三视角交叉比对，审查须换没有实现者推理的上下文，交付前须拿 `raw.md` 回看一遍。
-7. **每层都是上一层的解释与补充。** 新增必须先回写上层，禁止静默扩大需求。
+7. **每条追溯层都是上一条的解释与补充。** 新增必须先回写上游槽位，禁止静默扩大需求。
 8. **完成必须三重闭合：需求 + 行为 + 现状，并做目标复核。** 覆盖缺口为零不够，还要证明没有重复实现、没有破坏既有功能：SURVEY 先写 `## 勘察范围`（按 SL 的 `本轮改动` 片；`本轮沿用` 只查接口面，`另一轮` / `不做` 不盘），再写 `## 现有能力地图`、`## 需求现状盘查`（每条 RS 明确 已实现 / 可复用 / 需开发）与 `C-xx` 现状语义；每个新增项由独立挑战者换词反证，每个 DS 有 `复用检查`。交付前回看对照 charter 的 goal 回答「最初要的那个结果现在成立吗」（`- 目标复核：成立/部分成立/不成立 — <证据锚点>`，非成立必须写处理去向）。
 9. **文档声称的事实必须回译核对，不能只验格式。** 「命中 3 处」「基线 128 passed」都要能被机器核对。
 10. **提案权与批准权分离。** AI 可起草修复与回写文档，但写回契约/长期记忆前必须由独立重放闸门裁决。
@@ -93,8 +93,8 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 1. `kickoff.py --from <原文> --goal ... --not-do ... --accept ... --mode <single|multi> --acceptance <yes|no>`——条件表由脚本生成，**不要手工复制模板**。`--mode` / `--acceptance` 取自第 0 步用户的选择（未问人就省略会被记为保守侧 `single` / `no`，等于替用户做了决定）。
 2. 缺项则 exit 1，只列真缺的；齐备则生成 `charter.md` + `raw.md` + `intake.md`，并渲染 `.trustee/README.md`。
 3. 把 `.trustee/README.md` 的「我读到了什么」念给人（约十秒）；这是通知与否决窗口，不是签字门禁——有误随时 `amend` / `veto`，不回复就按当前条件表继续。
-4. 按 `loopctl.py next` 逐层推进；每层记一次 `gate`——**门禁自己跑裁决脚本**，不需要先手跑一遍再报告。
-5. 门禁 fail → 归桶 → 自修 → 重跑；同层连败到上限才升级。
+4. 按 `loopctl.py next` 逐阶段推进；每阶段记一次 `gate`——**门禁自己跑裁决脚本**，不需要先手跑一遍再报告。
+5. 门禁 fail → 归桶 → 自修 → 重跑；同阶段连败到上限才升级。
 6. VERIFY 全过 → 给出收敛结论：`.trustee/README.md` 那一页 + 一句话说清交付了什么、哪里没做到。`gate VERIFY pass` 收口即进 DONE；交付后按第 0 步选定的验收选择走：选了 `yes` → 让未参与实现的独立 subagent 按 `references/VERIFY/acceptance-card.md` 产出 `.trustee/DONE/acceptance.md` 后 `loopctl.py accept --artifact .trustee/DONE/acceptance.md`；选了 `no` → 收口时已自动记为跳过（也可 `loopctl.py accept --skip --note '<理由>'`）。启动时没选或运行中改了主意用 `loopctl.py mode --acceptance yes|no`。不阻塞交付。
 
 **必答项只有四个**：需求原文、目标、不做清单、验收口径——恰好是代码库里读不出来的东西。其余四项（范围边界 / 约束 / 已知现状 / 授权红线）由 SURVEY 勘察推默认值。参数全表见 `kickoff.py --help` 与 `references/control/one-shot.md`。
@@ -113,7 +113,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 **可选槽位的 `optional` 标来源**：`None` 必过；`advisory` 无裁决器的辅助自检（`requirements-checklist.md`）；`event` 事件触发才产出（`change-log.md` / `constraints.md` / `impact.md` / `changed.txt` / `review-input.md`）；`policy` 由策略或命令契约决定（`acceptance.md` 看 `policy.acceptance`，build/lint 日志看 `commands.md` 是否配置）。可选项不参与阶段完成判定。
 
-**返工目标由阶段表派生**：`rework <槽位|阶段>` 只能落到 `STAGE_TABLE` 中 `reworkable` 的阶段（`SPEC / SURVEY / DESIGN / IMPLEMENT`；槽位目标按其 `stage` 派生）；`CHARTER` 是立项锚不可回退、`VERIFY` 是终点前复核不是可重跑目标、`DONE` 是终点。「上一层」按阶段序取前一阶段（`paths.back_to`），不再维护 `BACK_LAYER` / `REWORK_TARGETS` 常量。
+**返工目标由阶段表派生**：`rework <槽位|阶段>` 只能落到 `STAGE_TABLE` 中 `reworkable` 的阶段（`SPEC / SURVEY / DESIGN / IMPLEMENT`；槽位目标按其 `stage` 派生）；`CHARTER` 是立项锚不可回退、`VERIFY` 是终点前复核不是可重跑目标、`DONE` 是终点。「上一阶段」按阶段序取前一阶段（`paths.back_to`），不再维护 `BACK_LAYER` / `REWORK_TARGETS` 常量。
 
 | 阶段 | 产出槽位（落 `.trustee/<阶段>/`） | 门禁判什么 |
 |---|---|---|
@@ -125,7 +125,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | **VERIFY** | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · 现算日志 `current_tests.txt` / `build.txt` / `lint.txt` | 每个槽位各有校验器；再加重放闸门、覆盖反推、双向对账 |
 | **DONE**（可选） | `acceptance.md`（或自动 / 显式跳过） | `check_acceptance.py`：独立性 / 五小节 / 逐条验收表 / 独立执行 / 发现 / 结论自洽——不阻塞交付 |
 
-**槽位内容要求与每道门实际跑的脚本不在本文复述**：抄哪份模板、判据在哪见 `references/DOC-MAP.md` 表 A；门禁与路径绑定以 `references/control/loop-controller.md`「与门禁脚本的绑定」为准。门禁代号 `G1` = SPEC 出口、`G2` = DESIGN 出口、`G3` = VERIFY 出口。**人不签字**，只在视图上否决默认值或回答升级问题。L1 不写方案、L2 定怎么拆/做、L3 定怎么证明/失败样例——跳过 L2/L3 直接实现必然遗漏。
+**槽位内容要求与每道门实际跑的脚本不在本文复述**：抄哪份模板、判据在哪见 `references/DOC-MAP.md` 表 A；门禁与路径绑定以 `references/control/loop-controller.md`「与门禁脚本的绑定」为准。门禁出口代号 `G1` = SPEC、`G2` = DESIGN、`G3` = VERIFY（脚本输出与少量模板状态字面沿用；它们不是追溯层）。**人不签字**，只在视图上否决默认值或回答升级问题。`spec.md`（SPEC，L1）只写需求规格、不写方案；`workorders.md` 与 `gwt.md`（DESIGN，L2/L3）分别定怎么拆/怎么做与怎么证明/失败样例——跳过 DESIGN 直接实现必然遗漏。
 
 ## 执行模式与交付后的可选验收
 
@@ -205,7 +205,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 ## 自动收敛与异常升级
 
-每层内部跑受限循环，计数是「连续」失败（门禁 pass 即清零）。可自动修的（模糊词、缺边界、缺 GWT、覆盖缺口、格式、测试失败）进循环；需决策的（意图冲突、不可逆取舍、新架构决策、越红线）直接升级。**整轮也有止损**：上次人工介入之后 AI 自驱回退累计达 6 次（`MAX_REWORKS`）就停止自愈，转 `BLOCKED` 并按「未完成交付」失败面收尾（列出卡在哪层、未通过的验收项、已试次数与下一步选项），不写完成、不进 DONE；人工回答后预算重新计。上限与判定见 `references/control/loop-controller.md` 与 `references/control/autonomous-loop.md`。
+每个阶段内部跑受限循环，计数是「连续」失败（门禁 pass 即清零）。可自动修的（模糊词、缺边界、缺 GWT、覆盖缺口、格式、测试失败）进循环；需决策的（意图冲突、不可逆取舍、新架构决策、越红线）直接升级。**整轮也有止损**：上次人工介入之后 AI 自驱回退累计达 6 次（`MAX_REWORKS`）就停止自愈，转 `BLOCKED` 并按「未完成交付」失败面收尾（列出卡在哪个阶段、未通过的验收项、已试次数与下一步选项），不写完成、不进 DONE；人工回答后预算重新计。上限与判定见 `references/control/loop-controller.md` 与 `references/control/autonomous-loop.md`。
 
 **升级请求必须是选择题**：失败条目 + 已尝试修复 + 根因假设 + 2–3 个选项及代价 + 推荐项。**每次人工回答后必须沉淀**：澄清的词 → `charter.md`「术语表」节；选定方案 → `charter.md`「架构决策（ADR）」节；指出的边界 → `charter.md`「通用边界清单」节；代码风格 → `loopctl.py rule`。格式见 `references/CHARTER/agents-contract.md`。
 
@@ -213,7 +213,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 状态外置在 `.trustee/state.json`，新会话从 `loopctl.py status` / `next` 接上，不靠对话记忆。日常最常用四条：`kickoff.py`（或 `init <feature>`）→ `next` → `brief <角色键> [--unit DS-xx]` → `gate <槽位|阶段> pass`；全量命令：`init` / `mode` / `brief` / `status` / `next` / `view` / `gate` / `accept` / `escalate` / `veto` / `confirm` / `answer` / `amend` / `rule` / `constrain` / `advice` / `source` / `rework` / `archive` / `reset`。
 
-`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`），**不要写成 `scripts/control/loopctl.py`**（cwd 是你的项目）。`escalate` 必须表态 `--reversible` 或 `--one-way`。完整语义、失败预算（同层连续 fail 3 次 / 记 pass 被拦 5 次 / 整轮自驱回退 6 次）、状态封印与命令表见 `references/control/loop-controller.md`。`status` / `view` 固定露出四个度量数（门禁次数 · 一次通过层数 · 升级次数 · 回退分布）与独立性状态；`brief <角色键> [--unit DS-xx]` 生成派单、`accept` / `skip` 记交付验收。
+`$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`），**不要写成 `scripts/control/loopctl.py`**（cwd 是你的项目）。`escalate` 必须表态 `--reversible` 或 `--one-way`。完整语义、失败预算（同阶段连续 fail 3 次 / 记 pass 被拦 5 次 / 整轮自驱回退 6 次）、状态封印与命令表见 `references/control/loop-controller.md`。`status` / `view` 固定露出四个度量数（门禁次数 · 一次通过阶段数 · 升级次数 · 回退分布）与独立性状态；`brief <角色键> [--unit DS-xx]` 生成派单、`accept` / `skip` 记交付验收。
 
 ## 产物与边界
 
@@ -227,7 +227,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 ## 文档与脚本导航
 
-**45 篇文档里没有「通读」这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段那页操作卡（`SPEC/spec-card.md` / `SURVEY/survey-card.md` / `DESIGN/design-card.md` / `VERIFY/verify-card.md`；IMPLEMENT 读 `IMPLEMENT/implement.md`，DONE 后的可选验收读 `VERIFY/acceptance-card.md`），完整方法按需再读（缺陷修复/重构/依赖升级/性能优化等非新功能任务读 `IMPLEMENT/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次把清单与已沉淀的规矩打出来，那是唯一权威。派单只让承担者读本角色卡（`references/roles/<角色>.md`），不读全量文档。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
+**46 篇文档里没有「通读」这件事**（索引是机器看的，不要通读）：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段那页操作卡（`SPEC/spec-card.md` / `SURVEY/survey-card.md` / `DESIGN/design-card.md` / `VERIFY/verify-card.md`；IMPLEMENT 读 `IMPLEMENT/implement.md`，DONE 后的可选验收读 `VERIFY/acceptance-card.md`），完整方法按需再读（缺陷修复/重构/依赖升级/性能优化等非新功能任务读 `IMPLEMENT/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次把清单与已沉淀的规矩打出来，那是唯一权威。派单只让承担者读本角色卡（`references/roles/<角色>.md`），不读全量文档。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
 
 **28 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 17 个是被 `gate` 自动调用的裁决器（含 `runtests.py`）；剩下 6 个是库与维护工具（`paths.py` / `cli.py` / `lexicon.py` / `agents_hook.py` / `check_release.py` / `check_doc_commands.py`）。
 

@@ -15,7 +15,7 @@
 <p align="center">
   <a href="#为什么值得用"><b>为什么值得用</b></a> ·
   <a href="#一张图看全貌">核心机制</a> ·
-  <a href="#五层工件每层消灭一类不确定性">五层工件</a> ·
+  <a href="#追溯层五条需求链每层消灭一类不确定性">追溯层</a> ·
   <a href="#槽位流程的唯一对象">槽位</a> ·
   <a href="#一条需求怎么走完">流程与门禁</a> ·
   <a href="#快速开始"><b>快速开始</b></a> ·
@@ -41,7 +41,7 @@
 
 | 最容易失效的地方 | 常见做法 | trustee 的做法 |
 |---|---|---|
-| **需求在传递中衰减** | 在对话里反复复述、反复纠正 | 五层工件逐层下沉，每层消灭一类不确定性；原文每句话都有去向 |
+| **需求在传递中衰减** | 在对话里反复复述、反复纠正 | 槽位承载产物、沿五条追溯层逐层下沉，每条追溯层消灭一类不确定性；原文每句话都有去向 |
 | **写代码和验代码是同一人** | AI 自评「已完成」 | 门禁是脚本不是自述；独立审查、重放测试、双向对账 |
 | **返工混在一起处理** | 在对话里临时修补，同类错误反复出现 | `rework <槽位\|阶段>` 作废目标及下游放行；同阶段连败或整轮自驱回退到上限停下问人 |
 
@@ -49,7 +49,7 @@
 
 > **判断一：AI 说「做完了」是陈述，不是证据。** 只有能被机器回译、重放、反证的东西才算数。
 >
-> **判断二：AI 现场要自己发明的东西越多，幻觉越多。** 五层工件不是为了分得细，而是每层交出去之前，下游需要自行决定的事必须为零。
+> **判断二：AI 现场要自己发明的东西越多，幻觉越多。** 五条追溯层不是为了分得细，而是每条交出去之前，下游需要自行决定的事必须为零。
 
 **三条工作立场**（底线，不是装饰）：
 
@@ -59,7 +59,7 @@
 
 完整方法论（推导链、风险优先、完成判据与反模式）见 `references/crosscut/methodology.md`——**每个阶段开工前必读**；更底层的十条原则收在 `SKILL.md`。
 
-**和 SDD 是什么关系：站在它上面，补的是「完成判据」这一层**
+**和 SDD 是什么关系：站在它上面，补的是「完成判据」这一块**
 
 trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub Spec Kit / Kiro）**：先写规格再写代码、User Story + EARS 验收标准、`[NEEDS CLARIFICATION]` 与澄清回合、规格 ≤ 2000 字、规格是唯一事实来源。这一半不新，不另起一套。
 
@@ -94,7 +94,7 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 | 能力面 | 它做什么 | 关键落点 |
 |---|---|---|
 | **双只读锚** | 原文与代码现状都是「只读事实」，AI 不能改写或凭记忆描述 | `raw.md` 指纹 + `reality-audit.md`（`C-xx`） |
-| **五层工件** | RQ → RS → DS → AC/REG → EV，逐层消灭一类不确定性 | `traceability.md` 追溯矩阵 |
+| **五条追溯层** | RQ → RS → DS → AC/REG → EV，逐条消灭一类不确定性（层是语义标签，不是目录） | `traceability.md` 追溯矩阵 |
 | **三重闭合** | 需求闭合 + 行为闭合 + 现状闭合，缺一项不算完成；交付前回看对照 charter 的 goal 做目标复核（不成立必写处理去向） | 覆盖反推 + 证据强度 + 重放闸门 + `backcheck.md` |
 | **证据强度** | `auto` > `review`/`manual` > `self`；自报不是证据 | `evidence.md` 逐条 AC 对账 |
 | **独立验证** | 写的人与验的人分离：独立审查、回看原文、独立重放；产物头部声明 `- 独立性：独立 — 载体：…`，做不到就如实 `降级 — 原因：…`（`multi` 下不阻断但标「独立性未保证」） | `review.md` · `backcheck.md` · `replay_gate.py` · `loopctl.py status` |
@@ -112,20 +112,22 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 
 ---
 
-## 五层工件：每层消灭一类不确定性
+## 追溯层：五条需求链，每层消灭一类不确定性
 
-![五层工件：L0 原文与干系人需求、AS-IS 代码现状（C-xx 现状语义与影响半径、勘察范围、能力地图、需求现状盘查、REG 回归不变式）下沉为 L1 需求规格 → L2 实施设计 → L3 验收契约 → L4 实现证据](assets/images/diagram-layers.png)
+**先分清三个词**：**槽位**是流程的唯一对象（下一节）；**阶段**是槽位的分组与推进单位；**追溯层**（L0–L4）只是需求链上的语义标签——它不出现在目录里，也不是阶段、返工目标或门禁单位。三者的边界、对照表与仍保留 `L0–L4` 字面的地方，见 `references/crosscut/slots-vs-layers.md`。
 
-| 层 | 回答什么 | 落到哪 |
+![五层追溯：L0 原文与干系人需求、AS-IS 代码现状（C-xx 现状语义与影响半径、勘察范围、能力地图、需求现状盘查、REG 回归不变式）沿 L1 需求规格 → L2 实施设计 → L3 验收契约 → L4 实现证据 逐层承接；各层由对应阶段的槽位承载](assets/images/diagram-layers.png)
+
+| 追溯层 | 回答什么 | 由哪些槽位承载（阶段） |
 |---|---|---|
-| **L0 原文与干系人需求** | 谁要什么、为什么、原文每句去哪 | 条款账本 + `RQ-xx`；多来源清单与冲突裁决 |
-| **AS-IS 代码现状** | 现在实际怎么工作、为什么这么写、改哪里、什么不能坏 | `reality-audit.md`：`C-xx` 语义字段 / Blast Radius / `REG-xx` |
-| **L1 需求规格** | 要做什么、边界在哪（不写方案） | `spec.md`：链路分片 / Contract Edge / 端到端验收 / Flow Views（UJM/UF/SF）/ Task Flow |
-| **L2 实施设计** | 怎么拆、接口、改动边界（不留待定） | `workorders.md`（`DS-xx`） |
-| **L3 验收契约** | 怎么证明做对了、失败长什么样 | `gwt.md`（`AC-xx` / `REG-xx`） |
-| **L4 实现证据** | 代码 + 测试 + 可复核记录 | `evidence.md` + `review.md` + `convergence.md` + `backcheck.md` |
+| **L0 原文与干系人需求** | 谁要什么、为什么、原文每句去哪 | `raw.md` · `charter.md`（CHARTER）＋ `traceability.md` 的条款账本与 `RQ-xx`（SPEC）；多来源清单与冲突裁决 |
+| **L1 需求规格** | 要做什么、边界在哪（不写方案） | `spec.md`（SPEC）：链路分片 / Contract Edge / 端到端验收 / Flow Views（UJM/UF/SF）/ Task Flow |
+| **L2 实施设计** | 怎么拆、接口、改动边界（不留待定） | `workorders.md`（DESIGN，`DS-xx`） |
+| **L3 验收契约** | 怎么证明做对了、失败长什么样 | `gwt.md`（DESIGN，`AC-xx` / `REG-xx`） |
+| **L4 实现证据** | 代码 + 测试 + 可复核记录 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md`（VERIFY） |
+| **AS-IS 代码现状**（不属于 L0–L4，是需求链之外的第二条只读事实轴） | 现在实际怎么工作、为什么这么写、改哪里、什么不能坏 | `reality-audit.md` · `survey-ledger.md`（SURVEY）：`C-xx` 语义字段 / Blast Radius / `REG-xx` |
 
-下层只允许对上层做三种操作，并显式标记：`[解释]`（把模糊变明确）、`[补充]`（补细节但不改意图）、`[新增]`（上层没有的内容，先回写上层再往下传）。**禁止静默扩大需求。**
+下游追溯条目只允许对上游做三种操作，并显式标记：`[解释]`（把模糊变明确）、`[补充]`（补细节但不改意图）、`[新增]`（上游没有的内容，先回写上游槽位再往下游传）。**禁止静默扩大需求。**
 
 每条需求枝干落笔就带**来源 + 可逆性**：有原文或现状锚点的直接做；两处都指不到但可回滚的，AI 定默认值继续跑并登记否决窗口；只有无锚且不可逆的（迁移、对外契约、删数据、计费、法务口径）才停下问人。
 
@@ -145,13 +147,13 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 | VERIFY | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · `review-input.md` · `current_tests*.txt` · `build*.txt` · `lint*.txt` · `changed.txt` | `check_evidence` · `check_review` · `check_convergence` · `check_backcheck` · `log_provenance` |
 | DONE | `acceptance.md`（可选·policy） | `check_acceptance` |
 
-**读法**：落点、`next` 的下一步、`brief` 的输入、`gate` 要跑的脚本、视图与两张索引（`references/ARTIFACT-MAP.md` / `DOC-MAP.md`）都由这张表派生；改表只改 `slots.py`，索引由 `paths.py --write-artifact-map` / `--write-doc-map` 重新生成，`check_release.py` 校验。`gate <槽位>` 只记一个槽位，`gate <阶段> pass` 一次裁决该阶段全部待过必过槽位。
+**读法**：落点、`next` 的下一步、`brief` 的输入、`gate` 要跑的脚本、视图与两张索引（`references/ARTIFACT-MAP.md` / `DOC-MAP.md`）都由这张表派生；改表只改 `slots.py`，索引由 `paths.py --write-artifact-map` / `--write-doc-map` 重新生成，`check_release.py` 校验。`gate <槽位>` 只记一个槽位，`gate <阶段> pass` 一次裁决该阶段全部待过必过槽位。**槽位与追溯层的关系**：追溯层标在条目（`RQ-xx` / `RS-xx` / `DS-xx` / `AC-xx` / `EV-xx`）上，不标在文件上——一个槽位可跨多条追溯层，同一个追溯层也由多个槽位共同承载；对照表与保留字面见 `references/crosscut/slots-vs-layers.md`。
 
 **可选槽位标出来源**：`optional` 为 `None` 即必过；`advisory` 是无裁决器的辅助自检（`requirements-checklist.md`）；`event` 事件触发才落盘（`change-log.md` / `constraints.md` / `impact.md` / IMPLEMENT 出口现算的 `changed.txt` / `review-input.md`）；`policy` 由策略或命令契约决定（`acceptance.md` 看 `policy.acceptance`，build/lint 日志看 `commands.md` 是否配置）。只有必过槽位参与阶段完成判定。
 
-**返工目标**由阶段表 `STAGE_TABLE` 派生：可作 `rework` 目标的只有 `SPEC / SURVEY / DESIGN / IMPLEMENT`；`CHARTER` 是立项锚、`VERIFY` 是终点前复核、`DONE` 是终点。所谓「上一层」就是阶段序中的前一阶段。
+**返工目标**由阶段表 `STAGE_TABLE` 派生：可作 `rework` 目标的只有 `SPEC / SURVEY / DESIGN / IMPLEMENT`；`CHARTER` 是立项锚、`VERIFY` 是终点前复核、`DONE` 是终点。退阶取阶段序中的前一阶段（`paths.back_to`）。
 
-三个容易混的点：**返工（`rework`）不是阶段**（只作废目标槽位及下游、不建目录）；**交接不是单独的文件**（带 `handoff=True` 的槽位在产物末尾写 `## 交接` 四节）；**追溯层号（L0–L4）是需求追溯的层，不是目录**（目录按阶段分）。
+三个容易混的点：**返工（`rework`）不是阶段**（只作废目标槽位及下游、不建目录）；**交接不是单独的文件**（带 `handoff=True` 的槽位在产物末尾写 `## 交接` 四节）；**追溯层号（L0–L4）是需求追溯的层，不是目录、不是阶段**（目录按阶段分）。
 
 ---
 
@@ -370,7 +372,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 ```
 references/                # 方法正文（AI 读）
   CHARTER/ SPEC/ SURVEY/ DESIGN/ IMPLEMENT/ VERIFY/  # 阶段方法：这一阶段读什么、怎么写才对
-  crosscut/                # 跨阶段规则：方法论、层号模型、粒度、归因流程、命名与追溯
+  crosscut/                # 跨阶段规则：方法论、槽位与层级关系、分层依据、粒度、归因流程、命名与追溯
   control/                 # 流程控制：状态机、loop、控制器与度量
   roles/                   # 角色卡：每个 subagent 角色一张（10 张）
   meta/                    # 维护方法：供改本 skill 的读者使用

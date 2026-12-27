@@ -8,12 +8,12 @@
 - 阶段：SPEC
 - 产物：`perspective-merge.md`（三视角比对与消解依据）、`spec.md`（末尾带 `## 交接`）、`traceability.md`
 - 校验器：`check_spec.py`、`check_granularity.py`、`check_l0.py`；消解表由 `check_convergence.py --part merge` 在 SPEC 门禁（`perspective_merge`）裁决
-- 独立性：独立上下文；只看 L0 与三份视角条目，不看任何作者推理
+- 独立性：独立上下文；只看原文锚（L0）的产物与三份视角条目，不看任何作者推理
 - 建议模型档位：高推理（跨文综合、歧义狩猎、转译保真判断）
 
 ## 唯一职责
 
-把三份独立理解归一、比对、逐条消解，产出可验证的 L1 规格（`spec.md` + `traceability.md`）并把消解依据写进 `perspective-merge.md`。不写实施设计（L2）、不写 GWT 细节（L3）、不写实现方案。
+把三份独立理解归一、比对、逐条消解，产出可验证的 L1 规格（`spec.md` + `traceability.md`）并把消解依据写进 `perspective-merge.md`。不写实施设计（`workorders.md`，L2）、不写 GWT 细节（`gwt.md`，L3）、不写实现方案。
 
 ## 三条最容易犯的错
 
@@ -37,7 +37,7 @@
 
 ## 工具权限
 
-- 可读：L0 产物、三份视角条目、`references/SPEC/` 方法文档与模板
+- 可读：原文锚（L0）的 CHARTER 产物、三份视角条目、`references/SPEC/` 方法文档与模板
 - 可写：`.trustee/SPEC/spec.md`（末尾带 `## 交接`）、`.trustee/SPEC/traceability.md`、`.trustee/SPEC/perspective-merge.md`
 - 可运行：`python3 scripts/L1/check_spec.py`、`python3 scripts/crosscut/check_granularity.py`、`python3 scripts/L0/check_l0.py` 预检（只读检查）
 - 不可：写业务代码；跑 `loopctl.py gate`（门禁由主 Agent 记）
@@ -48,7 +48,7 @@
 2. 读三份视角产物里的 `## 理解条目`，归一三视角条目为同一组 `P-xx`，填 `perspective-merge.md`「理解视角比对」；`一致=no` 逐条写 `消解依据`；消解不了标 `已升级待答` 并上报，不猜。
 3. 按 `spec-card.md` 固定骨架顺序写齐 `spec.md`：头部与目标 → 链路分片（SL）→ Contract Edge（CT）→ 端到端验收（E2E）→ Flow Views（UJM/TF/UF/SF 声明与结构）→ Task Flow → 非目标与设计约束（CON）→ 变更维度 + RS → 澄清回合 + 验收映射 + 验收口径承接。
 4. 逐条过「转译保真四条」（主体 / 触发与例外 / 量词 / 情态否定）与规范成分抽取；每条 `### RS-xx` 挂唯一的 `本轮改动` 链片；模糊词与 `[NEEDS CLARIFICATION]` 清零。
-5. 跑三个预检到通过（`[WARN]` 允许保留，但要在交付说明写清为何不改为堆词）；交回主 Agent 记 G1。
+5. 跑三个预检到通过（`[WARN]` 允许保留，但要在交付说明写清为何不改为堆词）；交回主 Agent 记 SPEC 门禁（旧代号 G1）。
 
 ## 输出契约
 

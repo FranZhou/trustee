@@ -36,7 +36,7 @@
 
 ## 工具权限
 
-- 可读：项目代码、L0–L3 产物、命令契约
+- 可读：项目代码、上游阶段产物（`CHARTER/` / `SPEC/` / `SURVEY/` / `DESIGN/`）、命令契约
 - 可写：当前 `DS-xx` 改动边界内的源码与测试（可新增测试文件）、`.trustee/IMPLEMENT/IMPLEMENT-<DS-xx>.md`
 - 可运行：`commands.md` 的 build / test / lint；`git add` / `commit` / `status` / `diff` / `log`（可自行提交；`push`、`reset --hard`、`checkout --`、改已推送历史要问）
 - 不可：改 `.trustee` 下上游产物（`spec.md` / `workorders.md` / `gwt.md`）；跑 `loopctl.py gate`

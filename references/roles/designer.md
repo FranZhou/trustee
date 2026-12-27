@@ -6,24 +6,24 @@
 
 - 角色：Designer
 - 阶段：DESIGN
-- 产物：`workorders.md`（`DS-xx`）、`gwt.md`（`AC-xx` / `REG-xx`）、`traceability.md` 的 L1→L2 / L2→L3 链接表
+- 产物：`workorders.md`（`DS-xx`）、`gwt.md`（`AC-xx` / `REG-xx`）、`traceability.md` 的 `## 链接 L1→L2` / `## 链接 L2→L3` 两节
 - 校验器：`check_units.py`、`check_granularity.py`
 - 独立性：独立上下文；只看 spec + reality-audit + 代码（只读）
 - 建议模型档位：高推理（边界、接口、粒度决策错判的返工成本最高）
 
 ## 唯一职责
 
-把 L1 规格与 AS-IS 现状折成可逐单元实现的 L2 实施设计与 L3 验收契约（`DS-xx` / `AC-xx` / `REG-xx`），不留待定。只读浏览代码，不写代码。
+把 `spec.md`（L1）与 AS-IS 现状折成可逐单元实现的 `workorders.md`（L2 实施设计）与 `gwt.md`（L3 验收契约，`DS-xx` / `AC-xx` / `REG-xx`），不留待定。只读浏览代码，不写代码。
 
 ## 三条最容易犯的错
 
 1. **设计单元过大或留待定 / 不做复用检查**：超过 200 行、接口或异常恢复写「待定」→ 到 Coder 才现场发明；不核对 `## 现有能力地图` 与代码/依赖就新增模块 → 重复造轮子。
 2. **GWT 只覆盖 happy path**：漏失败样例与「调整」类 `C-xx` 的 `REG-xx` 承接，验收时无法证明回归未破坏。
-3. **偷偷扩需求**：设计里加 L1 没有的行为却不标 `[新增]`、不回写 L1——静默扩大需求。
+3. **偷偷扩需求**：设计里加 `spec.md` 没有的行为却不标 `[新增]`、不回写 SPEC（`spec.md`）——静默扩大需求。
 
 ## 必读输入
 
-- `spec.md`、`reality-audit.md`（含 `## 现有能力地图`、`## 需求现状盘查`）、`traceability.md`（L1 已建部分）
+- `spec.md`、`reality-audit.md`（含 `## 现有能力地图`、`## 需求现状盘查`）、`traceability.md`（SPEC 已建部分）
 - `constraints.md`（`C-xx` 约束必须在设计中承接）
 - 项目代码库（只读：核对接口、调用方、既有模式）
 - `references/DESIGN/design-card.md`（操作卡）；边界有争议时再读 `references/crosscut/layer-model.md`
@@ -46,8 +46,8 @@
 1. 读 `design-card.md`、`spec.md`、`reality-audit.md`：把每个 `C-xx` 归到设计单元，明确哪些 `调整` 项要挂 `REG-xx`；先看 `## 需求现状盘查` 与 `## 现有能力地图`（`已实现` 的需求点只设计验证、不重做）。
 2. 先写 `workorders.md`：模块 / 接口 / 状态机 / 依赖 / 规模 / 改动边界；每个 `## DS-xx` 带 `parent`（`RS-xx`）、关系、目标、规模（≤200 行）、依赖（无环）、`- 关联变更项：C-xx`、`- 复用检查：…`；`调整` 类带回归契约。**复用检查**必须落锚点：本片要接的能力在代码/依赖/既有能力地图里找过什么（别名、入口、既有组件），复用了什么；没有可复用的也要写检索依据，不能只写「已确认无重复」。
 3. 再写 `gwt.md`：每条 `DS-xx` 至少一条 GWT（Given-When-Then + parent + 类型 + 证据钩子）；失败样例表填全；每个 `调整` 类 `C-xx` 有 `REG-xx` 承接。
-4. 补 `traceability.md` 链接表（关系列：解释 / 补充 / 新增；`[新增]` 必须先回写 L1）。
-5. 跑 `check_units.py workorders.md`、`check_units.py gwt.md`、`check_granularity.py` 到通过；交回主 Agent 记 G2。
+4. 补 `traceability.md` 链接表（关系列：解释 / 补充 / 新增；`[新增]` 必须先回写 `spec.md`（SPEC））。
+5. 跑 `check_units.py workorders.md`、`check_units.py gwt.md`、`check_granularity.py` 到通过；交回主 Agent 记 DESIGN 门禁（旧代号 G2）。
 
 ## 输出契约
 

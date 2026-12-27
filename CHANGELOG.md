@@ -60,7 +60,16 @@
   IMPLEMENT / VERIFY`），跨界文档留 `crosscut / control / roles / meta`；`DOC-MAP.md` 表 A/B/C 与
   `ARTIFACT-MAP.md` 槽位总表由 `paths.py --write-doc-map` / `--write-artifact-map` 重生成；
   `README.md`、`SKILL.md` 与 `references/` 全部同步为槽位 / 阶段口径。
-- **一致性核对与瘦身**：`README.md` 重排为「为什么值得用 → 全貌 → 五层 → 槽位 → 一条需求怎么走完 →
+- **槽位 / 阶段 / 追溯层三者边界单独成文**：新增 `references/crosscut/slots-vs-layers.md`——
+  槽位是唯一对象、阶段是槽位的分组与推进单位、追溯层（L0–L4）只剩需求链语义；给出对照表
+  （追溯层 ↔ 承载槽位 ↔ 阶段 ↔ 门禁）、旧说法迁移表、仍保留 `L0–L4` 字面的契约位置
+  （`traceability.md` 固定节标题、ID 前缀、完成度公式、`scripts/` 历史分桶），并说明 `G1/G2/G3`
+  只是阶段出口代号。登记进 `paths.CROSS_DOCS` 并重生成 `DOC-MAP.md` / `ARTIFACT-MAP.md`。
+- **全量文档按槽位口径复核**：跨阶段规则、状态机、loop、度量、阶段方法、角色卡与模板中把
+  「层」当阶段 / 目录 / 返工目标的写法统一改为槽位或阶段名（回写 `spec.md`、`rework DESIGN`、
+  同一阶段连败等），追溯层只在需求链语义处出现；`layer-model.md` 的断链与位置、`naming-system.md`
+  的「唯一事实来源」职责表、`rework-routing.md` 的判定表表头同步更新。
+- **一致性核对与瘦身**：`README.md` 重排为「为什么值得用 → 全貌 → 五条追溯层 → 槽位 → 一条需求怎么走完 →
   快速开始 → 运行中补充 → 何时找人 → 产物与目录 → 三类读者 → 资料怎么找 → 验证 → 常见问题」，
   与 `SKILL.md` 去重（仓库结构并入「资料怎么找」）；`convergence.md` 模板与 golden 夹具删去已迁往
   SPEC 的「理解视角比对」节；角色卡、`state-machine.md`、`verify.md` / `verify-card.md` 统一

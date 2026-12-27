@@ -43,9 +43,9 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 阶段**不存状态**：当前阶段 = 第一个仍有必过槽位未通过的阶段，由槽位结果派生（`current_stage(state)`）。`DONE` 由 `gate VERIFY pass` 收口（或 `acceptance` 可选槽位登记后仍属 DONE）。
 
-另一条不进 BLOCKED 的路：**可逆取舍**登记成 `pendings` 的一项，带着默认值继续跑。`veto <ID> --choose B` 或窗口到期二选一，前者回退到提出它的那一层。
+另一条不进 BLOCKED 的路：**可逆取舍**登记成 `pendings` 的一项，带着默认值继续跑。`veto <ID> --choose B` 或窗口到期二选一，前者回退到提出它的那个槽位。
 
-- 门禁 fail 之后的**唯一出口是 `rework <目标>`**：先归因（写进 `--reason`），再回到出问题的那一层，
+- 门禁 fail 之后的**唯一出口是 `rework <目标>`**：先归因（写进 `--reason`），再回到出问题的那个阶段，
   不许在当前阶段直接改代码。从 VERIFY 回退**不要求** evidence/convergence 已放行——测试挂了恰是
   它们还不存在的时候，在这里查产物齐全会把唯一的归因通道锁死。
   归因不需要一个中间状态来装：`--reason` 就是归因记录，`history` 里可查。
@@ -70,7 +70,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `accept --skip [--note ...]` | 显式跳过可选交付验收并记下理由（不落 `acceptance.md`） |
 | `escalate "问题" --one-way --option "A\|做法（含代价）\|rework" [--recommend A]` | 不可逆取舍：进 `BLOCKED` 停下等人。第三段 `action` = stay / rework / handoff |
 | `escalate "问题" --reversible --option "A\|默认做法" [--default A] [--window 4h]` | 可逆取舍：登记默认值后**继续跑**，窗口内可推翻，超时自动采纳。`--reversible` / `--one-way` 必填 |
-| `veto <Q-01> --choose B [--reason ...]` | 推翻可逆取舍的默认值：回到提出它的那一层，该槽位及下游作废 |
+| `veto <Q-01> --choose B [--reason ...]` | 推翻可逆取舍的默认值：回到提出它的那个槽位，该槽位及下游作废 |
 | `confirm <Q-01> [--note ...]` | 提前确认默认值，关掉窗口；不阻塞、不改状态 |
 | `answer <字母\|序号> --rule "..."` | 回答 `BLOCKED` 的选择题并执行该选项绑定的动作，答案可沉淀为规则 |
 | `rework <槽位\|阶段> --reason` | 门禁 fail 后定向回退，**作废目标及下游全部槽位放行**，`--reason` 即归桶结论；目标只能是 `STAGE_TABLE` 中 `reworkable` 的阶段（`SPEC / SURVEY / DESIGN / IMPLEMENT`；槽位目标按其 `stage` 派生；`CHARTER` 是立项锚、`VERIFY` 是复核、`DONE` 是终点，例外与理由写在表里）；自驱回退到整轮上限（6）时拒绝并整轮止损进 BLOCKED；DONE 后验收不通过同样用它回到回退回合（同时作废旧验收记录） |
@@ -201,9 +201,9 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" next
 从 `state.json` 的 `history` 现算，`status` 与 `view` 固定输出其中四个（`metrics :` 行）：
 
 - **门禁次数**：`gate_pass` + `gate_fail` + `gate_deny` 事件总数
-- **一次通过率**：首次门禁事件即 `gate_pass` 的层数 / 有过 `gate_pass` 的层数
+- **一次通过率**：首次门禁事件即 `gate_pass` 的阶段数 / 有过 `gate_pass` 的阶段数
 - **升级次数**：`blocked` + `escalate` 事件数
-- **回退分布**：`rework` 事件的目标层分布（含 `amend` / `constrain` 触发的强制重跑）
+- **回退分布**：`rework` 事件的目标阶段分布（含 `amend` / `constrain` 触发的强制重跑）
 
 `status` 另有 `reworks : k/6`——整轮止损计数。
 

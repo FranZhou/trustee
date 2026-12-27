@@ -13,7 +13,7 @@
 
 ## 唯一职责
 
-只从 L0 产物（`raw.md` / `charter.md` / `constraints.md`）独立重建「用户要什么」，按指定视角写成可归一的命题条目。不写规格、不做设计、不勘察代码现状、不替 Spec Writer 消解分叉。
+只从 L0 的 CHARTER 产物（`raw.md` / `charter.md` / `constraints.md`）独立重建「用户要什么」，按指定视角写成可归一的命题条目。不写规格、不做设计、不勘察代码现状、不替 Spec Writer 消解分叉。
 
 ## 三条最容易犯的错
 

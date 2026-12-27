@@ -233,7 +233,7 @@
 ## 设计约束登记（CON）
 
 > **约束是需求的组成部分，不是设计方案**：它说"什么不可协商"，不说"怎么做"。
-> 与 L2 的界线：出现类名、方法签名、文件路径就是方案，移到 `workorders.md`。
+> 与 DESIGN（L2）的界线：出现类名、方法签名、文件路径就是方案，移到 `workorders.md`。
 > 每条约束必须有 ID 且被至少一条 RS 引用——没人引用的约束，要么删掉，要么说明漏了需求。
 > **用户当次追加的约束**（`loopctl.py constrain` 落在 `constraints.md`，编号 `C-xx`）必须在这里
 > 有一条 CON 承接，「来源」列写那个 `C-xx`。没有对应 CON 的 C-xx，`check_spec.py` 直接拒——
@@ -335,7 +335,7 @@
 |---|---|---|---|
 | {消解不了的歧义} | A: {...} / B: {...}（推荐 B） | {已答} | {已回写 RS-0x} |
 
-> 未消解的歧义打 `[NEEDS CLARIFICATION: {问题}]`；影响面/查询路径需要人决定时打 `[NEEDS CONFIRMATION: {问题}]` 并用 `loopctl.py escalate` 升级。两种标记 G1 前都必须清空，`check_spec.py` 会拦截残留。
+> 未消解的歧义打 `[NEEDS CLARIFICATION: {问题}]`；影响面/查询路径需要人决定时打 `[NEEDS CONFIRMATION: {问题}]` 并用 `loopctl.py escalate` 升级。两种标记 SPEC 门禁前都必须清空，`check_spec.py` 会拦截残留。
 
 ## 验收映射表
 
@@ -349,7 +349,7 @@
 > `charter.md` 的「验收口径」每条带 `ACC-xx`：那是用户给的「怎么算成功」。
 > 这里逐条说它由哪些需求承接——不接，到 VERIFY 就只剩「功能正常」这种自我评价。
 > `check_spec.py` 核对：charter 里的 ACC 一条不漏，每条至少指向一条已定义的 RS。
-> spec 没有「验收口径承接」这一节，或某条 ACC 缺席，G1 直接拒。
+> spec 没有「验收口径承接」这一节，或某条 ACC 缺席，SPEC 门禁直接拒。
 
 | 验收口径 | 承接的 RS | 怎么证明 |
 |---|---|---|

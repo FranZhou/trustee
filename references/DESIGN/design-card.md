@@ -1,6 +1,6 @@
 # DESIGN 操作卡（必读）
 
-> 这是 DESIGN 阶段的**操作卡**：照它写出能过 G2 的 `workorders.md` 与 `gwt.md`，并在
+> 这是 DESIGN 阶段的**操作卡**：照它写出能过 DESIGN 门禁（旧代号 G2）的 `workorders.md` 与 `gwt.md`，并在
 > `traceability.md` 建立 L1→L2、L2→L3 链接表。为什么这样要求与完整反例见按需文档
 > `references/DESIGN/design.md`。**强制前置：已完成 SURVEY**（没有 `reality-audit.md` 不写设计）。
 > 两种模式同一规则：本阶段由 Designer 按角色卡执行（`references/roles/designer.md`；`single` 下同一 agent 按卡自查）。
@@ -9,7 +9,7 @@
 
 | 文件 | 落点（模板） | 谁裁决 |
 |---|---|---|
-| `workorders.md`（L2 设计与 L3 契约指针） | `.trustee/DESIGN/workorders.md`（`assets/DESIGN/workorders.template.md`） | `check_units.py workorders.md` + `check_granularity.py` |
+| `workorders.md`（L2 实施设计，并指向 `gwt.md` 的 L3 契约） | `.trustee/DESIGN/workorders.md`（`assets/DESIGN/workorders.template.md`） | `check_units.py workorders.md` + `check_granularity.py` |
 | `gwt.md`（AC / REG 验收契约） | `.trustee/DESIGN/gwt.md`（`assets/DESIGN/gwt.template.md`） | `check_units.py gwt.md` |
 | `traceability.md` 链接表 | 同 SPEC 那份，补 `## 链接 L1→L2`、`## 链接 L2→L3`（含「关系」列：解释/补充/新增） | `check_units.py`（覆盖缺口归零） |
 
@@ -19,7 +19,7 @@
 
 ```
 - parent：RS-01
-- 关系：[解释] / [补充]            ← 二选一；[新增] 必须先回写 L1 并注明来源
+- 关系：[解释] / [补充]            ← 二选一；[新增] 必须先回写 `spec.md`（SPEC）并注明来源
 - 目标：{一句话可验证的结构性成果}
 - 规模：{行数估算，≤200}     依赖：无 / DS-xx（必须在本文件内有定义且无环）
 - 可并行：是 / 否
@@ -65,7 +65,7 @@
 ### 设计意见（落不到行的）
 `| 意见 | 符号 | 处置 | owner |`，每片 ≤3 条（超只警告）；意见必须钉到具体符号（标识符名 = 类/函数/类型标识符，不能用「整体结构」这类说法），处置为 `已改` / `不改：<为什么现状成立>`。
 
-- 变更项承接：每个 `C-xx` 至少被一个设计单元的 `- 关联变更项：C-xx` 引用（与 SURVEY 的 C 一一承接，G2 校验）。
+- 变更项承接：每个 `C-xx` 至少被一个设计单元的 `- 关联变更项：C-xx` 引用（与 SURVEY 的 C 一一承接，DESIGN 门禁校验）。
 
 ### 其余必填小节
 `### 状态流转`（状态机、迁移条件、并发/顺序语义；图只作派生）· `### 异常与恢复`（失败/超时/重试/回滚）·
@@ -77,7 +77,7 @@
 
 ```
 - parent：DS-01               ← 必须存在
-- 对应需求：RS-01              ← 必须存在（L1 的 RS-xx；旧 N-/R- 前缀脚本仍双读）
+- 对应需求：RS-01              ← 必须存在（`spec.md` / 追溯层 L1 的 RS-xx；旧 N-/R- 前缀脚本仍双读）
 - 维度：D-DOMAIN
 - 类型：Happy Path / 边界 / 异常 / Regression Invariant
 - Contract Edge：CT-01   验证侧：生产侧（或消费侧）   ← 被本轮改动触及的 CT 两侧各要 AC

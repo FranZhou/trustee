@@ -5,7 +5,7 @@
 > **读者：机器 + 维护者**（不是给人从头读到尾的散文）。三张表由 `python3 scripts/paths.py --write-doc-map` 生成，**不要手改**——
 > `check_release.py` 会逐行比对，改了下一次自检就红。
 > 判断依据在 `scripts/paths.py`：`GUIDE_OF`（阶段 → 必读 / 按需）、`CROSS_DOCS`（跨阶段 → 适用 + 触发条件）、
-> `SCRIPT_LAYER`（脚本 → 层目录）、`TEMPLATE_OF`（槽位 → 模板），以及 `scripts/model/slots.py`
+> `SCRIPT_LAYER`（脚本 → 所在目录）、`TEMPLATE_OF`（槽位 → 模板），以及 `scripts/model/slots.py`
 > 的槽位表（阶段、槽位、判据）。
 
 ## 目录为什么按阶段分
@@ -26,12 +26,12 @@
 
 **文档按阶段分桶，项目工件也按阶段落盘。** `references/<阶段>/` 与 `.trustee/<阶段>/` 同名不同根：
 前者是「读什么方法」，后者是「产出落到哪」；表 A 一行一行把两者与槽位、模板、判据连起来。
-`scripts/` 仍按代码层级分目录（`L0 / L1 / L2 / L4 / AS-IS / crosscut / control / meta / dev`，加上唯一的
+`scripts/` 仍按历史分桶放（`L0 / L1 / L2 / L4 / AS-IS / crosscut / control / meta / dev`，加上唯一的
 槽位表 `model/slots.py`），那是脚本实现位置，不是流程坐标系；槽位 → 判据 → 脚本的对应由表 A 的判据列给出。
 
 **空目录不建。** `scripts/` 下没有 `L3/`：验收契约（`gwt.md`）由 `check_units.py` 与
 `check_granularity.py` 兼判（同时看 `workorders.md` 与 `gwt.md`），实现侧由 `replay_gate.py` 与
-`loopctl.py` 的状态级检查守，不单设一层目录。建一个空目录只会让人以为这一层有东西没写。
+`loopctl.py` 的状态级检查守，不单设一个目录。建一个空目录只会让人以为这一阶段还有脚本没写。
 
 ## 表 A：项目侧——一个阶段读什么、写什么
 
@@ -64,6 +64,7 @@
 | `crosscut/layered-traceability.md` | 全链 | 要算完成度反推、质疑覆盖缺口 |
 | `crosscut/methodology.md` | 全槽位 | 开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下 |
 | `crosscut/naming-system.md` | 全槽位 | 命名、ID 前缀、owns / does-not-own 有分歧 |
+| `crosscut/slots-vs-layers.md` | 全槽位 | 分不清槽位 / 阶段 / 追溯层 L0–L4 各指什么 |
 | `control/autonomous-loop.md` | — | 无人值守的边界、什么时候必须找人 |
 | `control/loop-controller.md` | — | loopctl 子命令语义、槽位怎么落盘 |
 | `control/metrics.md` | — | 需要度量流程是否确实改善 |
@@ -76,12 +77,12 @@
 | `roles/designer.md` | — | DESIGN：Designer 开工前读（设计单元与验收契约） |
 | `roles/perspective-writer.md` | — | SPEC：某视角 Writer 开工前读（multi 派单 / single 自查） |
 | `roles/reviewer.md` | — | VERIFY：Reviewer 开工前读（独立审查） |
-| `roles/spec-writer.md` | — | SPEC：Spec Writer 开工前读（综合三视角、写 L1） |
+| `roles/spec-writer.md` | — | SPEC：Spec Writer 开工前读（综合三视角、写 spec.md） |
 | `roles/surveyor.md` | — | SURVEY：Surveyor 开工前读（只读盘点代码现状） |
 | `roles/verifier.md` | — | VERIFY：Verifier 开工前读（逐条验收、组装证据） |
 | `meta/e2e-validation-findings.md` | — | 查阅两轮实证中的失败案例，避免重复 |
 | `meta/harness-survey.md` | — | 调研可复用的 harness 组件，避免重复实现 |
-| `meta/methodology-map.md` | — | 每层对标谁、下一步往哪演进 |
+| `meta/methodology-map.md` | — | 每个环节对标谁、下一步往哪演进 |
 | `meta/tooling-map.md` | — | 某项检查该自建还是用现成工具 |
 
 <!-- table:b:end -->
@@ -89,13 +90,13 @@
 ## 表 C：每个文档、脚本、模板属于哪个桶
 
 表 A 按阶段查「这一阶段读什么」，表 B 按触发查「什么时候读」，表 C 按归属查
-「这个桶 / 层目录到底有哪些东西」。三张表同源，所以不存在第三份要手工同步的清单。
+「这个桶 / 目录到底有哪些东西」。三张表同源，所以不存在第三份要手工同步的清单。
 
 「归属」列：文档与模板写所在的 `references/` / `assets/` 桶名（阶段名或四桶）；
 脚本写所在的 `scripts/` 子目录（`L0 / L1 / L2 / L4 / AS-IS / crosscut / control / meta / dev`），
-因为脚本目录仍按代码层级组织，不随槽位改名。
+因为脚本目录仍按历史分桶组织，不随槽位改名；这些目录名不是追溯层。
 
-`—` 只有两类：两张索引自身，以及 `scripts/paths.py` / `cli.py` 这两个被所有层共用的模块。
+`—` 只有两类：两张索引自身，以及 `scripts/paths.py` / `cli.py` 这两个被所有阶段共用的模块。
 
 <!-- table:c:begin 由 paths.py --write-doc-map 生成 -->
 | 归属 | 种类 | 文件 | 位置 |
@@ -138,6 +139,7 @@
 | crosscut | 文档 | `layered-traceability.md` | `references/crosscut/layered-traceability.md` |
 | crosscut | 文档 | `methodology.md` | `references/crosscut/methodology.md` |
 | crosscut | 文档 | `naming-system.md` | `references/crosscut/naming-system.md` |
+| crosscut | 文档 | `slots-vs-layers.md` | `references/crosscut/slots-vs-layers.md` |
 | crosscut | 脚本 | `check_granularity.py` | `scripts/crosscut/check_granularity.py` |
 | crosscut | 脚本 | `lexicon.py` | `scripts/crosscut/lexicon.py` |
 | control | 文档 | `autonomous-loop.md` | `references/control/autonomous-loop.md` |

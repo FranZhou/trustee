@@ -26,7 +26,7 @@
 
 > 本轮改动触及的每条 Contract Edge `CT-xx` 都要按侧给结果：生产侧、消费侧各一格（PASS / PARTIAL /
 > FAIL / BLOCKED），再加总结论与可复现证据；只测一侧、只写「契约已对齐」都不算数。
-> 生产侧与消费侧的验证分别落在 L3 的两条 AC 上，这里汇总实际结果与证据。
+> 生产侧与消费侧的验证分别落在 `gwt.md`（L3）的两条 AC 上，这里汇总实际结果与证据。
 > 任一侧是 BLOCKED 时结论不得写 PASS/PARTIAL，且该 CT 编号必须在「残余风险」里逐条登记。
 > 多仓时在证据列写清是哪一端仓的命令/产物（如 `server` 单测、`app` 单测）。
 > 没有 Contract Edge 就写一行 `- 无 Contract Edge：{理由}`（与 spec 的 Contract Edge 表一致）。
@@ -65,7 +65,7 @@
 | DS-01 | `{path/to/source.swift}`（新增 / 改） | 无 | 无 | build PASS；test {12/12} |
 | DS-02 | `{path/to/other.swift}`（改） | `{Podfile.lock}`（{新增 Alamofire 依赖，本次必须随提交}） | 无 | build PASS；test {12/12} |
 
-- 越界：无（有则写文件与理由，并回写 L2）
+- 越界：无（有则写文件与理由，并回写 `workorders.md`（DESIGN））
 - 夹带：无（顺带重构 / 调试代码 / 无关格式化）
 - 受保护边界：未触碰（密钥 / 生产配置 / CI）；diff 与 workorders.md 声明的改动边界一致
 

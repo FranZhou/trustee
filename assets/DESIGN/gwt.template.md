@@ -1,6 +1,6 @@
 # ACCEPTANCE CONTRACTS — {FEATURE_NAME}
 
-> L3 验收契约。回答"怎么证明做对了"，**只写可观测行为，不写实现方案**（那是 L2 实施设计的事）。
+> `gwt.md`（L3 验收契约）。回答"怎么证明做对了"，**只写可观测行为，不写实现方案**（那是 DESIGN 的 `workorders.md`，L2 实施设计的事）。
 > 稳定 ID：`AC-xxa/b/c`，挂在 DS-xx 下。一个设计单元通常有多条验收契约（Happy Path / 边界 / 异常）。
 > **第四种类型：`REG-xx` Regression Invariant**——证明"老行为没被改坏"，来自 SURVEY 阶段的 Blast Radius，与功能验收同等重要。
 > 每条验收契约建议带变更维度标签（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION）：维度决定证据要观察到什么——
