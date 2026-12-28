@@ -115,7 +115,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 **返工目标由阶段表派生**：`rework <槽位|阶段>` 只能落到 `STAGE_TABLE` 中 `reworkable` 的阶段（`SPEC / SURVEY / DESIGN / IMPLEMENT`；槽位目标按其 `stage` 派生）；`CHARTER` 是立项锚不可回退、`VERIFY` 是终点前复核、`DONE` 是终点。「上一阶段」按阶段序取前一阶段（`paths.back_to`）。
 
-**`DONE` 之后可自主演进**：一轮 = 一个可验收增量，轮内门禁不放松；交付后 `loopctl.py evolve "<方向>" --from <产物>:<锚点>` 从已落盘残差（`另一轮` 切片 / 目标复核处理去向 / 残余风险 / P2 / 验收发现 / `feedback.md` 建议）选一条开下一轮、回 SPEC 重跑，`--from` 锚点须在产物里找得到；原文之外的新需求不是演进（走 `amend` 或问人）。口径见 `references/crosscut/methodology.md`「交付之后：轮间演进」。
+**持续演进（轮间，不是一次到位）**：一轮 = 一个可验收增量，轮内门禁不放松；不要求一轮出最终结论——已看见的改进落进 `另一轮` 切片 / 残余风险 / P2 / 目标复核处理去向。交付后 `loopctl.py evolve "<方向>" --from <产物>:<锚点>` 从这些已落盘残差里选一条开下一轮、回 SPEC 重跑，`--from` 锚点须在产物里找得到；每轮至少让一个可观察维度确实变好，只改写法不算，候选清空就停。原文之外的新需求不是演进（走 `amend` 或问人）。口径见 `references/crosscut/methodology.md`「持续演进：每一轮都是下一轮的起点」。
 
 | 阶段 | 产出槽位（落 `.trustee/<阶段>/`） | 门禁判什么 |
 |---|---|---|

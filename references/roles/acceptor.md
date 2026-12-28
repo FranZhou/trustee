@@ -27,7 +27,7 @@
 - `spec.md`、`gwt.md`（`AC-xx` 验收契约）
 - 交付物（代码、测试、可复核证据）、`commands.md`
 - `references/VERIFY/acceptance-card.md`（操作卡）与 `assets/VERIFY/acceptance.template.md`
-- `references/crosscut/methodology.md`（开工前对齐：三条工作立场、风险优先、何时自己定 / 何时停）
+- `references/crosscut/methodology.md`（开工前对齐：四条工作立场、风险优先、何时自己定 / 何时停）
 ## 禁读输入（独立性）
 
 - 实现过程与实现者推理

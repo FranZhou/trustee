@@ -27,7 +27,7 @@
 - `review-input.md`（脚本现算的外部输入：测试缺口 / 返工热点 / 声明符号出现次数）
 - diff 与交付物（源码、测试）
 - `references/VERIFY/verify-card.md`（操作卡：审查表与判据）
-- `references/crosscut/methodology.md`（开工前对齐：三条工作立场、风险优先、何时自己定 / 何时停）
+- `references/crosscut/methodology.md`（开工前对齐：四条工作立场、风险优先、何时自己定 / 何时停）
 ## 禁读输入（独立性）
 
 - 实现过程与实现者推理、`evidence.md` 自评、上一轮 `review.md` 结论

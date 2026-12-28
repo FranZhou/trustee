@@ -28,7 +28,7 @@
 - 项目代码库（只读：核对接口、调用方、既有模式）
 - `references/DESIGN/design-card.md`（操作卡）；边界有争议时再读 `references/crosscut/layer-model.md`
 - 模板：`assets/DESIGN/workorders.template.md`、`assets/DESIGN/gwt.template.md`
-- `references/crosscut/methodology.md`（开工前对齐：三条工作立场、风险优先、何时自己定 / 何时停）
+- `references/crosscut/methodology.md`（开工前对齐：四条工作立场、风险优先、何时自己定 / 何时停）
 ## 禁读输入（独立性）
 
 - 本阶段之前没有实现者推理；禁读项是**未勘察的猜测**——现状以 `reality-audit.md` 为准，缺字段时报主 Agent 回退 SURVEY，不在设计里补事实。

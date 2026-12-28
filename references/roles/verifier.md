@@ -27,7 +27,7 @@
 - `commands.md`（五个槽位；可复现命令一律从这抄）
 - 交付物（源码、测试）、`changed.txt`、`review-input.md`
 - `references/VERIFY/verify-card.md`（操作卡：逐节判据）
-- `references/crosscut/methodology.md`（开工前对齐：三条工作立场、风险优先、何时自己定 / 何时停）
+- `references/crosscut/methodology.md`（开工前对齐：四条工作立场、风险优先、何时自己定 / 何时停）
 ## 禁读输入（独立性）
 
 - 实现过程、实现者推理与自评（不看「我改了啥所以应该过」的解释，只看可运行交付物与命令输出）
