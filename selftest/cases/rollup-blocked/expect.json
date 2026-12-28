@@ -5,7 +5,11 @@
       "script": "rollup_coverage.py",
       "args": [
         ".trustee/SPEC/traceability.md",
-        ".trustee/SURVEY/reality-audit.md"
+        ".trustee/SURVEY/reality-audit.md",
+        "--units",
+        ".trustee/DESIGN/workorders.md",
+        "--gwt",
+        ".trustee/DESIGN/gwt.md"
       ],
       "exit": 0,
       "contains": [

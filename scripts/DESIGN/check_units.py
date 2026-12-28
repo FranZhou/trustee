@@ -8,7 +8,9 @@
 设计目标: 把"人工 review 规格拆得对不对、细节够不够"自动化。
   - 设计单元（DS-xx）：结构/组织信息——parent、规模、依赖、改动边界、验收指针。
   - 验收契约（AC-xxa/b/c + REG-xx Regression Invariant）：验证信息——Given/When/Then、类型、parent、失败样例。
-  - 传 traceability.md 时校验关系标记（解释/补充/新增）与新增的回写来源。
+  - 传 traceability.md 时核每个 DS/AC 都出现在追溯矩阵里（完成度反推不漏算）；
+    关系标记（解释/补充/新增）与「新增」的回写来源在单元块内判（链接 L1→L2 由
+    rollup_coverage 从 workorders.md 派生，不再要求单独手写一份链接表）。
   - 依赖（横向追溯）：引用的 DS 必须存在，且依赖图无环。
 """
 
@@ -35,24 +37,10 @@ BOUNDARY_WORDS = ["边界", "异常", "失败", "超时", "重复", "并发", "�
                   "boundary", "error", "failure", "timeout", "duplicate", "concurrent",
                   "empty", "permission", "retry", "rollback"]
 SCALE_LIMIT = 200
-RELATIONS = {"解释", "补充", "新增"}
 BLANK = {"", "-", "—", "无", "N/A", "tbd"}
 # 设计意见必须钉到具体符号：接受标识符（可带点号/井号成员、括号），拒绝「整体」这类泛称。
 SYMBOL_NAME_RE = re.compile(
     r"^[A-Za-z_][A-Za-z0-9_]*(?:[.#][A-Za-z_][A-Za-z0-9_]*)*(?:\([^()\n]{0,40}\))?$")
-RELATION_ALIASES = {
-    "解释": ("解释", "explain", "explains", "explanation", "interpret", "clarify"),
-    "补充": ("补充", "supplement", "supplements", "append", "adds detail"),
-    "新增": ("新增", "add", "added", "adds", "new", "addition"),
-}
-
-
-def norm_relation(rel: str) -> str:
-    low = (rel or "").strip().strip("`").lower()
-    for canon, aliases in RELATION_ALIASES.items():
-        if any(low == a or low.startswith(a) for a in aliases):
-            return canon
-    return (rel or "").strip().strip("`")
 
 # 规模超限只警告：它是"该拆单"的建议，不是"不能跑"的事实。
 # 与 check_spec 的上限同一口径——上限判质量，下限判完整性；只有后者会把人叫来。
@@ -112,40 +100,6 @@ def find_cycles(graph: dict[str, list[str]]) -> list[list[str]]:
 def parse_units(text: str, pattern: str) -> list[tuple[str, str]]:
     parts = re.split(pattern, text, flags=re.M)
     return [(parts[i], parts[i + 1]) for i in range(1, len(parts), 2)]
-
-
-def check_relations(tr: str, problems: list[str], link_section: str, src_col: str,
-                    require_relation: bool = True) -> None:
-    """校验链接表的关系标记；L2→L3 是一对多的验收展开，只校验双方 ID 存在。"""
-    section = re.search(rf"##\s*{link_section}\s*\n(.*?)(?=\n##|\Z)", tr, re.S)
-    if not section:
-        problems.append(f"追溯矩阵缺少 {link_section} 链接表 — 无法验证『每条追溯层都是上一条的解释与补充』")
-        return
-    rows = []
-    for line in section.group(1).splitlines():
-        if not line.strip().startswith("|"):
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if all(re.fullmatch(r":?-{3,}:?", c) for c in cells):
-            continue
-        rows.append(cells)
-    header = rows[0] if rows else []
-    rel_idx = next((i for i, c in enumerate(header) if c == "关系"), None)
-    src_idx = next((i for i, c in enumerate(header) if src_col in c or "回写" in c), None)
-    if not require_relation:
-        return
-    if rel_idx is None:
-        problems.append(f"{link_section} 链接表缺少『关系』列 — 必须标 解释/补充/新增")
-        return
-    for cells in rows[1:]:
-        child = cells[1] if len(cells) > 1 else "?"
-        rel = norm_relation(cells[rel_idx] if rel_idx < len(cells) else "")
-        if rel not in RELATIONS:
-            problems.append(f"{child} 关系标记为『{rel or '空'}』— 必须是 解释/补充/新增 之一")
-        elif rel == "新增":
-            source = cells[src_idx] if src_idx is not None and src_idx < len(cells) else ""
-            if not source or source.lower() in BLANK or source.startswith("{"):
-                problems.append(f"{child} 标为『新增』但未注明回写来源 — 视为需求漂移，必须回写上游槽位")
 
 
 FENCE_RE = re.compile(r"```.*?```", re.S)
@@ -972,8 +926,12 @@ def main() -> int:
             # L2 实施设计：parent + 关系 + 规模 + 依赖 + 改动边界 + 验收指针
             if not re.search(r"parent[：:]\s*RS-\d+", body):
                 problems.append(f"{uid} 缺少 parent（RS-xx）— 无法反推到需求规格")
-            if not re.search(r"关系[：:]\s*\[(解释|补充|新增)\]", body):
+            m_rel = re.search(r"关系[：:]\s*\[(解释|补充|新增)\]", body)
+            if not m_rel:
                 problems.append(f"{uid} 缺少关系标记 [解释]/[补充]/[新增] — 无法判断是否需求漂移")
+            elif m_rel.group(1) == "新增" and not re.search(r"回写[：:][ \t]*\S", body):
+                problems.append(f"{uid} 标为 [新增] 但未写回写来源 — 视为需求漂移，"
+                                "须先回写 spec.md（SPEC）并在块内写 `- 回写：<哪条 + 来源>`")
             m = re.search(r"规模[：:]\s*(\d+)", body)
             if m and int(m.group(1)) > SCALE_LIMIT:
                 warn(f"{uid} 规模 {m.group(1)} 行 > {SCALE_LIMIT} — 建议拆单")
@@ -1056,10 +1014,6 @@ def main() -> int:
             for uid, _ in blocks:
                 if uid not in tr_ids:
                     problems.append(f"{uid} 未出现在追溯矩阵中 — 完成度反推会漏算")
-            if is_gwt:
-                check_relations(tr, problems, "链接 L2→L3", "类型", require_relation=False)
-            else:
-                check_relations(tr, problems, "链接 L1→L2", "来源")
 
     if WARNINGS:
         print(f"[WARN] {path} — {len(WARNINGS)} 项超限（不拦放行，但建议处理）:")

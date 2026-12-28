@@ -38,6 +38,7 @@
 |---|---|---|---|---|
 | AC-01a | DS-01 | Happy Path | Given 到期后第 3 天 When 续费成功 Then 到期日 +30 天 | test_extend_within_grace |
 | AC-01b | DS-01 | 异常 | Given 同 paymentId 已处理 When 回调重发 Then 不再延长 | test_duplicate_callback |
+| AC-01c | DS-01 | 边界 | Given 到期后第 10 天 When 续费成功 Then 到期日变为付款日 + 30 天 | test_expiry_grace_overflow |
 | AC-02a | DS-02 | Happy Path | Given 秒级时间戳存量 When 升级后读取 Then 原值一致 | test_legacy_expiry_read |
 | REG-01 | DS-02 | Regression Invariant | Given 基线 test_legacy_adapter When 调整解码 Then 仍 PASS | test_legacy_adapter |
 
@@ -49,6 +50,7 @@
 | EV-02 | AC-01b | PASS | auto | `swift test --filter test_duplicate_callback` |
 | EV-03 | AC-02a | PASS | auto | `swift test --filter test_legacy_expiry_read` |
 | EV-04 | REG-01 | PASS | auto | 基线 test_legacy_adapter 仍 PASS |
+| EV-05 | AC-01c | PASS | auto | `swift test --filter test_expiry_grace_overflow` |
 
 结果: PASS / PARTIAL / FAIL　强度: auto / manual / review / self
 
@@ -66,19 +68,3 @@
 |---|---|---|---|
 | RQ-01 | RS-01 | 解释 | 把"顺延 30 天"落成可测的到期日计算与幂等条件 |
 | RQ-02 | RS-02 | 解释 | 把"不丢失"落成存量读取与迁移幂等两条 AC |
-
-## 链接 L1→L2
-
-| L1 | L2 | 关系 | 来源/回写记录 |
-|---|---|---|---|
-| RS-01 | DS-01 | 解释 | 复用 C-01 的支付校验，新增 C-02 的延长写入 |
-| RS-02 | DS-02 | 解释 | 由 C-03 的调整导出统一解码入口 |
-
-## 链接 L2→L3
-
-| L2 | L3 | 类型 | 说明 |
-|---|---|---|---|
-| DS-01 | AC-01a | Happy Path | 顺延 Happy Path |
-| DS-01 | AC-01b | 异常 | 幂等边界 |
-| DS-02 | AC-02a | Happy Path | 存量读取 |
-| DS-02 | REG-01 | Regression Invariant | 保护旧解码路径 |

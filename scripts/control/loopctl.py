@@ -181,7 +181,7 @@ TASK_SPECS = {
         "inputs": ["spec.md", "perspective-merge.md", "reality-audit.md", "traceability.md", "constraints.md"],
         "slot": "workorders.md",
         "forbidden": "下游 evidence/review 结论；缺现状字段不得在设计里补事实",
-        "outputs": "workorders.md（每个 DS 含 `- 复用检查：` 与 `## 交接`）、gwt.md、traceability.md 的 L1→L2/L2→L3 链接",
+        "outputs": "workorders.md（每个 DS 含 `- 复用检查：` 与 `## 交接`）、gwt.md",
         "validators": "check_units.py workorders.md traceability.md · check_units.py gwt.md traceability.md · check_granularity.py",
     },
     "coder": {
@@ -3778,10 +3778,13 @@ def slot_state_checks(slot_id: str, state: dict, logs: dict[str, str] | None = N
     if gate == "check_evidence":
         # 完成度反推与证据核验都属 VERIFY 的裁决范围，不再只写在文档里。
         if paths.resolve("traceability.md").exists():
-            cmds = [["rollup_coverage.py", paths.display("traceability.md")]]
+            # 链接 L1→L2 / L2→L3 由 DESIGN 产物派生（workorders / gwt 的块头 parent），
+            # 不在 traceability.md 里再手写一份。
+            cmd = ["rollup_coverage.py", paths.display("traceability.md")]
             if paths.resolve("reality-audit.md").exists():
-                cmds[0].append(paths.display("reality-audit.md"))
-            reasons.extend(run_scripts(cmds))
+                cmd.append(paths.display("reality-audit.md"))
+            cmd += ["--units", paths.display("workorders.md"), "--gwt", paths.display("gwt.md")]
+            reasons.extend(run_scripts([cmd]))
         else:
             reasons.append("缺少 traceability.md —— 完成度无法反推")
         if paths.resolve("survey-ledger.md").exists() and paths.resolve("reality-audit.md").exists():

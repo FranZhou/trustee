@@ -27,7 +27,7 @@
 - `spec.md` 相关 RS、`reality-audit.md` 相关 `C-xx`（复用位置 / 不可动模块）、`commands.md`、`constraints.md`
 - `references/IMPLEMENT/implement.md`（新功能 TDD 主链；缺陷修复 / 重构 / 依赖升级 / 性能优化读 `references/IMPLEMENT/debug-fix.md`）
 - 项目代码库（读写）
-
+- `references/crosscut/methodology.md`（开工前对齐：三条工作立场、风险优先、何时自己定 / 何时停）
 ## 禁读输入（独立性）
 
 - 其他设计单元的实现推理与改动（按契约做自己的单元，不复制别人的写法）

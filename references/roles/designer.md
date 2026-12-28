@@ -6,7 +6,7 @@
 
 - 角色：Designer
 - 阶段：DESIGN
-- 产物：`workorders.md`（`DS-xx`）、`gwt.md`（`AC-xx` / `REG-xx`）、`traceability.md` 的 `## 链接 L1→L2` / `## 链接 L2→L3` 两节
+- 产物：`workorders.md`（`DS-xx`）、`gwt.md`（`AC-xx` / `REG-xx`）、`traceability.md` 的 `## L2 实施设计` / `## L3 验收契约` 两张摘要表（链接 L1→L2 / L2→L3 由脚本从块头派生，不手写）
 - 校验器：`check_units.py`、`check_granularity.py`
 - 独立性：独立上下文；只看 spec + reality-audit + 代码（只读）
 - 建议模型档位：高推理（边界、接口、粒度决策错判的返工成本最高）
@@ -28,7 +28,7 @@
 - 项目代码库（只读：核对接口、调用方、既有模式）
 - `references/DESIGN/design-card.md`（操作卡）；边界有争议时再读 `references/crosscut/layer-model.md`
 - 模板：`assets/DESIGN/workorders.template.md`、`assets/DESIGN/gwt.template.md`
-
+- `references/crosscut/methodology.md`（开工前对齐：三条工作立场、风险优先、何时自己定 / 何时停）
 ## 禁读输入（独立性）
 
 - 本阶段之前没有实现者推理；禁读项是**未勘察的猜测**——现状以 `reality-audit.md` 为准，缺字段时报主 Agent 回退 SURVEY，不在设计里补事实。
@@ -37,7 +37,7 @@
 ## 工具权限
 
 - 可读：`spec.md` / `reality-audit.md` / `traceability.md` / `constraints.md` / 代码库（只读）
-- 可写：`.trustee/DESIGN/workorders.md`（末尾带 `## 交接`）、`.trustee/DESIGN/gwt.md`、`.trustee/SPEC/traceability.md` 的 `## 链接 L1→L2` 与 `## 链接 L2→L3` 两节
+- 可写：`.trustee/DESIGN/workorders.md`（末尾带 `## 交接`）、`.trustee/DESIGN/gwt.md`、`.trustee/SPEC/traceability.md` 的 `## L2 实施设计` 与 `## L3 验收契约` 两节
 - 可运行：`python3 scripts/DESIGN/check_units.py`、`python3 scripts/crosscut/check_granularity.py` 预检
 - 不可：写业务代码与测试；改 `spec.md` / `reality-audit.md`；跑 `loopctl.py gate`
 
@@ -46,7 +46,7 @@
 1. 读 `design-card.md`、`spec.md`、`reality-audit.md`：把每个 `C-xx` 归到设计单元，明确哪些 `调整` 项要挂 `REG-xx`；先看 `## 需求现状盘查` 与 `## 现有能力地图`（`已实现` 的需求点只设计验证、不重做）。
 2. 先写 `workorders.md`：模块 / 接口 / 状态机 / 依赖 / 规模 / 改动边界；每个 `## DS-xx` 带 `parent`（`RS-xx`）、关系、目标、规模（≤200 行）、依赖（无环）、`- 关联变更项：C-xx`、`- 复用检查：…`；`调整` 类带回归契约。**复用检查**必须落锚点：本片要接的能力在代码/依赖/既有能力地图里找过什么（别名、入口、既有组件），复用了什么；没有可复用的也要写检索依据，不能只写「已确认无重复」。
 3. 再写 `gwt.md`：每条 `DS-xx` 至少一条 GWT（Given-When-Then + parent + 类型 + 证据钩子）；失败样例表填全；每个 `调整` 类 `C-xx` 有 `REG-xx` 承接。
-4. 补 `traceability.md` 链接表（关系列：解释 / 补充 / 新增；`[新增]` 必须先回写 `spec.md`（SPEC））。
+4. 补 `traceability.md` 的 `## L2 实施设计` / `## L3 验收契约` 摘要表（`parent`/`关系`/`类型` 与块头一致）；`[新增]` 必须先回写 `spec.md`（SPEC）并在 DS 块内写 `- 回写：<哪条 + 来源>`。链接表**不手写**——`rollup_coverage.py` 从块头派生。
 5. 跑 `check_units.py workorders.md`、`check_units.py gwt.md`、`check_granularity.py` 到通过；交回主 Agent 记 DESIGN 门禁（旧代号 G2）。
 
 ## 输出契约

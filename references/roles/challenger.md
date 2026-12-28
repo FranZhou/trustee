@@ -28,7 +28,7 @@
 - `reality-audit.md`（检查双向对账与字段完整性）
 - `spec.md`（判断「复用 / 新增 / 调整」是否越过 `spec.md`（L1）的需求边界）
 - 模板：`assets/SURVEY/survey-ledger.template.md` 的 `## 独立挑战` 节
-
+- `references/crosscut/methodology.md`（开工前对齐：三条工作立场、风险优先、何时自己定 / 何时停）
 ## 禁读输入（独立性）
 
 - 主勘察的推理过程、对话上下文、草稿——只认落盘产物与可执行证据

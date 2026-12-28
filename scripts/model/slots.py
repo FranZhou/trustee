@@ -199,7 +199,7 @@ AUTO_GATES = ("none", "exists", "l0_anchor")
 # 共享账本按阶段记账的节组：traceability.md 的三段写者。
 LEDGER_PARTS = {
     "RS": ("原文条款", "L0 干系人需求", "L1 需求规格", "L0→L1 解释契约", "链接 L0→L1"),
-    "DS+AC": ("L2 实施设计", "L3 验收契约", "链接 L1→L2", "链接 L2→L3"),
+    "DS+AC": ("L2 实施设计", "L3 验收契约"),
     "EV": ("L4 实现证据",),
 }
 

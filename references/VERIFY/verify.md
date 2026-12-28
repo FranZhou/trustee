@@ -250,7 +250,7 @@ VERIFY 出门禁前跑七个脚本，判定**三重闭合 + 一个批准闸门 +
 build / lint / test 由 `gate VERIFY pass --run-checks` 先真跑一遍（各自留下 `build.txt` / `lint.txt` / `current_tests.txt` 与来源戳），下面这些是在产物上跑的裁决：```bash
 python3 scripts/VERIFY/check_evidence.py evidence.md spec.md changed.txt
 python3 scripts/VERIFY/check_review.py review.md
-python3 scripts/VERIFY/rollup_coverage.py traceability.md reality-audit.md
+python3 scripts/VERIFY/rollup_coverage.py traceability.md reality-audit.md --units workorders.md --gwt gwt.md
 python3 scripts/VERIFY/check_convergence.py convergence.md
 python3 scripts/VERIFY/check_backcheck.py backcheck.md traceability.md spec.md
 python3 scripts/SURVEY/verify_evidence.py reality-audit.md . --test-log baseline_tests.txt --at <SURVEY 时的 commit>

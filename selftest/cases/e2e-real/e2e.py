@@ -195,7 +195,8 @@ def rerun_gates(proj: Path, locked: str, survey_base: str) -> None:
          "--source", "docs/requirements/scheduling.md", "--spec", rel("spec.md")],
         ["verify_evidence.py", rel("reality-audit.md"), ".",
          "--test-log", rel("baseline_tests.txt"), "--at", survey_base],
-        ["rollup_coverage.py", rel("traceability.md"), rel("reality-audit.md")],
+        ["rollup_coverage.py", rel("traceability.md"), rel("reality-audit.md"),
+         "--units", rel("workorders.md"), "--gwt", rel("gwt.md")],
         ["replay_gate.py", rel("baseline_tests.txt"), rel("current_tests.txt"),
          "--require-green"],
     ]

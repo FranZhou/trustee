@@ -339,7 +339,8 @@ def rerun_gates(proj: Path, locked: dict[str, str],
          "--source", "docs/requirements/scheduling.md", "--spec", rel("spec.md")],
         ["verify_evidence.py", rel("reality-audit.md"), ".",
          "--test-log", base_logs[0], "--test-log", base_logs[1], *at_args],
-        ["rollup_coverage.py", rel("traceability.md"), rel("reality-audit.md")],
+        ["rollup_coverage.py", rel("traceability.md"), rel("reality-audit.md"),
+         "--units", rel("workorders.md"), "--gwt", rel("gwt.md")],
         ["toolchain-probe.py", "--root", "."],
     ]
     for argv in commands:

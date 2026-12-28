@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """分层追溯完成度反推：五层（L0→L1→L2 实施设计→L3 验收契约→L4 实现证据）。
 
-用法: python3 rollup_coverage.py <traceability.md> [reality-audit.md]
+用法: python3 rollup_coverage.py <traceability.md> [reality-audit.md] --units <workorders.md> --gwt <gwt.md>
+
+链接 L1→L2 / L2→L3 由 DESIGN 产物派生：L1→L2 取 workorders.md 每个 DS 块的
+parent / 关系，L2→L3 取 gwt.md 每个 AC/REG 块的 parent / 类型——同一事实只在
+产物里写一次，不在 traceability.md 再手抄一份。链接 L0→L1 仍写在矩阵里（唯一载体）。
 
 设计目标: 把"完成度推测"从主观感觉变成可复现的数字。
   - 分母一律用上游条目总数，让遗漏无法凭空消失。
@@ -240,14 +244,65 @@ def parents_of(rows: list[dict], child_col: str = "ID", parent_col: str = "paren
     return out
 
 
+def scan_argv(argv: list[str]) -> tuple[list[str], str, str]:
+    """拆出位置参数与 --units / --gwt（链接 L1→L2、L2→L3 由设计产物派生，必须给）。"""
+    pos: list[str] = []
+    units = gwt = ""
+    it = iter(argv)
+    for a in it:
+        if a == "--units":
+            units = next(it, "")
+        elif a == "--gwt":
+            gwt = next(it, "")
+        else:
+            pos.append(a)
+    return pos, units, gwt
+
+
+def blocks_of(text: str, pattern: str) -> list[tuple[str, str]]:
+    """按 `## <ID>` 切块（与 check_units.parse_units 同口径）。"""
+    parts = re.split(pattern, text, flags=re.M)
+    return [(parts[i], parts[i + 1]) for i in range(1, len(parts), 2)]
+
+
+def links_from_workorders(text: str) -> list[dict]:
+    """L1→L2 链接由 workorders.md 的 DS 块派生：parent(RS) + 关系。"""
+    rows: list[dict] = []
+    for uid, body in blocks_of(text, r"^#{2,3}\s+(DS-\d+).*$"):
+        m = re.search(r"parent[：:]\s*(RS-\d+(?:@\d+)?)", body)
+        if not m:
+            continue
+        rel = re.search(r"关系[：:]\s*\[(解释|补充|新增)\]", body)
+        rows.append({"L1": m.group(1), "L2": uid, "关系": rel.group(1) if rel else ""})
+    return rows
+
+
+def links_from_gwt(text: str) -> list[dict]:
+    """L2→L3 链接由 gwt.md 的 AC/REG 块派生：parent(DS) + 类型。"""
+    rows: list[dict] = []
+    for uid, body in blocks_of(text, r"^#{2,3}\s+((?:AC|REG)-\d+[a-z]?).*$"):
+        m = re.search(r"parent[：:]\s*(DS-\d+(?:@\d+)?)", body)
+        if not m:
+            continue
+        mt = re.search(r"类型[：:]\s*([^\n]+)", body)
+        rows.append({"L2": m.group(1), "L3": uid, "类型": mt.group(1).strip() if mt else ""})
+    return rows
+
+
 def main() -> int:
-    if len(sys.argv) not in (2, 3):
-        print("用法: python3 rollup_coverage.py <traceability.md> [reality-audit.md]")
+    pos, units_path, gwt_path = scan_argv(sys.argv[1:])
+    if len(pos) not in (1, 2) or not units_path or not gwt_path:
+        print("用法: python3 rollup_coverage.py <traceability.md> [reality-audit.md] "
+              "--units <workorders.md> --gwt <gwt.md>")
         return 2
-    path = Path(sys.argv[1])
+    path = Path(pos[0])
     if not path.exists():
         print(f"[ERROR] 文件不存在: {path}")
         return 2
+    for extra in (units_path, gwt_path):
+        if not Path(extra).exists():
+            print(f"[ERROR] 文件不存在: {extra}（链接 L1→L2 / L2→L3 由 DESIGN 产物派生）")
+            return 2
 
     MALFORMED.clear()
     sections = parse_sections(path.read_text(encoding="utf-8"))
@@ -268,8 +323,8 @@ def main() -> int:
     l3 = pick(sections, "L3 验收契约")
     evidence = pick(sections, "L4 实现证据")
     link01 = pick(sections, "链接 L0→L1")
-    link12 = pick(sections, "链接 L1→L2")
-    link23 = pick(sections, "链接 L2→L3")
+    link12 = links_from_workorders(Path(units_path).read_text(encoding="utf-8"))
+    link23 = links_from_gwt(Path(gwt_path).read_text(encoding="utf-8"))
     ref_col = next((k for k in evidence[0] if k.startswith("关联")), "关联AC") if evidence else "关联AC"
     work_label, unit_label = "L2 实施设计", "L3 验收契约"
 
@@ -338,14 +393,14 @@ def main() -> int:
         linked = {parse_id(r.get("L1", ""))[0] for r in link12
                   if parse_id(r.get("L2", ""))[0] == child and r.get("L1")}
         if pbase and linked and pbase not in linked:
-            problems.append(f"{child} 表内 parent={pbase} 与链接 L1→L2 不符"
-                            f"（链接为 {', '.join(sorted(linked))}）— 挂错上游，追溯会走到错误分支")
+            problems.append(f"{child} 表内 parent={pbase} 与 workorders.md 的 parent 不符"
+                            f"（workorders 为 {', '.join(sorted(linked))}）— 挂错上游，追溯会走到错误分支")
     for child, pbase in ac_parent.items():
         linked = {parse_id(r.get("L2", ""))[0] for r in link23
                   if parse_id(r.get("L3", ""))[0] == child and r.get("L2")}
         if pbase and linked and pbase not in linked:
-            problems.append(f"{child} 表内 parent={pbase} 与链接 L2→L3 不符"
-                            f"（链接为 {', '.join(sorted(linked))}）— 挂错上游，追溯会走到错误分支")
+            problems.append(f"{child} 表内 parent={pbase} 与 gwt.md 的 parent 不符"
+                            f"（gwt 为 {', '.join(sorted(linked))}）— 挂错上游，追溯会走到错误分支")
 
     # ---- 证据归属：版本过时的证据不计分 ----
     target_idx = l3_idx
@@ -452,8 +507,8 @@ def main() -> int:
         print("[未验证] 依赖未就绪，本轮不计入通过（交付说明必须逐条列出）")
         print(f"  {', '.join(blocked_units)}")
 
-    if len(sys.argv) == 3:
-        r_problems, r_stats = parse_reality(sys.argv[2])
+    if len(pos) == 2:
+        r_problems, r_stats = parse_reality(pos[1])
         problems.extend(r_problems)
         total_changes = r_stats["reuse"] + r_stats["add"] + r_stats["modify"]
         closed = total_changes - len(r_stats["reg_gaps"])

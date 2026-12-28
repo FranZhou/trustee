@@ -1,0 +1,41 @@
+{
+  "why": "链接 L1→L2 / L2→L3 由脚本从 workorders.md / gwt.md 的块头派生之后，三条仍然要拦：DESIGN 产物表内 parent 与工作单块头对不上（挂错上游）、DS 标 [新增] 却不写回写来源（需求漂移）、调用 rollup_coverage 不交 --units/--gwt（链接没有来源）；派生不能变成放水，也不能让链接无源可查。",
+  "checks": [
+    {
+      "script": "check_units.py",
+      "args": [
+        ".trustee/DESIGN/workorders.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "回写来源"
+      ]
+    },
+    {
+      "script": "rollup_coverage.py",
+      "args": [
+        ".trustee/SPEC/traceability.md",
+        "--units",
+        ".trustee/DESIGN/workorders.md",
+        "--gwt",
+        ".trustee/DESIGN/gwt.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "挂错上游"
+      ]
+    },
+    {
+      "script": "rollup_coverage.py",
+      "args": [
+        ".trustee/SPEC/traceability.md",
+        "--units",
+        ".trustee/DESIGN/workorders.md"
+      ],
+      "exit": 2,
+      "contains": [
+        "用法"
+      ]
+    }
+  ]
+}

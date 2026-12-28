@@ -129,7 +129,7 @@ L0 完成度估计 = L1 完成度 × cov(L0→L1)
 | `predated` | 链接指向的版本低于当前版本 | 不计入覆盖 → 覆盖缺口上升，必须重新确认 |
 | `outdated` | 证据关联的验收契约版本低于当前 | 不计分 → 该验收落进兑现缺口，必须重跑 |
 | `duplicate` | 同 ID 同版本被定义多次 | 覆盖统计与得分失真，直接阻断 |
-| `unwanted` | 表内 `parent` 与链接表不一致 | 挂错上游，追溯会走到错误分支 |
+| `unwanted` | 表内 `parent` 与 `workorders.md` / `gwt.md` 的 `parent` 不一致 | 挂错上游，追溯会走到错误分支 |
 | `transitive defect` | 上游需求未 `reviewed` | 下游证据一律不计入完成度 |
 
 关键设计：**predated 不是警告，是不算覆盖**。如果只提示不扣分，门禁仍会放行，等于没做。同理 `outdated` 的证据直接不进计分池，对应验收会自动变成未兑现。
@@ -139,9 +139,9 @@ L0 完成度估计 = L1 完成度 × cov(L0→L1)
 ## 使用流程
 
 1. **SPEC 时**：建立 L0 原子清单与 L0→L1 链接表，覆盖缺口必须清零。
-2. **DESIGN 时**：建立 L1→L2（需求规格→设计单元）和 L2→L3（设计单元→验收契约）链接表。每段覆盖缺口都必须清零。
+2. **DESIGN 时**：每个 DS 块写 `parent` / `关系`（派生 L1→L2）、每个 AC/REG 块写 `parent` / `类型`（派生 L2→L3），不另写链接表。每段覆盖缺口都必须清零。
 3. **每个设计单元完成后**：把测试结果登记为 L4 证据（`evidence.md`，关联 AC、结果、强度）。需求或验收改过版本，证据必须跟着指向新版。
-4. **VERIFY 时**：运行 `python3 scripts/VERIFY/rollup_coverage.py traceability.md`。任何覆盖缺口非零或存在 `predated`/`outdated`，不放行。脚本另报告孤儿节点、重复定义、挂错上游与传递缺陷。
+4. **VERIFY 时**：运行 `python3 scripts/VERIFY/rollup_coverage.py traceability.md --units workorders.md --gwt gwt.md`。任何覆盖缺口非零或存在 `predated`/`outdated`，不放行。脚本另报告孤儿节点、重复定义、挂错上游与传递缺陷。
 
 
 ## 诚实声明

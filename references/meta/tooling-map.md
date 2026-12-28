@@ -231,7 +231,7 @@ toolchain-probe.py 探测 → 装了 → 门禁调用外部工具
 | `assets/SPEC/requirements-checklist.template.md`（Spec Kit 形态） | ✅ 完成 |
 | `check_granularity.py` 校验清单条目形态（禁实现式问句、必须问句） | ✅ 完成并实测拦截 |
 | `rollup_coverage.py` 补 `duplicate` 检查 | ✅ 完成（同 ID 同版本重复定义 → 阻断） |
-| `rollup_coverage.py` 补 `unwanted`/`transitive defect` | ✅ 完成（表内 parent 与链接表不一致；上游未 reviewed 则下游证据不计分） |
+| `rollup_coverage.py` 补 `unwanted`/`transitive defect` | ✅ 完成（表内 parent 与 workorders/gwt 块头 parent 不一致；上游未 reviewed 则下游证据不计分） |
 | 证据 revision 机制（对齐 OFT 的 `predated`/`outdated`） | ✅ 完成：`RS-01@2` 语法已定；predated 不计覆盖、outdated 不计分 |
 | Muter 接入 `verify_evidence.py`（存活变异体 → 证据降级） | ✅ 完成：`--mutation-report`，兼容 JSON/纯文本两种报告 |
 | Vale 接进 `check_spec.py`（装了则先跑词表，没装则用以内置规则代替） | ✅ 完成：VALE_BIN/PATH/`.tools/vale` 三级查找，不可用时静默退回 |

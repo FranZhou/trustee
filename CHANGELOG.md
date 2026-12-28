@@ -88,6 +88,19 @@
 - **`SKILL.md` 瘦身**：把已在 references 逐字存在的说明（独立性矩阵、Flow Views 四视角定义、brief 五段
   与交接细节、SURVEY/VERIFY 细目）压成结论加指针，35.2 KB → 30.3 KB（行 236 → 222）；数字锚点与
   命令示例不变。
+- **角色卡必读加方法论、设计卡给正例**：10 张 `references/roles/*.md` 的 `## 必读输入` 补
+  `references/crosscut/methodology.md`（开工前对齐三条工作立场、风险优先、何时自己定 / 何时停）；
+  `references/DESIGN/design-card.md` 新增「写得好是什么样」两段正例（DS 块、AC 块，取自 golden 夹具，
+  可整份看），把「常见被拒 → 修法」的避坑表配上正向范本。
+- **链接 L1→L2 / L2→L3 改由块头派生，不再手写**：`traceability.md` 删掉 `## 链接 L1→L2` /
+  `## 链接 L2→L3` 两节（仍在原文件的是 `## 链接 L0→L1` 与 L4 实现证据表）；`rollup_coverage.py` 新增
+  必传参数 `--units <workorders.md> --gwt <gwt.md>`，链接由 DS 块的 `parent` / `关系` 与 AC/REG 块的
+  `parent` / `类型` 直接派生，判定口径不变（挂错上游、漂移、孤儿、缺口、传递缺陷照旧）。
+  `check_units.py` 删 `check_relations()`，关系枚举与「标 `[新增]` 须在块内写 `- 回写：<哪条 + 来源>`」
+  并入 DS 块校验；`slots.LEDGER_PARTS["DS+AC"]` 去两张链接表节名；`loopctl` 门禁命令、模板、
+  designer 卡、`layered-traceability.md` / `verify.md` / `tooling-map.md` / `document-architecture.md`
+  与夹具、e2e 脚本同步；新增 `links-derived` 用例（3 条检查：挂错上游、`[新增]` 缺回写来源、缺
+  `--units`/`--gwt` 被拒）。
 
 ### 升级要做什么
 
@@ -100,10 +113,13 @@
 - **文档、模板与脚本路径**：`references/L0..L4` 改为 `references/<阶段>/`（如 `references/SPEC/spec.md`），
   模板 `assets/<阶段>/`，判据脚本 `scripts/L0..AS-IS` 改为 `scripts/<阶段>/`；README、SKILL 与
   自测里的路径一并更新。
+- **追溯矩阵不再写链接表**：`traceability.md` 不再有 `## 链接 L1→L2` / `## 链接 L2→L3`（保留
+  `## 链接 L0→L1` 与各层摘要表）；调 `rollup_coverage.py` 必带 `--units <workorders.md> --gwt <gwt.md>`；
+  DS 块标 `[新增]` 要在块内写 `- 回写：<哪条 + 来源>`。
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py --jobs 8 --strict-tools`：**170 个用例集 / 617 条检查，0 unexpected**；
+- `python3 scripts/dev/selftest.py --jobs 8 --strict-tools`：**171 个用例集 / 620 条检查，0 unexpected**；
   `python3 scripts/meta/check_release.py --root .` 与 `python3 scripts/meta/check_doc_commands.py --root .`
   全绿。
 - 布局、状态机与命令面按槽位表逐项对拍：夹具覆盖槽位单表自校验、逐单元 `IMPLEMENT-<DS>.md`、

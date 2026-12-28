@@ -1,7 +1,9 @@
 # DESIGN 操作卡（必读）
 
-> 这是 DESIGN 阶段的**操作卡**：照它写出能过 DESIGN 门禁（旧代号 G2）的 `workorders.md` 与 `gwt.md`，并在
-> `traceability.md` 建立 L1→L2、L2→L3 链接表。为什么这样要求与完整反例见按需文档
+> 这是 DESIGN 阶段的**操作卡**：照它写出能过 DESIGN 门禁（旧代号 G2）的 `workorders.md` 与 `gwt.md`，
+> 并在 `traceability.md` 补 `## L2 实施设计` / `## L3 验收契约` 两张摘要表。链接 L1→L2 / L2→L3 由
+> `rollup_coverage.py` 从 `workorders.md` / `gwt.md` 的单元块头（`parent` / `关系` / `类型`）直接派生，
+> **不另写链接表**。为什么这样要求与完整反例见按需文档
 > `references/DESIGN/design.md`。**强制前置：已完成 SURVEY**（没有 `reality-audit.md` 不写设计）。
 > 两种模式同一规则：本阶段由 Designer 按角色卡执行（`references/roles/designer.md`；`single` 下同一 agent 按卡自查）。
 
@@ -11,7 +13,7 @@
 |---|---|---|
 | `workorders.md`（L2 实施设计，并指向 `gwt.md` 的 L3 契约） | `.trustee/DESIGN/workorders.md`（`assets/DESIGN/workorders.template.md`） | `check_units.py workorders.md` + `check_granularity.py` |
 | `gwt.md`（AC / REG 验收契约） | `.trustee/DESIGN/gwt.md`（`assets/DESIGN/gwt.template.md`） | `check_units.py gwt.md` |
-| `traceability.md` 链接表 | 同 SPEC 那份，补 `## 链接 L1→L2`、`## 链接 L2→L3`（含「关系」列：解释/补充/新增） | `check_units.py`（覆盖缺口归零） |
+| `traceability.md` 的 L2/L3 摘要表 | 同 SPEC 那份，补 `## L2 实施设计`（parent / 关系）与 `## L3 验收契约`（parent / 类型）；链接 L1→L2 / L2→L3 由块头派生，不手写链接表 | `check_units.py`（DS/AC 须在矩阵里）+ `rollup_coverage.py`（覆盖缺口归零） |
 
 记门禁：`loopctl.py gate DESIGN pass`（按槽位表一次裁决 DESIGN 全部待过槽位）（两份必须一起记；拿不准先 `--dry-run`）。
 
@@ -119,7 +121,53 @@
 | E2E 无 AC / `S-xx` 未被引用 | 补 `- 端到端：E2E-xx` / `- 起始状态：S-xx` |
 | 声明用的 `UF-xx` / `SF-xx` 没有任何 AC 引用 / AC 引了不存在的 UF/SF | 在验它的 AC 写 `- User Flow：UF-xx` / `- Screen Flow：SF-xx`；ID 只写 `spec.md` Flow Views 里真实存在的 |
 | 缺失败样例表 / REG 缺变更项 | 填失败样例表；REG 写 `- 变更项：C-xx` |
-| 两段覆盖缺口 > 0 | 回 `traceability.md` 补 L1→L2 / L2→L3 链接表与关系列 |
+| 两段覆盖缺口 > 0 | 每个 RS 要有一个 DS 挂上 `parent：RS-xx`；每个 DS 要有一条 AC 挂上 `parent：DS-xx`（链接由这两个块头派生，不去填表） |
+
+## 写得好是什么样（先看范本再动笔）
+
+两段正例摘自填好并过全部门禁的 `selftest/cases/golden/.trustee/DESIGN/`（模板头也指向它，可整份看）。
+
+**DS 怎么拆、边界怎么收**（`golden/.trustee/DESIGN/workorders.md` 的 DS-01，节选）：
+
+```text
+## DS-01 — 续费延长单元
+- parent：RS-01
+- 关系：[解释]
+- 目标：复用既有支付校验，新增"顺延 30 天"写入方法，并对重复回调做幂等
+- 规模：90
+- 依赖：无
+### 改动边界
+- 会改的模块：Sources/BillingCore/Subscription.swift（新增延长方法）、CheckoutFlow.swift（调用点）
+- 明确不能动的模块：LegacyAdapter.swift — 存量解码口径属 RS-02，另由 DS-02 处理
+### 片内结构
+- 归属与触达：RenewalStateMachine 唯一持有状态迁移与幂等键；SubscriptionService 只调 stateMachine.advance，不自建队列、不缓存状态
+- 不在这一层做：Service 不做幂等判断、不重试、不直接改存储
+### 现状勘察（来自 SURVEY）
+- 关联变更项：C-01、C-02
+- 复用检查：按 reality-audit 的 C-01 结论核对既有实现（查过别名与入口，无重复实现）
+```
+
+**GWT 与失败样例怎么想**（`golden/.trustee/DESIGN/gwt.md` 的 AC-01b + 失败样例表，节选）：
+
+```text
+## AC-01b — 重复回调只延长一次
+- parent：DS-01
+- 对应需求：RS-01
+- 类型：异常
+- 维度：D-DOMAIN
+- Given：同一 paymentId 的回调已处理过
+- When：回调重复到达
+- Then：到期日不变，接口返回 false，且不产生第二次写入
+- 证据钩子：`swift test --filter test_duplicate_callback`
+- 证据强度：auto
+
+## 失败样例（必填，防测试只认正确路径）
+| 场景 | 输入 | 期望失败方式 |
+|---|---|---|
+| 超出宽限期 | 到期后第 8 天续费 | 不走顺延分支，从当前时间起算 |
+| 支付校验失败 | 签名不匹配的回调 | 不写 expiresAt，返回 false |
+| 迁移重复执行 | 同一迁移跑两次 | 第二次结果与第一次一致 |
+```
 
 ## 按需再读（触发才读）
 
