@@ -22,7 +22,7 @@ parent / 关系，L2→L3 取 gwt.md 每个 AC/REG 块的 parent / 类型——�
 
 追溯矩阵缺陷（对齐 OpenFastTrace 的 duplicate / unwanted / transitive defect）:
   - duplicate：同一 ID 同一版本被定义多次，覆盖统计会失真。
-  - unwanted：表内 parent 与链接表不一致 → 挂错上游，追溯会走到错误分支。
+  - unwanted：表内 parent 与 workorders.md / gwt.md 块头 parent 不一致 → 挂错上游，追溯会走到错误分支。
   - transitive defect：上游未定稿（未 reviewed）时，其下游证据标"传递缺陷"，不计入完成度。
 """
 
@@ -204,7 +204,7 @@ def parse_reality(path: str) -> tuple[list[str], dict]:
 
 def resolve_links(link_rows: list[dict], col: str, target: dict[str, int],
                   label: str, direction: str) -> tuple[set[str], list[str], list[str], list[str]]:
-    """解析链接表某一列，返回 (有效覆盖的 base, 问题, predated, 版本超前)。
+    """解析链接行某一列，返回 (有效覆盖的 base, 问题, predated, 版本超前)。
 
     predated 的链接不计入覆盖：需求升版后，未重新确认的旧链接不能为新版背书。
     """
@@ -348,7 +348,7 @@ def main() -> int:
                             "同一 ID 同版本只能定义一次，重复会让覆盖统计与得分失真")
 
     # ---- 覆盖率：分母为上游条目总数；predated 链接不计入 ----
-    # 每张链接表的左右两侧都要解析：上侧决定覆盖，下侧同样可能指向旧版本。
+    # 每组链接行的左右两侧都要解析：上侧决定覆盖，下侧同样可能指向旧版本。
     covered_l0, p1, pred1, fut1 = resolve_links(link01, "L0", l0_idx, "L0 条目", "链接 L0→L1")
     covered_l1, p2, pred2, fut2 = resolve_links(link12, "L1", l1_idx, "需求规格条目", "链接 L1→L2")
     problems += p1 + p2
@@ -386,7 +386,7 @@ def main() -> int:
             problems.append(f"{label} 存在孤儿节点: {', '.join(orphans)} — "
                             "没有上游来源即为范围蔓延，须补 parent 或删除")
 
-    # ---- unwanted：表内 parent 与链接表不一致（挂错上游） ----
+    # ---- unwanted：表内 parent 与 workorders.md / gwt.md 块头 parent 不一致（挂错上游） ----
     ds_parent = parents_of(l2)
     ac_parent = parents_of(l3)
     for child, pbase in ds_parent.items():

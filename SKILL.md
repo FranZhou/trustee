@@ -30,7 +30,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 | 多身份 subagent 分工 / 改单 agent 模式 / 交付后再验收 | [执行模式与交付后的可选验收](#执行模式与交付后的可选验收) | `references/control/state-machine.md`「执行模式」 + `references/VERIFY/acceptance-card.md` |
 | 派 subagent 干某个角色 / 角色职责与输入边界 | [角色卡与派单](#角色卡与派单) | 唯一权威 `references/roles/`（10 张角色卡） |
 | 用户要改模式 / 重设独立验收（「换个模式」「改单 agent」「重新选」） | [用户要改模式或验收选择](#用户要改模式或验收选择) | 本文件 |
-| 用户中途补充任何信息（需求 / 约束 / 规范 / 外部能力 / 建议 / 依据） | [运行中补充的话](#运行中补充的话) | 本文件 + `references/control/loop-controller.md` |
+| 用户中途补充任何信息（需求 / 约束 / 规范 / 外部能力 / 建议 / 依据） | [运行中补充的话](#运行中补充的话先识别归类再当场归位) | 本文件 + `references/control/loop-controller.md` |
 | 连败、升级、无人值守边界 | [自动收敛与异常升级](#自动收敛与异常升级) | `references/control/loop-controller.md` 与 `references/control/autonomous-loop.md` |
 | 找方法文档、脚本、模板 | [文档与脚本导航](#文档与脚本导航) | `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md` |
 
@@ -113,7 +113,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 **可选槽位的 `optional` 标来源**：`None` 必过；`advisory` 无裁决器的辅助自检（`requirements-checklist.md`）；`event` 事件触发才产出（`change-log.md` / `constraints.md` / `impact.md` / `changed.txt` / `review-input.md`）；`policy` 由策略或命令契约决定（`acceptance.md` 看 `policy.acceptance`，build/lint 日志看 `commands.md` 是否配置）。可选项不参与阶段完成判定。
 
-**返工目标由阶段表派生**：`rework <槽位|阶段>` 只能落到 `STAGE_TABLE` 中 `reworkable` 的阶段（`SPEC / SURVEY / DESIGN / IMPLEMENT`；槽位目标按其 `stage` 派生）；`CHARTER` 是立项锚不可回退、`VERIFY` 是终点前复核、`DONE` 是终点。「上一阶段」按阶段序取前一阶段（`paths.back_to`）。
+**返工目标由阶段表派生**：`rework <槽位|阶段>` 只能落到 `STAGE_TABLE` 中 `reworkable` 的阶段（`SPEC / SURVEY / DESIGN / IMPLEMENT`；槽位目标按其 `stage` 派生）；`CHARTER` 是立项锚不可回退、`VERIFY` 是终点前复核、`DONE` 是本轮终点（之后可用 `evolve` 开下一轮）。「上一阶段」按阶段序取前一阶段（`paths.back_to`）。
 
 **持续演进（轮间，不是一次到位）**：一轮 = 一个可验收增量，轮内门禁不放松；不要求一轮出最终结论——已看见的改进落进 `另一轮` 切片 / 残余风险 / P2 / 目标复核处理去向。交付后 `loopctl.py evolve "<方向>" --from <产物>:<锚点>` 从这些已落盘残差里选一条开下一轮、回 SPEC 重跑，`--from` 锚点须在产物里找得到；每轮至少让一个可观察维度确实变好，只改写法不算，候选清空就停。原文之外的新需求不是演进（走 `amend` 或问人）。口径见 `references/crosscut/methodology.md`「持续演进：每一轮都是下一轮的起点」。
 
@@ -217,7 +217,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 **46 篇文档里没有「通读」这件事**：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段操作卡（`SPEC/spec-card.md` / `SURVEY/survey-card.md` / `DESIGN/design-card.md` / `VERIFY/verify-card.md`；IMPLEMENT 读 `IMPLEMENT/implement.md`；DONE 后验收读 `VERIFY/acceptance-card.md`），完整方法按需再读（非新功能任务读 `IMPLEMENT/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次打印清单与已沉淀的规矩，那是唯一权威。派单只让承担者读本角色卡。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
 
-**28 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 17 个是被 `gate` 自动调用的裁决器（含 `runtests.py`）；剩下 6 个是库与维护工具（`paths.py` / `cli.py` / `lexicon.py` / `agents_hook.py` / `check_release.py` / `check_doc_commands.py`）。
+**28 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 17 个是被 `gate` 自动调用的裁决器（含 `runtests.py`）；剩下 7 个是模型表、库与维护工具（`slots.py` / `paths.py` / `cli.py` / `lexicon.py` / `agents_hook.py` / `check_release.py` / `check_doc_commands.py`）。
 
 两个容易误判的地方：日志的来源与内容分开判（`runtests.py` 写 `.meta.json`；单跑 `replay_gate.py` 只比内容、不认来源，要放行走 `gate`）；豁免只能从 REG 来（`--allow-changed` 只能由 `gwt.md` 的 REG 块登记）。其余参数看 `--help`；脚本成功静默、失败才输出。
 

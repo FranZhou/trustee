@@ -29,7 +29,7 @@
   `workorders.md` 的单元号，如 `DS-01`）；`per_repo` 日志/证据类按端仓各记一份。
 - **返工落点由阶段表派生**：`STAGE_TABLE` 的 `reworkable` 标出可作 `rework` 目标的阶段
   （`SPEC / SURVEY / DESIGN / IMPLEMENT`），`back_to()` 按阶段序取前一阶段；例外
-  （`CHARTER` 立项锚不可回退、`VERIFY` 复核不是重跑目标、`DONE` 终点）连同理由写在表里。
+  （`CHARTER` 立项锚不可回退、`VERIFY` 复核不是重跑目标、`DONE` 本轮终点）连同理由写在表里。
 
 阶段之外没有「层」这一维需要查：追溯层（L0–L4）与 AS-IS 只留在需求追溯的语义里，
 不再给每份产物贴层号，也就不存在层与阶段的多对多。三套说法的边界与对照表见

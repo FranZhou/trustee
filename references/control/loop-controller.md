@@ -51,7 +51,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
   归因不需要一个中间状态来装：`--reason` 就是归因记录，`history` 里可查。
 - `BLOCKED` 不是失败，是**交还控制权**：预算耗尽或越红线时进入，等人回答。
   每个选项都绑定一个 `action`，选"回退上游"就必须真的回退，选项文字不能只是装饰。
-- `DONE` 是终点：只能由最后一个必过槽位（VERIFY 收口）通过后到达，不能 `gate DONE` 写状态；`accept` 只登记可选的 `acceptance.md`。
+- `DONE` 是本轮终点（之后可用 `evolve` 开下一轮）：只能由最后一个必过槽位（VERIFY 收口）通过后到达，不能 `gate DONE` 写状态；`accept` 只登记可选的 `acceptance.md`。
 
 ## 命令
 
@@ -73,7 +73,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `veto <Q-01> --choose B [--reason ...]` | 推翻可逆取舍的默认值：回到提出它的那个槽位，该槽位及下游作废 |
 | `confirm <Q-01> [--note ...]` | 提前确认默认值，关掉窗口；不阻塞、不改状态 |
 | `answer <字母\|序号> --rule "..."` | 回答 `BLOCKED` 的选择题并执行该选项绑定的动作，答案可沉淀为规则 |
-| `rework <槽位\|阶段> --reason` | 门禁 fail 后定向回退，**作废目标及下游全部槽位放行**，`--reason` 即归桶结论；目标只能是 `STAGE_TABLE` 中 `reworkable` 的阶段（`SPEC / SURVEY / DESIGN / IMPLEMENT`；槽位目标按其 `stage` 派生；`CHARTER` 是立项锚、`VERIFY` 是复核、`DONE` 是终点，例外与理由写在表里）；自驱回退到整轮上限（6）时拒绝并整轮止损进 BLOCKED；DONE 后验收不通过同样用它回到回退回合（同时作废旧验收记录） |
+| `rework <槽位\|阶段> --reason` | 门禁 fail 后定向回退，**作废目标及下游全部槽位放行**，`--reason` 即归桶结论；目标只能是 `STAGE_TABLE` 中 `reworkable` 的阶段（`SPEC / SURVEY / DESIGN / IMPLEMENT`；槽位目标按其 `stage` 派生；`CHARTER` 是立项锚、`VERIFY` 是复核、`DONE` 是本轮终点（之后可 `evolve`），例外与理由写在表里）；自驱回退到整轮上限（6）时拒绝并整轮止损进 BLOCKED；DONE 后验收不通过同样用它回到回退回合（同时作废旧验收记录） |
 | `amend "新需求" [--reason ...]` | 把追加的需求写进 `.trustee/CHARTER/change-log.md`，并强制回到 SPEC 重跑门禁；同时生成 `impact.md`（已有工件清单），VERIFY 的回看要求逐项处置 |
 | `evolve "<方向>" --from <产物>:<锚点>` | **只在 DONE 之后可用**的自主演进：方向须来自已落盘残差（`另一轮` 切片 / 目标复核处理去向 / 残余风险 / P2 / 验收发现 / feedback），锚点须在产物里找得到；写 change-log（来源 `ai-evolve` + 出处）、重置 `impact.md` 为待确认、作废 SPEC 及下游并清旧验收，回到 SPEC 重跑；不记 `rework`、不吃返工预算；原文外新需求仍走 `amend` 或升级 |
 | `rule "项目规范" [--scope commands]` | 项目/工具约定沉淀到 state，并出现在 `.trustee/README.md`。不写项目根 AGENTS.md，不回退状态 |

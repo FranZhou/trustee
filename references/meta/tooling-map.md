@@ -239,5 +239,5 @@ toolchain-probe.py 探测 → 装了 → 门禁调用外部工具
 **剩余未采纳项**（评估后判定不值得，理由留档）：
 
 - `OFT` 全量接入：它的追溯模型与我们五层不兼容，且需要 JDK 常驻。我们已复刻它最有价值的四项判定（duplicate/unwanted/predated+outdated/transitive），剩余收益不足以抵偿迁移成本。
-- `OFT` 的 `unwanted` 完整语义（覆盖到错误<b>类型</b>的条目）：我们只做到"parent 与链接表不一致"，更细的类型匹配需要给每条链接声明目标类型，当前层模型的 ID 前缀已隐含类型，收益有限。
+- `OFT` 的 `unwanted` 完整语义（覆盖到错误<b>类型</b>的条目）：我们只做到"parent 与 workorders/gwt 块头 parent 不一致"，更细的类型匹配需要给每条链接声明目标类型，当前层模型的 ID 前缀已隐含类型，收益有限。
 

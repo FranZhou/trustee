@@ -152,7 +152,7 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 
 **可选槽位标出来源**：`optional` 为 `None` 即必过；`advisory` 是无裁决器的辅助自检（`requirements-checklist.md`）；`event` 事件触发才落盘（`change-log.md` / `constraints.md` / `impact.md` / IMPLEMENT 出口现算的 `changed.txt` / `review-input.md`）；`policy` 由策略或命令契约决定（`acceptance.md` 看 `policy.acceptance`，build/lint 日志看 `commands.md` 是否配置）。只有必过槽位参与阶段完成判定。
 
-**返工目标**由阶段表 `STAGE_TABLE` 派生：可作 `rework` 目标的只有 `SPEC / SURVEY / DESIGN / IMPLEMENT`；`CHARTER` 是立项锚、`VERIFY` 是终点前复核、`DONE` 是终点。退阶取阶段序中的前一阶段（`paths.back_to`）。
+**返工目标**由阶段表 `STAGE_TABLE` 派生：可作 `rework` 目标的只有 `SPEC / SURVEY / DESIGN / IMPLEMENT`；`CHARTER` 是立项锚、`VERIFY` 是终点前复核、`DONE` 是本轮终点（之后可用 `evolve` 开下一轮）。退阶取阶段序中的前一阶段（`paths.back_to`）。
 
 三个容易混的点：**返工（`rework`）不是阶段**（只作废目标槽位及下游、不建目录）；**交接不是单独的文件**（带 `handoff=True` 的槽位在产物末尾写 `## 交接` 四节）；**追溯层号（L0–L4）是需求追溯的层，不是目录、不是阶段**（目录按阶段分）。
 
@@ -175,6 +175,8 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 | **DONE** | 交付；可选再用未参与实现的独立 subagent 做一次工作验收（或显式跳过，不阻塞交付） | `.trustee/README.md` 一页总结 + `acceptance.md` 或跳过记录 | `check_acceptance.py`（独立性 / 五小节 / 逐条验收表 / 结论自洽）；`gate VERIFY pass` 收口即进 DONE |
 
 `gate pass` **自己执行**裁决脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处。测试命令非零但日志里有可解析的失败用例时，日志照样保留，由 `replay_gate` 相对基线裁决：只放过基线既有失败，新增失败一律否决（基线既有失败必须如实登记，不能靠删除/改名/跳过掩盖成「全绿」）。`next` 默认先预检、通过再正式记门禁（命令末尾加 `--dry-run`）：跑同一套裁决，但不写 state、不计连败，修到通过再去掉它正式记。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`），`workorders.md` 末尾的「实施顺序」给出会话分组。
+
+`DONE` 是本轮终点，不是这件事的终点：交付后 AI 还可以用 `loopctl.py evolve "<方向>" --from <产物>:<锚点>` 从已落盘残差选一条开下一轮（回到 SPEC 重跑整条链；原文外的新需求仍走 `amend` 或问你）。口径见 `references/crosscut/methodology.md`「持续演进：每一轮都是下一轮的起点」。
 
 > [!NOTE]
 > **不绑定 git**：基线标识与改动清单在 git 仓里用 commit sha / `git diff`；项目用其他版本管理工具（hg / jj / svn …）或完全不使用版本管理时，自动改用 `.trustee/.snapshots/` 的文件快照（`snap-…`，含改动清单与 `verify_evidence --at` 回看源码用的文本副本）。暂存区检查、已推送历史改写检测、历史热点只在 git 仓生效；流程本身不以任何版本管理工具为前提。
@@ -404,7 +406,7 @@ selftest/                  # 门禁自身的回归矩阵（172 个用例集 / 62
 
 **判据脚本按阶段分桶**：`scripts/<阶段>/` 与 `references/<阶段>/` 同名，放裁决该阶段槽位的脚本（`IMPLEMENT` 不单设桶——逐单元约束由 `scripts/DESIGN/check_units.py` 与 `loopctl.py` 守）。
 
-**脚本共 28 个，你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 17 个是被 `gate` 自动调用的裁决器（含 `runtests.py`）；剩下 6 个是库与维护工具（`paths.py` / `cli.py` / `lexicon.py` / `agents_hook.py` / `check_release.py` / `check_doc_commands.py`）。
+**脚本共 28 个，你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 17 个是被 `gate` 自动调用的裁决器（含 `runtests.py`）；剩下 7 个是模型表、库与维护工具（`slots.py` / `paths.py` / `cli.py` / `lexicon.py` / `agents_hook.py` / `check_release.py` / `check_doc_commands.py`）。
 
 ---
 
