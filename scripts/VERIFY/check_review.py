@@ -28,12 +28,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# 脚本按层分了目录，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
-# 探针用 runtests 的契约读取）。把 scripts/ 与其下各层目录一起放进 sys.path，
+# 脚本按阶段分桶，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
+# 探针用 runtests 的契约读取）。把 scripts/ 与其下各阶段桶一起放进 sys.path，
 # 于是"谁在哪一层"只影响阅读，不影响 import。
 _SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 
 import hashlib
@@ -143,9 +143,9 @@ def parse_ok(verdict: str) -> tuple[str, str] | None:
 def certified_texts(rev_dir: Path) -> str:
     """本轮真正跑出来的东西：日志正文 + 来源戳里的命令。
 
-    日志**不按「review.md 同目录」找**。v4 把两份日志分在两层：`build.txt` 属 L4、
-    `current_tests.txt` 属 AS-IS，而 `review.md` 也在 L4——于是「同目录」只对得上一半，
-    `current_tests.txt` 永远读不到。读不到时本函数返回空串，而 `tool_not_attested()`
+    日志**不按「review.md 同目录」找**。日志按阶段分住：基线在 `SURVEY/`，本轮的
+    `current_tests.txt` / `build.txt` 在 `VERIFY/`，多仓产物还按端仓命名——只按
+    「同目录」找就会漏读。读不到时本函数返回空串，而 `tool_not_attested()`
     约定「没有日志就不判」，两道合起来的结果是：**review 里随手写一条跑过的测试名，
     没有任何东西会来核对**。夹具以前把日志摆在与 review 同目录的用例根下，所以这条
     失效在自测里看不见。

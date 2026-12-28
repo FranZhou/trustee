@@ -35,7 +35,7 @@ from pathlib import Path
 
 _SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 import loopctl  # noqa: E402
 import paths  # noqa: E402

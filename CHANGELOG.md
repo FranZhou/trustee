@@ -60,10 +60,15 @@
   IMPLEMENT / VERIFY`），跨界文档留 `crosscut / control / roles / meta`；`DOC-MAP.md` 表 A/B/C 与
   `ARTIFACT-MAP.md` 槽位总表由 `paths.py --write-doc-map` / `--write-artifact-map` 重生成；
   `README.md`、`SKILL.md` 与 `references/` 全部同步为槽位 / 阶段口径。
+- **`scripts/` 也按阶段分桶**：判据脚本从 `L0 / L1 / L2 / L4 / AS-IS` 移到
+  `CHARTER / SPEC / SURVEY / DESIGN / VERIFY`（`paths.SCRIPT_BUCKET` 登记，桶名与 `references/` 同名；
+  跨界工具留 `crosscut / control / dev / meta` 与 `model/`），仓库路径里不再有层号目录；文档、模板、
+  自测与 `README.md` 里的脚本路径同步，`check_release.py` 补「脚本登记不落后于目录 + 声明桶与文件位置
+  一致」两项自检。
 - **槽位 / 阶段 / 追溯层三者边界单独成文**：新增 `references/crosscut/slots-vs-layers.md`——
   槽位是唯一对象、阶段是槽位的分组与推进单位、追溯层（L0–L4）只剩需求链语义；给出对照表
   （追溯层 ↔ 承载槽位 ↔ 阶段 ↔ 门禁）、旧说法迁移表、仍保留 `L0–L4` 字面的契约位置
-  （`traceability.md` 固定节标题、ID 前缀、完成度公式、`scripts/` 历史分桶），并说明 `G1/G2/G3`
+  （`traceability.md` 固定节标题、ID 前缀、完成度公式），并说明 `G1/G2/G3`
   只是阶段出口代号。登记进 `paths.CROSS_DOCS` 并重生成 `DOC-MAP.md` / `ARTIFACT-MAP.md`。
 - **全量文档按槽位口径复核**：跨阶段规则、状态机、loop、度量、阶段方法、角色卡与模板中把
   「层」当阶段 / 目录 / 返工目标的写法统一改为槽位或阶段名（回写 `spec.md`、`rework DESIGN`、
@@ -147,7 +152,7 @@
   重出同一选择框，再用 `loopctl.py mode <single|multi> --acceptance <yes|no> --note "用户切换：<原话>"`
   落盘，不重跑已过的门禁、不清已有产物。
 - **交付后的可选独立验收**：新增工件 `acceptance.md`（落 `.trustee/L4/DONE/`）、模板
-  `assets/L4/acceptance.template.md`、校验器 `scripts/L4/check_acceptance.py`、操作卡
+  `assets/L4/acceptance.template.md`、校验器 `scripts/VERIFY/check_acceptance.py`、操作卡
   `references/L4/acceptance-card.md`；`loopctl.py accept --artifact <acceptance.md>` 跑校验并
   把结论（通过 / 有保留 / 不通过）+ artifact + sha 记进 `state.acceptance`（封印字段），
   `accept --skip --note` 显式跳过。不阻塞交付、不写 `gates`；结论「不通过」按发现

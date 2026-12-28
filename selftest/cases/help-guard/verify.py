@@ -100,7 +100,7 @@ tmp = Path(tempfile.mkdtemp(prefix="help-guard-copy-"))
 try:
     copy_scripts = tmp / "scripts"
     shutil.copytree(SCRIPTS, copy_scripts, ignore=shutil.ignore_patterns("__pycache__"))
-    victims = ["L4/check_evidence.py", "paths.py"]
+    victims = ["VERIFY/check_evidence.py", "paths.py"]
     for rel in victims:
         v = copy_scripts / rel
         v.write_text(strip_guard(v.read_text(encoding="utf-8")), encoding="utf-8")
@@ -111,7 +111,7 @@ try:
         print("[OK] 漏调 guard_help 被静态扫出")
 
     # 4) 漏调后的实际行为：check_evidence 把 --help 当证据文件判非零；paths 打印索引表而不是用法。
-    r1, _ = run_help(copy_scripts / "L4/check_evidence.py", "--help")
+    r1, _ = run_help(copy_scripts / "VERIFY/check_evidence.py", "--help")
     r2, _ = run_help(copy_scripts / "paths.py", "--help")
     if r1.returncode != 0 and not (r2.stdout or "").lstrip().startswith("用法"):
         print("[OK] 漏调副本的 --help 不再给用法（check_evidence 非零 / paths 打印索引表）")

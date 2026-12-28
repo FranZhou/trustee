@@ -20,19 +20,19 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# 脚本按层分了目录，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
-# 探针用 runtests 的契约读取）。把 scripts/ 与其下各层目录一起放进 sys.path，
+# 脚本按阶段分桶，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
+# 探针用 runtests 的契约读取）。把 scripts/ 与其下各阶段桶一起放进 sys.path，
 # 于是"谁在哪一层"只影响阅读，不影响 import。
 _SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 
 import re
 import sys
 from pathlib import Path
 
-import paths          # 日志落点统一由它给：lint 基线与结果不在同一层目录
+import paths          # 日志落点统一由它给：lint 基线与结果不在同一阶段目录
 import lexicon
 
 # 必需小节 → (可接受的标题写法, 是否必须有实质内容)。按 `## ` 标题匹配，不扫全文。

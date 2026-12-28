@@ -30,12 +30,12 @@ import ast
 import sys
 from pathlib import Path
 
-# 脚本按层分了目录，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
-# 探针用 runtests 的契约读取）。把 scripts/ 与其下各层目录一起放进 sys.path，
+# 脚本按阶段分桶，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
+# 探针用 runtests 的契约读取）。把 scripts/ 与其下各阶段桶一起放进 sys.path，
 # 于是"谁在哪一层"只影响阅读，不影响 import。
 _SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 
 import argparse
@@ -135,7 +135,7 @@ def _under(paths: list[Path], base: Path) -> list[Path]:
 
 
 def _script_exists(scripts: set[str], name: str) -> bool:
-    """脚本按层分目录后，裸名必须递归找一遍——只查 scripts/ 根会把所有真实脚本
+    """脚本按阶段分桶后，裸名必须递归找一遍——只查 scripts/ 根会把所有真实脚本
     都判成「已删除」，于是这条守卫永远在报假警，直到有人把它关掉。"""
     return name in scripts
 
@@ -315,6 +315,53 @@ def role_card_check(root: Path, paths_mod, mode_roles: dict[str, str] | None) ->
             probs.append(f"paths.ROLE_CARDS 给 {stage} 登记了 {sorted(expected - actual)}，"
                          "但 loopctl.MODE_ROLES 里没有 — next 打印的角色与角色卡对不上")
     return probs
+
+
+def script_layout_check(root: Path, paths_mod, py_files: list[Path]) -> list[str]:
+    """scripts/ 的登记与位置三方对拍：不落后于目录、声明桶与文件位置一致、根只放共享库。
+
+    DOC-MAP 的「登记规则」写着这三条，但只靠生成的表存在并不能保证「声明桶 = 文件位置」：
+    把文件挪进别的桶而没改 `SCRIPT_BUCKET`，DOC-MAP 仍是旧路径会报死链；反过来改了表
+    没搬文件，则要等某个路径引用才暴露。这里直接按登记表逐项核，让错误第一句就说清。
+    """
+    probs: list[str] = []
+    scripts_dir = root / "scripts"
+    if not scripts_dir.is_dir():
+        return probs
+    bucket = dict(getattr(paths_mod, "SCRIPT_BUCKET", {}))
+    shared = tuple(getattr(paths_mod, "SCRIPT_SHARED", ()))
+    model_rel = getattr(paths_mod, "SLOT_MODEL_MODULE", "model/slots.py")
+    model_name = Path(model_rel).name
+    for py in _under(py_files, scripts_dir):
+        rel = py.relative_to(scripts_dir).as_posix()
+        if py.name in bucket:
+            expect = f"{bucket[py.name]}/{py.name}"
+            if rel != expect:
+                probs.append(
+                    f"scripts/{rel} 与登记不一致：paths.SCRIPT_BUCKET 写 {py.name} 在 "
+                    f"scripts/{bucket[py.name]}/ — 搬文件忘了改表，或改了表忘了搬")
+        elif py.name in shared:
+            if rel != py.name:
+                probs.append(
+                    f"scripts/{rel} 应位于 scripts/ 根（paths.SCRIPT_SHARED 声明它是共享库）")
+        elif rel == model_rel:
+            pass
+        else:
+            probs.append(
+                f"scripts/{rel} 未登记在 paths.SCRIPT_BUCKET / SCRIPT_SHARED — "
+                "索引落后于目录，按表找的人看不到它；补一行登记或删掉文件")
+    for name, d in bucket.items():
+        if not (scripts_dir / d / name).exists():
+            probs.append(
+                f"paths.SCRIPT_BUCKET 声明 {name} 位于 scripts/{d}/，但那里没有这个文件 — "
+                "声明领先于目录，搬文件时同步登记表")
+    for name in shared:
+        if not (scripts_dir / name).exists():
+            probs.append(f"paths.SCRIPT_SHARED 声明共享库 scripts/{name}，但它不存在")
+    if not (scripts_dir / model_rel).exists():
+        probs.append(f"槽位表 scripts/{model_rel} 不存在 — 唯一真相失踪")
+    return probs
+
 
 
 def main() -> int:
@@ -573,6 +620,7 @@ def main() -> int:
             problems.append(f"scripts/paths.py 无法导入（{exc}）— 槽位单表失去校验对象")
         else:
             problems.extend(slot_model_self_check(root, _pmap, py_files))
+            problems.extend(script_layout_check(root, _pmap, py_files))
 
     # 7. references 索引完整性：任何一篇 references 文档都必须被**某个索引**收录。
     #    这一版起索引是 DOC-MAP.md（表 A 阶段必读/按需 + 表 B 横切登记），SKILL.md
@@ -614,7 +662,7 @@ def main() -> int:
     TRUSTEE_PREFIX = ".trustee/"
     skip_files = {"CHANGELOG.md"}
     # 扫描面不止 .md：CI 工作流（.github/workflows/gates.yml）与 install.sh 同样
-    # 逐字写着脚本路径。资料按层分片后 selftest.py 搬进 scripts/dev/、check_release.py
+    # 逐字写着脚本路径。资料按阶段分桶后 selftest.py 搬进 scripts/dev/、check_release.py
     # 搬进 scripts/meta/，两处 YAML 没跟着改，CI 从此每次都在第一步报
     # "can't open file 'scripts/selftest.py'"——而本地全绿，谁也不会去看 Actions。
     # 路径引用不跟着搬，是这一版最高频的缺陷，所以扫描面按「会写路径的文件」定，
@@ -643,7 +691,7 @@ def main() -> int:
                     continue
                 seen_m.add(m)
                 # `.trustee/` 下的路径是**运行时产物**，仓库里本来就没有：产物的
-                # 层目录名（`CHARTER/`、`crosscut/`）与 references 的层目录同名，正则
+                # 桶目录名（`CHARTER/`、`crosscut/`）与 references 的桶目录同名，正则
                 # 一定会把它们当成本仓库路径。判据只能看它前面有没有 `.trustee/`。
                 if text[max(0, mm.start() - len(TRUSTEE_PREFIX)):mm.start()] == TRUSTEE_PREFIX:
                     continue
@@ -664,13 +712,13 @@ def main() -> int:
 
             # 8a. 相对链接（`../crosscut/x.md`、`./x.md`）按文档自己的目录解析。
             #     上面那条正则只认"以 references/ 开头"的写法，相对链接一条都匹配不到。
-            #     目录按层重排时最容易漏的就是这一种：文件搬走了，正文里的相对路径
+            #     目录按桶重排时最容易漏的就是这一种：文件搬走了，正文里的相对路径
             #     不会自己跟着走，于是 1.4.0 里 5 条断链静默活了一整版。
             for m in sorted(set(re.findall(
                     r"`((?:\.{1,2}/)+[A-Za-z0-9_\-./]+\.(?:md|py|sh|txt|json|yml))`", text))):
                 if not (md.parent / m).exists():
                     problems.append(
-                        f"{rel} 引用了不存在的相对路径 {m} — 文件搬过层目录，"
+                        f"{rel} 引用了不存在的相对路径 {m} — 文件搬过桶目录，"
                         "链接没跟着改；按它打开的人会走进 404")
 
             # 8b. 裸脚本名（不带 scripts/ 前缀）同样要存在。
@@ -717,7 +765,7 @@ def main() -> int:
     #    SKILL.md 曾手抄一份 `init|next|status|gate|enter|rework|answer|amend|rule`，
     #    漏了 escalate 与 reset——按文档找命令的人会以为它们不存在，而"手抄一份清单"
     #    这个动作本身就是漂移源。argparse 是唯一权威，从代码读，不从文档读。
-    # 同样按名字找：脚本按层分目录后 loopctl.py 在 scripts/control/，写死根路径会让
+    # 同样按名字找：脚本按阶段分桶后 loopctl.py 在 scripts/control/，写死根路径会让
     # 整条第 9 项形同虚设——它不报错、也不检查，看起来一切正常。
     scripts_root = root / "scripts"
     # 没有 scripts/ 的夹具（负向用例里常见）不该被报"loopctl 失踪"——那不是它的缺陷。
@@ -733,7 +781,7 @@ def main() -> int:
                                      loopctl.read_text(encoding="utf-8"))))
         # SKILL.md 是速查表，loop-controller.md 是完整命令表——两处都必须能查到
         # 每个子命令。只校验其中一处，等于允许另一处悄悄漏项。
-        # 按名字递归找，不写死 references/loop-controller.md：资料按层分目录后它搬到了
+        # 按名字递归找，不写死 references/loop-controller.md：资料按阶段分桶后它搬到了
         # references/control/，写死的路径让这条守卫在 moved 之后静默跳过——门禁"看起来在跑"。
         ctrl_doc = by_name.get("loop-controller.md")
         if ctrl_doc is not None and not ctrl_doc.resolve().is_relative_to(
@@ -755,7 +803,7 @@ def main() -> int:
 
     # 9b. 脚本里写死的仓库路径必须存在。
     #     第 8 条只管文档 → 文件，脚本里的 `root / "references" / "loop-controller.md"`
-    #     没人管。资料按层分目录后，本文件自己的第 9 项就指向了搬走前的
+    #     没人管。资料按阶段分桶后，本文件自己的第 9 项就指向了搬走前的
     #     `references/loop-controller.md`——它不报错，只是从此不再检查任何东西，
     #     而 CI 全绿。门禁"看起来在跑"比门禁没写更贵，所以脚本侧的路径也要有裁决者。
     SCRIPTS_PATH_EXEMPT = {

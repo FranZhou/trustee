@@ -5,7 +5,7 @@
 > **读者：机器 + 维护者**（不是给人从头读到尾的散文）。三张表由 `python3 scripts/paths.py --write-doc-map` 生成，**不要手改**——
 > `check_release.py` 会逐行比对，改了下一次自检就红。
 > 判断依据在 `scripts/paths.py`：`GUIDE_OF`（阶段 → 必读 / 按需）、`CROSS_DOCS`（跨阶段 → 适用 + 触发条件）、
-> `SCRIPT_LAYER`（脚本 → 所在目录）、`TEMPLATE_OF`（槽位 → 模板），以及 `scripts/model/slots.py`
+> `SCRIPT_BUCKET`（脚本 → 所在桶）、`TEMPLATE_OF`（槽位 → 模板），以及 `scripts/model/slots.py`
 > 的槽位表（阶段、槽位、判据）。
 
 ## 目录为什么按阶段分
@@ -24,14 +24,16 @@
     卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 三方对拍由 `check_release.py` 守。
   - `meta/` 管方法自身。对标谁、自建还是用现成、遇到过哪些问题——改 skill 的人才读。
 
-**文档按阶段分桶，项目工件也按阶段落盘。** `references/<阶段>/` 与 `.trustee/<阶段>/` 同名不同根：
-前者是「读什么方法」，后者是「产出落到哪」；表 A 一行一行把两者与槽位、模板、判据连起来。
-`scripts/` 仍按历史分桶放（`L0 / L1 / L2 / L4 / AS-IS / crosscut / control / meta / dev`，加上唯一的
-槽位表 `model/slots.py`），那是脚本实现位置，不是流程坐标系；槽位 → 判据 → 脚本的对应由表 A 的判据列给出。
+**文档按阶段分桶，项目工件也按阶段落盘，判据脚本跟它裁决的槽位同桶。** `references/<阶段>/`、
+`assets/<阶段>/` 与 `.trustee/<阶段>/` 同名不同根：读的方法、抄的模板、落盘的产物用同一套阶段名；
+`scripts/<阶段>/` 放裁决该阶段槽位的判据脚本（`paths.SCRIPT_BUCKET` 登记，与 `references/` 同名），
+跨界工具留在 `crosscut / control / dev / meta` 与唯一的槽位表 `model/slots.py`。槽位 → 判据 → 脚本的
+对应由表 A 的判据列给出。
 
-**空目录不建。** `scripts/` 下没有 `L3/`：验收契约（`gwt.md`）由 `check_units.py` 与
-`check_granularity.py` 兼判（同时看 `workorders.md` 与 `gwt.md`），实现侧由 `replay_gate.py` 与
-`loopctl.py` 的状态级检查守，不单设一个目录。建一个空目录只会让人以为这一阶段还有脚本没写。
+**空目录不建。** `scripts/` 的桶按阶段不按追溯层：没有 `L3/` 这类目录——同一阶段的两份槽位产物
+（`workorders.md`、`gwt.md`）都由 `scripts/DESIGN/check_units.py` 判，下沉是否够由 `scripts/crosscut/check_granularity.py`
+判；`IMPLEMENT/` 也不建，逐单元约束由 `check_units.py` 与 `loopctl.py` 的状态级检查守。建一个空目录
+只会让人以为这一阶段还有脚本没写。
 
 ## 表 A：项目侧——一个阶段读什么、写什么
 
@@ -92,9 +94,9 @@
 表 A 按阶段查「这一阶段读什么」，表 B 按触发查「什么时候读」，表 C 按归属查
 「这个桶 / 目录到底有哪些东西」。三张表同源，所以不存在第三份要手工同步的清单。
 
-「归属」列：文档与模板写所在的 `references/` / `assets/` 桶名（阶段名或四桶）；
-脚本写所在的 `scripts/` 子目录（`L0 / L1 / L2 / L4 / AS-IS / crosscut / control / meta / dev`），
-因为脚本目录仍按历史分桶组织，不随槽位改名；这些目录名不是追溯层。
+「归属」列：文档、模板与脚本写所在的桶名（阶段名或跨界桶）；脚本的 `scripts/<阶段>/` 与
+`references/<阶段>/` 同名，跨界工具在 `crosscut / control / dev / meta`，共享库 `paths.py` / `cli.py`
+归 `—`。
 
 `—` 只有两类：两张索引自身，以及 `scripts/paths.py` / `cli.py` 这两个被所有阶段共用的模块。
 
@@ -103,17 +105,30 @@
 |---|---|---|---|
 | CHARTER | 文档 | `agents-contract.md` | `references/CHARTER/agents-contract.md` |
 | CHARTER | 文档 | `command-contract.md` | `references/CHARTER/command-contract.md` |
+| CHARTER | 脚本 | `check_sources.py` | `scripts/CHARTER/check_sources.py` |
+| CHARTER | 脚本 | `toolchain-probe.py` | `scripts/CHARTER/toolchain-probe.py` |
 | CHARTER | 模板 | `commands.template.md` | `assets/CHARTER/commands.template.md` |
 | CHARTER | 模板 | `intake.template.md` | `assets/CHARTER/intake.template.md` |
 | CHARTER | 模板 | `sources.template.md` | `assets/CHARTER/sources.template.md` |
 | SPEC | 文档 | `change-dimensions.md` | `references/SPEC/change-dimensions.md` |
 | SPEC | 文档 | `spec-card.md` | `references/SPEC/spec-card.md` |
 | SPEC | 文档 | `spec.md` | `references/SPEC/spec.md` |
+| SPEC | 脚本 | `check_l0.py` | `scripts/SPEC/check_l0.py` |
+| SPEC | 脚本 | `check_spec.py` | `scripts/SPEC/check_spec.py` |
 | SPEC | 模板 | `requirements-checklist.template.md` | `assets/SPEC/requirements-checklist.template.md` |
 | SPEC | 模板 | `spec.template.md` | `assets/SPEC/spec.template.md` |
 | SPEC | 模板 | `traceability.template.md` | `assets/SPEC/traceability.template.md` |
+| SURVEY | 文档 | `codebase-reality.md` | `references/SURVEY/codebase-reality.md` |
+| SURVEY | 文档 | `harness-discipline.md` | `references/SURVEY/harness-discipline.md` |
+| SURVEY | 文档 | `survey-card.md` | `references/SURVEY/survey-card.md` |
+| SURVEY | 脚本 | `check_reality.py` | `scripts/SURVEY/check_reality.py` |
+| SURVEY | 脚本 | `check_survey.py` | `scripts/SURVEY/check_survey.py` |
+| SURVEY | 脚本 | `verify_evidence.py` | `scripts/SURVEY/verify_evidence.py` |
+| SURVEY | 模板 | `reality-audit.template.md` | `assets/SURVEY/reality-audit.template.md` |
+| SURVEY | 模板 | `survey-ledger.template.md` | `assets/SURVEY/survey-ledger.template.md` |
 | DESIGN | 文档 | `design-card.md` | `references/DESIGN/design-card.md` |
 | DESIGN | 文档 | `design.md` | `references/DESIGN/design.md` |
+| DESIGN | 脚本 | `check_units.py` | `scripts/DESIGN/check_units.py` |
 | DESIGN | 模板 | `gwt.template.md` | `assets/DESIGN/gwt.template.md` |
 | DESIGN | 模板 | `workorders.template.md` | `assets/DESIGN/workorders.template.md` |
 | IMPLEMENT | 文档 | `debug-fix.md` | `references/IMPLEMENT/debug-fix.md` |
@@ -123,16 +138,18 @@
 | VERIFY | 文档 | `understanding-fidelity.md` | `references/VERIFY/understanding-fidelity.md` |
 | VERIFY | 文档 | `verify-card.md` | `references/VERIFY/verify-card.md` |
 | VERIFY | 文档 | `verify.md` | `references/VERIFY/verify.md` |
+| VERIFY | 脚本 | `check_acceptance.py` | `scripts/VERIFY/check_acceptance.py` |
+| VERIFY | 脚本 | `check_backcheck.py` | `scripts/VERIFY/check_backcheck.py` |
+| VERIFY | 脚本 | `check_convergence.py` | `scripts/VERIFY/check_convergence.py` |
+| VERIFY | 脚本 | `check_evidence.py` | `scripts/VERIFY/check_evidence.py` |
+| VERIFY | 脚本 | `check_review.py` | `scripts/VERIFY/check_review.py` |
+| VERIFY | 脚本 | `replay_gate.py` | `scripts/VERIFY/replay_gate.py` |
+| VERIFY | 脚本 | `rollup_coverage.py` | `scripts/VERIFY/rollup_coverage.py` |
 | VERIFY | 模板 | `acceptance.template.md` | `assets/VERIFY/acceptance.template.md` |
 | VERIFY | 模板 | `backcheck.template.md` | `assets/VERIFY/backcheck.template.md` |
 | VERIFY | 模板 | `convergence.template.md` | `assets/VERIFY/convergence.template.md` |
 | VERIFY | 模板 | `evidence.template.md` | `assets/VERIFY/evidence.template.md` |
 | VERIFY | 模板 | `review.template.md` | `assets/VERIFY/review.template.md` |
-| SURVEY | 文档 | `codebase-reality.md` | `references/SURVEY/codebase-reality.md` |
-| SURVEY | 文档 | `harness-discipline.md` | `references/SURVEY/harness-discipline.md` |
-| SURVEY | 文档 | `survey-card.md` | `references/SURVEY/survey-card.md` |
-| SURVEY | 模板 | `reality-audit.template.md` | `assets/SURVEY/reality-audit.template.md` |
-| SURVEY | 模板 | `survey-ledger.template.md` | `assets/SURVEY/survey-ledger.template.md` |
 | crosscut | 文档 | `document-architecture.md` | `references/crosscut/document-architecture.md` |
 | crosscut | 文档 | `execution-flows.md` | `references/crosscut/execution-flows.md` |
 | crosscut | 文档 | `granularity-ladder.md` | `references/crosscut/granularity-ladder.md` |
@@ -160,31 +177,16 @@
 | roles | 文档 | `spec-writer.md` | `references/roles/spec-writer.md` |
 | roles | 文档 | `surveyor.md` | `references/roles/surveyor.md` |
 | roles | 文档 | `verifier.md` | `references/roles/verifier.md` |
+| dev | 脚本 | `runtests.py` | `scripts/dev/runtests.py` |
+| dev | 脚本 | `selftest.py` | `scripts/dev/selftest.py` |
 | meta | 文档 | `e2e-validation-findings.md` | `references/meta/e2e-validation-findings.md` |
 | meta | 文档 | `harness-survey.md` | `references/meta/harness-survey.md` |
 | meta | 文档 | `methodology-map.md` | `references/meta/methodology-map.md` |
 | meta | 文档 | `tooling-map.md` | `references/meta/tooling-map.md` |
 | meta | 脚本 | `check_doc_commands.py` | `scripts/meta/check_doc_commands.py` |
 | meta | 脚本 | `check_release.py` | `scripts/meta/check_release.py` |
-| L4 | 脚本 | `check_acceptance.py` | `scripts/L4/check_acceptance.py` |
-| L0 | 脚本 | `check_backcheck.py` | `scripts/L0/check_backcheck.py` |
-| L4 | 脚本 | `check_convergence.py` | `scripts/L4/check_convergence.py` |
-| L4 | 脚本 | `check_evidence.py` | `scripts/L4/check_evidence.py` |
-| L0 | 脚本 | `check_l0.py` | `scripts/L0/check_l0.py` |
-| AS-IS | 脚本 | `check_reality.py` | `scripts/AS-IS/check_reality.py` |
-| L4 | 脚本 | `check_review.py` | `scripts/L4/check_review.py` |
-| L0 | 脚本 | `check_sources.py` | `scripts/L0/check_sources.py` |
-| L1 | 脚本 | `check_spec.py` | `scripts/L1/check_spec.py` |
-| AS-IS | 脚本 | `check_survey.py` | `scripts/AS-IS/check_survey.py` |
-| L2 | 脚本 | `check_units.py` | `scripts/L2/check_units.py` |
 | — | 脚本 | `cli.py` | `scripts/cli.py` |
 | — | 脚本 | `paths.py` | `scripts/paths.py` |
-| L4 | 脚本 | `replay_gate.py` | `scripts/L4/replay_gate.py` |
-| L4 | 脚本 | `rollup_coverage.py` | `scripts/L4/rollup_coverage.py` |
-| dev | 脚本 | `runtests.py` | `scripts/dev/runtests.py` |
-| dev | 脚本 | `selftest.py` | `scripts/dev/selftest.py` |
-| L0 | 脚本 | `toolchain-probe.py` | `scripts/L0/toolchain-probe.py` |
-| AS-IS | 脚本 | `verify_evidence.py` | `scripts/AS-IS/verify_evidence.py` |
 | — | 索引 | `ARTIFACT-MAP.md` | `references/ARTIFACT-MAP.md` |
 | — | 索引 | `DOC-MAP.md` | `references/DOC-MAP.md` |
 
@@ -204,18 +206,19 @@
 `check_release.py` 核对三个方向，任一不成立就红：
 
 1. **索引不落后于目录**：`references/` 下每个 `.md` 必须在 `GUIDE_OF` 或 `CROSS_DOCS` 里
-   （两张索引自身除外）；`scripts/` 下每个 `.py` 必须在 `SCRIPT_LAYER` 或 `SCRIPT_SHARED` 里
+   （两张索引自身除外）；`scripts/` 下每个 `.py` 必须在 `SCRIPT_BUCKET` 或 `SCRIPT_SHARED` 里
    （槽位表 `model/slots.py` 单列）；
    `assets/` 下每个 `.template.md` 必须挂在某个槽位上，或登记为独立模板。
    理由：索引一旦落后，按索引加载的人永远读不到新文档——那篇文档等于没写。
 2. **索引不领先于目录**：表里点到的路径必须真实存在（死链检查覆盖）。
-3. **声明与目录一致**：`SCRIPT_LAYER` 写 L1，文件就必须位于 `scripts/L1/`；
+3. **声明与目录一致**：`SCRIPT_BUCKET` 写 SPEC，文件就必须位于 `scripts/SPEC/`；
    `scripts/` 根只允许 `paths.py` 与 `cli.py`。搬了文件忘了改表、或改了表忘了搬，都会红。
    另外两张索引本身也逐行比对（表与 `paths.py` 现算结果不一致即红），所以手改表没有意义。
 
 **桶名约定**（靠评审守，不靠脚本卡）：`references/` 的子目录只用六个阶段名
 （`CHARTER / SPEC / SURVEY / DESIGN / IMPLEMENT / VERIFY`）与四个跨界桶
-（`crosscut / control / roles / meta`），新的分类先想清楚归哪个桶，不随意建「其他」。
+（`crosscut / control / roles / meta`）；`scripts/` 的阶段桶与 `references/` 同名，跨界工具在
+`crosscut / control / dev / meta` 与 `model/`。新的分类先想清楚归哪个桶，不随意建「其他」。
 
 所以新增一篇文档的正常动作是三步：写文件 → 在 `scripts/paths.py` 的对应 dict 里加一行 →
 跑 `python3 scripts/paths.py --write-doc-map`。漏了第二步，自检会告诉你漏了哪一篇。

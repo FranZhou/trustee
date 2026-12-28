@@ -5,7 +5,7 @@
 # calcure #178 就是这种交付：缺陷早已修好，本轮只加 7 条用例。
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
-export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/CHARTER:$ROOT/scripts/SPEC:$ROOT/scripts/SURVEY:$ROOT/scripts/DESIGN:$ROOT/scripts/VERIFY:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 cd "$d"

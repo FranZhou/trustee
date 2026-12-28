@@ -56,7 +56,7 @@ PY
 
 expect() {                                  # $1 文件 $2 期望 exit $3 期望输出片段
   set +e
-  out=$(python3 "$ROOT/scripts/L4/check_convergence.py" "$W/$1" 2>&1)
+  out=$(python3 "$ROOT/scripts/VERIFY/check_convergence.py" "$W/$1" 2>&1)
   got=$?
   set -e
   if [ "$got" != "$2" ]; then
@@ -75,7 +75,7 @@ expect ok.md 0 ""
 expect zero-yes.md 1 "五项计数全是 0"
 expect work-no.md 1 "五项计数合计 9"
 set +e
-out=$(python3 "$ROOT/scripts/L4/check_convergence.py" --part merge "$W/same-view.md" 2>&1)
+out=$(python3 "$ROOT/scripts/VERIFY/check_convergence.py" --part merge "$W/same-view.md" 2>&1)
 got=$?
 set -e
 if [ "$got" != 1 ] || ! printf '%s\n' "$out" | grep -q "三个视角逐字相同"; then

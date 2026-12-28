@@ -167,7 +167,7 @@ ledger = """# SURVEY LEDGER — 多仓只改一端
 (base / "survey-ledger.md").write_text(ledger, encoding="utf-8")
 PY
 
-export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/CHARTER:$ROOT/scripts/SPEC:$ROOT/scripts/SURVEY:$ROOT/scripts/DESIGN:$ROOT/scripts/VERIFY:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 fail=0
 say() { echo "[FAIL] $*"; fail=1; }
 
@@ -303,14 +303,14 @@ cat > .trustee/VERIFY/evidence.md <<'EOF_MD'
 
 - [x] `check_evidence.py` 通过
 EOF_MD
-out=$(python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/VERIFY/evidence.md \
+out=$(python3 "$ROOT/scripts/VERIFY/check_evidence.py" .trustee/VERIFY/evidence.md \
       .trustee/SPEC/spec.md .trustee/VERIFY/changed.txt 2>&1) && rc=0 || rc=$?
 [ "$rc" = 0 ] || say "只改一端的多仓证据包应放行，实得 exit=${rc}：$out"
 
 # 写成裸 build：多仓下未限定端仓的行不落到任何仓上 → 必须拦（否则会盖掉「app 没验」这类缺行）
 sed 's/- \[x\] build@server：PASS（build.server.txt）/- [x] build：PASS（build.server.txt）/' \
   .trustee/VERIFY/evidence.md > .trustee/VERIFY/ev-flat.md
-out=$(python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/VERIFY/ev-flat.md \
+out=$(python3 "$ROOT/scripts/VERIFY/check_evidence.py" .trustee/VERIFY/ev-flat.md \
       .trustee/SPEC/spec.md 2>&1) && rc=0 || rc=$?
 [ "$rc" = 1 ] || say "多仓证据写裸 build 应被拦，实得 exit=$rc"
 echo "$out" | grep -q "build@server" || say "缺行诊断没给出按端仓写法：$out"

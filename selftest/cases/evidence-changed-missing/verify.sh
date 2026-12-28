@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 
 expect() {                                  # $1 目录 $2 期望 exit $3 期望输出片段
   set +e
-  out=$(cd "$1" && python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/VERIFY/evidence.md .trustee/SPEC/spec.md changed.txt 2>&1)
+  out=$(cd "$1" && python3 "$ROOT/scripts/VERIFY/check_evidence.py" .trustee/VERIFY/evidence.md .trustee/SPEC/spec.md changed.txt 2>&1)
   got=$?
   set -e
   if [ "$got" != "$2" ]; then

@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as td:
     raw.write_text("会员在到期后 7 天内续费时，有效期按自然日顺延 30 天，且重复回调只延长一次。\n",
                    encoding="utf-8")
     args = [str(spec)]
-    run_spec = lambda: run("L1/check_spec.py", args, proj)  # noqa: E731
+    run_spec = lambda: run("SPEC/check_spec.py", args, proj)  # noqa: E731
 
     rc, out = run_spec()
     expect("spec 基线", rc, out, 0)
@@ -114,7 +114,7 @@ with tempfile.TemporaryDirectory() as td:
     flow = proj / ".trustee/SPEC/flow.md"
     shutil.copyfile(ROOT / "selftest/cases/flow-real/.trustee/SPEC/spec.md", flow)
     fargs = [str(flow)]
-    run_flow = lambda: run("L1/check_spec.py", fargs, proj)  # noqa: E731
+    run_flow = lambda: run("SPEC/check_spec.py", fargs, proj)  # noqa: E731
 
     rc, out = run_flow()
     expect("交互表基线", rc, out, 0)
@@ -155,7 +155,7 @@ with tempfile.TemporaryDirectory() as td:
     shutil.copytree(ROOT / "selftest/cases/backcheck-ok/tests", wd / "tests")
     bc = wd / "backcheck.md"
     bargs = ["backcheck.md", "traceability.md", ".trustee/SPEC/spec.md"]
-    run_bc = lambda: run("L0/check_backcheck.py", bargs, wd)  # noqa: E731
+    run_bc = lambda: run("VERIFY/check_backcheck.py", bargs, wd)  # noqa: E731
 
     rc, out = run_bc()
     expect("回看基线", rc, out, 0)

@@ -8,7 +8,7 @@
 #      放行不等于全绿——按关键词只留「提醒行」的过滤曾把这句话滤掉，这里钉死不许回来。
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
-export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/CHARTER:$ROOT/scripts/SPEC:$ROOT/scripts/SURVEY:$ROOT/scripts/DESIGN:$ROOT/scripts/VERIFY:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 printf 'for i in range(80): print(f"L{i}")\nimport sys; sys.exit(1)\n' > "$d/deny_long.py"

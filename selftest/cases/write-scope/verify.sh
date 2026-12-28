@@ -47,7 +47,7 @@ EOF
 # 是「只写一个家」唯一的例外——零例外的版本必须把这条路径也钉住。
 # 契约还没填，所以 --write 返回 2（绿地）；那不是失败，`set -e` 要放它过去。
 # 3.0 起 CHARTER 门禁会实测命令契约，commands.md 必须先存在（模板即可放行绿地）。
-rc=0; python3 "$S/L0/toolchain-probe.py" --root . --write >/dev/null || rc=$?
+rc=0; python3 "$S/CHARTER/toolchain-probe.py" --root . --write >/dev/null || rc=$?
 [ "$rc" -eq 2 ] || { echo "FAIL: --write 退回 $rc，期望 2（模板已写但契约未配置）"; exit 1; }
 # 顺序要紧：amend / constrain 会把状态拉回 SPEC，之后再记 CHARTER 的门禁会被拒。
 python3 "$S/control/loopctl.py" gate CHARTER pass >/dev/null

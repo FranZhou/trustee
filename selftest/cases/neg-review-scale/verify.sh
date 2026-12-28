@@ -20,7 +20,7 @@ git add -A && git commit -qm base
 BASE=$(git rev-parse HEAD)
 
 probe() {
-  PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta" \
+  PYTHONPATH="$ROOT/scripts:$ROOT/scripts/CHARTER:$ROOT/scripts/SPEC:$ROOT/scripts/SURVEY:$ROOT/scripts/DESIGN:$ROOT/scripts/VERIFY:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta" \
   python3 -c "import loopctl,sys; loopctl.write_review_input({'implement_base': sys.argv[1]})" "$BASE" >/dev/null
   cat .trustee/VERIFY/review-input.md
 }

@@ -39,7 +39,7 @@ from pathlib import Path
 
 _SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 import paths  # noqa: E402
 
@@ -268,7 +268,7 @@ def main() -> int:
               + (f" 的「## 仓库：{repo}」节" if repo != "." else ""))
         print(f"        项目：{repo_root / 'AGENTS.md'} 的「命令契约」段")
         print("        CHARTER 阶段先生成本轮契约：")
-        print("          python3 <技能根>/scripts/L0/toolchain-probe.py --root . --write")
+        print("          python3 <技能根>/scripts/CHARTER/toolchain-probe.py --root . --write")
         print("        或本次显式指定：runtests.py --cmd \"<你的测试命令>\"")
         return 2
 

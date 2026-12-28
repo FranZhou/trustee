@@ -19,7 +19,7 @@
 
 > **动笔前先落日志，预检不会替你跑**：`gate VERIFY pass --dry-run` 在四份产物齐之前会直接退出，`--run-checks` 也不会执行。Verifier 写 `evidence.md` 前先自己拿一份带来源戳的当前日志（IMPLEMENT 门禁若已用 `--run-checks` / `--test-log` 登记过，可直接引用）：
 > `python3 scripts/dev/runtests.py --root . --slot test-log --out .trustee/VERIFY/current_tests.txt`。
-> 四份产物写完、正式记门禁之前，单跑校验器逐份预检：`python3 scripts/L4/check_evidence.py <evidence.md> <spec.md> [changed.txt]`（第三个参数是 IMPLEMENT 出口落盘的改动清单，带上它才会做「改动边界 ↔ 改动清单」双向对账）。
+> 四份产物写完、正式记门禁之前，单跑校验器逐份预检：`python3 scripts/VERIFY/check_evidence.py <evidence.md> <spec.md> [changed.txt]`（第三个参数是 IMPLEMENT 出口落盘的改动清单，带上它才会做「改动边界 ↔ 改动清单」双向对账）。
 > `--dry-run` 预检通过再去掉它正式记——预检不计连败。
 
 > 每份需声明独立性的产物（evidence / review / convergence / backcheck，以及 SURVEY 的 survey-ledger）**头部必须写一行 `- 独立性：`**（`convergence.md` 由未参与实现的 loop 持有者维护，`single` 下照实写降级），二选一：

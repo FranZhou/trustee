@@ -176,7 +176,7 @@ ledger = """# SURVEY LEDGER — 多仓样例
 (base / "survey-ledger.md").write_text(ledger, encoding="utf-8")
 PY
 
-export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/CHARTER:$ROOT/scripts/SPEC:$ROOT/scripts/SURVEY:$ROOT/scripts/DESIGN:$ROOT/scripts/VERIFY:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 fail=0
 say() { echo "[FAIL] $*"; fail=1; }
 
@@ -354,13 +354,13 @@ cat > .trustee/VERIFY/evidence.md <<'EOF_MD'
 
 - [x] `check_evidence.py` 通过
 EOF_MD
-out=$(python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/VERIFY/evidence.md \
+out=$(python3 "$ROOT/scripts/VERIFY/check_evidence.py" .trustee/VERIFY/evidence.md \
       .trustee/SPEC/spec.md .trustee/VERIFY/changed.txt 2>&1) && rc=0 || rc=$?
 [ "$rc" = 0 ] || say "多仓证据包应放行，实得 exit=${rc}：$out"
 
 # 少写一个端仓的必要检查行 → 必须点名端仓拦下（不能拿 server 那行顶 app）
 grep -v 'build@app' .trustee/VERIFY/evidence.md > .trustee/VERIFY/ev-missing-app.md
-out=$(python3 "$ROOT/scripts/L4/check_evidence.py" .trustee/VERIFY/ev-missing-app.md \
+out=$(python3 "$ROOT/scripts/VERIFY/check_evidence.py" .trustee/VERIFY/ev-missing-app.md \
       .trustee/SPEC/spec.md 2>&1) && rc=0 || rc=$?
 [ "$rc" = 1 ] || say "缺 app 的 build 行应被拦，实得 exit=$rc"
 echo "$out" | grep -q "端仓 app" || say "缺端仓诊断没点名 app：$out"

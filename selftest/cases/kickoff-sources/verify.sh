@@ -9,7 +9,7 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 cd "$d"
-export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/CHARTER:$ROOT/scripts/SPEC:$ROOT/scripts/SURVEY:$ROOT/scripts/DESIGN:$ROOT/scripts/VERIFY:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 
 fail=0
 cp "$ROOT/selftest/cases/kickoff/intake-ok.md" intake.md
@@ -34,7 +34,7 @@ done
 
 # 2) 空骨架被拒，但报的是「哪节没填」而不是「缺少小节」
 set +e
-python3 "$ROOT/scripts/L0/check_sources.py" "$SRC" --root . > out.log 2>&1
+python3 "$ROOT/scripts/CHARTER/check_sources.py" "$SRC" --root . > out.log 2>&1
 got=$?
 set -e
 if [ "$got" = 0 ]; then
@@ -71,7 +71,7 @@ cat > "$SRC" <<'MD'
 - 无冲突：外部信息与本轮原文、约束、仓库现状一致
 MD
 set +e
-python3 "$ROOT/scripts/L0/check_sources.py" "$SRC" --root . > out.log 2>&1
+python3 "$ROOT/scripts/CHARTER/check_sources.py" "$SRC" --root . > out.log 2>&1
 got=$?
 set -e
 if [ "$got" != 0 ]; then

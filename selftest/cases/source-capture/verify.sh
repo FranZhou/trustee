@@ -6,7 +6,7 @@ d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 cd "$d"
 git init -q . && git config user.email t@t && git config user.name t
-export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/CHARTER:$ROOT/scripts/SPEC:$ROOT/scripts/SURVEY:$ROOT/scripts/DESIGN:$ROOT/scripts/VERIFY:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 lc() { python3 "$ROOT/scripts/control/loopctl.py" "$@"; }
 SRC=.trustee/CHARTER/sources.md
 fail=0
@@ -27,7 +27,7 @@ grep -Fq "SRC-01" "$SRC" || { echo "[FAIL] sources.md 缺 SRC-01"; fail=1; }
 grep -Fq '`codegraph`（用户补充）' "$SRC" || { echo "[FAIL] 没标用户补充"; fail=1; }
 grep -Fq "「可以用 codegraph 查调用链」" "$SRC" || { echo "[FAIL] 用户原话没留痕"; fail=1; }
 grep -Fq "只读；只作输入，不写外部系统" "$SRC" || { echo "[FAIL] 缺省边界没写进表"; fail=1; }
-python3 "$ROOT/scripts/L0/check_sources.py" "$SRC" --root . >/dev/null \
+python3 "$ROOT/scripts/CHARTER/check_sources.py" "$SRC" --root . >/dev/null \
   || { echo "[FAIL] 自动登记的 sources.md 没过 check_sources"; fail=1; }
 out=$(lc next)
 echo "$out" | grep -Fq "外部能力（sources.md 登记 1 项可用" || { echo "[FAIL] next 没点名新登记的能力"; fail=1; }
@@ -55,7 +55,7 @@ lc source "这个 MCP 还没装" --id SRC-02 --availability 不可用 >/dev/null
 out=$(lc next)
 echo "$out" | grep -Fq "外部能力（sources.md 登记 1 项可用" || { echo "[FAIL] 不可用项仍被算作可用"; fail=1; }
 echo "$out" | grep -Fq "SRC-02" && { echo "[FAIL] 不可用项仍被 next 点名"; fail=1; }
-python3 "$ROOT/scripts/L0/check_sources.py" "$SRC" --root . >/dev/null \
+python3 "$ROOT/scripts/CHARTER/check_sources.py" "$SRC" --root . >/dev/null \
   || { echo "[FAIL] 多轮更新后 sources.md 没过 check_sources"; fail=1; }
 
 # 5) CHARTER 里原本写「无可用外部能力」：用户途中补一句要能把占位行换成清单（不能并存）
@@ -79,7 +79,7 @@ lc source "截图对比用某 skill" --name shot-diff --type skill >/dev/null \
 grep -Fq "无可用外部能力" "$SRC" && { echo "[FAIL] 补录后仍留着无可用外部能力占位行"; fail=1; }
 grep -Fq '`shot-diff`（用户补充）' "$SRC" || { echo "[FAIL] 占位替换后没有 SRC-01 行"; fail=1; }
 grep -Fq '| skill |' "$SRC" || { echo "[FAIL] 类型没写对"; fail=1; }
-python3 "$ROOT/scripts/L0/check_sources.py" "$SRC" --root . >/dev/null \
+python3 "$ROOT/scripts/CHARTER/check_sources.py" "$SRC" --root . >/dev/null \
   || { echo "[FAIL] 占位替换后的 sources.md 没过 check_sources"; fail=1; }
 out=$(lc next)
 echo "$out" | grep -Fq "外部能力（sources.md 登记 1 项可用" || { echo "[FAIL] 占位替换后 next 没点名"; fail=1; }

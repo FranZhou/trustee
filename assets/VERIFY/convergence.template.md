@@ -5,7 +5,7 @@
 > 本文件是骨架，占位符未填时门禁会失败；完整样例见 `selftest/cases/golden/.trustee/VERIFY/convergence.md`。
 >
 > 收敛判据的唯一记录处。每次 loop 都追加，不覆盖历史。
-> 由 `scripts/L4/check_convergence.py convergence.md` 自动判定。三视角理解比对不在本文件：
+> 由 `scripts/VERIFY/check_convergence.py convergence.md` 自动判定。三视角理解比对不在本文件：
 > 它在 SPEC 的 `perspective-merge.md`，由 `check_convergence.py perspective-merge.md --part merge` 裁决。
 
 ## 回写记录（append-only）

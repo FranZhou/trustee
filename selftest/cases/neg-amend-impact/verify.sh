@@ -12,7 +12,7 @@ mkdir -p .trustee/SPEC .trustee/DESIGN
 printf '# spec\n' > .trustee/SPEC/spec.md
 printf '# wo\n' > .trustee/DESIGN/workorders.md
 
-export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/CHARTER:$ROOT/scripts/SPEC:$ROOT/scripts/SURVEY:$ROOT/scripts/DESIGN:$ROOT/scripts/VERIFY:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 python3 "$ROOT/scripts/control/loopctl.py" init demo >/dev/null
 python3 "$ROOT/scripts/control/loopctl.py" amend "退款要加审批门槛" --source stated >/dev/null
 [ -f .trustee/CHARTER/impact.md ] || { echo "[FAIL] amend 没生成影响清单"; exit 1; }

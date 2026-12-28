@@ -40,12 +40,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# 脚本按层分了目录，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
-# 探针用 runtests 的契约读取）。把 scripts/ 与其下各层目录一起放进 sys.path，
+# 脚本按阶段分桶，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
+# 探针用 runtests 的契约读取）。把 scripts/ 与其下各阶段桶一起放进 sys.path，
 # 于是"谁在哪一层"只影响阅读，不影响 import。
 _SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 
 import argparse
@@ -83,7 +83,7 @@ def build_cmd(check: dict) -> tuple[list[str], Path]:
     args = [str(a) for a in check.get("args", [])]
     runner = check.get("runner", "python")
     if runner == "python":
-        # 脚本按层分目录后，用例只写裸名：这里按名字找，找到哪一层是索引的事。
+        # 脚本按阶段分桶后，用例只写裸名：这里按名字找，找到哪一层是索引的事。
         path = next(iter(sorted((ROOT / "scripts").rglob(check["script"]))), None) \
             or (ROOT / "scripts" / check["script"])
         return [sys.executable, str(path), *args], path

@@ -41,9 +41,9 @@ from pathlib import Path
 # 脚本装在哪、项目根在哪是两件事：安装后脚本在 <技能根>/scripts/，而 cwd 是用户项目。
 # 输出里写 "python3 scripts/x.py"，用户会在自己项目里找一个不存在的文件。
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
-# 脚本按层分了目录，import 仍按裸名，见 scripts/L0/toolchain-probe.py 同一段注释。
+# 脚本按阶段分桶，import 仍按裸名，见 scripts/CHARTER/toolchain-probe.py 同一段注释。
 sys.path[:0] = [str(SCRIPTS_DIR / d) if d else str(SCRIPTS_DIR)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta", "model")]
 import paths  # noqa: E402
 import lexicon  # noqa: E402

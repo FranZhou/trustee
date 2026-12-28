@@ -37,7 +37,7 @@
 
 - 可读：上列验收依据与交付物
 - 可写：只写 `.trustee/DONE/acceptance.md`（末尾带 `## 交接` 四节）；不改交付物与上游产物
-- 可运行：`commands.md` 的 build / test / lint 与验收所需只读命令；`python3 scripts/L4/check_acceptance.py .trustee/DONE/acceptance.md` 预检；登记：`loopctl.py accept --artifact .trustee/DONE/acceptance.md`（由主 Agent 或按环境约定执行）
+- 可运行：`commands.md` 的 build / test / lint 与验收所需只读命令；`python3 scripts/VERIFY/check_acceptance.py .trustee/DONE/acceptance.md` 预检；登记：`loopctl.py accept --artifact .trustee/DONE/acceptance.md`（由主 Agent 或按环境约定执行）
 - 不可：改代码 / 测试 / 上游产物；`loopctl.py gate`
 
 ## 作业程序

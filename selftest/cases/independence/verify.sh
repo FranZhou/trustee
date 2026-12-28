@@ -45,11 +45,11 @@ def set_indep(path: Path, value: str | None) -> None:
 
 def cases():
     return [
-        ("review", "L4/check_review.py",
+        ("review", "VERIFY/check_review.py",
          [("selftest/cases/golden/.trustee/VERIFY/review.md",
            ".trustee/VERIFY/review.md")],
          [".trustee/VERIFY/review.md"]),
-        ("evidence", "L4/check_evidence.py",
+        ("evidence", "VERIFY/check_evidence.py",
          [("selftest/cases/golden/.trustee/VERIFY/evidence.md",
            ".trustee/VERIFY/evidence.md"),
           ("selftest/cases/golden/.trustee/SPEC/spec.md", ".trustee/SPEC/spec.md"),
@@ -58,11 +58,11 @@ def cases():
           ("selftest/cases/golden/.trustee/VERIFY/build.txt.meta.json",
            ".trustee/VERIFY/build.txt.meta.json")],
          [".trustee/VERIFY/evidence.md", ".trustee/SPEC/spec.md"]),
-        ("convergence", "L4/check_convergence.py",
+        ("convergence", "VERIFY/check_convergence.py",
          [("selftest/cases/golden/.trustee/VERIFY/convergence.md",
            ".trustee/VERIFY/convergence.md")],
          [".trustee/VERIFY/convergence.md"]),
-        ("backcheck", "L0/check_backcheck.py",
+        ("backcheck", "VERIFY/check_backcheck.py",
          [("selftest/cases/backcheck-ok/.trustee/VERIFY/backcheck.md",
            ".trustee/VERIFY/backcheck.md"),
           ("selftest/cases/backcheck-ok/.trustee/SPEC/traceability.md",

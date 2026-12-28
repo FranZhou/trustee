@@ -29,10 +29,10 @@ import re
 import sys
 from pathlib import Path
 
-# 按裸名互相 import 的约定：scripts 与其下各层目录都在 sys.path 上。
+# 按裸名互相 import 的约定：scripts 与其下各阶段桶都在 sys.path 上。
 _SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 
 import lexicon  # noqa: E402

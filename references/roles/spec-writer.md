@@ -39,7 +39,7 @@
 
 - 可读：原文锚（L0）的 CHARTER 产物、三份视角条目、`references/SPEC/` 方法文档与模板
 - 可写：`.trustee/SPEC/spec.md`（末尾带 `## 交接`）、`.trustee/SPEC/traceability.md`、`.trustee/SPEC/perspective-merge.md`
-- 可运行：`python3 scripts/L1/check_spec.py`、`python3 scripts/crosscut/check_granularity.py`、`python3 scripts/L0/check_l0.py` 预检（只读检查）
+- 可运行：`python3 scripts/SPEC/check_spec.py`、`python3 scripts/crosscut/check_granularity.py`、`python3 scripts/SPEC/check_l0.py` 预检（只读检查）
 - 不可：写业务代码；跑 `loopctl.py gate`（门禁由主 Agent 记）
 
 ## 作业程序

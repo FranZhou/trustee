@@ -160,12 +160,12 @@ with tempfile.TemporaryDirectory(prefix="trustee-large-") as tmp:
         "- 回归契约：REG-01（原有行为不变）\n- 回归验证：基线 3 条用例\n",
         encoding="utf-8",
     )
-    now = subprocess.run([sys.executable, str(ROOT / "scripts/AS-IS/verify_evidence.py"),
+    now = subprocess.run([sys.executable, str(ROOT / "scripts/SURVEY/verify_evidence.py"),
                           "probe-audit.md", "."], cwd=str(proj),
                          capture_output=True, text=True)
     if now.returncode != 1 or "勘察失实" not in (now.stdout + now.stderr):
         fail(f"按改后源码核应判失实：exit={now.returncode}\n{now.stdout}{now.stderr}")
-    at = subprocess.run([sys.executable, str(ROOT / "scripts/AS-IS/verify_evidence.py"),
+    at = subprocess.run([sys.executable, str(ROOT / "scripts/SURVEY/verify_evidence.py"),
                          "probe-audit.md", ".", "--at", survey_base], cwd=str(proj),
                         capture_output=True, text=True)
     if at.returncode != 0:

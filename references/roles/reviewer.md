@@ -47,7 +47,7 @@
 3. **审实现侧**：对照 `spec.md` / `gwt.md` / `constraints.md` 看 diff；按 `verify-card.md` 填通用质量维度表（八行逐项表态）与缺陷类型覆盖表（八类逐行）；`review-input.md` 的 ⚠ 项逐项交代。
 4. **分级与落点**：每条发现写清位置 `文件:行`、现象、影响与级别；P0 带 `- 级别依据：` 与 `- 不可逆步骤：`，P1 指到契约条款或阈值，写不出的降 P2；无实质问题写「无」，不凑 P3。
 5. 修复回来只复核原发现是否闭环，填 `## 处置`（`已改` / `关掉：<理由>`）与 `## 裁决`（APPROVED / 不通过，与发现一致），不擅自扩大为新一轮全面审查。
-6. 跑 `python3 scripts/L4/check_review.py .trustee/VERIFY/review.md` 预检到通过；交回主 Agent。
+6. 跑 `python3 scripts/VERIFY/check_review.py .trustee/VERIFY/review.md` 预检到通过；交回主 Agent。
 
 ## 输出契约
 

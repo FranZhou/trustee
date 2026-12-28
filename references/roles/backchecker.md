@@ -39,7 +39,7 @@
 
 - 可读：上列原文、RQ 清单、goal、交付物、BR 清单
 - 可写：只写 `.trustee/VERIFY/backcheck.md`（末尾带 `## 交接` 四节）；不改交付物与上游产物
-- 可运行：验证交付物的只读 / 测试命令；`python3 scripts/L0/check_backcheck.py .trustee/VERIFY/backcheck.md .trustee/SPEC/traceability.md .trustee/SPEC/spec.md` 预检（第三个参数是 assumed 枝干的分母；`gate VERIFY` 会自动传，单独预检时得自己给）
+- 可运行：验证交付物的只读 / 测试命令；`python3 scripts/VERIFY/check_backcheck.py .trustee/VERIFY/backcheck.md .trustee/SPEC/traceability.md .trustee/SPEC/spec.md` 预检（第三个参数是 assumed 枝干的分母；`gate VERIFY` 会自动传，单独预检时得自己给）
 - 不可：修改源码 / 测试 / 上游产物；`loopctl.py gate`
 
 ## 作业程序

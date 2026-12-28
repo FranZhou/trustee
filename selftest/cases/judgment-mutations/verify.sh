@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as td:
     shutil.copytree(spec_fix, spec_dir)
     base_spec = (spec_fix / "spec-ok.md").read_text(encoding="utf-8")
     spec_target = spec_dir / "spec.md"
-    script = ROOT / "scripts/L1/check_spec.py"
+    script = ROOT / "scripts/SPEC/check_spec.py"
 
     spec_target.write_text(base_spec, encoding="utf-8")
     rc, out = run(script, ["spec.md"], spec_dir)
@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as td:
     shutil.copytree(ev_fix, ev_dir)
     base_ev = (ev_fix / ".trustee/VERIFY/evidence.md").read_text(encoding="utf-8")
     ev_target = ev_dir / ".trustee/VERIFY/evidence.md"
-    ev_script = ROOT / "scripts/L4/check_evidence.py"
+    ev_script = ROOT / "scripts/VERIFY/check_evidence.py"
 
     ev_target.write_text(base_ev, encoding="utf-8")
     rc, out = run(ev_script, [".trustee/VERIFY/evidence.md", ".trustee/SPEC/spec.md",
@@ -132,7 +132,7 @@ with tempfile.TemporaryDirectory() as td:
     conv_dir = tmp / "conv"
     conv_dir.mkdir()
     conv_target = conv_dir / "convergence.md"
-    conv_script = ROOT / "scripts/L4/check_convergence.py"
+    conv_script = ROOT / "scripts/VERIFY/check_convergence.py"
 
     conv_target.write_text(conv_base, encoding="utf-8")
     rc, out = run(conv_script, ["convergence.md"], conv_dir)
@@ -200,7 +200,7 @@ with tempfile.TemporaryDirectory() as td:
     shutil.copytree(bc_fix, bc_dir)
     bc_base = (bc_fix / ".trustee/VERIFY/backcheck.md").read_text(encoding="utf-8")
     bc_target = bc_dir / ".trustee/VERIFY/backcheck.md"
-    bc_script = ROOT / "scripts/L0/check_backcheck.py"
+    bc_script = ROOT / "scripts/VERIFY/check_backcheck.py"
 
     bc_target.write_text(bc_base, encoding="utf-8")
     rc, out = run(bc_script, [".trustee/VERIFY/backcheck.md",

@@ -154,7 +154,7 @@ step 0 "生成审查输入" python3 - "$ROOT" "$BASE" <<'PY'
 import sys
 root, base = sys.argv[1], sys.argv[2]
 sys.path[:0] = [f"{root}/scripts"] + [f"{root}/scripts/{d}" for d in
-                ("control", "L0", "L1", "L2", "L3", "L4", "AS-IS", "crosscut", "dev", "meta")]
+                ("control", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY", "crosscut", "dev", "meta")]
 import loopctl
 loopctl.write_review_input({"implement_base": base})
 PY

@@ -23,7 +23,7 @@
    - `## 独立执行`：本次自己新跑的命令与结果（没跑写 `- 未执行：<理由>`，此时不能下「通过」）；
    - `## 发现`：`- 无 — <理由>` 或逐条 `- [P0|P1|P2|P3] 位置 — 现象 — 影响（处置建议）`；
    - `## 结论`：`- 结论：通过 | 有保留 | 不通过` + `- 理由：…`。
-2. 预检：`python3 scripts/L4/check_acceptance.py .trustee/DONE/acceptance.md`
+2. 预检：`python3 scripts/VERIFY/check_acceptance.py .trustee/DONE/acceptance.md`
    （通过静默；被拒逐条列出）。记录头部写 `- 独立性：独立 — 载体：<subagent 标识>`。
 3. 登记：`loopctl.py accept --artifact .trustee/DONE/acceptance.md`
    - `通过` / `有保留`：记进 state（`acceptance`，带 artifact 与 sha，封印保护）；

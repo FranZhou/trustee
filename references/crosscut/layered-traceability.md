@@ -67,7 +67,7 @@ Flow Views（`UJM-xx` / `TF-xx` / `UF-xx` / `SF-xx`）是 `spec.md` 内部的体
 
 单个设计单元（DS）的兑现得分 = 结果系数 × 证据强度权重。**AI 自报的"做完了"权重为 0**——这直接堵住"写代码的人证明自己写对了"的循环论证。一个 DS 有多条证据时取最高分（多条证据是多重保障，不稀释）；若结果冲突（同时 PASS 和 FAIL），脚本报警要求人工裁定。
 
-**达标线（`PASS_FLOOR = 0.7`）**：单个设计单元的兑现得分 ≥ 0.7 才算达标，即 `review` 级及以上（`auto` 1.0 / `manual` 0.8 / `review` 0.7）；`PARTIAL + auto`（0.5）与 `self`（0）判未达标。门槛衡量的是「能否作为放行依据」，不是满分。实现见 `scripts/L4/rollup_coverage.py`。
+**达标线（`PASS_FLOOR = 0.7`）**：单个设计单元的兑现得分 ≥ 0.7 才算达标，即 `review` 级及以上（`auto` 1.0 / `manual` 0.8 / `review` 0.7）；`PARTIAL + auto`（0.5）与 `self`（0）判未达标。门槛衡量的是「能否作为放行依据」，不是满分。实现见 `scripts/VERIFY/rollup_coverage.py`。
 
 ## 逐层反推（roll-up）
 
@@ -141,7 +141,7 @@ L0 完成度估计 = L1 完成度 × cov(L0→L1)
 1. **SPEC 时**：建立 L0 原子清单与 L0→L1 链接表，覆盖缺口必须清零。
 2. **DESIGN 时**：建立 L1→L2（需求规格→设计单元）和 L2→L3（设计单元→验收契约）链接表。每段覆盖缺口都必须清零。
 3. **每个设计单元完成后**：把测试结果登记为 L4 证据（`evidence.md`，关联 AC、结果、强度）。需求或验收改过版本，证据必须跟着指向新版。
-4. **VERIFY 时**：运行 `python3 scripts/L4/rollup_coverage.py traceability.md`。任何覆盖缺口非零或存在 `predated`/`outdated`，不放行。脚本兼容旧四层格式（无 DS/AC 时按旧逻辑算），并额外报告孤儿节点、重复定义、挂错上游与传递缺陷。
+4. **VERIFY 时**：运行 `python3 scripts/VERIFY/rollup_coverage.py traceability.md`。任何覆盖缺口非零或存在 `predated`/`outdated`，不放行。脚本兼容旧四层格式（无 DS/AC 时按旧逻辑算），并额外报告孤儿节点、重复定义、挂错上游与传递缺陷。
 
 
 ## 诚实声明

@@ -248,13 +248,13 @@ P3 不单列 ID 报。「假设性边界」「以后可能要扩展」这类**�
 
 VERIFY 出门禁前跑七个脚本，判定**三重闭合 + 一个批准闸门 + 一次独立审查 + 一次原文回看**。
 build / lint / test 由 `gate VERIFY pass --run-checks` 先真跑一遍（各自留下 `build.txt` / `lint.txt` / `current_tests.txt` 与来源戳），下面这些是在产物上跑的裁决：```bash
-python3 scripts/L4/check_evidence.py evidence.md spec.md changed.txt
-python3 scripts/L4/check_review.py review.md
-python3 scripts/L4/rollup_coverage.py traceability.md reality-audit.md
-python3 scripts/L4/check_convergence.py convergence.md
-python3 scripts/L0/check_backcheck.py backcheck.md traceability.md spec.md
-python3 scripts/AS-IS/verify_evidence.py reality-audit.md . --test-log baseline_tests.txt --at <SURVEY 时的 commit>
-python3 scripts/L4/replay_gate.py baseline_tests.txt current_tests.txt --require-green
+python3 scripts/VERIFY/check_evidence.py evidence.md spec.md changed.txt
+python3 scripts/VERIFY/check_review.py review.md
+python3 scripts/VERIFY/rollup_coverage.py traceability.md reality-audit.md
+python3 scripts/VERIFY/check_convergence.py convergence.md
+python3 scripts/VERIFY/check_backcheck.py backcheck.md traceability.md spec.md
+python3 scripts/SURVEY/verify_evidence.py reality-audit.md . --test-log baseline_tests.txt --at <SURVEY 时的 commit>
+python3 scripts/VERIFY/replay_gate.py baseline_tests.txt current_tests.txt --require-green
 ```
 - `check_evidence.py` 检查：七条必需小节是否真存在且非占位（逐条验收证据 / 改动边界 / 失败样例 / 必要检查 / 残余风险 / Contract Edge 验证 / 端到端验收）、每条验收是否有非空证据与合法结果（PASS/PARTIAL/FAIL/BLOCKED）、规格里每条需求是否都被覆盖、点名的测试日志文件是否真实存在。**`必要检查` 一节里 build 单独判**：写 PASS 就必须有同目录的 `build.txt` 且来源戳 exit 0、sha 对得上；写「未配置」就必须给理由（占位词不算，去空白后实质字符 ≥6，避免带空格的中文理由被误判），而项目里若有 `Package.swift` / `*.xcodeproj` / `go.mod` 之类的构建描述文件，声明未配置会被直接拒——能探测到的事实不能靠一句声明抹掉。**build 还要判告警**：退出码只说明「编过了」，不说明「编得干净」——Swift 6 的并发告警、
 Java 的 unchecked、.NET 的 CS/NU 系列，现在 exit 0，升级工具链就变成 error。判据与 lint 同构：

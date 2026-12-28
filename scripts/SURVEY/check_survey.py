@@ -32,10 +32,10 @@ import re
 import sys
 from pathlib import Path
 
-# 脚本按层分了目录，但仍按裸名互相 import（与其他门禁同一约定）。
+# 脚本按阶段分桶，但仍按裸名互相 import（与其他门禁同一约定）。
 _SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 
 import lexicon  # noqa: E402

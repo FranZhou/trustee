@@ -185,7 +185,7 @@ def doc(*, indep: str | None = "独立 — 载体：子代理 accept-1",
 def check_doc(proj: Path, tmp: Path, name: str, text: str) -> tuple[int, str]:
     p = tmp / name
     p.write_text(text, encoding="utf-8")
-    return run([str(ROOT / "scripts/L4/check_acceptance.py"), str(p)], proj)
+    return run([str(ROOT / "scripts/VERIFY/check_acceptance.py"), str(p)], proj)
 
 
 with tempfile.TemporaryDirectory() as td:
@@ -250,7 +250,7 @@ with tempfile.TemporaryDirectory() as td:
     # 4) 合规记录：checker 静默放行，accept 登记通过
     good = doc()
     acc.write_text(good, encoding="utf-8")
-    rc, out = run([str(ROOT / "scripts/L4/check_acceptance.py"), str(acc)], proj)
+    rc, out = run([str(ROOT / "scripts/VERIFY/check_acceptance.py"), str(acc)], proj)
     if rc != 0 or out.strip():
         fail(f"合规验收记录应静默放行：rc={rc} out={out[:300]}")
     rc, out = loopctl(proj, "accept", "--artifact", ".trustee/DONE/acceptance.md")

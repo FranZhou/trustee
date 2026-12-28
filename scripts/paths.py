@@ -188,25 +188,26 @@ def template_of(name: str) -> str | None:
 
 
 # ── 查找顺序与脚本 ──────────────────────────────────────────────────
-SCRIPT_DIRS = ("", "control", "L0", "L1", "L2", "L3", "L4", "AS-IS",
-               "crosscut", "dev", "meta", "model")
+SCRIPT_DIRS = ("", "control", "CHARTER", "SPEC", "SURVEY", "DESIGN",
+               "VERIFY", "crosscut", "dev", "meta", "model")
 
-SCRIPT_LAYER = {
-    "check_l0.py": "L0",
-    "check_sources.py": "L0",
-    "toolchain-probe.py": "L0",
-    "check_backcheck.py": "L0",
-    "check_spec.py": "L1",
-    "check_units.py": "L2",
-    "check_evidence.py": "L4",
-    "check_review.py": "L4",
-    "check_convergence.py": "L4",
-    "check_acceptance.py": "L4",
-    "rollup_coverage.py": "L4",
-    "replay_gate.py": "L4",
-    "check_reality.py": "AS-IS",
-    "check_survey.py": "AS-IS",
-    "verify_evidence.py": "AS-IS",
+# 脚本 → 所在桶（与 references/ 一样按阶段分桶：判据脚本放它裁决的槽位所在阶段）。
+SCRIPT_BUCKET = {
+    "check_sources.py": "CHARTER",
+    "toolchain-probe.py": "CHARTER",
+    "check_l0.py": "SPEC",
+    "check_spec.py": "SPEC",
+    "check_reality.py": "SURVEY",
+    "check_survey.py": "SURVEY",
+    "verify_evidence.py": "SURVEY",
+    "check_units.py": "DESIGN",
+    "check_backcheck.py": "VERIFY",
+    "check_acceptance.py": "VERIFY",
+    "check_convergence.py": "VERIFY",
+    "check_evidence.py": "VERIFY",
+    "check_review.py": "VERIFY",
+    "replay_gate.py": "VERIFY",
+    "rollup_coverage.py": "VERIFY",
     "check_granularity.py": "crosscut",
     "lexicon.py": "crosscut",
     "kickoff.py": "control",
@@ -370,15 +371,15 @@ def file_index_table() -> str:
         add(rel.split("/")[0], "文档", os.path.basename(rel), f"references/{rel}")
     for name in INDEX_DOCS:
         add("—", "索引", name, f"references/{name}")
-    for name, d in SCRIPT_LAYER.items():
+    for name, d in SCRIPT_BUCKET.items():
         add(d, "脚本", name, f"scripts/{d}/{name}")
     for name in SCRIPT_SHARED:
         add("—", "脚本", name, f"scripts/{name}")
     for rel in TEMPLATE_OF.values():
         add(rel.split("/")[1], "模板", os.path.basename(rel), rel)
 
-    order = ("CHARTER", "SPEC", "DESIGN", "IMPLEMENT", "VERIFY", "SURVEY",
-             "crosscut", "control", "roles", "meta")
+    order = ("CHARTER", "SPEC", "SURVEY", "DESIGN", "IMPLEMENT", "VERIFY",
+             "DONE", "crosscut", "control", "roles", "dev", "meta")
     kind_rank = {"文档": 0, "脚本": 1, "模板": 2, "索引": 3}
     rows = sorted(seen.values(), key=lambda r: (
         order.index(r[0]) if r[0] in order else 99, kind_rank.get(r[1], 9), r[2]))

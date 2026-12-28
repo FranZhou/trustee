@@ -14,12 +14,12 @@ cp "$G/.trustee/SURVEY/reality-audit.md" "$G/.trustee/SURVEY/baseline_tests.txt"
 
 # 1) 去掉「对应设计单元」后 check_reality 仍通过
 sed -i.bak '/^- 对应设计单元：/d' "$P/.trustee/SURVEY/reality-audit.md"
-(cd "$P" && python3 "$ROOT/scripts/AS-IS/check_reality.py" .trustee/SURVEY/reality-audit.md) \
+(cd "$P" && python3 "$ROOT/scripts/SURVEY/check_reality.py" .trustee/SURVEY/reality-audit.md) \
   || { echo "FAIL no-ds-field"; exit 1; }
 echo "ok no-ds-field"
 
 # 2) 每个 C 都被 DS 引用时 check_units 放行
-(cd "$P" && python3 "$ROOT/scripts/L2/check_units.py" \
+(cd "$P" && python3 "$ROOT/scripts/DESIGN/check_units.py" \
     .trustee/DESIGN/workorders.md .trustee/SPEC/traceability.md) \
   || { echo "FAIL c-covered"; exit 1; }
 echo "ok c-covered"
@@ -28,7 +28,7 @@ echo "ok c-covered"
 printf '\n## C-04 — 未被设计单元引用的差距\n- parent：RS-01\n' \
   >> "$P/.trustee/SURVEY/reality-audit.md"
 set +e
-OUT=$(cd "$P" && python3 "$ROOT/scripts/L2/check_units.py" \
+OUT=$(cd "$P" && python3 "$ROOT/scripts/DESIGN/check_units.py" \
       .trustee/DESIGN/workorders.md .trustee/SPEC/traceability.md 2>&1)
 GOT=$?
 set -e

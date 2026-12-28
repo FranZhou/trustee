@@ -11,7 +11,7 @@ d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 cd "$d"
 git init -q . && git config user.email t@t && git config user.name t
-export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/CHARTER:$ROOT/scripts/SPEC:$ROOT/scripts/SURVEY:$ROOT/scripts/DESIGN:$ROOT/scripts/VERIFY:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 lc() { python3 "$ROOT/scripts/control/loopctl.py" "$@"; }
 
 fail=0
@@ -34,7 +34,7 @@ cat > .trustee/CHARTER/sources.md <<'EOF'
 
 - 无冲突：没有外部来源，本轮以需求原文与本仓库约束为准
 EOF
-python3 "$ROOT/scripts/L0/toolchain-probe.py" --root . --write >/dev/null 2>&1 || true
+python3 "$ROOT/scripts/CHARTER/toolchain-probe.py" --root . --write >/dev/null 2>&1 || true
 lc gate CHARTER pass >/dev/null
 
 lc constrain "只在一个位置持有那份可变状态" --reason "用户口述" >/dev/null

@@ -116,7 +116,7 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 
 **先分清三个词**：**槽位**是流程的唯一对象（下一节）；**阶段**是槽位的分组与推进单位；**追溯层**（L0–L4）只是需求链上的语义标签——它不出现在目录里，也不是阶段、返工目标或门禁单位。三者的边界、对照表与仍保留 `L0–L4` 字面的地方，见 `references/crosscut/slots-vs-layers.md`。
 
-![五层追溯：L0 原文与干系人需求、AS-IS 代码现状（C-xx 现状语义与影响半径、勘察范围、能力地图、需求现状盘查、REG 回归不变式）沿 L1 需求规格 → L2 实施设计 → L3 验收契约 → L4 实现证据 逐层承接；各层由对应阶段的槽位承载](assets/images/diagram-layers.png)
+![五条追溯层与承载槽位：L0 原文与干系人需求（raw.md · charter.md / traceability.md 条款账本）→ L1 需求规格（spec.md）→ L2 实施设计（workorders.md）→ L3 验收契约（gwt.md）→ L4 实现证据（evidence.md）；AS-IS 代码现状是需求链之外的另一条只读事实轴，由 SURVEY 槽位承载；括号内是槽位所在阶段，L0–L4 是条目标签，不是阶段或目录](assets/images/diagram-layers.png)
 
 | 追溯层 | 回答什么 | 由哪些槽位承载（阶段） |
 |---|---|---|
@@ -372,7 +372,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" escalate "空 groupIds 怎么归�
 ```
 references/                # 方法正文（AI 读）
   CHARTER/ SPEC/ SURVEY/ DESIGN/ IMPLEMENT/ VERIFY/  # 阶段方法：这一阶段读什么、怎么写才对
-  crosscut/                # 跨阶段规则：方法论、槽位与层级关系、分层依据、粒度、归因流程、命名与追溯
+  crosscut/                # 跨阶段规则：方法论、槽位/阶段/追溯层关系、五层依据、粒度、归因流程、命名与追溯
   control/                 # 流程控制：状态机、loop、控制器与度量
   roles/                   # 角色卡：每个 subagent 角色一张（10 张）
   meta/                    # 维护方法：供改本 skill 的读者使用
@@ -383,7 +383,7 @@ assets/                    # 15 个可复制模板（按阶段分目录）+ imag
 scripts/                   # 28 个脚本（27 个 .py + install.sh）：
   model/slots.py           # 槽位唯一表（33 个槽位）
   paths.py cli.py          # 路径投影与统一入口（根只放这两个）
-  L0/ L1/ L2/ L4/ AS-IS/   # 门禁：判定规则在 check_*.py；L3 没有独立脚本，验收契约由 check_units 兼判
+  CHARTER/ SPEC/ SURVEY/ DESIGN/ VERIFY/  # 判据脚本按阶段分桶，与 references/ 同名
   crosscut/ control/ dev/ meta/  # 粒度判定 / 启动器与状态机 / 自检执行器 / 发布自检
 selftest/                  # 门禁自身的回归矩阵（170 个用例集 / 617 条检查）
 ```
@@ -400,6 +400,8 @@ selftest/                  # 门禁自身的回归矩阵（170 个用例集 / 61
 | 某个槽位谁读、归哪个门禁、被判据是什么 | `references/ARTIFACT-MAP.md` |
 
 两张索引同源于 `scripts/model/slots.py` 与 `scripts/paths.py`，`check_release.py` 逐行比对，并核对目录里没有未登记的文件、没有放错桶的文件。所以「新写了一篇没有索引可查到的文档」和「表里写 SPEC、文件却位于 crosscut」都会被抓住。
+
+**判据脚本按阶段分桶**：`scripts/<阶段>/` 与 `references/<阶段>/` 同名，放裁决该阶段槽位的脚本（`IMPLEMENT` 不单设桶——逐单元约束由 `scripts/DESIGN/check_units.py` 与 `loopctl.py` 守）。
 
 **脚本共 28 个，你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 17 个是被 `gate` 自动调用的裁决器（含 `runtests.py`）；剩下 6 个是库与维护工具（`paths.py` / `cli.py` / `lexicon.py` / `agents_hook.py` / `check_release.py` / `check_doc_commands.py`）。
 

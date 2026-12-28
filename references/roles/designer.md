@@ -38,7 +38,7 @@
 
 - 可读：`spec.md` / `reality-audit.md` / `traceability.md` / `constraints.md` / 代码库（只读）
 - 可写：`.trustee/DESIGN/workorders.md`（末尾带 `## 交接`）、`.trustee/DESIGN/gwt.md`、`.trustee/SPEC/traceability.md` 的 `## 链接 L1→L2` 与 `## 链接 L2→L3` 两节
-- 可运行：`python3 scripts/L2/check_units.py`、`python3 scripts/crosscut/check_granularity.py` 预检
+- 可运行：`python3 scripts/DESIGN/check_units.py`、`python3 scripts/crosscut/check_granularity.py` 预检
 - 不可：写业务代码与测试；改 `spec.md` / `reality-audit.md`；跑 `loopctl.py gate`
 
 ## 作业程序

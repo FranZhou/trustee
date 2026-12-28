@@ -11,7 +11,7 @@ fail=0
 
 # 不用 $(run ...)：命令替换会开子 shell，exit code 带不回来。
 run() {
-    if (cd "$d" && python3 "$ROOT/scripts/L2/check_units.py" "$1") > "$d/out.txt" 2>&1; then
+    if (cd "$d" && python3 "$ROOT/scripts/DESIGN/check_units.py" "$1") > "$d/out.txt" 2>&1; then
         rc=0
     else
         rc=$?

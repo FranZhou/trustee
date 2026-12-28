@@ -68,15 +68,16 @@ else
   fail=1
 fi
 
-# 4) 脚本位于错误层级。目录就是结构：表里写 L1，文件就必须在 L1/——否则"每层有哪些
-#    东西"这张表从第一行起就不可信，而人不会去逐个核对 22 个文件。
+# 4) 脚本位于错误桶。目录就是结构：表里写 SPEC，文件就必须在 SPEC/——否则"每个桶有
+#    哪些东西"这张表从第一行起就不可信，而人不会去逐个核对 22 个文件。
 d4=$(new_copy)
-mv "$d4/scripts/L1/check_spec.py" "$d4/scripts/L4/check_spec.py"
+mv "$d4/scripts/SPEC/check_spec.py" "$d4/scripts/VERIFY/check_spec.py"
 out=$(run "$d4" || true)
-if echo "$out" | grep -q "引用了不存在的路径 scripts/L1/check_spec.py"; then
-  echo "[OK] 脚本位于错误层级被拦"
+if echo "$out" | grep -q "引用了不存在的路径 scripts/SPEC/check_spec.py" \
+   || echo "$out" | grep -q "与登记不一致"; then
+  echo "[OK] 脚本位于错误桶被拦"
 else
-  echo "[FAIL] 脚本位于错误层级没被拦："
+  echo "[FAIL] 脚本位于错误桶没被拦："
   echo "$out" | head -5
   fail=1
 fi
@@ -87,9 +88,9 @@ mkdir -p "$d5/references/DESIGN"
 mv "$d5/references/crosscut/layer-model.md" "$d5/references/DESIGN/layer-model.md"
 out=$(run "$d5" || true)
 if echo "$out" | grep -q "引用了不存在的路径 crosscut/layer-model.md"; then
-  echo "[OK] 文档位于错误层级被拦"
+  echo "[OK] 文档位于错误桶被拦"
 else
-  echo "[FAIL] 文档位于错误层级没被拦："
+  echo "[FAIL] 文档位于错误桶没被拦："
   echo "$out" | head -5
   fail=1
 fi
