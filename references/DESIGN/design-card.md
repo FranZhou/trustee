@@ -77,7 +77,7 @@
 
 ```
 - parent：DS-01               ← 必须存在
-- 对应需求：RS-01              ← 必须存在（`spec.md` / 追溯层 L1 的 RS-xx；旧 N-/R- 前缀脚本仍双读）
+- 对应需求：RS-01              ← 必须存在（`spec.md` / 追溯层 L1 的 RS-xx）
 - 维度：D-DOMAIN
 - 类型：Happy Path / 边界 / 异常 / Regression Invariant
 - Contract Edge：CT-01   验证侧：生产侧（或消费侧）   ← 被本轮改动触及的 CT 两侧各要 AC

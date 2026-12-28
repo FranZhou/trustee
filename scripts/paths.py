@@ -77,7 +77,7 @@ def is_unit_slot(name: str) -> bool:
 
 
 def unit_id_of(name: str) -> str:
-    m = re.search(r"(?:DS|W|U|T)-\d+", Path(name).name)
+    m = re.search(r"DS-\d+", Path(name).name)
     return m.group(0) if m else ""
 
 

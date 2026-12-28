@@ -10,7 +10,6 @@
   - 验收契约（AC-xxa/b/c + REG-xx Regression Invariant）：验证信息——Given/When/Then、类型、parent、失败样例。
   - 传 traceability.md 时校验关系标记（解释/补充/新增）与新增的回写来源。
   - 依赖（横向追溯）：引用的 DS 必须存在，且依赖图无环。
-  - ID 前缀双读：DS|W|U|T、AC|G，兼容旧项目。
 """
 
 
@@ -84,13 +83,6 @@ VAGUE_PAIN = ("扩展性", "可扩展", "复用", "解耦", "统一", "规范", 
               "decouple", "unify", "standardize", "future", "later", "possibly",
               "convenient", "reserved", "architecture", "layering",
               "separation of concerns", "extension point")
-# 维度旧名 → 正式名（迁移期双读）
-DIM_ALIAS = {"VISUAL": "VISUAL", "DESIGN": "VISUAL", "DATA": "DATA",
-             "DOMAIN": "DOMAIN", "LOGIC": "DOMAIN",
-             "INTERACTION": "INTERACTION", "UI": "INTERACTION",
-             "INTERFACE": "INTERFACE"}
-
-
 def find_cycles(graph: dict[str, list[str]]) -> list[list[str]]:
     """返回依赖图中的环（DFS 三色标记）。"""
     WHITE, GRAY, BLACK = 0, 1, 2
@@ -523,7 +515,7 @@ def declared_symbols(text: str) -> list[dict]:
     调用方」三列是共同语言，对账只需要这三样。
     """
     out: list[dict] = []
-    pattern = r"^#{2,3}\s+((?:DS|W|U|T)-\d+).*$"
+    pattern = r"^#{2,3}\s+(DS-\d+).*$"
     for uid, body in parse_units(text, pattern):
         for kind, aliases, cols in (
                 ("new", SYMBOL_SECTION, ("符号", "文件", "调用方")),
@@ -566,7 +558,7 @@ def symbol_rows(text: str) -> list[tuple[str, str, int]]:
     比在 IMPLEMENT 之后一层层删便宜一个数量级。
     """
     out: list[tuple[str, str, int]] = []
-    pattern = r"^#{2,3}\s+((?:DS|W|U|T)-\d+).*$"
+    pattern = r"^#{2,3}\s+(DS-\d+).*$"
     for uid, body in parse_units(text, pattern):
         sec = subsection(body, SYMBOL_SECTION)
         if not sec:
@@ -674,8 +666,8 @@ def check_flow_view_consistency(blocks, gwt_path: Path, problems: list[str]) -> 
     uf_refs: dict[str, list[str]] = {}
     sf_refs: dict[str, list[str]] = {}
     for uid, body in blocks:
-        for pattern, bucket in ((r"(?:User Flow|用户流)", uf_refs),
-                                (r"(?:Screen Flow|屏幕)", sf_refs)):
+        for pattern, bucket in ((r"User Flow", uf_refs),
+                                (r"Screen Flow", sf_refs)):
             m = re.search(rf"^[-*]\s*{pattern}[：:]\s*(.+)", body, re.M)
             if not m:
                 continue
@@ -746,7 +738,7 @@ def check_chain_acceptance(blocks, gwt_path: Path, problems: list[str]) -> None:
         m = re.search(r"对应需求[：:]\s*([^\n]+)", body)
         if not m:
             return out
-        for rid in re.findall(r"(?:RS|R)-\d+[a-z]?", m.group(1)):
+        for rid in re.findall(r"RS-\d+[a-z]?", m.group(1)):
             sid = (chain.get("rs_to_slice") or {}).get(rid)
             if sid:
                 out.add(sid)
@@ -864,7 +856,7 @@ def check_design_chain(blocks, wo_path: Path, problems: list[str]) -> None:
     rs_to_slice = chain.get("rs_to_slice") or {}
     slices = chain.get("slices") or {}
     for uid, body in blocks:
-        m = re.search(r"parent[：:]\s*((?:RS|N|R)-\d+)", body)
+        m = re.search(r"parent[：:]\s*(RS-\d+)", body)
         if not m:
             continue
         rid = m.group(1)
@@ -901,8 +893,8 @@ def main() -> int:
     # REG-xx（Regression Invariant）必须单独成块。漏掉它，REG 段会并进前一个 AC 块：
     # 该 AC 会凭空继承 REG 的维度标签与字段（误报），而 REG 自己的必填项
     # （变更项 / 证据强度要求）从不被逐条校验（漏报），且多个 REG 只有一个能被检查到。
-    pattern = (r"^#{2,3}\s+((?:AC|G|REG)-\d+[a-z]?).*$" if is_gwt
-               else r"^#{2,3}\s+((?:DS|W|U|T)-\d+).*$")
+    pattern = (r"^#{2,3}\s+((?:AC|REG)-\d+[a-z]?).*$" if is_gwt
+               else r"^#{2,3}\s+(DS-\d+).*$")
     blocks = parse_units(text, pattern)
     if not blocks:
         hint = "『## AC-01a』" if is_gwt else "『## DS-01』"
@@ -919,18 +911,18 @@ def main() -> int:
             for marker in ["Given", "When", "Then"]:
                 if marker not in body:
                     problems.append(f"{uid} 缺少 {marker} 要素 — 无法验证")
-            if not re.search(r"parent[：:]\s*(?:DS|W)-\d+", body):
+            if not re.search(r"parent[：:]\s*DS-\d+", body):
                 problems.append(f"{uid} 缺少 parent（DS-xx）— 无法反推到设计单元")
-            if not re.search(r"对应需求[：:]\s*(?:RS|N|R)-\d+", body):
+            if not re.search(r"对应需求[：:]\s*RS-\d+", body):
                 problems.append(f"{uid} 缺少对应需求（RS-xx）— 无法回溯到 L1")
             if not any(k in body for k in ["Happy Path", "主路径", "边界", "异常",
                                             "Regression Invariant", "回归不变式"]):
                 problems.append(f"{uid} 未标注类型（Happy Path / 边界 / 异常 / Regression Invariant）")
             if "证据钩子" not in body:
                 problems.append(f"{uid} 未写证据钩子 — VERIFY 阶段无法绑定证据")
-            # 变更维度标签：合法值（正式名 + 旧名）× 证据兼容
-            raw_dims = re.findall(r"D-(VISUAL|DATA|DOMAIN|INTERACTION|INTERFACE|DESIGN|LOGIC|UI)", body)
-            dims = {DIM_ALIAS[d] for d in raw_dims}
+            # 变更维度标签：合法值 × 证据兼容
+            raw_dims = re.findall(r"D-(VISUAL|DATA|DOMAIN|INTERACTION|INTERFACE)", body)
+            dims = set(raw_dims)
             m_dim = re.search(r"维度[：:]\s*(.+)", body)
             if m_dim and not raw_dims:
                 bad = re.findall(r"D-[A-Z]+", m_dim.group(1))
@@ -978,7 +970,7 @@ def main() -> int:
                             "没有理由的豁免会在一次复述中变成永久漏洞")
         else:
             # L2 实施设计：parent + 关系 + 规模 + 依赖 + 改动边界 + 验收指针
-            if not re.search(r"parent[：:]\s*(?:RS|N|R)-\d+", body):
+            if not re.search(r"parent[：:]\s*RS-\d+", body):
                 problems.append(f"{uid} 缺少 parent（RS-xx）— 无法反推到需求规格")
             if not re.search(r"关系[：:]\s*\[(解释|补充|新增)\]", body):
                 problems.append(f"{uid} 缺少关系标记 [解释]/[补充]/[新增] — 无法判断是否需求漂移")
@@ -988,7 +980,7 @@ def main() -> int:
             if "依赖" not in body:
                 problems.append(f"{uid} 未写依赖 — 无法判断能否并行")
             else:
-                deps = re.findall(r"(?:DS|W|U|T)-\d+", body.split("依赖", 1)[-1].split("\n")[0])
+                deps = re.findall(r"DS-\d+", body.split("依赖", 1)[-1].split("\n")[0])
                 dep_graph[uid] = [d for d in deps if d != uid]
             if "改动边界" not in body or "不能动" not in body:
                 problems.append(f"{uid} 改动边界缺『不能动』的模块 — 无法界定范围")
@@ -1007,7 +999,7 @@ def main() -> int:
             check_inner_shape(uid, body, problems)
             if "验收契约指针" not in body:
                 problems.append(f"{uid} 未指向验收契约 — 设计单元无法被验证；应只列 AC-xx ID")
-            elif not re.search(r"(?:REG|AC|G)-\d+[a-z]?", body.split("验收契约指针")[-1]):
+            elif not re.search(r"(?:REG|AC)-\d+[a-z]?", body.split("验收契约指针")[-1]):
                 problems.append(f"{uid} 验收契约指针为空 — 每个设计单元至少配一条验收契约")
             # 设计单元的现状来源：五层追溯格式（带『现状勘察』段）必须有 C-xx，
             # 否则设计是凭记忆写的。旧格式无该段时不判，避免存量文档全量误报。
@@ -1060,7 +1052,7 @@ def main() -> int:
         tp = Path(sys.argv[2])
         if tp.exists():
             tr = tp.read_text(encoding="utf-8")
-            tr_ids = set(re.findall(r"\b(?:REG|AC|DS|G|W|U|T)-\d+[a-z]?\b", tr))
+            tr_ids = set(re.findall(r"\b(?:REG|AC|DS)-\d+[a-z]?\b", tr))
             for uid, _ in blocks:
                 if uid not in tr_ids:
                     problems.append(f"{uid} 未出现在追溯矩阵中 — 完成度反推会漏算")

@@ -30,7 +30,7 @@
                              [--no-smoke] [--timeout N]
 
   --emit-contract  没有契约时打印待填模板 + 三个必答问题（直接拿去问用户）；
-                   已有契约时原样回显并附实测状态。（旧名 --emit-agents 仍可用）
+                   已有契约时原样回显并附实测状态。
   --write          把待填模板写到 `.trustee/CHARTER/commands.md`（仅当文件不存在）。
                    写完仍是「未配置」，要走 CHARTER 门禁还得把命令填进去。
 
@@ -315,9 +315,7 @@ def main() -> int:
         if i + 1 < len(argv):
             root = Path(argv[i + 1])
     as_json = "--json" in argv
-    # --emit-agents 是 1.11 及以前的名字（契约曾住在 AGENTS.md）。留别名不是懒，
-    # 而是文档散落在三个客户端里，改名的当天一定有人照旧文档敲一次。
-    emit = "--emit-contract" in argv or "--emit-agents" in argv
+    emit = "--emit-contract" in argv
     write = "--write" in argv
     smoke = SMOKE
     if "--no-smoke" in argv:

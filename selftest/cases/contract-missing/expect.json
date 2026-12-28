@@ -19,7 +19,7 @@
       "args": [
         "--root",
         ".",
-        "--emit-agents"
+        "--emit-contract"
       ],
       "exit": 2,
       "contains": [

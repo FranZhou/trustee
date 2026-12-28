@@ -234,7 +234,7 @@ def check_requirement_survey(text: str, cases: list[tuple[str, str]],
     for n, row in enumerate(rows, 1):
         cells = row + [""] * (max_i + 1 - len(row))
         rid = cells[i_rs].strip().strip("`")
-        m = re.search(r"\b((?:RS|R)-\d+)\b", rid)
+        m = re.search(r"\b(RS-\d+)\b", rid)
         point = cells[i_pt].strip()
         concl = cells[i_concl].strip()
         basis = cells[i_basis].strip()
@@ -251,12 +251,12 @@ def check_requirement_survey(text: str, cases: list[tuple[str, str]],
         if len(basis) < 4 or not lexicon.has_anchor(basis):
             problems.append(f"需求现状盘查 {rid} 缺可核对依据（C-xx / 文件:行号 / 命令 / 测试名）")
     for cid, body in cases:
-        par = re.search(r"parent[：:]\s*((?:RS|R)-\d+)", body)
+        par = re.search(r"parent[：:]\s*(RS-\d+)", body)
         if par and par.group(1) not in covered:
             problems.append(f"{cid} 的 parent {par.group(1)} 未出现在『需求现状盘查』— "
                             "变更项挂了需求，但需求层的已实现/可复用/需开发结论缺席")
     if spec_text:
-        rs_spec = set(re.findall(r"^###\s*((?:RS|R)-\d+)", spec_text, re.M))
+        rs_spec = set(re.findall(r"^###\s*(RS-\d+)", spec_text, re.M))
         for rid in sorted(rs_spec - covered):
             problems.append(f"spec.md 的 {rid} 未出现在『需求现状盘查』— "
                             "每条需求都要有 已实现 / 可复用 / 需开发 的结论与依据")
@@ -379,7 +379,7 @@ def main() -> int:
 
     reg_refs: set[str] = set()
     for cid, body in cases:
-        if not re.search(r"parent[：:]\s*(?:RS|N|R)-\d+", body):
+        if not re.search(r"parent[：:]\s*RS-\d+", body):
             problems.append(f"{cid} 缺 parent（RS-xx）— 无法回溯到需求")
         if is_blank(field(body, "需求侧")):
             problems.append(f"{cid} 缺需求侧 — 不知道由哪条需求触发")

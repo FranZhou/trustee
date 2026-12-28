@@ -80,6 +80,14 @@
   SPEC 的「理解视角比对」节；角色卡、`state-machine.md`、`verify.md` / `verify-card.md` 统一
   `perspective-merge.md` 与 `--part merge` 的归属、`convergence.md` 的 loop 持有者口径，以及
   「独立性产物」与 `INDEP_ARTIFACTS` 的同一份清单；旧层号 / 旧路径 / 旧命令引用按槽位与阶段重述。
+- **旧名兼容分支清掉**：3.0 既不读旧布局也不读旧格式，脚本里还认旧名的读取分支一并删除——
+  `rollup_coverage.py` 的四层追溯模式与旧节名、`check_spec.py` / `check_units.py` 的旧 ID 前缀
+  （`R-` / `W-` / `U-` / `T-` / `G-` / `N-`）与旧维度别名（`D-DESIGN` / `D-UI` / `D-LOGIC`）、旧中文视角名，
+  `check_evidence.py` 的旧 `sha256` 字段，`toolchain-probe.py` 的 `--emit-agents`；`naming-system.md`
+  迁移表由「旧 → 新 → 兼容」改为两列对照。
+- **`SKILL.md` 瘦身**：把已在 references 逐字存在的说明（独立性矩阵、Flow Views 四视角定义、brief 五段
+  与交接细节、SURVEY/VERIFY 细目）压成结论加指针，35.2 KB → 30.3 KB（行 236 → 222）；数字锚点与
+  命令示例不变。
 
 ### 升级要做什么
 

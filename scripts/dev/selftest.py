@@ -156,7 +156,7 @@ def seed_handoffs(target: Path) -> int:
         if ".git" in wo.parts:
             continue
         text = wo.read_text(encoding="utf-8", errors="ignore")
-        for uid in re.findall(r"^##\s+((?:DS|W|U|T)-\d+)", text, flags=re.M):
+        for uid in re.findall(r"^##\s+(DS-\d+)", text, flags=re.M):
             if uid not in units:
                 units.append(uid)
 

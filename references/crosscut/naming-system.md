@@ -49,7 +49,7 @@
 
 旧前缀 `O/N/W/G/E` 是任意字母，只能靠记忆。新前缀是**英文首字母缩写**：见名知义，且与表格里的英文列一一对应。`REG-xx` 保留为验收契约的回归子族——它约束的是**基线行为**而非新功能，独立前缀避免与功能 AC 混算。
 
-**前缀策略**：新增 ID 家族必须先列入下表并同步对应脚本与校验文案——每新增一个前缀，就新增一种可反推的完成度口径。迁移表中标注「双读」的旧名，仅由对应脚本在读取时兼容；未标注「双读」的旧名不兼容。新文档一律使用正式名，不扩展新的旧名兼容。
+**前缀策略**：新增 ID 家族必须先列入下表并同步对应脚本与校验文案——每新增一个前缀，就新增一种可反推的完成度口径。旧名只用于对照旧项目与旧文档，脚本不再读取；新文档一律使用正式名。
 
 ### 全部 ID 家族（脚本按这些前缀解析，不得自行新增）
 
@@ -216,21 +216,21 @@
 
 **工件文件名是稳定标识，不随概念改名**：`spec.md`（L1）、`workorders.md`（L2）、`gwt.md`（L3）、`traceability.md`、`evidence.md`。标题与正文用正式名，文件名保持不变——改名会破坏脚本按文件名分派与已有项目的引用。文件名与概念名的对应关系以本表为准。
 
-| 旧 | 新 | 脚本读取兼容（现状） |
-|---|---|---|
-| L0 原始需求 / `O-xx` | L0 干系人需求 / `RQ-xx` | 不兼容（`check_l0.py` 只认 `RQ-`） |
-| L1 顶层需求与设计 / `N-xx` / `R-xx` | L1 需求规格 / `RS-xx` | 仅 `R-` 双读（`check_spec.py`、`check_evidence.py`；`N-` 不兼容） |
-| L2 工单/实施设计 / `W-xx` | L2 实施设计 / `DS-xx` | 双读（`check_units.py` 接受 `DS\|W\|U\|T`） |
-| L3 GWT 验收契约 / `G-xx` | L3 验收契约 / `AC-xx` | 双读（`check_units.py` 接受 `AC\|G\|REG`） |
-| L4 代码与证据 / `E-xx` | L4 实现证据 / `EV-xx` | 旧四层追溯格式读取兼容（`rollup_coverage.py` 接受单字母前缀） |
-| `D-DESIGN` | `D-VISUAL` | 双读（`check_spec.py`、`check_units.py`） |
-| `D-UI` | `D-INTERACTION` | 双读（`check_spec.py`、`check_units.py`） |
-| `D-LOGIC` | `D-DOMAIN` | 双读（`check_spec.py`、`check_units.py`） |
-| 阶段 `CONTRACT` | 阶段 `CHARTER` | 不兼容（`loopctl.py`、`paths.py` 只认 `CHARTER`） |
-| `流程视图` | `Flow Views` | 双读（`check_spec.py` 接受 `## Flow Views` 与 `## 流程视图`） |
-| `用户旅程图` / `旅程图` | `User Journey Map`（`UJM-xx`） | 双读（`check_spec.py` 小节标题与声明表） |
-| `任务流程` | `Task Flow`（`TF-xx`） | 双读（`check_spec.py` 小节标题） |
-| `用户流` | `User Flow`（`UF-xx`） | 双读（`check_spec.py`；`check_units.py` 接受 `- User Flow：` / `- 用户流：`） |
-| `屏幕流` | `Screen Flow`（`SF-xx`） | 双读（`check_spec.py`；`check_units.py` 接受 `- Screen Flow：` / `- 屏幕：`） |
+| 旧 | 新 |
+|---|---|
+| L0 原始需求 / `O-xx` | L0 干系人需求 / `RQ-xx` |
+| L1 顶层需求与设计 / `N-xx` / `R-xx` | L1 需求规格 / `RS-xx` |
+| L2 工单/实施设计 / `W-xx` | L2 实施设计 / `DS-xx` |
+| L3 GWT 验收契约 / `G-xx` | L3 验收契约 / `AC-xx` |
+| L4 代码与证据 / `E-xx` | L4 实现证据 / `EV-xx` |
+| `D-DESIGN` | `D-VISUAL` |
+| `D-UI` | `D-INTERACTION` |
+| `D-LOGIC` | `D-DOMAIN` |
+| 阶段 `CONTRACT` | 阶段 `CHARTER` |
+| `流程视图` | `Flow Views` |
+| `用户旅程图` / `旅程图` | `User Journey Map`（`UJM-xx`） |
+| `任务流程` | `Task Flow`（`TF-xx`） |
+| `用户流` | `User Flow`（`UF-xx`） |
+| `屏幕流` | `Screen Flow`（`SF-xx`） |
 
-**兼容口径只作用于读取**：脚本接受旧名是为了让迁移期已有文档能被解析，不改变任何裁决标准；新写的文档与模板必须使用正式名。
+**3.0 起脚本不再读取旧名**：上表只用于对照旧项目与旧文档；新写的文档、模板与脚本一律用正式名。

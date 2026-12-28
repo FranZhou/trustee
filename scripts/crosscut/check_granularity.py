@@ -112,7 +112,7 @@ QUANTIFIED = re.compile(
 
 EXEMPT = ("约束", "不可协商", "CON-")
 
-ID_RE = re.compile(r"^#{2,4}\s+((?:RQ|RS|REG|DS|AC|EV|O|N|R|W|G|E)-\d+[a-z]?)", re.M)
+ID_RE = re.compile(r"^#{2,4}\s+((?:RQ|RS|REG|DS|AC|EV)-\d+[a-z]?)", re.M)
 
 
 def pick_layer(path: Path, forced, text=""):

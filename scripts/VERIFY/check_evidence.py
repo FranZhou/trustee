@@ -335,7 +335,7 @@ def check_boundary(sections, problems: list[str]) -> None:
         gen = (row.get(cols["生成物"]) or "").strip()
         chk = (row.get(cols["本片自检"]) or "").strip()
         tag = part or "（未写切片）"
-        if not re.match(r"(?:DS|W|U|T)-\d+", part):
+        if not re.match(r"DS-\d+", part):
             problems.append(f"『{title}』有一行的切片是『{part or '空'}』— 写 DS-xx；"
                             "说不出属于哪一片的改动，就是没在做范围自检")
         if is_placeholder(src):
@@ -538,8 +538,7 @@ def check_required_checks(sections, ev_dir: Path, root: Path) -> list[str]:
                     if info.get("exit") != 0:
                         problems.append(f"{tag}build 来源戳里 exit={info.get('exit')} — "
                                         "那一次执行本身就没成功")
-                    # runtests.py 写的字段是 `log_sha`；兼容一下早先的 `sha256`。
-                    sealed = info.get("log_sha") or info.get("sha256")
+                    sealed = info.get("log_sha")
                     if not log.exists():
                         problems.append(f"{tag}{log_name} 不存在，但来源戳在 — "
                                         "来源戳不能独立于它描述的那份日志")
@@ -756,7 +755,7 @@ def check_lint(sections, ev_dir: Path, root: Path) -> list[str]:
         if not log.exists():
             problems.append(f"{tag}{log_name} 不存在，但来源戳在 — 来源戳不能独立于它描述的那份日志")
             continue
-        sealed = info.get("log_sha") or info.get("sha256")
+        sealed = info.get("log_sha")
         if sealed and hashlib.sha256(log.read_bytes()).hexdigest() != sealed:
             problems.append(f"{tag}{log_name} 与来源戳的 sha 不符 — 日志在盖章之后被改过")
             continue
@@ -1074,7 +1073,7 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
 
     res_col = col_of(header, "结果", "结论")
     ev_col = col_of(header, "证据", "验证", "方法")
-    id_row = re.compile(r"(?<![A-Za-z])(?:RS|R)-\d{2,}")
+    id_row = re.compile(r"(?<![A-Za-z])RS-\d{2,}")
     blocked: list[tuple[str, str]] = []
     passed = 0
 
@@ -1115,8 +1114,8 @@ def check(ev_path: Path, spec_path: Path, changed_path: Path | None = None) -> l
 
     # ---- 3. 覆盖：规格里的每条需求都要在证据包出现 ----
     if spec_path.exists():
-        spec_ids = set(re.findall(r"(?<![A-Za-z])(?:RS|R)-\d{2,}", spec_path.read_text(encoding="utf-8")))
-        ev_ids = set(re.findall(r"(?<![A-Za-z])(?:RS|R)-\d{2,}", evidence))
+        spec_ids = set(re.findall(r"(?<![A-Za-z])RS-\d{2,}", spec_path.read_text(encoding="utf-8")))
+        ev_ids = set(re.findall(r"(?<![A-Za-z])RS-\d{2,}", evidence))
         missing = sorted(spec_ids - ev_ids)
         if missing:
             problems.append(f"以下需求在证据包中无对应证据: {', '.join(missing)}")

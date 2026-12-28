@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""分层追溯完成度反推：五层（L0→L1→L2 实施设计→L3 验收契约→L4 实现证据），兼容旧四层格式。
+"""分层追溯完成度反推：五层（L0→L1→L2 实施设计→L3 验收契约→L4 实现证据）。
 
 用法: python3 rollup_coverage.py <traceability.md> [reality-audit.md]
 
@@ -7,7 +7,7 @@
   - 分母一律用上游条目总数，让遗漏无法凭空消失。
   - AI 自报证据权重为 0，堵住自我证明漏洞。
   - 输出覆盖缺口（漏承接）与兑现缺口（未达标）两张清单。
-  - 五层时新增 cov(L2→L3)：设计单元没配验收契约的缺口会被显式报出。
+  - 显式报出 cov(L2→L3)：设计单元没配验收契约的缺口。
   - 传 reality-audit.md 时追加第三维"现状闭合"：基线/勘察/回归缺口。
 
 版本失效（对齐 OpenFastTrace 的 predated / outdated）:
@@ -53,8 +53,7 @@ PASS_FLOOR = 0.7
 # 评审状态词表：approved/reviewed 都算定稿；draft/proposed/rejected 不算。
 RATIFIED_STATUS = {"approved", "reviewed"}
 
-# ID 语法：BASE[@VER]，BASE 形如 RS-01 / AC-01a / REG-01 / RQ-01 / EV-01；
-# 单字母前缀（旧格式 O-/N-/W-/G-/E-）同样接受，保证旧文档不被判空。
+# ID 语法：BASE[@VER]，BASE 形如 RQ-01 / RS-01 / DS-01 / AC-01a / REG-01 / EV-01。
 ID_RE = re.compile(r"^([A-Z]+-\d+[a-z]?)(?:@(\d+))?$")
 
 
@@ -262,41 +261,29 @@ def main() -> int:
             f"『{sec}』第 {lineno} 行列数 {got} ≠ 表头 {want} — 该行已被忽略，"
             "补齐或删除，否则它引用的条目会被判成孤儿")
 
-    # ---- 探测五层 or 四层（分节名双读旧格式） ----
-    five_layer = bool(pick(sections, "L2 实施设计", "L2 工单", "L3 验收契约", "L3 GWT"))
-    mode = "五层" if five_layer else "四层（兼容旧格式）"
-
-    l0 = pick(sections, "L0 干系人需求", "L0 原始需求")
-    l1 = pick(sections, "L1 需求规格", "L1 顶层")
-    link01 = pick(sections, "链接 L0→L1", "链接 L0->L1")
-    link12 = pick(sections, "链接 L1→L2", "链接 L1->L2")
-
-    if five_layer:
-        l2 = pick(sections, "L2 实施设计", "L2 工单")
-        l3 = pick(sections, "L3 验收契约", "L3 GWT")
-        evidence = pick(sections, "L4 实现证据", "L4 验证证据")
-        link23 = pick(sections, "链接 L2→L3", "链接 L2->L3")
-        ref_col = next((k for k in evidence[0] if k.startswith("关联")), "关联AC") if evidence else "关联AC"
-        work_label, unit_label = "L2 实施设计", "L3 验收契约"
-    else:
-        l2 = pick(sections, "L2 实施单元")
-        l3 = []
-        evidence = pick(sections, "L3 验证证据")
-        link23 = []
-        ref_col = "关联L2"
-        work_label, unit_label = "L2 实施单元", "L2 实施单元"
+    # ---- 五条追溯层的表 ----
+    l0 = pick(sections, "L0 干系人需求")
+    l1 = pick(sections, "L1 需求规格")
+    l2 = pick(sections, "L2 实施设计")
+    l3 = pick(sections, "L3 验收契约")
+    evidence = pick(sections, "L4 实现证据")
+    link01 = pick(sections, "链接 L0→L1")
+    link12 = pick(sections, "链接 L1→L2")
+    link23 = pick(sections, "链接 L2→L3")
+    ref_col = next((k for k in evidence[0] if k.startswith("关联")), "关联AC") if evidence else "关联AC"
+    work_label, unit_label = "L2 实施设计", "L3 验收契约"
 
     # ---- 每层当前版本 ----
     l0_idx, l0_dup = id_index(l0)
     l1_idx, l1_dup = id_index(l1)
     l2_idx, l2_dup = id_index(l2)
-    l3_idx, l3_dup = id_index(l3) if five_layer else ({}, [])
+    l3_idx, l3_dup = id_index(l3)
     l0_ids, l1_ids, l2_ids, l3_ids = set(l0_idx), set(l1_idx), set(l2_idx), set(l3_idx)
 
     for label, coll in [("L0", l0_ids), ("L1", l1_ids), (work_label, l2_ids)]:
         if not coll:
             problems.append(f"{label} 追溯层为空 — 追溯矩阵不完整")
-    if five_layer and not l3_ids:
+    if not l3_ids:
         problems.append("L3 验收契约追溯层为空 — 设计单元没有验收契约，无法证明完成")
 
     # ---- duplicate：同 ID 同版本重复定义 ----
@@ -320,27 +307,24 @@ def main() -> int:
     predated += pred1b + pred2b
     future_refs += fut1b + fut2b
 
-    if five_layer:
-        covered_l2, p3, pred3, fut3 = resolve_links(link23, "L2", l2_idx, "设计单元", "链接 L2→L3")
-        _, p3b, pred3b, fut3b = resolve_links(link23, "L3", l3_idx, "验收契约", "链接 L2→L3")
-        problems += p3 + p3b
-        predated += pred3 + pred3b
-        future_refs += fut3 + fut3b
-    else:
-        covered_l2 = set()
+    covered_l2, p3, pred3, fut3 = resolve_links(link23, "L2", l2_idx, "设计单元", "链接 L2→L3")
+    _, p3b, pred3b, fut3b = resolve_links(link23, "L3", l3_idx, "验收契约", "链接 L2→L3")
+    problems += p3 + p3b
+    predated += pred3 + pred3b
+    future_refs += fut3 + fut3b
 
     cov01 = len(covered_l0 & l0_ids) / len(l0_ids) if l0_ids else 0.0
     cov12 = len(covered_l1 & l1_ids) / len(l1_ids) if l1_ids else 0.0
-    cov23 = len(covered_l2 & l2_ids) / len(l2_ids) if (five_layer and l2_ids) else (1.0 if not five_layer else 0.0)
+    cov23 = len(covered_l2 & l2_ids) / len(l2_ids) if l2_ids else 0.0
 
     gap01 = sorted(l0_ids - covered_l0)
     gap12 = sorted(l1_ids - covered_l1)
-    gap23 = sorted(l2_ids - covered_l2) if five_layer else []
+    gap23 = sorted(l2_ids - covered_l2)
 
     # ---- 反向追溯：孤儿节点（有定义，但没有任何上游来源） ----
     orphan_l1 = sorted(l1_ids - {parse_id(r.get("L1", ""))[0] for r in link01 if r.get("L1")})
     orphan_l2 = sorted(l2_ids - {parse_id(r.get("L2", ""))[0] for r in link12 if r.get("L2")})
-    orphan_l3 = sorted(l3_ids - {parse_id(r.get("L3", ""))[0] for r in link23 if r.get("L3")}) if five_layer else []
+    orphan_l3 = sorted(l3_ids - {parse_id(r.get("L3", ""))[0] for r in link23 if r.get("L3")})
     for label, orphans in [("L1 需求规格", orphan_l1), ("L2 实施设计", orphan_l2),
                            ("L3 验收契约", orphan_l3)]:
         if orphans:
@@ -349,7 +333,7 @@ def main() -> int:
 
     # ---- unwanted：表内 parent 与链接表不一致（挂错上游） ----
     ds_parent = parents_of(l2)
-    ac_parent = parents_of(l3) if five_layer else {}
+    ac_parent = parents_of(l3)
     for child, pbase in ds_parent.items():
         linked = {parse_id(r.get("L1", ""))[0] for r in link12
                   if parse_id(r.get("L2", ""))[0] == child and r.get("L1")}
@@ -364,7 +348,7 @@ def main() -> int:
                             f"（链接为 {', '.join(sorted(linked))}）— 挂错上游，追溯会走到错误分支")
 
     # ---- 证据归属：版本过时的证据不计分 ----
-    target_idx = l3_idx if five_layer else l2_idx
+    target_idx = l3_idx
     target_ids = set(target_idx)
     by_unit: dict[str, list[dict]] = {}
     for e in evidence:
@@ -385,14 +369,14 @@ def main() -> int:
             by_unit.setdefault(base, []).append(e)
 
     # ---- transitive defect：上游未定稿，下游证据不得计入 ----
-    # 旧格式的 L1 表没有「评审」列，此时无评审信息可用，不能据此判未定稿（否则全量误判）。
+    # L1 表缺「评审」列时无评审信息可用，不据此判未定稿。
     has_review_col = any("评审" in r for r in l1)
     ratified = {parse_id(r.get("ID", ""))[0]: (r.get("评审", "").strip().lower() in RATIFIED_STATUS)
                 for r in l1 if r.get("ID")}
     if not has_review_col:
         ratified = {k: True for k in ratified}
     defect_ds = {d for d, p in ds_parent.items() if p in ratified and not ratified[p]}
-    defect_targets = {a for a, p in ac_parent.items() if p in defect_ds} if five_layer else defect_ds
+    defect_targets = {a for a, p in ac_parent.items() if p in defect_ds}
     defect_targets &= target_ids
 
     # ---- 最深验证单元的兑现得分 ----
@@ -410,11 +394,8 @@ def main() -> int:
 
     # ---- 自下而上反推 ----
     completion = {}
-    if five_layer:
-        completion["L3"] = deepest_completion
-        completion["L2"] = completion["L3"] * cov23
-    else:
-        completion["L2"] = deepest_completion
+    completion["L3"] = deepest_completion
+    completion["L2"] = completion["L3"] * cov23
     completion["L1"] = completion["L2"] * cov12
     completion["L0"] = completion["L1"] * cov01
 
@@ -422,43 +403,35 @@ def main() -> int:
 
     # ---- 报告 ----
     print("=" * 60)
-    print(f"{mode}追溯完成度报告（有证据支撑的下界估计）")
+    print("五层追溯完成度报告（有证据支撑的下界估计）")
     print("=" * 60)
-    node_line = f"节点数: L0={len(l0_ids)}  L1={len(l1_ids)}  设计单元L2={len(l2_ids)}"
-    if five_layer:
-        node_line += f"  验收契约L3={len(l3_ids)}"
-    node_line += f"  证据={len(evidence)}"
-    print(node_line)
+    print(f"节点数: L0={len(l0_ids)}  L1={len(l1_ids)}  设计单元L2={len(l2_ids)}"
+          f"  验收契约L3={len(l3_ids)}  证据={len(evidence)}")
     print()
     print("[覆盖率] 分母为上游条目总数，遗漏不会消失")
     print(f"  cov(L0→L1) = {pct(cov01)}   [{len(l0_ids) - len(gap01)}/{len(l0_ids)}]")
     print(f"  cov(L1→L2) = {pct(cov12)}   [{len(l1_ids) - len(gap12)}/{len(l1_ids)}]")
-    if five_layer:
-        print(f"  cov(L2→L3) = {pct(cov23)}   [{len(l2_ids) - len(gap23)}/{len(l2_ids)}]  ← 设计单元是否配了验收契约")
+    print(f"  cov(L2→L3) = {pct(cov23)}   [{len(l2_ids) - len(gap23)}/{len(l2_ids)}]  ← 设计单元是否配了验收契约")
     print(f"  cov({unit_label}→证据) = {pct(cov_unit)}   [{scored}/{len(target_ids)}]")
     print()
     print("[兑现率] 按证据强度加权，自报不计入")
     print(f"  ful({unit_label}→证据) = {pct(ful_unit)}")
     print()
     print("[按追溯层反推]")
-    if five_layer:
-        print(f"  L3 验收契约兑现度 = {pct(completion['L3'])}")
-    print(f"  {'L2 实施设计' if five_layer else 'L2'} 完成度   = {pct(completion['L2'])}" +
-          (f"  (= L3 × cov23)" if five_layer else ""))
+    print(f"  L3 验收契约兑现度 = {pct(completion['L3'])}")
+    print(f"  L2 实施设计 完成度   = {pct(completion['L2'])}  (= L3 × cov23)")
     print(f"  L1 完成度     = {pct(completion['L1'])}  (= L2 × cov12)")
     print(f"  L0 完成度估计 = {pct(completion['L0'])}  (= L1 × cov01)")
     print()
     print("[覆盖缺口] 上游未被承接 — 文档阶段遗漏")
     print(f"  L0→L1: {', '.join(gap01) if gap01 else '无'}")
     print(f"  L1→L2: {', '.join(gap12) if gap12 else '无'}")
-    if five_layer:
-        print(f"  L2→L3: {', '.join(gap23) if gap23 else '无'}（设计单元没配验收契约 — 这类缺口过去是隐形的）")
+    print(f"  L2→L3: {', '.join(gap23) if gap23 else '无'}（设计单元没配验收契约 — 这类缺口过去是隐形的）")
     print()
     print("[孤儿节点] 有定义但无上游来源 — 反向追溯，抓范围蔓延")
     print(f"  L1: {', '.join(orphan_l1) if orphan_l1 else '无'}")
     print(f"  L2: {', '.join(orphan_l2) if orphan_l2 else '无'}")
-    if five_layer:
-        print(f"  L3: {', '.join(orphan_l3) if orphan_l3 else '无'}")
+    print(f"  L3: {', '.join(orphan_l3) if orphan_l3 else '无'}")
     print()
     print("[版本新鲜度] 升版后旧覆盖/旧证据必须重新确认，不再为当前版本背书")
     print(f"  predated（链接指向旧版）: {', '.join(predated) if predated else '无'}")

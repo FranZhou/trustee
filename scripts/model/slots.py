@@ -189,7 +189,7 @@ SLOTS = [
 ]
 
 # 逐单元槽位：`IMPLEMENT-<DS>.md` 按 workorders.md 的 DS-xx 展开为真实槽位 id。
-UNIT_SLOT_RE = r"IMPLEMENT-(?:DS|W|U|T)-\d+\.md"
+UNIT_SLOT_RE = r"IMPLEMENT-DS-\d+\.md"
 UNIT_SLOT_ID = "IMPLEMENT-<DS>.md"
 
 # 不需要单独 `gate <slot>` 的裁决键：产物生成时就保证了（kickoff / 存在性 / 指纹核），

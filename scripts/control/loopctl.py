@@ -263,7 +263,7 @@ def workorder_units() -> dict[str, str]:
     if not p.exists():
         return {}
     text = p.read_text(encoding="utf-8", errors="ignore")
-    parts = re.split(r"^##\s+((?:DS|W|U|T)-\d+)[^\n]*$", text, flags=re.M)
+    parts = re.split(r"^##\s+(DS-\d+)[^\n]*$", text, flags=re.M)
     return {parts[i]: parts[i + 1] for i in range(1, len(parts), 2)}
 
 
@@ -272,7 +272,7 @@ def workorder_deps(uid: str, units: dict[str, str]) -> list[str]:
     m = re.search(r"^-[ \t]*依赖[：:][ \t]*(.*)$", body, re.M)
     if not m:
         return []
-    return [d for d in re.findall(r"(?:DS|W|U|T)-\d+", m.group(1)) if d != uid]
+    return [d for d in re.findall(r"DS-\d+", m.group(1)) if d != uid]
 
 
 def _last_unit_start(state: dict) -> str | None:
@@ -2412,7 +2412,7 @@ def _grep_l_word(probe: str) -> list[str]:
 #      各自绿、合起来错，任一 PR 的 diff 里都看不出来。
 # 这两类都由脚本现算成输入，不写进判据——算得出来的是坐标，不是结论。
 AC_HEAD_RE = re.compile(r"^##\s+(AC-\d+[a-z]?)\b", re.M)
-AC_PARENT_RE = re.compile(r"parent[：:]\s*((?:DS|W|U|T)-\d+)")
+AC_PARENT_RE = re.compile(r"parent[：:]\s*(DS-\d+)")
 AC_REQ_RE = re.compile(r"对应需求[：:]\s*([^\n]+)")
 TF_HEAD_RE = re.compile(r"^###\s+(TF-\d+)\b", re.M)
 TF_COVER_RE = re.compile(r"覆盖[：:]\s*([^\n]+)")

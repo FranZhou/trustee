@@ -141,7 +141,7 @@ L0 完成度估计 = L1 完成度 × cov(L0→L1)
 1. **SPEC 时**：建立 L0 原子清单与 L0→L1 链接表，覆盖缺口必须清零。
 2. **DESIGN 时**：建立 L1→L2（需求规格→设计单元）和 L2→L3（设计单元→验收契约）链接表。每段覆盖缺口都必须清零。
 3. **每个设计单元完成后**：把测试结果登记为 L4 证据（`evidence.md`，关联 AC、结果、强度）。需求或验收改过版本，证据必须跟着指向新版。
-4. **VERIFY 时**：运行 `python3 scripts/VERIFY/rollup_coverage.py traceability.md`。任何覆盖缺口非零或存在 `predated`/`outdated`，不放行。脚本兼容旧四层格式（无 DS/AC 时按旧逻辑算），并额外报告孤儿节点、重复定义、挂错上游与传递缺陷。
+4. **VERIFY 时**：运行 `python3 scripts/VERIFY/rollup_coverage.py traceability.md`。任何覆盖缺口非零或存在 `predated`/`outdated`，不放行。脚本另报告孤儿节点、重复定义、挂错上游与传递缺陷。
 
 
 ## 诚实声明

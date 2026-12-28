@@ -116,11 +116,8 @@ TRIGGER_CLASSES = {
 MUST_TRIGGERS = {
     "D-DATA": {"空", "越权"},
     "D-DOMAIN": {"失败"},
-    "D-LOGIC": {"失败"},
     "D-INTERACTION": {"空"},
-    "D-UI": {"空"},
     "D-VISUAL": {"空"},
-    "D-DESIGN": {"空"},
     "D-INTERFACE": {"失败"},
 }
 # 空断言：只有「成功/正常」而没有可观测结果。它无法区分对错，UT 全绿也证明不了交付达标。
@@ -168,7 +165,6 @@ def trigger_hit(cls: str, blob: str) -> bool:
         return True
     return bool(re.search(rf"(?<![\w]){re.escape(cls)}(?![\w\u4e00-\u9fff])", blob))
 
-# 正式名 + 旧名兼容（旧名见 references/crosscut/naming-system.md 迁移表）
 # 各维度的强制关键词：AC 正文必须出现其一
 # 词表只是「可观察内容」的近似，不是验收方式的限定：项目可以用任何方式验证，
 # 但 AC 正文要说出这个维度里用户/调用方能看到什么。
@@ -188,9 +184,7 @@ DIMENSION_REQUIRED = {
     "D-DATA": ["迁移", "存量", "旧数据", "兼容", "回滚", "回填",
                "migration", "migrate", "legacy", "existing data", "compatible", "rollback", "backfill"],
     "D-VISUAL": _VISUAL_WORDS,
-    "D-DESIGN": _VISUAL_WORDS,
     "D-INTERACTION": _INTERACTION_WORDS,
-    "D-UI": _INTERACTION_WORDS,
     # 程序化接口（CLI / HTTP / 库 API）：交互态同样是"加载/空/失败/成功"，
     # 但它的形态是退出码、stderr、状态码，不是页面。两种都需要可观察结果，
     # 验证方式（机器断言或人工核对）由项目决定。
@@ -199,7 +193,6 @@ DIMENSION_REQUIRED = {
                     "exit code", "status code", "response", "return code",
                     "error", "timeout", "retry", "argument", "parameter", "flag"],
     "D-DOMAIN": [],   # 领域规则无强制关键词，失败路径由边界检查覆盖
-    "D-LOGIC": [],
 }
 # 横切标签：X-NFR 必须量化，X-INTERFACE 必须有兼容性交代
 NFR_WORDS = ["性能", "耗时", "延迟", "响应时间", "冷启动", "内存", "包体积",
@@ -307,7 +300,7 @@ def parse_md_table(chunk: str) -> tuple[list[str], list[dict[str, str]]]:
 # 漏掉的是控件自己的离场条件——点图片是不是立刻回调、点了 banner 有没有反应、
 # 确认之后弹窗关不关、能不能取消。这些不是四态，是每个控件的五条命。
 # 关键词可以糊过去，空格不能：一眼看得出哪一格没填。
-INTERACTION_DIMS = {"D-INTERACTION", "D-UI"}
+INTERACTION_DIMS = {"D-INTERACTION"}
 INTERACTION_COLS = ("元素", "触发", "成功反馈", "取消/离场", "失败", "来源")
 CELL_EMPTY = {"", "-", "—", "–", "待补", "tbd", "todo", "…", "...", "n/a", "na"}
 EXIT_WORDS = {"无", "没有", "不需要", "不适用", "n/a"}
@@ -715,7 +708,7 @@ def interactive_rs(text: str) -> set[str]:
     out: set[str] = set()
     for rid in re.findall(r"^###\s*((?<![A-Za-z])RS-\d+)", text, re.M):
         dim = field_line(unit_segment(text, rid), "维度")
-        if any(d in dim for d in ("D-INTERACTION", "D-UI", "D-VISUAL")):
+        if any(d in dim for d in ("D-INTERACTION", "D-VISUAL")):
             out.add(rid)
     return out
 
@@ -959,7 +952,7 @@ def chain_model(text: str) -> dict:
                     "task_flow": cell_by(r, "覆盖"),
                 }
     # RS → 链片：每条 RS 块里唯一一行 `- 链片：SL-xx`
-    for m in re.finditer(r"^###\s*((?:RS|R)-\d+[a-z]?)", text, re.M):
+    for m in re.finditer(r"^###\s*(RS-\d+[a-z]?)", text, re.M):
         rid = m.group(1)
         seg = unit_segment(text, rid)
         found = re.findall(r"^\s*[-*]\s*链片[：:]\s*(SL-\d+)\s*$", seg, re.M)
@@ -1024,7 +1017,7 @@ def check_chain(text: str, root: Path | None = None,
     problems: list[str] = []
     model = chain_model(text)
     slices = model["slices"]
-    rs_ids = [m.group(1) for m in re.finditer(r"^###\s*((?:RS|R)-\d+[a-z]?)", text, re.M)]
+    rs_ids = [m.group(1) for m in re.finditer(r"^###\s*(RS-\d+[a-z]?)", text, re.M)]
 
     # ---- 1. 链路分片（SL）----
     sl_chunk = _section(text, "链路分片")
@@ -1394,24 +1387,15 @@ VIEW_KEYS = ("UJM", "TF", "UF", "SF")
 VIEW_LABELS = {"UJM": "User Journey Map（UJM）", "TF": "Task Flow（TF）",
                "UF": "User Flow（UF）", "SF": "Screen Flow（SF）"}
 VIEW_ALIASES = {
-    "UJM": ("user journey map", "ujm", "journey", "用户旅程图"),
-    "TF": ("task flow", "tf", "任务流程"),
-    "UF": ("user flow", "uf", "用户流"),
-    "SF": ("screen flow", "sf", "屏幕流"),
-}
-# 小节标题的旧中文名读取兼容：2.2 早期产物写的是「用户旅程图（UJM）」等，新产物写英文名。
-TITLE_ALIASES = {
-    "Task Flow": ("Task Flow", "任务流程"),
-    "Flow Views": ("Flow Views", "流程视图"),
-    "User Journey Map": ("User Journey Map", "用户旅程图"),
-    "User Flow": ("User Flow", "用户流"),
-    "Screen Flow": ("Screen Flow", "屏幕流"),
+    "UJM": ("user journey map", "ujm", "journey"),
+    "TF": ("task flow", "tf"),
+    "UF": ("user flow", "uf"),
+    "SF": ("screen flow", "sf"),
 }
 
 
 def _title_pattern(title: str) -> str:
-    names = TITLE_ALIASES.get(title, (title,))
-    return "|".join(re.escape(n) for n in names)
+    return re.escape(title)
 UJM_MIN_STAGES = 2
 UF_MIN_PATHS = 2
 DECL_REASON_MIN = 8
@@ -1594,7 +1578,7 @@ def check_flow_views(text: str) -> list[str]:
         if used.get("SF") is False and (sf_sub.strip() or sf_rows):
             problems.append("Screen Flow（SF）声明「不用」，却还写着 Screen Flow 小节 — 用了就改成「用」并写全，不用就删掉该节")
         if used.get("UF") is False and used.get("SF") is False \
-                and re.search(r"D-(?:INTERACTION|VISUAL|UI)\b", text):
+                and re.search(r"D-(?:INTERACTION|VISUAL)\b", text):
             warn("规格带交互/视觉维度（D-INTERACTION / D-VISUAL），但 User Flow 与 Screen Flow 都声明「不用」— "
                  "确认理由覆盖了全部屏/状态与条件变化；若确实不改屏结构可忽略")
 
@@ -2011,14 +1995,14 @@ def main() -> int:
         else:
             problems.extend(check_br_rows(br_rows))
 
-    # 3. 需求 ID 检查（正式前缀 RS-，兼容旧 R-）
-    ids = re.findall(r"(?<![A-Za-z])(?:RS|R)-\d{2,}", text)
+    # 3. 需求 ID 检查（RS-）
+    ids = re.findall(r"(?<![A-Za-z])RS-\d{2,}", text)
     req_ids = set(ids)
     if not req_ids:
         problems.append("未发现任何 RS-<数字> 需求 ID")
     else:
         # 验收映射表中引用的 ID 必须在正文定义
-        defined = set(re.findall(r"^### ((?:RS|R)-\d+)", text, re.M))
+        defined = set(re.findall(r"^### (RS-\d+)", text, re.M))
         if not defined:
             problems.append("未发现 '### RS-<数字>' 格式的需求条目标题")
         else:
@@ -2039,8 +2023,8 @@ def main() -> int:
                 if EVIDENCE_MARKER not in plain:
                     problems.append(f"{rid} 未写明验收证据")
 
-                # 维度标签检查（正式名 + 旧名兼容）
-                dims = re.findall(r"D-(?:VISUAL|DATA|DOMAIN|INTERACTION|INTERFACE|DESIGN|LOGIC|UI)", segment)
+                # 维度标签检查
+                dims = re.findall(r"D-(?:VISUAL|DATA|DOMAIN|INTERACTION|INTERFACE)", segment)
                 if not dims:
                     problems.append(f"{rid} 缺少变更维度标签"
                                     "（D-VISUAL/D-DATA/D-DOMAIN/D-INTERACTION/D-INTERFACE）")
@@ -2198,11 +2182,11 @@ def main() -> int:
             for missing in sorted(con_defined - defined_ids):
                 problems.append(f"引用了未登记的约束 {missing} — 先补进约束登记表")
             # 定义了但没人引用（或引用列写了不存在的 RS）
-            rs_defined = set(re.findall(r"^###\s*((?<![A-Za-z])(?:RS|R)-\d{2,})", text, re.M))
+            rs_defined = set(re.findall(r"^###\s*((?<![A-Za-z])RS-\d{2,})", text, re.M))
             for cid, row in con_rows:
                 cells = [c.strip() for c in row.strip().strip("|").split("|")]
                 refs = cells[-1] if cells else ""
-                ref_ids = set(re.findall(r"\b(?<![A-Za-z])(?:RS|R)-\d{2,}\b", refs))
+                ref_ids = set(re.findall(r"\b(?<![A-Za-z])RS-\d{2,}\b", refs))
                 if not ref_ids:
                     problems.append(
                         f"{cid} 未被任何 RS 引用 — 约束是需求的一部分，"
@@ -2258,7 +2242,7 @@ def main() -> int:
     except Exception:                              # 路径解析失败不改变本检查的结论
         acc_of = {}
     if acc_of:
-        rs_ids = set(re.findall(r"^###\s*((?<![A-Za-z])(?:RS|R)-\d{2,})", text, re.M))
+        rs_ids = set(re.findall(r"^###\s*((?<![A-Za-z])RS-\d{2,})", text, re.M))
         mentioned = set(re.findall(r"\bACC-\d{2,}\b", text))
         sm = re.search(r"^##\s*验收口径承接[^\n]*\n(.*?)(?=^##\s|\Z)", text, re.M | re.S)
         if not sm:
@@ -2278,7 +2262,7 @@ def main() -> int:
                         f"验收口径 {aid} 没有承接行 — 在「验收口径承接」表里写 "
                         "`| ACC-01 | RS-xx | 怎么证明 |`，一条都不许漏")
                     continue
-                refs = set(re.findall(r"\b(?<![A-Za-z])(?:RS|R)-\d{2,}\b",
+                refs = set(re.findall(r"\b(?<![A-Za-z])RS-\d{2,}\b",
                                       acc_rows[aid]))
                 if not refs:
                     problems.append(
