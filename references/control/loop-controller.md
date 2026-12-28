@@ -75,6 +75,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `answer <字母\|序号> --rule "..."` | 回答 `BLOCKED` 的选择题并执行该选项绑定的动作，答案可沉淀为规则 |
 | `rework <槽位\|阶段> --reason` | 门禁 fail 后定向回退，**作废目标及下游全部槽位放行**，`--reason` 即归桶结论；目标只能是 `STAGE_TABLE` 中 `reworkable` 的阶段（`SPEC / SURVEY / DESIGN / IMPLEMENT`；槽位目标按其 `stage` 派生；`CHARTER` 是立项锚、`VERIFY` 是复核、`DONE` 是终点，例外与理由写在表里）；自驱回退到整轮上限（6）时拒绝并整轮止损进 BLOCKED；DONE 后验收不通过同样用它回到回退回合（同时作废旧验收记录） |
 | `amend "新需求" [--reason ...]` | 把追加的需求写进 `.trustee/CHARTER/change-log.md`，并强制回到 SPEC 重跑门禁；同时生成 `impact.md`（已有工件清单），VERIFY 的回看要求逐项处置 |
+| `evolve "<方向>" --from <产物>:<锚点>` | **只在 DONE 之后可用**的自主演进：方向须来自已落盘残差（`另一轮` 切片 / 目标复核处理去向 / 残余风险 / P2 / 验收发现 / feedback），锚点须在产物里找得到；写 change-log（来源 `ai-evolve` + 出处）、重置 `impact.md` 为待确认、作废 SPEC 及下游并清旧验收，回到 SPEC 重跑；不记 `rework`、不吃返工预算；原文外新需求仍走 `amend` 或升级 |
 | `rule "项目规范" [--scope commands]` | 项目/工具约定沉淀到 state，并出现在 `.trustee/README.md`。不写项目根 AGENTS.md，不回退状态 |
 | `constrain "新约束" [--reason ...]` | 约束变化写入 `.trustee/CHARTER/constraints.md`，**发一个 `C-xx` 编号**，并回到 SPEC 重跑 |
 | `advice "执行建议" [--scope ...]` | loop 改进建议写入 `.trustee/feedback.md`，不改交付物、不回退；DONE 时会报出累计条数 |

@@ -115,6 +115,8 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 **返工目标由阶段表派生**：`rework <槽位|阶段>` 只能落到 `STAGE_TABLE` 中 `reworkable` 的阶段（`SPEC / SURVEY / DESIGN / IMPLEMENT`；槽位目标按其 `stage` 派生）；`CHARTER` 是立项锚不可回退、`VERIFY` 是终点前复核、`DONE` 是终点。「上一阶段」按阶段序取前一阶段（`paths.back_to`）。
 
+**`DONE` 之后可自主演进**：一轮 = 一个可验收增量，轮内门禁不放松；交付后 `loopctl.py evolve "<方向>" --from <产物>:<锚点>` 从已落盘残差（`另一轮` 切片 / 目标复核处理去向 / 残余风险 / P2 / 验收发现 / `feedback.md` 建议）选一条开下一轮、回 SPEC 重跑，`--from` 锚点须在产物里找得到；原文之外的新需求不是演进（走 `amend` 或问人）。口径见 `references/crosscut/methodology.md`「交付之后：轮间演进」。
+
 | 阶段 | 产出槽位（落 `.trustee/<阶段>/`） | 门禁判什么 |
 |---|---|---|
 | **CHARTER** | `raw.md` · `intake.md` · `charter.md` · `change-log.md` · `constraints.md` · `commands.md` · `sources.md` · `impact.md` | 原文指纹、五槽位命令实测、外部能力登记、多来源与冲突裁决 |
@@ -197,7 +199,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 ## 持久化 loop：让状态活过上下文
 
-状态外置在 `.trustee/state.json`，新会话从 `loopctl.py status` / `next` 接上，不靠对话记忆。日常最常用四条：`kickoff.py`（或 `init <feature>`）→ `next` → `brief <角色键> [--unit DS-xx]` → `gate <槽位|阶段> pass`；全量命令：`init` / `mode` / `brief` / `status` / `next` / `view` / `gate` / `accept` / `escalate` / `veto` / `confirm` / `answer` / `amend` / `rule` / `constrain` / `advice` / `source` / `rework` / `archive` / `reset`。
+状态外置在 `.trustee/state.json`，新会话从 `loopctl.py status` / `next` 接上，不靠对话记忆。日常最常用四条：`kickoff.py`（或 `init <feature>`）→ `next` → `brief <角色键> [--unit DS-xx]` → `gate <槽位|阶段> pass`；全量命令：`init` / `mode` / `brief` / `status` / `next` / `view` / `gate` / `accept` / `escalate` / `veto` / `confirm` / `answer` / `amend` / `rule` / `constrain` / `advice` / `source` / `rework` / `evolve` / `archive` / `reset`。
 
 `$TRUSTEE` 指技能根（`TRUSTEE=$(install.sh --where)`），**不要写成 `scripts/control/loopctl.py`**（cwd 是你的项目）。`escalate` 必须表态 `--reversible` 或 `--one-way`。失败预算（同阶段连续 fail 3 次 / 记 pass 被拦 5 次 / 整轮自驱回退 6 次）、状态封印与命令语义见 `references/control/loop-controller.md`；`status` / `view` 固定露出四个度量数（门禁次数 · 一次通过阶段数 · 升级次数 · 回退分布）与独立性状态。
 
@@ -219,4 +221,4 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 两个容易误判的地方：日志的来源与内容分开判（`runtests.py` 写 `.meta.json`；单跑 `replay_gate.py` 只比内容、不认来源，要放行走 `gate`）；豁免只能从 REG 来（`--allow-changed` 只能由 `gwt.md` 的 REG 块登记）。其余参数看 `--help`；脚本成功静默、失败才输出。
 
-**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**620 条检查 / 171 个用例集**，正向必须放行、负向必须拦截；误报漏报都算失败；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。
+**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**621 条检查 / 172 个用例集**，正向必须放行、负向必须拦截；误报漏报都算失败；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。

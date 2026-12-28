@@ -4641,7 +4641,13 @@ def cmd_next(args) -> int:
             print(f"[DONE] 已收敛；独立验收：{acceptance_text(state)}")
             if acc.get("result") == "fail":
                 print("       验收不通过：loopctl.py rework <阶段|槽位> --reason '<根因>' 打开回退重跑")
-        print("       如需新需求: loopctl.py init 另建 feature")
+        print("       如需继续优化（自主演进）: loopctl.py evolve \"<方向>\" --from <产物>:<锚点>"
+              "（只取已落盘残差；原文外新需求用 init 另建 feature 或问人）")
+        cands = evolve_candidates()
+        for cand in cands:
+            print(f"         候选：{cand}")
+        if not cands:
+            print("         没有已落盘的残差候选——到此停下交账，不硬找方向")
         return 0
 
     pending = pending_slots(state, current)
@@ -4991,8 +4997,8 @@ IMPACT_DOCS = ("spec.md", "traceability.md", "requirements-checklist.md",
                "reality-audit.md", "workorders.md", "gwt.md")
 
 
-def write_impact_list(text: str) -> None:
-    """需求追加后，把「哪些已有工件可能已经不成立」摆出来。
+def write_impact_list(text: str, *, reset: bool = False) -> None:
+    """需求追加 / 演进后，把「哪些已有工件可能已经不成立」摆出来。
 
     `amend` 只保证原文与追溯链更新，不保证**仓库里其它文档**跟着改。现场是需求改了
     六次、`amend` 用了、`change-log` 也有，最后仍然是靠人说「我们现在需要更新一下
@@ -5000,16 +5006,19 @@ def write_impact_list(text: str) -> None:
 
     脚本判不了「这份文档是否还成立」，那要读内容。它能做的只有一件：给出清单，
     并要求逐项处置（已更新 / 无需同步：理由）。处置由 `check_backcheck` 在 VERIFY 追。
+
+    `reset=True`（`evolve` 用）：注入一条新的变更，上一轮的「已更新」是对旧变更写的，
+    不能替新一轮作证——全部退回待确认。
     """
     old: dict[str, str] = {}
     p = paths.resolve("impact.md")
-    if p.exists():
+    if p.exists() and not reset:
         for line in p.read_text(encoding="utf-8").splitlines():
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             if len(cells) >= 3 and cells[0].startswith("`"):
                 old[cells[0].strip("`")] = cells[2]
     lines = ["# 需求变更影响清单", "",
-             "> `amend` 时由脚本生成。追加需求只保证原文与追溯链更新，不保证仓库里"
+             "> `amend` / `evolve` 时由脚本生成。追加需求只保证原文与追溯链更新，不保证仓库里"
              "其它文档还成立。",
              "> 逐项写处置：`已更新`（跟着改了哪一处）或 `无需同步：<理由>`。"
              "VERIFY 的回看会追这一页。",
@@ -5068,6 +5077,121 @@ def cmd_amend(args) -> int:
     save(state)
     print(f"[OK] 追加需求已写入 {log_path.relative_to(Path.cwd())}")
     print("[OK] 状态回到 SPEC；请更新 L1/L2 工件并重跑门禁，不要在 DONE 上继续写代码")
+    return 0
+
+
+EVOLVE_FROM_HINT = "<产物>:<锚点>（如 evidence.md:残余风险 或 spec.md:SL-02）"
+
+
+def _resolve_from_artifact(spec: str) -> tuple[Path | None, str]:
+    """把 `--from <产物>:<锚点>` 拆成 (已存在的文件, 锚点)。
+
+    产物可写槽位名（`evidence.md`）、`.trustee/` 相对路径（`VERIFY/evidence.md`）
+    或带前缀的路径；只认 `.trustee/` 里真实存在的产物——演进方向必须来自已落盘的残差。
+    """
+    if ":" not in spec:
+        return None, ""
+    name, anchor = spec.rsplit(":", 1)
+    name, anchor = name.strip(), anchor.strip()
+    if not name or not anchor:
+        return None, ""
+    root = run_root()
+    cands = [Path(name), root / name, root / ".trustee" / name,
+             paths.resolve(name, root)]
+    for c in cands:
+        if c.is_file():
+            return c, anchor
+    return None, anchor
+
+
+def evolve_candidates() -> list[str]:
+    """DONE 之后可作演进方向的残差位置（只列存在的；不解析自由文本，只报位置）。"""
+    root = run_root()
+    out: list[str] = []
+    p = paths.resolve("spec.md", root)
+    if p.exists() and "另一轮" in p.read_text(encoding="utf-8", errors="replace"):
+        out.append("spec.md 里标 `另一轮` 的链片（把该 SL 改 `本轮改动`）")
+    p = paths.resolve("convergence.md", root)
+    if p.exists() and re.search(
+            r"目标复核[^\n]*(部分成立|不成立)",
+            p.read_text(encoding="utf-8", errors="replace")):
+        out.append("convergence.md「目标复核」的处理去向")
+    p = paths.resolve("evidence.md", root)
+    if p.exists():
+        txt = p.read_text(encoding="utf-8", errors="replace")
+        m = re.search(r"^##\s*残余风险\s*$(.*?)(?=^##\s|\Z)", txt, re.M | re.S)
+        body = m.group(1).strip() if m else ""
+        if body and re.sub(r"[\s\-\*（()）。、，,]", "", body) not in ("", "无", "None", "N/A"):
+            out.append("evidence.md「残余风险」")
+    p = paths.resolve("review.md", root)
+    if p.exists() and re.search(r"\bP2\b", p.read_text(encoding="utf-8", errors="replace")):
+        out.append("review.md 的 P2 发现")
+    p = paths.resolve("acceptance.md", root)
+    if p.exists() and re.search(r"有保留|\bP1\b",
+                                p.read_text(encoding="utf-8", errors="replace")):
+        out.append("acceptance.md「发现」/ 保留项")
+    if _feedback_count():
+        out.append(f"feedback.md 的执行建议（{_feedback_count()} 条）")
+    return out
+
+
+def cmd_evolve(args) -> int:
+    """交付后自主演进：从已落盘的残差里选一个方向，回 SPEC 开下一轮。
+
+    与 `amend` 的分工：`amend` 入口是用户追加需求；`evolve` 是 DONE 之后 AI 不等人
+    给新需求、自己继续优化——所以**必须说出方向来自哪条残差**（`--from` 的锚点要能
+    在产物里找到），且只取原文内 / 回写去向 / `另一轮` 切片 / 残余风险 / 执行建议；
+    原文之外的新需求仍属变更，走 `amend` 或停下来问人。
+    演进不是返工：不记 `rework` 事件、不吃整轮返工预算；也不该用来绕过本轮未过的门禁。
+    """
+    state = load()
+    cur = current_stage(state)
+    if cur != "DONE":
+        print(f"[DENY] evolve 只在交付后（DONE）可用；当前 {cur}："
+              "轮内追加需求用 amend，返工用 rework")
+        return 1
+    direction = (getattr(args, "direction", "") or "").strip()
+    if not direction:
+        print("[ERROR] 必须给演进方向，如 evolve '把残余风险里的超时重试补成回归用例' "
+              "--from evidence.md:残余风险")
+        return 1
+    src_txt = (getattr(args, "from_", "") or "").strip()
+    if not src_txt:
+        print(f"[ERROR] --from 必填：{EVOLVE_FROM_HINT} — "
+              "演进方向必须来自已落盘的残差，不能凭空新增需求")
+        return 1
+    src_file, anchor = _resolve_from_artifact(src_txt)
+    if src_file is None:
+        print(f"[ERROR] --from 要写成 {EVOLVE_FROM_HINT}，且产物要是 .trustee/ 里已存在的文件：{src_txt}")
+        return 1
+    body = src_file.read_text(encoding="utf-8", errors="replace")
+    if anchor not in body:
+        print(f"[DENY] 锚点「{anchor}」在 {src_file.name} 里找不到 — "
+              "出处必须是产物里真有的节名或条目 ID（如 残余风险 / SL-02 / RS-03）")
+        return 1
+    log_path = paths.target("change-log.md")
+    if not log_path.exists():
+        log_path.write_text(
+            "# L0 变更记录（append-only）\n\n"
+            "> 追加需求只写这里，不改 `raw.md`（原文是不可改写的锚）。每条变更都必须重新过 SPEC 门禁。\n\n"
+            "| 时间 | 新需求 | 来源 | 证据/理由 |\n|---|---|---|---|\n",
+            encoding="utf-8")
+    safe_text = direction.replace("|", "\\|").replace("\n", " ")
+    origin = f"{src_file.name}:{anchor}"
+    with log_path.open("a", encoding="utf-8") as fh:
+        fh.write(f"| {now()} | {safe_text} | ai-evolve | 来自 {origin} |\n")
+    log(state, "evolve", text=direction, origin=origin)
+    write_impact_list(direction, reset=True)
+    invalidate_from(state, "SPEC")
+    state.setdefault("attempts", {})["SPEC"] = 0
+    state["escalation"] = None
+    state["acceptance"] = None
+    (state.get("deny") or {}).pop("SPEC", None)
+    save(state)
+    print(f"[OK] 演进方向已写入 {paths.display('change-log.md')}（来源：{origin}）")
+    print("[OK] 状态回到 SPEC；按 change-log 更新 spec.md / traceability.md 后重跑门禁"
+          "（来源是 `另一轮` 切片时把该 SL 改 `本轮改动`）")
+    print("     方向只取已落盘的残差；原文之外的新需求停下来问人（loopctl.py escalate）")
     return 0
 
 
@@ -5679,6 +5803,12 @@ def main() -> int:
     p.add_argument("--evidence", default="",
                    help="observed 时必填：可复现的命令、数据查询或文件位置")
     p.set_defaults(func=cmd_amend)
+
+    p = sub.add_parser("evolve", help="交付后自主演进：从已落盘残差选方向开下一轮（回到 SPEC 重跑）")
+    p.add_argument("direction", help="优化方向（一句话）")
+    p.add_argument("--from", dest="from_", default="", metavar="产物:锚点",
+                   help="方向出处，如 evidence.md:残余风险 或 spec.md:SL-02；锚点须在产物里找得到")
+    p.set_defaults(func=cmd_evolve)
 
     p = sub.add_parser("rule", help="沉淀人给的项目规范（如「用 Xcodebuild MCP，不用 xcodebuild CLI」）")
     p.add_argument("text")

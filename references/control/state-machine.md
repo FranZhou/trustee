@@ -203,6 +203,8 @@ VERIFY ──(根因在 SPEC / DESIGN)──> 回写闭环 ──(带原因/影�
 
 **可选交付验收（DONE 之后，不阻塞交付）**：启动时用户已选定 `policy.acceptance`（`yes` / `no`，封印字段；未选按 `no`）。`yes` → `gate VERIFY pass` 交付后由未参与实现的独立 subagent 按 `references/VERIFY/acceptance-card.md` 产出 `.trustee/DONE/acceptance.md`（对照 `charter.md` 验收口径与 `AC-xx` 逐条复核、自己新跑命令、写发现与结论），`loopctl.py accept --artifact .trustee/DONE/acceptance.md` 登记；`no` → 收口时自动记为跳过（`slots["acceptance.md"].result=skipped`），仍可随时补做。结论 `不通过` 时按发现 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 从 DONE 回到回退回合重跑（返工作废对应阶段及下游槽位放行，并清掉旧验收记录）；`有保留` 时交付说明必须如实写出未验证项与保留理由。运行中改选择：`loopctl.py mode --acceptance yes|no`。
 
+**交付后的自主演进（可选）**：`loopctl.py evolve "<方向>" --from <产物>:<锚点>` 只在 `DONE` 之后可用——方向必须来自已落盘的残差（`spec.md` 的 `另一轮` 链片 / `convergence.md` 目标复核的处理去向 / `evidence.md` 残余风险 / `review.md` 的 P2 / `acceptance.md` 的发现 / `feedback.md` 的执行建议），`--from` 的锚点必须在产物里找得到；它写 change-log（来源 `ai-evolve` + 出处）、重置 `impact.md` 为待确认、作废 SPEC 及下游并清旧验收，回到 SPEC 重跑整条链。演进不记 `rework`、不吃返工预算；原文之外的新需求仍走 `amend` 或升级问人；候选清空或只剩原文外方向就停下交账。口径见 `crosscut/methodology.md`「交付之后：轮间演进」。
+
 ## 状态文件
 
 主 Agent 通过 `scripts/control/loopctl.py` 把状态写入 `.trustee/state.json`（**唯一载体**，任何文档不得另造别名，v4）：`policy`（`mode` / `acceptance` / `survey_base` / `implement_base`）、`slots`（每个槽位的结果 / sha / 交接节 / 逐仓来源 / 逐单元进度）、`attempts` / `deny`（按阶段计时）、`escalation` / `pendings` / `rules` / `l0` / `acceptance` / `history` / `seal` / `head`。**阶段不存字段**——当前阶段由槽位结果派生。禁止把状态只存在对话上下文里——上下文会腐烂，文件不会。

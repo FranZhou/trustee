@@ -101,6 +101,14 @@
   designer 卡、`layered-traceability.md` / `verify.md` / `tooling-map.md` / `document-architecture.md`
   与夹具、e2e 脚本同步；新增 `links-derived` 用例（3 条检查：挂错上游、`[新增]` 缺回写来源、缺
   `--units`/`--gwt` 被拒）。
+- **交付后自主演进（`loopctl.py evolve`）**：一轮 = 一个可验收增量，轮内门禁不放松，
+  演进发生在轮之间——`DONE` 之后可从已落盘残差选方向开下一轮：`evolve "<方向>"
+  --from <产物>:<锚点>`，只认 `另一轮` 切片 / 目标复核处理去向 / 残余风险 / P2 /
+  验收发现 / `feedback.md` 建议，锚点须在产物里找得到；写 change-log（来源
+  `ai-evolve` + 出处）、把 `impact.md` 处置退回待确认、作废 SPEC 及下游并清旧验收，
+  回到 SPEC 重跑；不记 `rework`、不吃返工预算，原文之外的新需求仍走 `amend` 或升级。
+  `next` 在 DONE 列出候选取向；新增 `evolve` 用例。口径见
+  `references/crosscut/methodology.md`「交付之后：轮间演进」。
 
 ### 升级要做什么
 
@@ -119,7 +127,7 @@
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py --jobs 8 --strict-tools`：**171 个用例集 / 620 条检查，0 unexpected**；
+- `python3 scripts/dev/selftest.py --jobs 8 --strict-tools`：**172 个用例集 / 621 条检查，0 unexpected**；
   `python3 scripts/meta/check_release.py --root .` 与 `python3 scripts/meta/check_doc_commands.py --root .`
   全绿。
 - 布局、状态机与命令面按槽位表逐项对拍：夹具覆盖槽位单表自校验、逐单元 `IMPLEMENT-<DS>.md`、

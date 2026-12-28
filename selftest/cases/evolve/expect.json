@@ -1,0 +1,16 @@
+{
+  "why": "交付后自主演进：一轮 = 一个可验收增量，轮内门禁不放松，演进发生在轮之间。evolve 只在 DONE 可用；方向必须来自已落盘残差（--from 的产物要存在、锚点要在产物里找得到），否则不许凭空扩需求；演进写 change-log（ai-evolve + 出处）、把 impact.md 处置退回待确认、作废 SPEC 及下游并清旧验收、回到 SPEC 重跑，且不记 rework、不吃整轮返工预算。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/evolve/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 交付后自主演进：DONE 限制 / --from 出处核验 / 回 SPEC / 不吃返工预算"
+      ],
+      "timeout": 120
+    }
+  ]
+}
