@@ -69,7 +69,7 @@ Flow Views（`UJM-xx` / `TF-xx` / `UF-xx` / `SF-xx`）是 `spec.md` 内部的体
 
 **达标线（`PASS_FLOOR = 0.7`）**：单个设计单元的兑现得分 ≥ 0.7 才算达标，即 `review` 级及以上（`auto` 1.0 / `manual` 0.8 / `review` 0.7）；`PARTIAL + auto`（0.5）与 `self`（0）判未达标。门槛衡量的是「能否作为放行依据」，不是满分。实现见 `scripts/VERIFY/rollup_coverage.py`。
 
-## 逐层反推（roll-up）
+## 按追溯层反推（roll-up）
 
 从 L4 的证据出发，逐层向上推测：
 

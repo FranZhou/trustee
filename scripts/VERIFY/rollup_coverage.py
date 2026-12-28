@@ -4,7 +4,7 @@
 用法: python3 rollup_coverage.py <traceability.md> [reality-audit.md]
 
 设计目标: 把"完成度推测"从主观感觉变成可复现的数字。
-  - 分母一律用上层节点总数，让遗漏无法凭空消失。
+  - 分母一律用上游条目总数，让遗漏无法凭空消失。
   - AI 自报证据权重为 0，堵住自我证明漏洞。
   - 输出覆盖缺口（漏承接）与兑现缺口（未达标）两张清单。
   - 五层时新增 cov(L2→L3)：设计单元没配验收契约的缺口会被显式报出。
@@ -18,7 +18,7 @@
 
 追溯矩阵缺陷（对齐 OpenFastTrace 的 duplicate / unwanted / transitive defect）:
   - duplicate：同一 ID 同一版本被定义多次，覆盖统计会失真。
-  - unwanted：表内 parent 与链接表不一致 → 挂错上层，追溯会走到错误分支。
+  - unwanted：表内 parent 与链接表不一致 → 挂错上游，追溯会走到错误分支。
   - transitive defect：上游未定稿（未 reviewed）时，其下游证据标"传递缺陷"，不计入完成度。
 """
 
@@ -295,9 +295,9 @@ def main() -> int:
 
     for label, coll in [("L0", l0_ids), ("L1", l1_ids), (work_label, l2_ids)]:
         if not coll:
-            problems.append(f"{label} 层为空 — 追溯矩阵不完整")
+            problems.append(f"{label} 追溯层为空 — 追溯矩阵不完整")
     if five_layer and not l3_ids:
-        problems.append("L3 验收契约 层为空 — 设计单元没有验收契约，无法证明完成")
+        problems.append("L3 验收契约追溯层为空 — 设计单元没有验收契约，无法证明完成")
 
     # ---- duplicate：同 ID 同版本重复定义 ----
     for label, dups in [("L0", l0_dup), ("L1", l1_dup), ("L2", l2_dup), ("L3", l3_dup)]:
@@ -305,7 +305,7 @@ def main() -> int:
             problems.append(f"{label} 存在重复定义: {', '.join(sorted(set(dups)))} — "
                             "同一 ID 同版本只能定义一次，重复会让覆盖统计与得分失真")
 
-    # ---- 覆盖率：分母为上层节点总数；predated 链接不计入 ----
+    # ---- 覆盖率：分母为上游条目总数；predated 链接不计入 ----
     # 每张链接表的左右两侧都要解析：上侧决定覆盖，下侧同样可能指向旧版本。
     covered_l0, p1, pred1, fut1 = resolve_links(link01, "L0", l0_idx, "L0 条目", "链接 L0→L1")
     covered_l1, p2, pred2, fut2 = resolve_links(link12, "L1", l1_idx, "需求规格条目", "链接 L1→L2")
@@ -337,7 +337,7 @@ def main() -> int:
     gap12 = sorted(l1_ids - covered_l1)
     gap23 = sorted(l2_ids - covered_l2) if five_layer else []
 
-    # ---- 反向追溯：孤儿节点（有定义，但没有任何上层来源） ----
+    # ---- 反向追溯：孤儿节点（有定义，但没有任何上游来源） ----
     orphan_l1 = sorted(l1_ids - {parse_id(r.get("L1", ""))[0] for r in link01 if r.get("L1")})
     orphan_l2 = sorted(l2_ids - {parse_id(r.get("L2", ""))[0] for r in link12 if r.get("L2")})
     orphan_l3 = sorted(l3_ids - {parse_id(r.get("L3", ""))[0] for r in link23 if r.get("L3")}) if five_layer else []
@@ -345,9 +345,9 @@ def main() -> int:
                            ("L3 验收契约", orphan_l3)]:
         if orphans:
             problems.append(f"{label} 存在孤儿节点: {', '.join(orphans)} — "
-                            "没有上层来源即为范围蔓延，须补 parent 或删除")
+                            "没有上游来源即为范围蔓延，须补 parent 或删除")
 
-    # ---- unwanted：表内 parent 与链接表不一致（挂错上层） ----
+    # ---- unwanted：表内 parent 与链接表不一致（挂错上游） ----
     ds_parent = parents_of(l2)
     ac_parent = parents_of(l3) if five_layer else {}
     for child, pbase in ds_parent.items():
@@ -355,13 +355,13 @@ def main() -> int:
                   if parse_id(r.get("L2", ""))[0] == child and r.get("L1")}
         if pbase and linked and pbase not in linked:
             problems.append(f"{child} 表内 parent={pbase} 与链接 L1→L2 不符"
-                            f"（链接为 {', '.join(sorted(linked))}）— 挂错上层，追溯会走到错误分支")
+                            f"（链接为 {', '.join(sorted(linked))}）— 挂错上游，追溯会走到错误分支")
     for child, pbase in ac_parent.items():
         linked = {parse_id(r.get("L2", ""))[0] for r in link23
                   if parse_id(r.get("L3", ""))[0] == child and r.get("L2")}
         if pbase and linked and pbase not in linked:
             problems.append(f"{child} 表内 parent={pbase} 与链接 L2→L3 不符"
-                            f"（链接为 {', '.join(sorted(linked))}）— 挂错上层，追溯会走到错误分支")
+                            f"（链接为 {', '.join(sorted(linked))}）— 挂错上游，追溯会走到错误分支")
 
     # ---- 证据归属：版本过时的证据不计分 ----
     target_idx = l3_idx if five_layer else l2_idx
@@ -430,7 +430,7 @@ def main() -> int:
     node_line += f"  证据={len(evidence)}"
     print(node_line)
     print()
-    print("[覆盖率] 分母为上层节点总数，遗漏不会消失")
+    print("[覆盖率] 分母为上游条目总数，遗漏不会消失")
     print(f"  cov(L0→L1) = {pct(cov01)}   [{len(l0_ids) - len(gap01)}/{len(l0_ids)}]")
     print(f"  cov(L1→L2) = {pct(cov12)}   [{len(l1_ids) - len(gap12)}/{len(l1_ids)}]")
     if five_layer:
@@ -440,7 +440,7 @@ def main() -> int:
     print("[兑现率] 按证据强度加权，自报不计入")
     print(f"  ful({unit_label}→证据) = {pct(ful_unit)}")
     print()
-    print("[逐层反推]")
+    print("[按追溯层反推]")
     if five_layer:
         print(f"  L3 验收契约兑现度 = {pct(completion['L3'])}")
     print(f"  {'L2 实施设计' if five_layer else 'L2'} 完成度   = {pct(completion['L2'])}" +
@@ -454,7 +454,7 @@ def main() -> int:
     if five_layer:
         print(f"  L2→L3: {', '.join(gap23) if gap23 else '无'}（设计单元没配验收契约 — 这类缺口过去是隐形的）")
     print()
-    print("[孤儿节点] 有定义但无上层来源 — 反向追溯，抓范围蔓延")
+    print("[孤儿节点] 有定义但无上游来源 — 反向追溯，抓范围蔓延")
     print(f"  L1: {', '.join(orphan_l1) if orphan_l1 else '无'}")
     print(f"  L2: {', '.join(orphan_l2) if orphan_l2 else '无'}")
     if five_layer:

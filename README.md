@@ -380,7 +380,7 @@ references/                # 方法正文（AI 读）
   ARTIFACT-MAP.md          # 索引：槽位 → 读者 / 阶段 / 落点 / 判据 / 必过
 
 assets/                    # 15 个可复制模板（按阶段分目录）+ images/ 静态图 + vale/ 词表规则
-scripts/                   # 28 个脚本（27 个 .py + install.sh）：
+scripts/                   # 27 个 .py 判据与工具脚本（加根目录 install.sh 共 28 个脚本）：
   model/slots.py           # 槽位唯一表（33 个槽位）
   paths.py cli.py          # 路径投影与统一入口（根只放这两个）
   CHARTER/ SPEC/ SURVEY/ DESIGN/ VERIFY/  # 判据脚本按阶段分桶，与 references/ 同名

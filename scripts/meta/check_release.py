@@ -50,7 +50,7 @@ from pathlib import Path
 SKILL_NAME = "trustee"
 DESC_LIMIT = 500
 # 命中门禁：description 是模型判断"这次任务该不该加载本 skill"的唯一输入。
-# 只写方法论自述（"五层工件""门禁裁决"）时，用户说"按需求文档把功能做完"命中不了，
+# 只写方法论自述（"五条追溯层""门禁裁决"）时，用户说"按需求文档把功能做完"命中不了，
 # skill 就静默降级成普通编码任务——照样改代码，但没有门禁、没有证据。
 # 这与"门禁永远返回 0"是同一类失败：它看起来在工作。所以必须把口语场景词门禁化。
 #
@@ -442,7 +442,7 @@ def main() -> int:
                     problems.append(
                         f"「{say}」在 description 里没有任何落点（{probes}）— "
                         "用户这样说时检索不到，skill 静默降级成普通编码")
-        # 反方向：琐碎任务不该被这套协议接住。机械套用比不加载更糟——改个文案也要五层工件，
+        # 反方向：琐碎任务不该被这套协议接住。机械套用比不加载更糟——改个文案也要五条追溯层，
         # 用户第一次就把它关掉了。语料里标 miss 的说法，一个探针都不许出现在 description。
         for case in miss_cases:
             leaked = [k for k in (case.get("probes") or []) if k and k in desc]
@@ -699,7 +699,7 @@ def main() -> int:
                     continue
                 # 解析基准有三个：仓库根、引用它的那个文件所在目录（references 内部
                 # 常用相对写法）、以及 references/（文档里写 `SPEC/spec.md` 时，
-                # 真身在 references/<层>/ 下，而正文常写成相对 references/ 的短路径）。
+                # 真身在 references/<阶段>/ 下，而正文常写成相对 references/ 的短路径）。
                 # 宁可多一个基准也不要误报——误报会让人学会忽略这条门禁。
                 candidates = [root / m, md.parent / m]
                 if m.split("/")[0] in {"CHARTER", "SPEC", "DESIGN", "IMPLEMENT",

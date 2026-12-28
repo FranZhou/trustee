@@ -127,7 +127,7 @@ def check_relations(tr: str, problems: list[str], link_section: str, src_col: st
     """校验链接表的关系标记；L2→L3 是一对多的验收展开，只校验双方 ID 存在。"""
     section = re.search(rf"##\s*{link_section}\s*\n(.*?)(?=\n##|\Z)", tr, re.S)
     if not section:
-        problems.append(f"追溯矩阵缺少 {link_section} 链接表 — 无法验证『每层是上层的解释与补充』")
+        problems.append(f"追溯矩阵缺少 {link_section} 链接表 — 无法验证『每条追溯层都是上一条的解释与补充』")
         return
     rows = []
     for line in section.group(1).splitlines():
@@ -153,7 +153,7 @@ def check_relations(tr: str, problems: list[str], link_section: str, src_col: st
         elif rel == "新增":
             source = cells[src_idx] if src_idx is not None and src_idx < len(cells) else ""
             if not source or source.lower() in BLANK or source.startswith("{"):
-                problems.append(f"{child} 标为『新增』但未注明回写来源 — 视为需求漂移，必须回写上层")
+                problems.append(f"{child} 标为『新增』但未注明回写来源 — 视为需求漂移，必须回写上游槽位")
 
 
 FENCE_RE = re.compile(r"```.*?```", re.S)
@@ -166,7 +166,7 @@ def check_placeholders(text: str, problems: list[str]) -> int:
 
     模板首行承诺「占位符未填时门禁会失败」。没有这条检查，这句承诺是空的：
     模板每一节都在、每个字段都有值（值是 `{...}`），于是原样提交能一路通过 DESIGN 与
-    IMPLEMENT——设计层可以空手上桌，且门禁看起来在工作。代码块与行内代码先剥掉，
+    IMPLEMENT——设计可以空手上桌，且门禁看起来在工作。代码块与行内代码先剥掉，
     那里出现的花括号是示例，不是没填的格子。
     """
     body = INLINE_CODE_RE.sub("", FENCE_RE.sub("", text))
@@ -1009,11 +1009,11 @@ def main() -> int:
                 problems.append(f"{uid} 未指向验收契约 — 设计单元无法被验证；应只列 AC-xx ID")
             elif not re.search(r"(?:REG|AC|G)-\d+[a-z]?", body.split("验收契约指针")[-1]):
                 problems.append(f"{uid} 验收契约指针为空 — 每个设计单元至少配一条验收契约")
-            # 设计单元的现状来源：五层格式（带『现状勘察』段）必须有 C-xx，
+            # 设计单元的现状来源：五层追溯格式（带『现状勘察』段）必须有 C-xx，
             # 否则设计是凭记忆写的。旧格式无该段时不判，避免存量文档全量误报。
             if "现状勘察" in body and not re.search(r"关联变更项[：:]\s*C-\d+", body):
                 problems.append(f"{uid} 未引用变更项（C-xx）— 设计没有现状来源，属凭空设计")
-            # 复用检查：设计层不能只信 SURVEY 的结论就把新模块造出来。
+            # 复用检查：设计不能只信 SURVEY 的结论就把新模块造出来。
             # 每个 DS 必须写明：为这一片的能力在代码/依赖里找过什么（别名、入口、
             # 既有组件），复用了什么 / 为什么没有可复用的。没有锚点等于没查。
             if "现状勘察" in body:

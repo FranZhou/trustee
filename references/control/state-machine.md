@@ -87,15 +87,15 @@
 
 ### 角色 → 产物 → 门禁
 
-| 阶段 | 产出角色 | 落盘产物 | 门禁脚本（确定性） | 独立上下文产物 |
+| 阶段 | 产出角色 | 落盘产物 | 判据（`gate` 键 / 脚本；键的权威见 `control/loop-controller.md`） | 独立上下文产物 |
 |---|---|---|---|---|
-| CHARTER | 主 Agent | `charter.md` · `raw.md` · `commands.md` · `sources.md` | `toolchain-probe.py` · `check_sources.py` · `check_l0_anchor` | — |
-| SPEC | Perspective Writer ×3 · Spec Writer | `SPEC-perspective-{a,b,c}.md` · `perspective-merge.md` · `spec.md` · `traceability.md` | `check_spec.py` · `check_granularity.py` · `check_l0.py` · `perspective_merge` | `SPEC-perspective-{a,b,c}.md`（三视角独立理解，含 `## 理解条目`） |
-| SURVEY | Surveyor · 独立挑战者 | `reality-audit.md` · `survey-ledger.md` · 基线日志 | `check_reality.py` · `check_survey.py` · `verify_evidence.py` | `survey-ledger.md` 独立挑战 |
-| DESIGN | Designer | `workorders.md` · `gwt.md` | `check_units.py` · `check_granularity.py` | — |
-| IMPLEMENT | Coder | 代码 · 测试 · `changed.txt` · `review-input.md` | `replay_gate.py` · 状态级检查（申报对账 / 暂存区 / git 红线） | — |
-| VERIFY | Verifier · Reviewer · 回看者 · 主 Agent（`convergence.md`） | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` | `check_evidence.py` · `check_review.py` · `rollup_coverage.py` · `check_convergence.py` · `check_backcheck.py` · `check_survey.py` · `replay_gate.py` · `verify_evidence.py` | `evidence.md` · `review.md` · `backcheck.md` |
-| DONE | 独立验收者（可选，未参与实现的 subagent） | `acceptance.md`（启动时选 `--acceptance yes` 才做；不做时收口自动记为跳过，也可 `--skip`） | `check_acceptance.py`（登记时裁决，不阻塞交付） | `acceptance.md` |
+| CHARTER | 主 Agent | `charter.md` · `raw.md` · `commands.md` · `sources.md` | `l0_anchor` · `exists` · `toolchain_probe`（`toolchain-probe.py`）· `check_sources`（`check_sources.py`） | — |
+| SPEC | Perspective Writer ×3 · Spec Writer | `SPEC-perspective-{a,b,c}.md` · `perspective-merge.md` · `spec.md` · `traceability.md` | `perspective` · `perspective_merge` · `check_spec`（`check_spec.py` + `check_granularity.py`）· `check_l0`（`check_l0.py`） | `SPEC-perspective-{a,b,c}.md`（三视角独立理解，含 `## 理解条目`） |
+| SURVEY | Surveyor · 独立挑战者 | `reality-audit.md` · `survey-ledger.md` · 基线日志 | `check_reality`（`check_reality.py` + `verify_evidence.py`）· `check_survey`（`check_survey.py`）· `log_provenance`（基线日志） | `survey-ledger.md` 独立挑战 |
+| DESIGN | Designer | `workorders.md` · `gwt.md` | `check_workorders` · `check_gwt`（各跑 `check_units.py` + `check_granularity.py`） | — |
+| IMPLEMENT | Coder | 代码 · 测试 · `changed.txt` · `review-input.md` | `coder_unit`（`replay_gate.py` + 状态级检查：申报对账 / 暂存区 / git 红线） | — |
+| VERIFY | Verifier · Reviewer · 回看者 · 主 Agent（`convergence.md`） | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` | `check_evidence` · `check_review` · `check_convergence` · `check_backcheck` · `log_provenance`（当前日志）；复核 `rollup_coverage.py` · `verify_evidence.py` · `check_survey.py` · `replay_gate.py` | `evidence.md` · `review.md` · `backcheck.md` |
+| DONE | 独立验收者（可选，未参与实现的 subagent） | `acceptance.md`（启动时选 `--acceptance yes` 才做；不做时收口自动记为跳过，也可 `--skip`） | `check_acceptance`（`check_acceptance.py`；登记时裁决，不阻塞交付） | `acceptance.md` |
 
 > 理解视角比对在 SPEC 的独立槽位 `perspective-merge.md`（由 `perspective_merge` 在 SPEC 门禁裁决，分叉未消解不能进 spec）；`convergence.md` 只留「回写记录 / Loop 轮次 / 收敛签字」，由主 Agent（loop 持有者）维护、在 VERIFY 过门禁。`traceability.md` 的 `## L4 实现证据` 由 Verifier 按 `evidence.md` 回填（`rollup_coverage.py` 的完成度反推靠它，空着时 `证据=0`）。
 

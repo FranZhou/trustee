@@ -89,8 +89,9 @@
   `state.mode` / `state.acceptance_plan` → `policy.mode` / `policy.acceptance`。
 - **交接单**：不再写 `.trustee/handoff/*.md`，改为在对应槽位产物末尾写 `## 交接`（视角槽位为
   `## 理解条目`）；旧交接文件不作为输入。
-- **文档路径**：`references/L0..L4` 改为 `references/<阶段>/`（如 `references/SPEC/spec.md`），
-  模板 `assets/<阶段>/`；脚本目录与 `scripts/` 路径不变。
+- **文档、模板与脚本路径**：`references/L0..L4` 改为 `references/<阶段>/`（如 `references/SPEC/spec.md`），
+  模板 `assets/<阶段>/`，判据脚本 `scripts/L0..AS-IS` 改为 `scripts/<阶段>/`；README、SKILL 与
+  自测里的路径一并更新。
 
 ### 验证
 
@@ -136,26 +137,26 @@
 - **启动第 0 步：两项选择（不预设推荐）**：收到触发后先用平台选择题工具问「执行模式
   （`multi` / `single`）」与「DONE 后要不要独立验收（`yes` / `no`）」，选完才 `kickoff`；
   未明确选择或无法问时取保守侧 `single` / `no`（`--mode`、`--acceptance` 省略时的取值）。
-- **执行模式（`state.mode`，封印字段）**：`multi`（用户选择：各角色独立 subagent、互不可见输入、
+- **执行模式（`policy.mode`，封印字段）**：`multi`（用户选择：各角色独立 subagent、互不可见输入、
   交叉比对、问题写进本角色产物或 `escalate` 上报）/ `single`（单 agent 依次承担全部角色）。
   `kickoff.py --mode` / `loopctl.py init --mode` 启动指定，`loopctl.py mode [multi|single]`
   查看 / 切换（记 history）；`status` / `next` / `view` 露出当前模式与阶段角色。
 - **独立性按模式判定**：`multi` 下独立角色产物声明降级或缺声明 → 标「独立性未保证」；
   `single` 下降级是如实声明、不告警，声明「独立」因与模式不符被标出；`STAGE_CHECKLIST`
   与 `verify-card.md` 同步写法。
-- **验收选择（`state.acceptance_plan`，封印字段）**：`yes` / `no`，启动时由 `--acceptance`
+- **验收选择（`policy.acceptance`，封印字段）**：`yes` / `no`，启动时由 `--acceptance`
   写入；运行中 `loopctl.py mode --acceptance yes|no` 可只改这一项（记 history）。`yes` →
-  `enter DONE` 后提示让独立 subagent 验收；`no`（含旧 state 缺字段）→ `enter DONE` 直接记为
-  跳过（`acceptance.result=skipped`），仍可随时补做。
+  `gate VERIFY pass` 收口后提示让独立 subagent 验收；`no`（含旧 state 缺字段）→ 收口时直接
+  记为跳过（`slots["acceptance.md"].result=skipped`），仍可随时补做。
 - **用户要改模式 / 验收选择**：`SKILL.md` 新增「用户要改模式或验收选择」一节，列出词面与语义
   命中（换模式 / 改单 agent / 用 subagent / 重新选 / 不用独立验收了等）；命中后停下手上的推进，
   重出同一选择框，再用 `loopctl.py mode <single|multi> --acceptance <yes|no> --note "用户切换：<原话>"`
   落盘，不重跑已过的门禁、不清已有产物。
-- **交付后的可选独立验收**：新增工件 `acceptance.md`（落 `.trustee/L4/DONE/`）、模板
-  `assets/L4/acceptance.template.md`、校验器 `scripts/VERIFY/check_acceptance.py`、操作卡
-  `references/L4/acceptance-card.md`；`loopctl.py accept --artifact <acceptance.md>` 跑校验并
-  把结论（通过 / 有保留 / 不通过）+ artifact + sha 记进 `state.acceptance`（封印字段），
-  `accept --skip --note` 显式跳过。不阻塞交付、不写 `gates`；结论「不通过」按发现
+- **交付后的可选独立验收**：新增 DONE 槽位 `acceptance.md`（落 `.trustee/DONE/`）、模板
+  `assets/VERIFY/acceptance.template.md`、校验器 `scripts/VERIFY/check_acceptance.py`、操作卡
+  `references/VERIFY/acceptance-card.md`；`loopctl.py accept --artifact <acceptance.md>` 跑校验并
+  把结论（通过 / 有保留 / 不通过）+ artifact + sha 记进 `slots["acceptance.md"]`（封印保护），
+  `accept --skip --note` 显式跳过。不阻塞交付、不参与阶段门禁结果；结论「不通过」按发现
   `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason` 从 DONE 回到回退回合，返工与 `amend` / `constrain`
   会清掉旧验收记录；记录被改动在 `status` / `view` / `next` 标失效。
 - **角色卡（`references/roles/`，10 张）**：每个 subagent 角色一张卡，固定八节——唯一职责 /

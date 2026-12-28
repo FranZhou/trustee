@@ -88,8 +88,8 @@
       "exit": 1,
       "contains": [
         "等待人工决策",
-        "继续在本层修",
-        "回退到上一层（CHARTER）",
+        "继续在本阶段修",
+        "回退到上一阶段（CHARTER）",
         "人工接手",
         "loopctl.py answer"
       ]

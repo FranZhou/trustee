@@ -491,7 +491,7 @@ def role_card_paths(stage: str) -> list[str]:
 
 
 DIR_GLOSS = {
-    "crosscut": "跨槽位规则（写工件）",
+    "crosscut": "跨阶段规则（写工件）",
     "control": "流程控制（状态机与门禁）",
     "roles": "角色卡（subagent 派单）",
     "meta": "维护方法（改 skill 的人）",

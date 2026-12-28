@@ -28,7 +28,7 @@ out=$($L next 2>&1)
 echo "$out" | grep -q "\[BUDGET\] 整轮回退已用 5/6" || say "第 5 次没提醒预算将尽：$out"
 out=$($L status 2>&1)
 echo "$out" | grep -q "reworks : 5/6" || say "status 没显示 5/6：$out"
-echo "$out" | grep -q "metrics : 门禁 1 次（一次通过 1/1 层）· 升级 0 次 · 回退 6 次（SPEC 3 · SURVEY 3）" || say "metrics 计数不对：$out"
+echo "$out" | grep -q "metrics : 门禁 1 次（一次通过 1/1 阶段）· 升级 0 次 · 回退 6 次（SPEC 3 · SURVEY 3）" || say "metrics 计数不对：$out"
 
 $L rework SPEC --reason "第6次" >/dev/null
 out=$($L status 2>&1)

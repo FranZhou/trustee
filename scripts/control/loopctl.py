@@ -76,7 +76,7 @@ FORWARD = {
     "IMPLEMENT": "VERIFY",
     "VERIFY": "DONE",
 }
-# 返工目标与「上一层」由 slots.STAGE_TABLE 与阶段序派生（paths.REWORK_TARGETS /
+# 返工目标与「上一阶段」由 slots.STAGE_TABLE 与阶段序派生（paths.REWORK_TARGETS /
 # paths.back_to）：阶段序中除 CHARTER（立项锚，没有上游可回）外都可发起返工，
 # 可作目标的只有表里 reworkable 的阶段（VERIFY / DONE / CHARTER 的例外理由写在表里）。
 # DONE 也在可发起范围：验收结论不通过时按归桶 rework 打开回退回合重跑。
@@ -384,7 +384,7 @@ MAX_ATTEMPTS = 3
 # 阈值比 MAX_ATTEMPTS 高：改代码→测试→再改是 TDD 的正常节奏，3 次远不够。
 # 5 次还没过基本可以断定是原地打转，而不是在逼近答案。
 MAX_DENY = 5
-# 整轮止损：层间来回绕时，每次 rework 都会把目标层及下游的连败计数清零，于是每层都
+# 整轮止损：阶段间来回绕时，每次 rework 都会把目标阶段及下游的连败计数清零，于是每个阶段都
 # 不超限、整体可以烧很久。这里再给一个「上次人介入后 AI 自驱回退」的总上限——
 # 到顶不再自愈，停下来给未完成交付的真实失败面（卡在哪 / 哪条没过 / 已试什么）。
 MAX_REWORKS = 6
@@ -828,7 +828,7 @@ def render_view(state: dict) -> str:
         pend_block += [
             "",
             "超时自动采纳默认值。要改：`loopctl.py veto <ID> --choose <字母>` —— "
-            "会回到提出它的那一层重做，该层及之后的门禁全部作废。",
+            "会回到提出它的那个阶段重做，该阶段及之后的门禁全部作废。",
             "",
         ]
     else:
@@ -890,13 +890,13 @@ def render_view(state: dict) -> str:
         "|---|---|---|",
         "| 不可逆取舍：迁移 / 对外契约 / 删数据 / 计费 / 法务口径 | 选项 A/B + 各自代价 + 推荐项 | 由人选择 |",
         "| 意图冲突：原文里有互相矛盾的表述 | 冲突片段 + 两种理解的后果 | 二选一或改写原文 |",
-        f"| 同层连败（gate fail {MAX_ATTEMPTS} 次，或记 pass 被拦 {MAX_DENY} 次） | 失败条目 + 已试修复 + 根因假设 | 判断方向，避免其继续盲目尝试 |",
+        f"| 同阶段连败（gate fail {MAX_ATTEMPTS} 次，或记 pass 被拦 {MAX_DENY} 次） | 失败条目 + 已试修复 + 根因假设 | 判断方向，避免其继续盲目尝试 |",
         "| 触及授权红线 | 具体操作 + 影响范围 | 授权或否决 |",
         "",
         "除此之外不来找你。**没有「请确认一下」这种无效确认**——需要确认的只有上面四类。",
         "",
         "**可回滚的取舍不进这张表**：AI 定默认值直接往下走，只留一次否决窗口（见上）。"
-        "默认值不是暗箱——它记在 `state.json` 里，交付时逐条列给你，推翻一次回到它那一层重做。",
+        "默认值不是暗箱——它记在 `state.json` 里，交付时逐条列给你，推翻一次回到那个阶段重做。",
         "",
         "## 四、目录里有什么，谁该读",
         "",
@@ -3494,7 +3494,7 @@ def settle_on_done(state: dict) -> None:
         print(f"[NOTE] {len(landed)} 项可逆决策按默认值落地（否决窗口未到，交付时一并列出）：")
         for p in landed:
             print(f"       {p['id']} {p['question']} → {_opt_text(p, p['default'])}")
-        print("       要改: loopctl.py veto <ID> --choose <字母>（会回到提出它的那一层重做）")
+        print("       要改: loopctl.py veto <ID> --choose <字母>（会回到提出它的那个阶段重做）")
     n_fb = _feedback_count()
     if n_fb:
         print(f"[NOTE] 本次记下 {n_fb} 条执行建议（{paths.display(paths.FEEDBACK_NAME, run_root())}）"
@@ -3867,8 +3867,8 @@ def _escalation(target: str, n: int, note: str) -> dict:
     return {
         "question": f"{target} 连续 {n} 次未通过门禁：{note or '原因未记录'}",
         "options": [
-            {"label": "A", "text": "继续在本层修（需给出新假设）", "action": "stay"},
-            {"label": "B", "text": f"回退到上一层（{paths.back_to(target) or '上层'}）修正规格/设计",
+            {"label": "A", "text": "继续在本阶段修（需给出新假设）", "action": "stay"},
+            {"label": "B", "text": f"回退到上一阶段（{paths.back_to(target) or '上一阶段'}）修正规格/设计",
              "action": "rework"},
             {"label": "C", "text": "人工接手", "action": "handoff"},
         ],
@@ -3931,7 +3931,7 @@ def metrics_line(state: dict) -> str:
     m = run_metrics(state)
     dist = " · ".join(f"{k} {v}" for k, v in sorted(
         m["rework_dist"].items(), key=lambda kv: (-kv[1], kv[0])))
-    return ("门禁 {n} 次（一次通过 {a}/{b} 层）· 升级 {e} 次 · 回退 {r} 次".format(
+    return ("门禁 {n} 次（一次通过 {a}/{b} 阶段）· 升级 {e} 次 · 回退 {r} 次".format(
                 n=m["gate_total"], a=m["first_pass"], b=m["passed_states"],
                 e=m["escalations"], r=m["reworks"])
             + (f"（{dist}）" if dist else ""))
@@ -3971,7 +3971,7 @@ def _budget_escalation(origin: str, used: int) -> dict:
         "question": (f"整轮回退已达上限 {used}/{MAX_REWORKS}：停止自愈，"
                      "按未完成交付收尾还是人工接手？"),
         "options": [
-            {"label": "A", "text": "人工接手：给出新假设/新方向后回到本层继续", "action": "stay"},
+            {"label": "A", "text": "人工接手：给出新假设/新方向后回到本阶段继续", "action": "stay"},
             {"label": "B", "text": "按未完成交付收尾：保留失败面与下一步建议，不再继续",
              "action": "handoff"},
         ],
@@ -4062,8 +4062,8 @@ def record_deny(state: dict, target: str, reason: str, dry: bool = False) -> Non
     if n < MAX_DENY:
         save(state)
         if n >= MAX_ATTEMPTS - 1:
-            # 从这里开始给「换个层试」的建议：同一层第 4 次失败，多半是根因不在这里。
-            print(f"[STALL] {target} 已连续 {n} 次被拦下。若根因在上一层，rework 比原地再试省一轮：")
+            # 从这里开始给「换个阶段试」的建议：同一阶段第 4 次失败，多半是根因不在这里。
+            print(f"[STALL] {target} 已连续 {n} 次被拦下。若根因在上一阶段，rework 比原地再试省一轮：")
             print("        loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> "
                   "--reason '根因与归桶结论'")
         return
@@ -4584,7 +4584,7 @@ def cmd_next(args) -> int:
             if isinstance(opt, dict):
                 mark = " ←推荐" if opt.get("label") == esc.get("recommend") else ""
                 print(f"  [{i}] {opt.get('label', _label(i - 1))}. {opt.get('text', '')}"
-                      f"（选后：{_ACTION_HINT.get(opt.get('action', 'stay'), '留在本层')}）{mark}")
+                      f"（选后：{_ACTION_HINT.get(opt.get('action', 'stay'), '留在本阶段')}）{mark}")
             else:
                 print(f"  [{i}] {opt}")
         print("回答后运行: loopctl.py answer <字母或序号>，例如 loopctl.py answer A")
@@ -4729,7 +4729,7 @@ def _label(i: int) -> str:
     return chr(ord("A") + i) if i < 26 else str(i + 1)
 
 
-_ACTION_HINT = {"stay": "留在本层再试", "rework": "回退上一层", "handoff": "人工接手"}
+_ACTION_HINT = {"stay": "留在本阶段再试", "rework": "回退上一阶段", "handoff": "人工接手"}
 
 
 def _parse_options(raw: list[str]) -> list[dict]:
@@ -4761,7 +4761,7 @@ def _parse_options(raw: list[str]) -> list[dict]:
 
 def cmd_escalate(args) -> int:
     state = load_loop()
-    # 先抓住"从哪一层升上来的"。原实现先把自己改成 BLOCKED 再读 state["state"]，
+    # 先抓住"从哪个阶段升上来的"。原实现先把自己改成 BLOCKED 再读 state["state"]，
     # 于是 answer 之后回到 BLOCKED —— 人答完选择题，状态机却原地死锁。
     origin = current_stage(state)
     if origin == "BLOCKED" and state.get("escalation"):
@@ -4828,8 +4828,8 @@ def cmd_escalate(args) -> int:
     # ── 不可逆：停下来等人 ──
     if not options:
         options = _parse_options([
-            "A|继续在本层修（需给出新假设）",
-            "B|回退到上一层修正（规格/设计）",
+            "A|继续在本阶段修（需给出新假设）",
+            "B|回退到上一阶段修正（规格/设计）",
             "C|人工接手",
         ])
         options[1]["action"] = "rework"
@@ -4880,7 +4880,7 @@ def cmd_veto(args) -> int:
     target = p.get("state", "SPEC")
     if chosen.get("action") == "rework":
         target = paths.back_to(target) or target
-    # 默认值已经被下游用过：只改回状态不够，还要清掉该层及之后的门禁，
+    # 默认值已经被下游用过：只改回状态不够，还要清掉该阶段及之后的门禁，
     # 否则回到 SPEC 后旧的 pass 仍然有效，等于没有真的重做。
     invalidate_from(state, target)
     p["status"], p["how"] = "vetoed", "human"
@@ -4963,8 +4963,8 @@ def cmd_answer(args) -> int:
         invalidate_from(state, target)
         state["escalation"] = None
         save(state)
-        print(f"[OK] 采纳「{choice}」→ 返工到 {target}（{origin} 的上一层）；"
-              f"修正后重跑该层门禁" + ("；规则已沉淀" if args.rule else ""))
+        print(f"[OK] 采纳「{choice}」→ 返工到 {target}（{origin} 的上一阶段）；"
+              f"修正后重跑该阶段门禁" + ("；规则已沉淀" if args.rule else ""))
         return 0
 
     if action == "handoff":
@@ -5420,7 +5420,7 @@ def cmd_rework(args) -> int:
         print("     上一次的交付验收记录已作废（交付物将变化，重跑后需重新验收或跳过）")
     if dropped:
         print(f"     顺带作废了下游放行：{', '.join(dropped)} — "
-              "它们证明的是改动之前的那一版上游，必须逐层重跑")
+              "它们证明的是改动之前的那一版上游，必须逐阶段重跑")
     return 0
 
 
@@ -5649,7 +5649,7 @@ def main() -> int:
                    help="否决窗口，如 30m / 4h / 3d；默认 24h，0 表示立即生效")
     p.set_defaults(func=cmd_escalate)
 
-    p = sub.add_parser("veto", help="推翻可逆决策的默认值，回到提出它的那一层重做")
+    p = sub.add_parser("veto", help="推翻可逆决策的默认值，回到提出它的那个阶段重做")
     p.add_argument("id")
     p.add_argument("--choose", required=True, help="改成哪个选项（字母或序号）")
     p.add_argument("--reason", default="", help="为什么推翻；会记进 history")
