@@ -13,7 +13,7 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 ROOT="$ROOT" python3 - <<'PY'
 from __future__ import annotations
 
-import json, os, shutil, subprocess, sys, tempfile
+import json, os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 ROOT = Path(os.environ["ROOT"])
@@ -125,6 +125,15 @@ with tempfile.TemporaryDirectory(prefix="trustee-dryrun-") as tmp:
         fail("合规 SPEC 预检改动了 state.json")
     loop("gate", "SPEC", "pass", expect=0)
     loop("gate", "SURVEY", "pass", "--run-checks", expect=0)
+    # SURVEY→DESIGN 的 REG 承接进 DESIGN 门禁：gwt 删掉 REG-01 块，预检必须被拦
+    gwt_p = paths.target("gwt.md", proj)
+    gwt_orig = gwt_p.read_text(encoding="utf-8")
+    gwt_p.write_text(re.sub(r"^## REG-01.*?(?=^## |\Z)", "", gwt_orig, flags=re.M | re.S),
+                     encoding="utf-8")
+    rc, out = loop("gate", "DESIGN", "pass", "--dry-run")
+    if rc == 0 or "REG-01" not in out:
+        fail(f"缺 REG 承接时 DESIGN 预检应被拦（rc={rc}）\n{out[-1200:]}")
+    gwt_p.write_text(gwt_orig, encoding="utf-8")
     loop("gate", "DESIGN", "pass", expect=0)
 
     # 4) IMPLEMENT 出口：预检跑完（含 --run-checks）但不落 changed.txt / review-input.md

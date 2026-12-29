@@ -29,6 +29,7 @@
 - `references/SURVEY/survey-card.md`（操作卡：字段与判据）
 - 模板：`assets/SURVEY/reality-audit.template.md`、`assets/SURVEY/survey-ledger.template.md`
 - `references/crosscut/methodology.md`（开工前对齐：四条工作立场、风险优先、何时自己定 / 何时停）
+
 ## 禁读输入（独立性）
 
 - 没有必须屏蔽的角色产物；独立性的要求是**先看代码、再对照 `spec.md`（L1），禁止先入为主**。

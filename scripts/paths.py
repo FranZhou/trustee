@@ -436,7 +436,7 @@ GUIDE_OF = {
                   "VERIFY/understanding-fidelity.md", "control/metrics.md"],
     },
     "DONE": {
-        "must": ["VERIFY/acceptance-card.md"],
+        "must": ["crosscut/methodology.md", "VERIFY/acceptance-card.md"],
         "maybe": ["control/state-machine.md"],
     },
 }

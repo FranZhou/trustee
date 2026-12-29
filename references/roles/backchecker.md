@@ -30,6 +30,7 @@
 - 主 Agent 抄来的 assumed 枝干清单（`BR-xx` + 原假设一句，仅用于「假设核对」）
 - `references/VERIFY/verify-card.md`（操作卡的 backcheck 节）与 `assets/VERIFY/backcheck.template.md`
 - `references/crosscut/methodology.md`（开工前对齐：四条工作立场、风险优先、何时自己定 / 何时停）
+
 ## 禁读输入（独立性）
 
 - `spec.md`（及其下游 `gwt.md` / `workorders.md`）

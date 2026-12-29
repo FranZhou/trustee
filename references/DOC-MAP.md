@@ -48,7 +48,7 @@
 | **DESIGN** | `crosscut/methodology.md`<br>`DESIGN/design-card.md` | `DESIGN/design.md`<br>`crosscut/granularity-ladder.md` | `workorders.md`<br>`gwt.md` → `.trustee/DESIGN/` | `assets/DESIGN/workorders.template.md`<br>`assets/DESIGN/gwt.template.md` | `check_workorders` + `check_gwt` |
 | **IMPLEMENT** | `crosscut/methodology.md`<br>`IMPLEMENT/implement.md` | `IMPLEMENT/debug-fix.md` | `IMPLEMENT-<DS>.md` → `.trustee/IMPLEMENT/` | — | `coder_unit` |
 | **VERIFY** | `crosscut/methodology.md`<br>`VERIFY/verify-card.md` | `VERIFY/verify.md`<br>`VERIFY/rework-routing.md`<br>`VERIFY/understanding-fidelity.md`<br>`control/metrics.md` | `current_tests.txt`<br>`build.txt`<br>`lint.txt`<br>`changed.txt`<br>`review-input.md`<br>`evidence.md`<br>`review.md`<br>`convergence.md`<br>`backcheck.md` → `.trustee/VERIFY/` | `assets/VERIFY/evidence.template.md`<br>`assets/VERIFY/review.template.md`<br>`assets/VERIFY/convergence.template.md`<br>`assets/VERIFY/backcheck.template.md` | `log_provenance` + `exists` + `check_evidence` + `check_review` + `check_convergence` + `check_backcheck` |
-| **DONE** | `VERIFY/acceptance-card.md` | `control/state-machine.md` | `acceptance.md` → `.trustee/DONE/` | `assets/VERIFY/acceptance.template.md` | `check_acceptance` |
+| **DONE** | `crosscut/methodology.md`<br>`VERIFY/acceptance-card.md` | `control/state-machine.md` | `acceptance.md` → `.trustee/DONE/` | `assets/VERIFY/acceptance.template.md` | `check_acceptance` |
 
 <!-- table:a:end -->
 

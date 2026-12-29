@@ -182,7 +182,7 @@ TASK_SPECS = {
         "slot": "workorders.md",
         "forbidden": "下游 evidence/review 结论；缺现状字段不得在设计里补事实",
         "outputs": "workorders.md（每个 DS 含 `- 复用检查：` 与 `## 交接`）、gwt.md",
-        "validators": "check_units.py workorders.md traceability.md · check_units.py gwt.md traceability.md · check_granularity.py",
+        "validators": "check_units.py workorders.md traceability.md · check_units.py gwt.md traceability.md · check_reality.py reality-audit.md gwt.md · check_granularity.py",
     },
     "coder": {
         "stage": "IMPLEMENT", "title": "Coder（单设计单元）",
@@ -3770,6 +3770,17 @@ def slot_state_checks(slot_id: str, state: dict, logs: dict[str, str] | None = N
             for repo in sorted(logs):
                 cmd += ["--test-log", logs[repo]]
             cmd += _at_args(repo_bases(state, "survey_base"))
+            reasons.extend(run_scripts([cmd]))
+
+    if gate == "check_gwt":
+        # SURVEY → DESIGN 的承接：reality-audit 里每个调整项的 `- 回归契约：REG-xx`
+        # 必须在 gwt.md 有对应 REG 块（且挂同一个 C-xx）。check_reality 的 gwt 交叉校验
+        # 过去只在夹具里手跑、门禁没接——漏写 REG 会一路留到 VERIFY 才暴露。
+        if paths.resolve("reality-audit.md").exists():
+            cmd = ["check_reality.py", paths.display("reality-audit.md"),
+                   paths.display("gwt.md")]
+            if paths.resolve("spec.md").exists():
+                cmd += ["--spec", paths.display("spec.md")]
             reasons.extend(run_scripts([cmd]))
 
     if gate in ("coder_unit", "check_evidence"):

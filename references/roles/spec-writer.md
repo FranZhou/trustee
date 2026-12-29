@@ -30,6 +30,7 @@
 - `references/SPEC/change-dimensions.md`（按变更维度选 AC 模板时）
 - 模板：`assets/SPEC/spec.template.md`、`assets/SPEC/traceability.template.md`（`perspective-merge.md` 无模板，表头见 `spec-card.md` 与 `check_convergence.py --part merge`）
 - `references/crosscut/methodology.md`（开工前对齐：四条工作立场、风险优先、何时自己定 / 何时停）
+
 ## 禁读输入（独立性）
 
 - 实现推理、其他角色的对话与结论、`evidence.md` / `review.md` / `backcheck.md` 等下游产物

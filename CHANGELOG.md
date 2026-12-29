@@ -120,6 +120,13 @@
   锚点修正；「`DONE` 是终点」统一为「本轮终点（之后可用 `evolve` 开下一轮）」并补进 README 流程说明；
   `rollup_coverage.py` 与 `tooling-map.md` 残留的「链接表」措辞改指块头派生；方法论第 4 条立场收紧，
   不再与「持续演进」整节重复。
+- **方法论在阶段之间贯通**：`IMPLEMENT` 决策授权改回方法论口径（按「改错了收不收得回来」判，
+  不再写「约定未覆盖才上报」）；`SURVEY` 卡补限时 spike / 探针边界；`DESIGN` 卡补
+  `## 实施顺序（会话切片）`、pre-mortem 与 spike 指针，模板的实施顺序改为「按依赖与风险降序」；
+  `VERIFY` 卡补交付前 pre-mortem 与「残余风险 / P2 是下一轮演进候选」；`DONE` 的必读补上
+  `methodology.md`；10 张角色卡修小节空行。`DESIGN` 门禁为 `gwt.md` 增跑
+  `check_reality.py reality-audit.md gwt.md`，把 SURVEY 的 `- 回归契约：REG-xx` 与 `gwt.md` 的
+  REG 块做双向对账（`gate-dry-run` 用例补一条断言）。
 
 ### 升级要做什么
 
@@ -135,6 +142,8 @@
 - **追溯矩阵不再写链接表**：`traceability.md` 不再有 `## 链接 L1→L2` / `## 链接 L2→L3`（保留
   `## 链接 L0→L1` 与各层摘要表）；调 `rollup_coverage.py` 必带 `--units <workorders.md> --gwt <gwt.md>`；
   DS 块标 `[新增]` 要在块内写 `- 回写：<哪条 + 来源>`。
+- **DESIGN 门禁加强**：`gwt.md` 收口时还会拿 `reality-audit.md` 的 `- 回归契约：REG-xx` 与
+  `gwt.md` 的 REG 块双向对账（缺 REG 块或挂到别的 `C-xx` 都会被拒）；已有项目两处不一致先对齐。
 
 ### 验证
 

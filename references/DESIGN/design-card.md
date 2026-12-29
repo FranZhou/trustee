@@ -12,7 +12,7 @@
 | 文件 | 落点（模板） | 谁裁决 |
 |---|---|---|
 | `workorders.md`（L2 实施设计，并指向 `gwt.md` 的 L3 契约） | `.trustee/DESIGN/workorders.md`（`assets/DESIGN/workorders.template.md`） | `check_units.py workorders.md` + `check_granularity.py` |
-| `gwt.md`（AC / REG 验收契约） | `.trustee/DESIGN/gwt.md`（`assets/DESIGN/gwt.template.md`） | `check_units.py gwt.md` |
+| `gwt.md`（AC / REG 验收契约） | `.trustee/DESIGN/gwt.md`（`assets/DESIGN/gwt.template.md`） | `check_units.py gwt.md` + `check_reality.py reality-audit.md gwt.md`（调整项的 `- 回归契约：REG-xx` 与 REG 块双向对齐） |
 | `traceability.md` 的 L2/L3 摘要表 | 同 SPEC 那份，补 `## L2 实施设计`（parent / 关系）与 `## L3 验收契约`（parent / 类型）；链接 L1→L2 / L2→L3 由块头派生，不手写链接表 | `check_units.py`（DS/AC 须在矩阵里）+ `rollup_coverage.py`（覆盖缺口归零） |
 
 记门禁：`loopctl.py gate DESIGN pass`（按槽位表一次裁决 DESIGN 全部待过槽位）（两份必须一起记；拿不准先 `--dry-run`）。
@@ -73,7 +73,8 @@
 `### 状态流转`（状态机、迁移条件、并发/顺序语义；图只作派生）· `### 异常与恢复`（失败/超时/重试/回滚）·
 `### 测试分层`（各层证明什么）· `### 技术选型与取舍`（背景/约束、选项与代价、决定、后果与复看条件；无选型写「沿用既有：…」）·
 `### 风险触发的设计补充`（安全/隐私、可观测性、兼容与迁移、高风险失效、架构适应度函数——逐项写或「未命中：<理由>」）·
-`### 验收契约指针`（只列 `AC-xx` ID，不写 GWT 内容，且必须真指向存在的 AC）。
+`### 验收契约指针`（只列 `AC-xx` ID，不写 GWT 内容，且必须真指向存在的 AC）·
+`## 实施顺序（会话切片）`（Wave 按依赖与风险降序；一次会话一个单元；**不另建** `tasks.md`）。
 
 ## gwt.md —— 每条验收契约一块 `## AC-01a — {名}`（或 `## REG-01 — {名}`）
 
@@ -101,6 +102,9 @@
 
 - 设计单元承载**结构**（模块/接口/状态/依赖/规模），GWT 承载**行为**（Given-When-Then）；GWT 里不写实现方案，DS 里不写验收细节。
 - 切片按**风险**排序：先做能验证最大风险的最薄垂直切片；单次变更目标 ≤200 行、>3 个文件就拆（只警告，但是该拆的信号）；一次会话只做一个设计单元。
+- 不确定的技术假设先写**限时 spike**（要回答的问题、上限、结论落点写清；spike 产出是信息，不计交付证据）。
+- 风险触发项（认证/授权、敏感数据、对外接口、存量迁移、并发/计费）定稿前先写一页**轻量预演失败**
+  （pre-mortem：最可能怎么失败？哪条验收能抓住？抓不住就补 BR/AC/REG）。
 - 设计期不改代码（只读调研）；规格有歧义先回 SPEC，不自行决定。
 
 ## 常见被拒 → 修法
@@ -121,6 +125,7 @@
 | E2E 无 AC / `S-xx` 未被引用 | 补 `- 端到端：E2E-xx` / `- 起始状态：S-xx` |
 | 声明用的 `UF-xx` / `SF-xx` 没有任何 AC 引用 / AC 引了不存在的 UF/SF | 在验它的 AC 写 `- User Flow：UF-xx` / `- Screen Flow：SF-xx`；ID 只写 `spec.md` Flow Views 里真实存在的 |
 | 缺失败样例表 / REG 缺变更项 | 填失败样例表；REG 写 `- 变更项：C-xx` |
+| `reality-audit` 引用了 REG-xx，但 `gwt.md` 无此 Regression Invariant（或挂到别的 C-xx） | 在 `gwt.md` 补 `## REG-xx` 块（`- 变更项：C-xx`、`- 类型：Regression Invariant`、`- 证据强度要求：auto/review`），或回 SURVEY 改 `- 回归契约：`；两处必须指向同一个 C-xx |
 | 两段覆盖缺口 > 0 | 每个 RS 要有一个 DS 挂上 `parent：RS-xx`；每个 DS 要有一条 AC 挂上 `parent：DS-xx`（链接由这两个块头派生，不去填表） |
 
 ## 写得好是什么样（先看范本再动笔）
