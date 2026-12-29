@@ -165,7 +165,7 @@ L4  evidence.md（VERIFY）─── 完成度 / 异常 / 回看 ──> 视图�
 
 ## 与其他文档的关系
 
-- `crosscut/methodology.md`：定义方法论总纲——推导链、自主决策与升级边界、完成判据；**本文件定义文档结构，它定义按这套结构工作时的方法立场**。
+- `crosscut/methodology.md`：定义方法论总纲——推导链、软件工程判据、自主决策与升级边界、完成判据；**本文件定义文档结构，它定义按这套结构工作时的方法立场**。
 - `crosscut/slots-vs-layers.md`：定义槽位 / 阶段 / 追溯层三个词的边界与对照——**本文件定义「内容落在哪个槽位、给谁看」**。
 - `crosscut/layered-traceability.md`：定义完成度反推公式与条款账本——**本文件定义追溯条目之间"怎么看、怎么传"的语义**；`crosscut/layer-model.md` 定义五层划分本身。
 - `VERIFY/understanding-fidelity.md`：定义三视角比对与审查可信度——**本文件定义这些理解产物落在哪个槽位、给人看哪个视图**。

@@ -64,7 +64,7 @@
 | `crosscut/execution-flows.md` | 全链 | 按改动类型选执行流、或判断某类改动该过哪些槽位 |
 | `crosscut/granularity-ladder.md` | 全链 | 怀疑已经写完，但下游仍无法执行 |
 | `crosscut/layered-traceability.md` | 全链 | 要算完成度反推、质疑覆盖缺口 |
-| `crosscut/methodology.md` | 全槽位 | 开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下 |
+| `crosscut/methodology.md` | 全槽位 | 开工前先对齐方法论：如何推导、工程判据、如何判断完成、何时自主决策与何时停下 |
 | `crosscut/naming-system.md` | 全槽位 | 命名、ID 前缀、owns / does-not-own 有分歧 |
 | `crosscut/slots-vs-layers.md` | 全槽位 | 分不清槽位 / 阶段 / 追溯层 L0–L4 各指什么 |
 | `control/autonomous-loop.md` | — | 无人值守的边界、什么时候必须找人 |

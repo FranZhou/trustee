@@ -442,7 +442,7 @@ GUIDE_OF = {
 }
 
 CROSS_DOCS = {
-    "crosscut/methodology.md": ("全槽位", "开工前先对齐方法论：如何推导、如何判断完成、何时自主决策与何时停下"),
+    "crosscut/methodology.md": ("全槽位", "开工前先对齐方法论：如何推导、工程判据、如何判断完成、何时自主决策与何时停下"),
     "crosscut/naming-system.md": ("全槽位", "命名、ID 前缀、owns / does-not-own 有分歧"),
     "crosscut/document-architecture.md": ("全槽位", "不确定某内容给谁看、落在哪个槽位"),
     "crosscut/slots-vs-layers.md": ("全槽位", "分不清槽位 / 阶段 / 追溯层 L0–L4 各指什么"),
