@@ -179,6 +179,8 @@ P3 不单列 ID 报。「假设性边界」「以后可能要扩展」这类**�
 > 这些不是「看得更仔细」的形容词——逐项问一句话、给一个落点，比「多审两遍」更可核查。
 > 方法论来源：STRIDE（Microsoft）、OWASP ASVS、WCAG 2.2、Google SRE 的黄金信号与发布就绪。
 
+交付前再问一次 **pre-mortem**：「如果这次交付失败了，最可能怎么失败？」答案落到一条发现，或写明哪条现有证据 / 契约能抓住它；抓不住就记进 `evidence.md` 的「残余风险」。写进 `review.md` 的 `## 交付前 pre-mortem` 节。
+
 **审查的第一份输入不是需求，是 `review-input.md`**：`gate IMPLEMENT pass` 时由脚本现算。
 
 **审查必须绑定这一版输入**：`review.md` 的「审查输入」里写一行 `- 输入指纹：<review-input.md 的 sha256 前 16 位>`（`check_review` 报缺/报不一致时会给出当前值）。签名不是形式——返工后重新 IMPLEMENT 会重算 `review-input.md`，只提到条目名的旧 review 仍能过 `外部输入` 逐项处置，但旧指纹对不上就会被拒：上一轮的结论不能替这一轮的实现背书，必须重审。

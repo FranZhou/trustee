@@ -122,9 +122,11 @@
   不再与「持续演进」整节重复。
 - **方法论在阶段之间贯通**：`IMPLEMENT` 决策授权改回方法论口径（按「改错了收不收得回来」判，
   不再写「约定未覆盖才上报」）；`SURVEY` 卡补限时 spike / 探针边界；`DESIGN` 卡补
-  `## 实施顺序（会话切片）`、pre-mortem 与 spike 指针，模板的实施顺序改为「按依赖与风险降序」；
-  `VERIFY` 卡补交付前 pre-mortem 与「残余风险 / P2 是下一轮演进候选」；`DONE` 的必读补上
-  `methodology.md`；10 张角色卡修小节空行。`DESIGN` 门禁为 `gwt.md` 增跑
+  `## 实施顺序（会话切片）`、pre-mortem 与 spike 指针，模板的实施顺序改为「按依赖与风险降序」，
+  并把 pre-mortem 落进 `workorders.template.md` 的「风险触发的设计补充」；
+  `VERIFY` 卡补交付前 pre-mortem 与「残余风险 / P2 是下一轮演进候选」（`review.template.md` 加
+  `## 交付前 pre-mortem` 节，`verify.md` 按风险加查同步）；验收卡的发现标明是 `evolve` 候选；
+  `DONE` 的必读补上 `methodology.md`；10 张角色卡修小节空行。全文中文译名「预演失败」统一为专业术语 `pre-mortem`。`DESIGN` 门禁为 `gwt.md` 增跑
   `check_reality.py reality-audit.md gwt.md`，把 SURVEY 的 `- 回归契约：REG-xx` 与 `gwt.md` 的
   REG 块做双向对账（`gate-dry-run` 用例补一条断言）。
 
