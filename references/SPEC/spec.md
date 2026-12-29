@@ -416,7 +416,7 @@ SPEC 里想到了的状态，`gwt.md` 必须有人去验。验收契约的 AC �
 |---|---|
 | 事件触发 | When {事件}，the system shall {行为} |
 | 状态约束 | While {状态}，the system shall {行为} |
-| 条件分支 | If {条件}，then the system shall {行为} |
+| 异常 / 不期望触发（Unwanted behaviour） | If {不期望的条件}，then the system shall {行为} |
 | 常驻行为 | The {组件} shall {行为} |
 | 可选配置 | Where {配置启用}，the system shall {行为} |
 

@@ -198,7 +198,7 @@ VERIFY ──(根因在 SPEC / DESIGN)──> 回写闭环 ──(带原因/影�
 ### DONE
 进入：VERIFY 自检通过 **且 replay_gate 闸门放行**。
 动作：本轮产物留在原处作为下次的上下文资产（`.trustee/archive/` 只放**上一轮**整套产物，不由 DONE 自动搬）；若本轮发生过人工升级，把人的回答沉淀到 `charter.md` 的术语表 / 架构决策（ADR）/ 通用边界清单，或 `loopctl.py rule`。
-**沉淀前的批准闸门**：任何候选规则/修复要写回 CHARTER 或长期记忆成为"以后所有任务的隐形前提"之前，必须过 `replay_gate.py`——提案权归 AI，批准权归闸门。实证：UIC+Capital One 数据中 55% 的自我修复是"修好触发失败、破坏原本正常功能"，没有这道闸门，这些回归会被沉淀成污染后续所有任务的错误前提。闸门否决时，本次修复连同其候选规则一并驳回，重新归因后再试。
+**沉淀前的批准闸门**：任何候选规则/修复要写回 CHARTER 或长期记忆成为"以后所有任务的隐形前提"之前，必须过 `replay_gate.py`——提案权归 AI，批准权归闸门。实证：UIC + Capital One 数据中，被重放闸门拒绝的 383 个自我修复提案里有 55%（211 个）是"修好触发失败、破坏原本正常功能"，没有这道闸门，这些回归会被沉淀成污染后续所有任务的错误前提。闸门否决时，本次修复连同其候选规则一并驳回，重新归因后再试。
 注意：归档是"代码数字孪生"的一部分——把隐性知识结构化留存，避免重复思考。沉淀这一步是升级次数单调下降的前提，不可省略；但**未经闸门批准的沉淀比不沉淀更危险**。
 
 **可选交付验收（DONE 之后，不阻塞交付）**：启动时用户已选定 `policy.acceptance`（`yes` / `no`，封印字段；未选按 `no`）。`yes` → `gate VERIFY pass` 交付后由未参与实现的独立 subagent 按 `references/VERIFY/acceptance-card.md` 产出 `.trustee/DONE/acceptance.md`（对照 `charter.md` 验收口径与 `AC-xx` 逐条复核、自己新跑命令、写发现与结论），`loopctl.py accept --artifact .trustee/DONE/acceptance.md` 登记；`no` → 收口时自动记为跳过（`slots["acceptance.md"].result=skipped`），仍可随时补做。结论 `不通过` 时按发现 `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason '<根因>'` 从 DONE 回到回退回合重跑（返工作废对应阶段及下游槽位放行，并清掉旧验收记录）；`有保留` 时交付说明必须如实写出未验证项与保留理由。运行中改选择：`loopctl.py mode --acceptance yes|no`。
