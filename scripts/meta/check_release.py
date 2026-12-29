@@ -678,7 +678,7 @@ def main() -> int:
             # 开头没有前导斜杠，所以不能用 "/selftest/cases/" in rel —— 那样永远
             # 匹配不到，负向用例里故意造的失效引用会被当成真缺陷报出来。
             if (rel in skip_files or rel.startswith("selftest/cases/")
-                    or rel.startswith("proposals/") or ".git/" in rel):
+                    or ".git/" in rel):
                 continue
             try:
                 text = md.read_text(encoding="utf-8")

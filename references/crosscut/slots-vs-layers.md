@@ -13,7 +13,7 @@
 | **槽位**（slot） | 一次落盘的一份产物；33 个，逐行写在 `scripts/model/slots.py` | 落点、判据、模板、交接、`brief`、`gate`、视图与两张索引 | 不是目录，也不是阶段 |
 | **阶段**（stage） | 槽位的分组与推进顺序：`CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE` | `.trustee/<阶段>/` 目录名、当前阶段派生、预算键、`rework` 目标、`gate <阶段> pass` 的批量裁决 | 不单独存状态，不是需求链的一层 |
 | **追溯层**（trace layer） | 需求链上的语义标签：`RQ → RS → DS → AC → EV`，另有 `AS-IS` 现状轴 | `traceability.md` 的固定节、ID 前缀与 parent 链、完成度反推、层位错配检查 | 不是目录，不是返工目标，不是门禁单位 |
-| **阶段出口代号 G1/G2/G3** | 旧脚本打印用的阶段门禁别名：G1 = SPEC 出口、G2 = DESIGN 出口、G3 = VERIFY 出口 | 脚本输出与少量模板状态字面（如 `G1-PASS`） | 不是追溯层，也不代表多出来一套坐标系 |
+| **阶段出口代号 G1/G2/G3** | 脚本打印用的阶段门禁代号：G1 = SPEC 出口、G2 = DESIGN 出口、G3 = VERIFY 出口 | 脚本输出与少量模板状态字面（如 `G1-PASS`） | 不是追溯层，也不代表多出来一套坐标系 |
 
 **唯一的一等对象是槽位。** 目录、`next` 的下一步、`brief` 的输入、`gate` 要跑的脚本、
 视图与两张索引，全部从槽位表演化（`paths.py` 的投影）。阶段不是独立实体：`current_stage`

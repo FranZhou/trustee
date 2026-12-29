@@ -1,6 +1,6 @@
 # VERIFY 操作卡（必读）
 
-> 这是 VERIFY 阶段的**操作卡**：照它写出能过 VERIFY 门禁（旧代号 G3）的 `evidence.md`、`review.md`、
+> 这是 VERIFY 阶段的**操作卡**：照它写出能过 VERIFY 门禁（G3）的 `evidence.md`、`review.md`、
 > `convergence.md`、`backcheck.md`。角色隔离的理由、分级判据、反例与完整版见按需文档
 > `references/VERIFY/verify.md`；返工归桶见 `references/VERIFY/rework-routing.md`。
 > 两种模式同一规则：本阶段由各角色按角色卡执行——Reviewer 见 `references/roles/reviewer.md`、

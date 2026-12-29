@@ -193,7 +193,7 @@ Skill 里对 checklist 的定义很锋利：**"Checklists are UNIT TESTS FOR REQ
 - ✅ "Is 'prominent display' quantified with specific sizing?"
 - ✅ "Are error response formats specified for all failure scenarios?"
 
-而且它强调一个语义：**`[x]` 表示"需求质量达标"，不表示"功能已实现"**。这个区分在我们这套里同样重要——我们的 SPEC 门禁（旧代号 G1）通过，也只代表"规格写清楚了"，不代表代码写了。
+而且它强调一个语义：**`[x]` 表示"需求质量达标"，不表示"功能已实现"**。这个区分在我们这套里同样重要——我们的 SPEC 门禁（G1）通过，也只代表"规格写清楚了"，不代表代码写了。
 
 **为什么它对我们有额外价值**：脚本只能查"有没有写"，查不出"写得够不够具体"。checklist 补的正是这个空档，而且是**可交给 AI 逐条判、也可交给人抽查**的形态（比让人读 2000 字规格高效得多）。
 

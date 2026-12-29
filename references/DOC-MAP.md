@@ -12,9 +12,11 @@
 
 判据只有一条：**这篇文档是在讲某一份槽位产物 / 某个阶段的读法吗？**
 
-- 是 → 进 `references/<阶段>/`，目录名与 `slots.py` 的 `STAGES` 逐字一致：`CHARTER/`、`SPEC/`、
-  `DESIGN/`、`IMPLEMENT/`、`VERIFY/`，外加现状勘察的 `SURVEY/`。`spec.md` 教 SPEC、`design.md` 教 DESIGN、
-  `verify.md` 教 VERIFY，一对一，不含糊。
+- 是 → 进 `references/<阶段>/`，目录名取自 `slots.py` 的 `STAGES`：`CHARTER/`、`SPEC/`、`SURVEY/`、
+  `DESIGN/`、`IMPLEMENT/`、`VERIFY/`。`spec.md` 教 SPEC、`design.md` 教 DESIGN、
+  `verify.md` 教 VERIFY，一对一，不含糊。`DONE` 不单设目录：它只有交付后的可选验收一份，
+  文档 / 脚本 / 模板沿用 `VERIFY/` 桶（`references/VERIFY/acceptance-card.md`、
+  `scripts/VERIFY/check_acceptance.py`、`assets/VERIFY/acceptance.template.md`）。
 - 不是 → 进四个跨界桶之一，而且必须是诚实的桶名：
   - `crosscut/` 管跨阶段规则。`document-architecture.md` 管「给谁看、落哪个槽位」、
     `granularity-ladder.md` 判全链下沉——归入任何单阶段都会把另一阶段的读者挡在外面。
@@ -25,7 +27,8 @@
   - `meta/` 管方法自身。对标谁、自建还是用现成、遇到过哪些问题——改 skill 的人才读。
 
 **文档按阶段分桶，项目工件也按阶段落盘，判据脚本跟它裁决的槽位同桶。** `references/<阶段>/`、
-`assets/<阶段>/` 与 `.trustee/<阶段>/` 同名不同根：读的方法、抄的模板、落盘的产物用同一套阶段名；
+`assets/<阶段>/` 与 `.trustee/<阶段>/` 同名不同根：读的方法、抄的模板、落盘的产物用同一套阶段名
+（`DONE` 的交付后验收沿用 `VERIFY/` 桶，见上）；
 `scripts/<阶段>/` 放裁决该阶段槽位的判据脚本（`paths.SCRIPT_BUCKET` 登记，与 `references/` 同名），
 跨界工具留在 `crosscut / control / dev / meta` 与唯一的槽位表 `model/slots.py`。槽位 → 判据 → 脚本的
 对应由表 A 的判据列给出。

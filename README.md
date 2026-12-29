@@ -394,7 +394,7 @@ scripts/                   # 27 个 .py 判据与工具脚本（加根目录 ins
 selftest/                  # 门禁自身的回归矩阵（172 个用例集 / 621 条检查）
 ```
 
-后四个桶不是「分阶段失败的剩余项」：`crosscut/` 管跨阶段规则，`control/` 服务流程本身，`roles/` 服务「谁来执行」，`meta/` 管方法自身。判据只有一条——**这篇文档教人写某一阶段的产物吗？**是就进那一阶段，不是就进四个桶之一。
+后四个桶不是「分阶段失败的剩余项」：`crosscut/` 管跨阶段规则，`control/` 服务流程本身，`roles/` 服务「谁来执行」，`meta/` 管方法自身。判据只有一条——**这篇文档教人写某一阶段的产物吗？**是就进那一阶段，不是就进四个桶之一。`DONE` 不单设目录：它只有交付后的可选验收一份，文档 / 脚本 / 模板沿用 `VERIFY/` 桶（`VERIFY/acceptance-card.md`、`scripts/VERIFY/check_acceptance.py`、`assets/VERIFY/acceptance.template.md`）。
 
 四种问法，四条路径：
 

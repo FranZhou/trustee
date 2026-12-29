@@ -6,7 +6,7 @@
 
 **SPEC 只做一件事：把干系人需求澄清、补充成一份"Acceptance Criteria（AC）为核心"的可判定规格。** 不写实现方案，不写模块划分（那是 DESIGN 的 `workorders.md`，L2），不写 GWT 契约细节（那是 `gwt.md`，L3）。对标来源：GitHub Spec Kit / Kiro 的 SDD 三件套——`requirements.md` 用 User Story + EARS Acceptance Criteria 组织，`/clarify` 让 AI 反过来审规格列歧义，未定项打 `[NEEDS CLARIFICATION]` 而不是猜。
 
-**产出定位**：本阶段产出 `spec.md`（追溯层 L1：需求的初解释 + AC），供人按需查阅（不设人工审查门禁；人可随时否决或补充）。同时建立**原文条款账本**（原文切成句子 + 每句去向）、L0 原子清单（`RQ-xx`）与 `链接 L0→L1` 表，写入 `traceability.md`。SPEC 门禁（旧代号 G1）要求条款覆盖缺口为零。
+**产出定位**：本阶段产出 `spec.md`（追溯层 L1：需求的初解释 + AC），供人按需查阅（不设人工审查门禁；人可随时否决或补充）。同时建立**原文条款账本**（原文切成句子 + 每句去向）、L0 原子清单（`RQ-xx`）与 `链接 L0→L1` 表，写入 `traceability.md`。SPEC 门禁（G1）要求条款覆盖缺口为零。
 
 ## 开工第一件事：把原文读全（条款账本）
 
@@ -554,7 +554,7 @@ SPEC 里必须有一节「验收口径承接」接住它——每条 ACC 指向�
 若某条口径确实不是某条 RS 的**新增**验收，而是全量命令（如「`pytest` 全绿」），
 把它指向该命令覆盖的 RS 即可——要求就是有人认领它。
 
-## G1 门禁自检
+## SPEC 门禁自检（G1）
 
 - [ ] `check_spec.py` 通过（每条 R 有维度 + AC + 证据、歧义狩猎记录存在、D-DATA 有 `- 迁移：` / `- 查询范围：`、无残留 [NEEDS CLARIFICATION）
 - [ ] 每条 R 有维度标签，且各维度的强制 AC 齐全

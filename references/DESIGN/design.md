@@ -151,7 +151,7 @@
 
 开发期测试由实现者按 AC 与 GWT 编写（先红后绿，见 `references/IMPLEMENT/implement.md`）；验收的独立复核与高风险判据的独立测试由不参与实现的上下文承担。测试方式与分层由项目决定；需要独立复核的验证（如属性测试、界面验收、契约测试）在设计时写清由谁在哪个阶段做。完整规则见 `references/VERIFY/verify.md`「测试作者与独立复核」。
 
-## DESIGN 门禁自检
+## DESIGN 门禁自检（G2）
 
 - [ ] 每个设计单元挂 parent（RS-xx）并标关系；标"新增"的有回写来源（块内 `- 回写：`）
 - [ ] 每个 C-xx 至少被一个设计单元的 `- 关联变更项：C-xx` 引用（C-xx ↔ DS-xx 在 DESIGN 阶段建立，`check_units.py` 核对）

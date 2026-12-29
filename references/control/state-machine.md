@@ -169,7 +169,7 @@ VERIFY ──(根因在 SPEC / DESIGN)──> 回写闭环 ──(带原因/影�
 升级条件：需要新架构决策（超出 CHARTER 授权）、影响产品行为的方案取舍。**"细节不够"不算升级理由——补边界和补 GWT 是门禁脚本能自动验的，应在循环内解决。**
 
 ### IMPLEMENT
-进入：DESIGN 门禁通过（旧代号 G2；`gate DESIGN pass` 收口钉 `implement_base`）。进入时按 workorders.md 的 `## DS-xx` 展开逐单元槽位 `IMPLEMENT-<DS>.md`。
+进入：DESIGN 门禁通过（G2；`gate DESIGN pass` 收口钉 `implement_base`）。进入时按 workorders.md 的 `## DS-xx` 展开逐单元槽位 `IMPLEMENT-<DS>.md`。
 动作：一次会话只做一个设计单元——先 `loopctl.py brief coder --unit DS-xx`（拒绝已完成单元与依赖未完成单元，并把当前单元记进 `slots["IMPLEMENT-<DS>.md"].units`）→ 先写失败测试 → 实现 → 跑绿 → 留证据片段 → 写 `IMPLEMENT-<DS>.md`（含 `## 交接` 四节，落盘并把槽位记 pass 即该单元完成）。
 每个设计单元的自动门禁：
 - 失败测试先于实现存在（否则退回本单元重来）

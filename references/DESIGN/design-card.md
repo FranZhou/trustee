@@ -1,6 +1,6 @@
 # DESIGN 操作卡（必读）
 
-> 这是 DESIGN 阶段的**操作卡**：照它写出能过 DESIGN 门禁（旧代号 G2）的 `workorders.md` 与 `gwt.md`，
+> 这是 DESIGN 阶段的**操作卡**：照它写出能过 DESIGN 门禁（G2）的 `workorders.md` 与 `gwt.md`，
 > 并在 `traceability.md` 补 `## L2 实施设计` / `## L3 验收契约` 两张摘要表。链接 L1→L2 / L2→L3 由
 > `rollup_coverage.py` 从 `workorders.md` / `gwt.md` 的单元块头（`parent` / `关系` / `类型`）直接派生，
 > **不另写链接表**。为什么这样要求与完整反例见按需文档

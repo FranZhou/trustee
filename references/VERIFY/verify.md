@@ -309,7 +309,7 @@ skill 的前提，但也不让「这门判据今天不上班」成为一件没�
 
 **基线日志怎么来**：走 `test-log` 槽位——它负责把测试输出导出成逐 case 状态行。SURVEY 阶段跑一次存 `baseline_tests.txt`，VERIFY 阶段再跑一次存 `current_tests.txt`，两份交给 replay_gate。多仓时按端仓分文件：`baseline_tests.<仓>.txt` / `current_tests.<仓>.txt`（`--run-checks` 逐仓跑、逐仓落），replay 逐仓各自裁决；只交了一个仓的日志不能记 pass（其余仓的回归裁决会不存在），`gate` 会点名「还缺端仓: …」。
 
-**用 `runtests.py` 跑，别手工复制**：`loopctl.py gate SURVEY pass --run-checks` 会真执行 build 与测试并各写下 `<日志>.meta.json`（命令 / 退出码 / HEAD / 日志 sha）。三个比测试日志的阶段都要求这份来源戳：**没有它，日志就只是"AI 交来的一纸自述"**——把基线复制成当前，闸门照样放行。`gate` 校验的是**实际参与裁决的那一份**：不带 `--test-log` 时它读上次登记在 `state` 里的日志，而那份必须还是登记时的字节——所以「改坏了就把日志换成副本」连 sidecar 一起伪造也过不了。`--run-checks` 把 build 与 lint 也纳入同一条链：测试全绿却编译不过的交付走不到 VERIFY 门禁（旧代号 G3）；lint 有存量告警不拦（那是基线的事），但**相对基线新增**会被拦。测试命令非零退出（基线本就带既有失败）不是非法日志：日志照样保留并登记，`replay_gate` 相对基线裁决——只放过基线既有失败，新增失败一律否决；`evidence.md`/`reality-audit.md` 里写的结果数必须与日志回译一致（有 1 条失败就写 `N passed, 1 failed`，写 0 failed 或漏写失败数会被 `verify_evidence.py` 判失实）。`gate SURVEY pass` 时会自动跑一次 lint 建基线——它不需要额外参数，因为它是后面所有「新增几条」的分母。确已在 CI 跑过的，用 `--trust-log --note "<来源>"` 显式降级，`status` 会长期显示「未经验证」。
+**用 `runtests.py` 跑，别手工复制**：`loopctl.py gate SURVEY pass --run-checks` 会真执行 build 与测试并各写下 `<日志>.meta.json`（命令 / 退出码 / HEAD / 日志 sha）。三个比测试日志的阶段都要求这份来源戳：**没有它，日志就只是"AI 交来的一纸自述"**——把基线复制成当前，闸门照样放行。`gate` 校验的是**实际参与裁决的那一份**：不带 `--test-log` 时它读上次登记在 `state` 里的日志，而那份必须还是登记时的字节——所以「改坏了就把日志换成副本」连 sidecar 一起伪造也过不了。`--run-checks` 把 build 与 lint 也纳入同一条链：测试全绿却编译不过的交付走不到 VERIFY 门禁（G3）；lint 有存量告警不拦（那是基线的事），但**相对基线新增**会被拦。测试命令非零退出（基线本就带既有失败）不是非法日志：日志照样保留并登记，`replay_gate` 相对基线裁决——只放过基线既有失败，新增失败一律否决；`evidence.md`/`reality-audit.md` 里写的结果数必须与日志回译一致（有 1 条失败就写 `N passed, 1 failed`，写 0 failed 或漏写失败数会被 `verify_evidence.py` 判失实）。`gate SURVEY pass` 时会自动跑一次 lint 建基线——它不需要额外参数，因为它是后面所有「新增几条」的分母。确已在 CI 跑过的，用 `--trust-log --note "<来源>"` 显式降级，`status` 会长期显示「未经验证」。
 
 命令按固定顺序取，**不许跳级**：`.trustee/CHARTER/commands.md` 的命令契约 → `toolchain-probe.py` 实测 → 都没有才问人。测试命令是代码库事实（位于 `Package.swift`/`pyproject.toml`/`package.json`/`go.mod` 里），不是人的意图；反复问等于把可探测的事变成人的负担。问过之后必须写回 `commands.md`（存量项目写在 `AGENTS.md` 里的仍读得到，但新写只落 `.trustee/`）。契约细节见 `references/CHARTER/command-contract.md`。
 
@@ -334,7 +334,7 @@ skill 的前提，但也不让「这门判据今天不上班」成为一件没�
 因为它根本不在分母里。
 
 这个问题现在在入口处被拦：`traceability.md` 的**原文条款账本**由脚本切句、逐句核去向
-（`check_l0.py`），少一句原文就过不了 SPEC 门禁（旧代号 G1）。但账本只能证明「每句话都有人管」，证明不了
+（`check_l0.py`），少一句原文就过不了 SPEC 门禁（G1）。但账本只能证明「每句话都有人管」，证明不了
 「管它的那条要求真的被做到了」——那要靠这一步。
 
 所以出门禁前必须再做一次：材料只有两样，`raw.md` 和能跑的交付物。**不看 `spec.md`**——
@@ -406,7 +406,7 @@ VERIFY 或 IMPLEMENT 连续失败到上限即停（上限见 `control/loop-contr
 
 继续在循环里自我修复只会污染上下文、放大返工——这是无数 Agent 流水线的隐形失败模式。
 
-## VERIFY 门禁放行（旧代号 G3）
+## VERIFY 门禁放行（G3）
 
 默认由脚本与独立审查自动判定放行，人不在固定节点签字。只有当机制检测出异常时人才介入，且拿到的是选择题：分叉消解不了、回看发现交付物与原文有偏差、连续两轮无信息增量、触及安全/资金/不可逆红线。
 

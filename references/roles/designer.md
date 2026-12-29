@@ -48,7 +48,7 @@
 2. 先写 `workorders.md`：模块 / 接口 / 状态机 / 依赖 / 规模 / 改动边界；每个 `## DS-xx` 带 `parent`（`RS-xx`）、关系、目标、规模（≤200 行）、依赖（无环）、`- 关联变更项：C-xx`、`- 复用检查：…`；`调整` 类带回归契约。**复用检查**必须落锚点：本片要接的能力在代码/依赖/既有能力地图里找过什么（别名、入口、既有组件），复用了什么；没有可复用的也要写检索依据，不能只写「已确认无重复」。
 3. 再写 `gwt.md`：每条 `DS-xx` 至少一条 GWT（Given-When-Then + parent + 类型 + 证据钩子）；失败样例表填全；每个 `调整` 类 `C-xx` 有 `REG-xx` 承接。
 4. 补 `traceability.md` 的 `## L2 实施设计` / `## L3 验收契约` 摘要表（`parent`/`关系`/`类型` 与块头一致）；`[新增]` 必须先回写 `spec.md`（SPEC）并在 DS 块内写 `- 回写：<哪条 + 来源>`。链接表**不手写**——`rollup_coverage.py` 从块头派生。
-5. 跑 `check_units.py workorders.md`、`check_units.py gwt.md`、`check_granularity.py` 到通过；交回主 Agent 记 DESIGN 门禁（旧代号 G2）。
+5. 跑 `check_units.py workorders.md`、`check_units.py gwt.md`、`check_granularity.py` 到通过；交回主 Agent 记 DESIGN 门禁（G2）。
 
 ## 输出契约
 
