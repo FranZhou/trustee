@@ -175,6 +175,8 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" next
 
 人的介入形式固定为选择题：`问题 + 已尝试 + 根因假设 + 2–3 选项及代价 + 推荐项`。回答必须带 `--rule`，否则同类问题会再问一次。可逆项的默认值也要在交付时逐条列出。
 
+**「越授权红线」的典型**：用户当次明令的禁区（`constraints.md` 的 `C-xx`）、版本管理红线（下节）、改弱受保护契约（测试与期望、测试发现规则、验证命令、CI 配置、边界/lint 规则文件，见 `references/CHARTER/agents-contract.md`「受保护契约」）。
+
 ## 版本管理红线：写历史是本流程唯一回滚不了的动作
 
 **本流程不绑定 git。** 门禁只要求两件事：有一个能复算的**基线**（`policy.survey_base` / `policy.implement_base`），以及一份由基线现算的**改动清单**（`changed.txt`）。git 仓直接用 `git diff` + 未跟踪文件；非 git 项目由 `loopctl` 在 `gate SURVEY pass` / `gate DESIGN pass` 收口时建一份文件快照——`snap-<12位>`，放在 `.trustee/.snapshots/<snap-…>/`，改动清单由快照清单与当前文件清单比对得出。不再被 `policy.*_base` 引用的快照随 `save()` 自动清理。

@@ -40,7 +40,7 @@
 - 可读：项目代码、上游阶段产物（`CHARTER/` / `SPEC/` / `SURVEY/` / `DESIGN/`）、命令契约
 - 可写：当前 `DS-xx` 改动边界内的源码与测试（可新增测试文件）、`.trustee/IMPLEMENT/IMPLEMENT-<DS-xx>.md`
 - 可运行：`commands.md` 的 build / test / lint；`git add` / `commit` / `status` / `diff` / `log`（可自行提交；`push`、`reset --hard`、`checkout --`、改已推送历史要问）
-- 不可：改 `.trustee` 下上游产物（`spec.md` / `workorders.md` / `gwt.md`）；跑 `loopctl.py gate`
+- 不可：改 `.trustee` 下上游产物（`spec.md` / `workorders.md` / `gwt.md`）；跑 `loopctl.py gate`；改弱受保护契约（测试与期望、测试发现规则、验证命令、CI 配置、边界/lint 规则文件）——确需变更先停下问人
 
 ## 作业程序
 

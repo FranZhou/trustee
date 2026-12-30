@@ -135,6 +135,23 @@
   查复杂度转嫁（无声明的新依赖、绕开边界的直连、只加不删的死代码要落发现或残余风险）；反模式补
   「绕过边界走捷径」「只加不删」。README 工作立场下补一条判据摘要与全貌表一行，`SKILL.md` 第 8 条
   原则、Reviewer 角色卡、`verify-card` / `verify.md` 与 `review.template.md` 的可维护性维度同步。
+- **可信交付的六处补强**：`CHARTER/agents-contract.md` 新增「受保护契约」——测试与期望、测试发现规则、
+  验证命令、CI 配置、边界/lint 规则文件不得为通过检查而改弱（改弱属越授权红线，停下问人并留痕），
+  `verify.md` / `verify-card.md` / Reviewer 卡与 README 全貌表、`SKILL.md` 第 10 条同步；
+  `understanding-fidelity.md` 补「有权威上游或旧系统时取其测试与真实行为作外生参照」与行为不变类
+  改动的新旧对照、假覆盖核对（`debug-fix.md` 重构与迁移行同步）；界面验收补「界面状态变化不等于
+  底层副作用发生」（输入 / 采集 / 提交 / 持久化要证明真实副作用）；`design.md` 适应度函数补合规入口、
+  报错指向与新增规则先在旧违规上确认「旧红」；Reviewer 落条目前先证伪再报；持续演进「结构与成本」
+  维度补「清理被当作惯例模仿的历史坏范例」。
+- **体系一致性复核**：README 证据强度改为与实值一致（`auto` 1.0 > `manual` 0.8 > `review` 0.7 > `self` 0）；
+  `understanding-fidelity.md` 把外生参照归为第 3 个锚点的现成来源，注明「外部能力是输入不是证据」，
+  并给行为不变任务补「先红」例外（`granularity-ladder.md` L4 同步）；`harness-discipline.md` 的
+  trajectory 例外落点改指本轮产物；`state-machine.md` 写明沉淀前批准闸门即 `gate VERIFY pass` 内的
+  `replay_gate`；`loop-controller.md` 补「越授权红线」典型清单（含受保护契约）；`execution-flows.md`
+  补 review 小节与界面副作用判据；`design.md` / `design-card.md` 给最薄垂直切片松绑 3 文件信号；
+  `methodology-map.md` 原则 2 改为「每行对标都要有落点」；Coder 卡与 `implement.md` 补受保护契约；
+  `state-machine.md` 的 VERIFY 退出条件把「回归缺口」从需求闭合挪回现状闭合、补兑现缺口，与
+  `verify.md` / `verify-card.md` / `codebase-reality.md` 的唯一版本对齐。
 
 ### 升级要做什么
 

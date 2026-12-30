@@ -100,7 +100,8 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 | **五条追溯层** | RQ → RS → DS → AC/REG → EV，逐条消灭一类不确定性（层是语义标签，不是目录） | `traceability.md` 追溯矩阵 |
 | **三重闭合** | 需求闭合 + 行为闭合 + 现状闭合，缺一项不算完成；交付前回看对照 charter 的 goal 做目标复核（不成立必写处理去向） | 覆盖反推 + 证据强度 + 重放闸门 + `backcheck.md` |
 | **软件工程判据** | 让下一次改动更便宜：优先复用与删除、边界显式归属唯一、改动局部化先保现状、失败面可观察；落到现状闭合与独立审查 | 方法论「软件工程判据」+ `review.md` 质量维度 + 新增符号「不做的代价」 |
-| **证据强度** | `auto` > `review`/`manual` > `self`；自报不是证据 | `evidence.md` 逐条 AC 对账 |
+| **受保护契约** | 测试与期望、测试发现规则、验证命令、CI 配置、边界/lint 规则文件不得为通过检查而改弱；改弱属于越授权红线，停下问人并留痕 | `CHARTER/agents-contract.md` · `VERIFY/verify.md` · `review.md` 测试有效性 |
+| **证据强度** | `auto`（1.0） > `manual`（0.8） > `review`（0.7） > `self`（0）；自报不是证据 | `evidence.md` 逐条 AC 对账 |
 | **独立验证** | 写的人与验的人分离：独立审查、回看原文、独立重放；产物头部声明 `- 独立性：独立 — 载体：…`，做不到就如实 `降级 — 原因：…`（`multi` 下不阻断但标「独立性未保证」） | `review.md` · `backcheck.md` · `replay_gate.py` · `loopctl.py status` |
 | **执行模式** | 启动时由用户选择：多身份 subagent（各角色独立上下文、互相比对、发现问题上报）或单 agent 一人完成（独立性如实写降级）；话没说完随时可重选；两种模式走同一套角色卡、brief 与交接 | `kickoff.py --mode` · `loopctl.py mode` · `policy.mode` |
 | **角色卡** | 每个 subagent 角色一张卡（10 张）：唯一职责、三条易错、必读/禁读输入、工具权限、作业程序、输出契约、完成判据；派单按五段 brief 走卡，不得口头改写 | `references/roles/` · `next` 阶段头 · `check_release.py` 三方对拍 |
