@@ -143,6 +143,7 @@
   底层副作用发生」（输入 / 采集 / 提交 / 持久化要证明真实副作用）；`design.md` 适应度函数补合规入口、
   报错指向与新增规则先在旧违规上确认「旧红」；Reviewer 落条目前先证伪再报；持续演进「结构与成本」
   维度补「清理被当作惯例模仿的历史坏范例」。
+- **verify_evidence 多仓快照修复**：端仓是同一个 git 仓的子目录（monorepo 式多仓）时，`--at` 按仓快照不一致——`ls-tree` 默认路径相对 cwd 而 `rev:path` 取对象按仓库根解析，会取到父仓同名文件或缺对象，导致 SURVEY 门禁重验（上游改动后）把诚实的勘察判成「文件不存在 / 命中 0 处」；改为 `--full-name` + `show-prefix` 对齐；新增 `selftest/cases/verify-at-nested`（622 checks / 173 用例集）。
 - **体系一致性复核**：README 证据强度改为与实值一致（`auto` 1.0 > `manual` 0.8 > `review` 0.7 > `self` 0）；
   `understanding-fidelity.md` 把外生参照归为第 3 个锚点的现成来源，注明「外部能力是输入不是证据」，
   并给行为不变任务补「先红」例外（`granularity-ladder.md` L4 同步）；`harness-discipline.md` 的

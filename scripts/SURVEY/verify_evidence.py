@@ -91,14 +91,22 @@ def snapshot_root(root: Path, rev: str, limit: int = 6000) -> Path | None:
     """
     if rev.startswith("snap-"):
         return local_snapshot(root, rev)
+    # 端仓是同一个 git 仓的子目录（monorepo 式多仓）时，ls-tree 的默认路径相对 cwd，
+    # 而 `rev:path` 取对象按仓库根解析——不先用 --full-name + show-prefix 对齐，
+    # 子目录仓会取到父仓同名文件或直接缺对象。独立 git 仓 prefix 为空，行为不变。
     try:
-        ls = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only", rev],
+        pref = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-prefix"],
+                              capture_output=True, text=True, timeout=60)
+        prefix = pref.stdout.strip() if pref.returncode == 0 else ""
+        ls = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only",
+                             "--full-name", rev],
                             capture_output=True, text=True, timeout=60)
     except Exception:
         return None
     if ls.returncode != 0:
         return None
-    names = [n for n in ls.stdout.splitlines() if n.strip()][:limit]
+    names = [n for n in ls.stdout.splitlines()
+             if n.strip() and n.startswith(prefix)][:limit]
     if not names:
         return None
     tmp = Path(tempfile.mkdtemp(prefix="trustee-snap-"))
@@ -106,8 +114,8 @@ def snapshot_root(root: Path, rev: str, limit: int = 6000) -> Path | None:
         proc = subprocess.Popen(["git", "-C", str(root), "cat-file", "--batch"],
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         assert proc.stdin and proc.stdout
-        for name in names:
-            proc.stdin.write(f"{rev}:{name}\n".encode())
+        for full in names:
+            proc.stdin.write(f"{rev}:{full}\n".encode())
             proc.stdin.flush()
             head = proc.stdout.readline().decode("utf-8", "replace").split()
             if len(head) < 3 or head[1] != "blob":
@@ -115,7 +123,8 @@ def snapshot_root(root: Path, rev: str, limit: int = 6000) -> Path | None:
             size = int(head[2])
             body = proc.stdout.read(size)
             proc.stdout.read(1)               # 对象内容后的换行
-            dst = tmp / name
+            rel = full[len(prefix):]
+            dst = tmp / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(body)
         proc.stdin.close()

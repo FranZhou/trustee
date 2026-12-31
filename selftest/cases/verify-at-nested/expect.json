@@ -1,0 +1,15 @@
+{
+  "why": "端仓是同一个 git 仓的子目录时，--at 按仓快照不能用 ls-tree 的默认相对路径直接拼 rev:path：ls-tree 相对 cwd，cat-file 按仓库根解析，错位会取到父仓同名文件或缺对象，把诚实的勘察判成「文件不存在 / 命中 0 处」。必须 --full-name + show-prefix 对齐，铺出的快照仍按需求根路径可见。独立 git 仓的 prefix 为空，行为不变（verify-at-repos 覆盖）。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/verify-at-nested/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "嵌套端仓按仓快照核对（monorepo 式多仓）"
+      ]
+    }
+  ]
+}
