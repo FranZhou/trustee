@@ -829,6 +829,71 @@ def check_design_chain(blocks, wo_path: Path, problems: list[str]) -> None:
                             "才做设计与实现；未改的片不写 DS，兼容性由 Contract Edge 验收证明")
 
 
+HOOK_PATH_RE = re.compile(
+    r"[A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:py|js|mjs|cjs|ts|tsx|swift|json|md|html|css|sh|"
+    r"go|rs|java|kt|rb|yml|yaml|txt)")
+
+
+def _hook_segment(body: str) -> str:
+    """『证据钩子』字段的文本：含续行，直到下一条字段 / 空行 / 小节标题。"""
+    out: list[str] = []
+    on = False
+    for ln in body.splitlines():
+        if not on:
+            if "证据钩子" in ln:
+                on = True
+                out.append(ln.split("证据钩子", 1)[1])
+            continue
+        if not ln.strip() or re.match(r"^\s*[-*]\s+\S+[：:]", ln) or ln.lstrip().startswith("#"):
+            break
+        out.append(ln)
+    return "\n".join(out)
+
+
+def _declared_change_text(workorders_text: str) -> str:
+    """workorders.md 里各 DS 的『会改的模块』声明拼起来的文本（排除不能动清单）。"""
+    parts: list[str] = []
+    for m in re.finditer(r"^-[ \t]*会改的模块[：:](.*)$", workorders_text, re.M):
+        seg = m.group(1)
+        # 续行（缩进项）也算；遇到下一条顶层字段停止
+        rest = workorders_text[m.end():]
+        extra = []
+        for ln in rest.splitlines():
+            if re.match(r"^\s+[-*]\s", ln) or (ln.strip() and not ln.lstrip().startswith(("-", "*", "#"))):
+                extra.append(ln)
+            else:
+                break
+        parts.append(seg + "\n" + "\n".join(extra))
+    return "\n".join(parts)
+
+
+def check_evidence_hook_paths(uid: str, body: str, declared: str,
+                              problems: list[str]) -> None:
+    """证据钩子点名的文件：要么仓库里已有，要么在某个 DS 的改动边界里被申报。
+
+    设计期这些新文件还没创建；ADO 漏申报会让实现期没人认领测试文件（或拼错文件名
+    一路漏到 VERIFY 才被发现）。这条检查让设计出口就能拦住。
+    """
+    seg = _hook_segment(body)
+    if not seg:
+        return
+    seen: set[str] = set()
+    for m in HOOK_PATH_RE.finditer(seg):
+        tok = m.group(0).rstrip(".,;:)")
+        if tok in seen or "/" not in tok or tok.startswith("/"):
+            continue
+        if any(ch in tok for ch in "*<>{}"):
+            continue
+        seen.add(tok)
+        if Path(tok).exists():
+            continue
+        if tok in declared:
+            continue
+        problems.append(
+            f"{uid} 的证据钩子指向 {tok} — 仓库里不存在，且不在 workorders.md 任何"
+            "设计单元的『会改的模块』里：该文件无人负责创建/修改（或是文件名写错了）")
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print("用法: python3 check_units.py <workorders.md|gwt.md> [traceability.md]")
@@ -858,6 +923,14 @@ def main() -> int:
 
     unit_ids = {uid for uid, _ in blocks}
     dep_graph: dict[str, list[str]] = {}
+    declared_hooks = ""
+    if is_gwt:
+        wo = path.parent / "workorders.md"
+        if wo.exists():
+            try:
+                declared_hooks = _declared_change_text(wo.read_text(encoding="utf-8"))
+            except OSError:
+                declared_hooks = ""
 
     for uid, body in blocks:
         if is_gwt:
@@ -874,6 +947,8 @@ def main() -> int:
                 problems.append(f"{uid} 未标注类型（Happy Path / 边界 / 异常 / Regression Invariant）")
             if "证据钩子" not in body:
                 problems.append(f"{uid} 未写证据钩子 — VERIFY 阶段无法绑定证据")
+            elif declared_hooks:
+                check_evidence_hook_paths(uid, body, declared_hooks, problems)
             # 变更维度标签：合法值 × 证据兼容
             raw_dims = re.findall(r"D-(VISUAL|DATA|DOMAIN|INTERACTION|INTERFACE)", body)
             dims = set(raw_dims)

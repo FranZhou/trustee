@@ -1,0 +1,16 @@
+{
+  "why": "多端仓放在同一个 git 仓库下（monorepo 式多仓）时，git diff --cached --name-only 返回的是仓根相对路径，而需求根正是这个仓。旧实现机械地给每个端仓的结果加 `<repo>/` 前缀，把 server/calc.py 拼成 server/server/calc.py，并把根级 .trustee/ 产物误当未申报文件。这条用例钉住 staged_files 统一按仓根换算成需求根相对路径并去重。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/monorepo-staged/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 共仓多端 staged_files 按需求根归一路径：不重复加端仓前缀、不重复条目"
+      ],
+      "timeout": 120
+    }
+  ]
+}

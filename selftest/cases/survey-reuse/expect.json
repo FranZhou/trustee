@@ -1,0 +1,16 @@
+{
+  "why": "SURVEY 的基线日志记录的是「动手改代码之前」那一刻的源码事实。旧行为下重记 SURVEY 门禁（产物改动或上游改动级联）时若带 --run-checks / --run-tests，会拿当前实现后的代码重跑并覆盖已登记的基线日志，基线从此不再代表基线。这条用例钉住：基线一经登记即复用，重记 SURVEY 不重跑、不覆盖原日志。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/survey-reuse/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] SURVEY 基线已登记后重记门禁复用原基线日志，不拿当前代码覆盖"
+      ],
+      "timeout": 180
+    }
+  ]
+}

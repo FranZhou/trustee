@@ -6,6 +6,58 @@
 这里只写变化与代价。版本号随合并提交递增：一次合并涨一个 minor。
 没做的事不进本文件：未采纳的方案、放弃的选项只留在 commit message 里。
 
+## [3.1.0] — 2027-01-01
+
+修 3.0 全流程真实验证暴露的缺陷：共享账本按节记账、SURVEY 基线复用、设计出口补齐 rollup 与
+证据钩子路径校验，以及门禁重记与多端暂存路径的边界修正；不改变门禁判定口径与阈值。
+
+### 为什么改
+
+- **共享账本按整文件判过期，下游一追加就死锁**：`traceability.md` 由 SPEC / DESIGN / VERIFY
+  三个阶段的写者按节追加，整文件 sha 会把下游追加 L2/L3/L4 判成上游被改，阶段退回、重跑又不收敛。
+- **重记阶段门禁会连带作废下游**：槽位内容其实没变（只重记账本或重过同内容槽位）也会
+  `invalidate_from` 下游全部放行，已通过的实现单元和证据被迫重做。
+- **重记 SURVEY 会拿实现后的代码覆盖基线**：`--run-checks` 在重记 SURVEY 时重跑测试并写回
+  `baseline_tests.txt`，基线从此不再代表动手前的源码。
+- **设计出口漏裁决**：DESIGN 门禁没接 `rollup_coverage`（挂错上游/覆盖缺口拖到 VERIFY 才暴露）；
+  证据钩子点名的带路径文件既不核存在也不核改动边界，拼错文件名一路漏到实现期。
+- **几处门禁盲区与噪音**：带 docstring 的 unittest 用例分行输出被解析器静默漏计；测试文件里
+  注释提到 `XCTSkip` 等词被当成新增跳过标记；共仓多端（monorepo）的暂存路径被重复加端仓前缀；
+  `next` 按文档顺序而非依赖顺序列单元，且把 `IMPLEMENT-<DS>.md` 当缺失文件原名报出。
+
+### 改了什么
+
+- **共享账本按节判**：`ledger_section_sha` 分节时剥掉节尾空行、节间互不影响；
+  `ledger_section_present` / `ledger_pending` / `ledger_gate_reasons` 按节核存在与变更；
+  `current_stage` 把账本待重记算入阶段未完成；`record_ledger_sections` 只记 `sections` 不记整文件
+  `sha`，缺节不记空哈希；`gate <阶段>` 在槽位已过但账本节待重记时借道本阶段产物槽位触发阶段级刷新；
+  `status` / `next` / `render_view` 显示「共享账本某节待重记」与重跑命令，`next` 返回 1。
+- **下游失效只在内容真变时发生**：`_slot_pass_changed` 按槽位类型比较 sections / 逐仓 sha / 整文件
+  指纹，内容未变的重记不再 `invalidate_from` 下游。
+- **SURVEY 复用已登记基线**：`baseline_log` 已登记时重记 SURVEY 跳过自动 checks 并打 NOTE，
+  日志走「上次登记的那份」回填，不覆盖基线日志。
+- **DESIGN 门禁接 `rollup_coverage`**：`gwt.md` 的产物检查增 `workorders.md` 输入并执行
+  `rollup_coverage.py traceability.md --units workorders.md --gwt gwt.md`。
+- **证据钩子文件路径校验**：`check_units.py` 对 `gwt.md` 证据钩子字段（含续行）里带路径的文件名，
+  要求仓库中已存在或在某个 DS 的『会改的模块』里申报过，否则在设计出口拦下。
+- **门禁解析与提示修正**：`replay_gate.py` 的 unittest 解析按行回看下一行（覆盖带 docstring 的用例）；
+  跳过标记识别忽略 `#` / `//` / `/*` 注释里的词；`staged_files` 按 git 仓根换算需求根相对路径并去重；
+  新增 `ordered_units` 依赖拓扑排序（`next` / `units_progress` / 阶段槽位顺序），`next` 把逐单元
+  占位符展开为真实单元与缺失清单。
+- **自测矩阵**：新增 7 个用例集 / 8 条检查（`ledger-sections`、`survey-reuse`、`design-hook-paths`、
+  `replay-docstring`、`monorepo-staged`、`units-order`、`skip-comment`）；现为 630 条检查 / 180 个用例集。
+
+### 升级要做什么
+
+- **对已有 3.0 项目重记一次共享账本**：分节哈希改为剥节尾空行后，已登记的 `sections` 会先判失效一次。
+  按 `loopctl.py status` 提示在对应阶段执行 `loopctl.py gate <阶段> pass` 重记即可；工单、代码与产物内容不用改。
+- 其余脚本与命令用法不变。
+
+### 验证
+
+- `python3 scripts/dev/selftest.py --strict-tools`：630 checks, 0 unexpected。
+- `python3 scripts/meta/check_release.py --root .`、`check_doc_commands.py --root .`：全部通过（227 条文档命令）。
+
 ## [3.0.0] — 2026-12-26
 
 流程对象收敛为**槽位**：33 个槽位写在 `scripts/model/slots.py` 一张表里，阶段只是槽位的分组标签；

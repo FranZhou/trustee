@@ -1,6 +1,6 @@
 ---
 name: trustee
-version: 3.0.0
+version: 3.1.0
 description: 用户要把一整件事交给 AI 做完时用它接管：按需求文档实现完整功能、一次交付不来回返工、能证明真的做完了。流程由槽位组织、需求按五层追溯（RQ → RS → DS → AC → EV）逐层消灭不确定性，代码现状为第二只读锚（基线快照、Blast Radius、Regression Invariant），脚本门禁裁决覆盖、证据强度与层位错配。核心信条：AI 说"做完了"是陈述不是证据。状态外置 .trustee/state.json，门禁 pass 才推进，同阶段连败到上限强制升级。一句话启动：给原文 + 范围/验收/禁区，自动填表、逐阶段过门禁，只在意图冲突、不可逆取舍、连败超限或越红线时问人。也用于需求漂移、自我验证、幻觉复用、反复返工。触发说法：按 trustee 跑 / 交给 trustee / 照 trustee 来 / 走整套流程。
 agent_created: true
 user-invocable: true
@@ -221,4 +221,4 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 两个容易误判的地方：日志的来源与内容分开判（`runtests.py` 写 `.meta.json`；单跑 `replay_gate.py` 只比内容、不认来源，要放行走 `gate`）；豁免只能从 REG 来（`--allow-changed` 只能由 `gwt.md` 的 REG 块登记）。其余参数看 `--help`；脚本成功静默、失败才输出。
 
-**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**622 条检查 / 173 个用例集**，正向必须放行、负向必须拦截；误报漏报都算失败；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。
+**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**630 条检查 / 180 个用例集**，正向必须放行、负向必须拦截；误报漏报都算失败；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。

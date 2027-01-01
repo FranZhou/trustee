@@ -1,0 +1,30 @@
+{
+  "why": "unittest -v 输出里，带 docstring 的用例会把用例名和 `... ok` 分在两行（用例名行只有 `test_x (module.Class.test_x)`，下一行是 `说明 ... ok`）。旧解析正则要求同一行同时出现用例名与 `... ok`，于是这类用例被静默漏计：基线里删掉一个带 docstring 的用例，replay_gate 看不见「消失」。这条用例钉住按行回看下一行的解析：3 个带 docstring 的用例少 1 个必须报 1/3 缺失并点名，全在时必须通过。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "replay_gate.py",
+      "args": [
+        "baseline.txt",
+        "current-missing.txt"
+      ],
+      "exit": 1,
+      "contains": [
+        "1/3",
+        "tests.test_demo.TestDemo.test_beta",
+        "被删除、改名或未执行"
+      ]
+    },
+    {
+      "script": "replay_gate.py",
+      "args": [
+        "baseline.txt",
+        "current-same.txt"
+      ],
+      "exit": 0,
+      "contains": [
+        "受保护行为 3 项无回归"
+      ]
+    }
+  ]
+}

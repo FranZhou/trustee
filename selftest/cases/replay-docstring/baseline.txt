@@ -1,0 +1,10 @@
+test_alpha (tests.test_demo.TestDemo.test_alpha)
+说明：alpha 用例的行为 ... ok
+test_beta (tests.test_demo.TestDemo.test_beta)
+说明：beta 用例的行为 ... ok
+test_gamma (tests.test_demo.TestDemo.test_gamma) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+OK

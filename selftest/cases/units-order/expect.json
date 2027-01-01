@@ -1,0 +1,16 @@
+{
+  "why": "workorders.md 按叙事顺序写各设计单元，DS-02 依赖的 DS-01 完全可能写在它后面。旧实现按文档顺序给出 next / brief 的下一单元，把依赖未满足的靠前单元先派出去会被门禁拒绝，AI 只能人工回头找可做的。这条用例钉住 ordered_units 的依赖拓扑排序（同层保持文档顺序）。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/units-order/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 设计单元依赖拓扑排序：被依赖者先出，同层保持文档顺序"
+      ],
+      "timeout": 120
+    }
+  ]
+}

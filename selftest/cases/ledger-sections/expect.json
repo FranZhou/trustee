@@ -1,0 +1,16 @@
+{
+  "why": "traceability.md 是三个阶段的写者共用的共享账本：只按整文件 sha 判过期时，下游按约定追加自己的节（DESIGN 补 L2/L3、VERIFY 补 L4）就会把上游已放行的产物判成被改、阶段退回；而缺节时记个空哈希或只记一半也会让账本失真。这条用例真走一遍 SPEC→DESIGN→IMPLEMENT→VERIFY→DONE：追加下游节不打回阶段；本阶段账本节缺失 / 挂错上游在设计出口被拦；改本阶段节时 status/next 指到正确阶段并能重跑；重记只刷新账本、不级联作废下游已通过的实现单元与验证证据；VERIFY 的 next 把逐单元占位符展开成真实单元。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/ledger-sections/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 共享账本按节记账：追加下游节不打回上游 / 缺节与挂错上游在设计出口拦住 / 重记不级联"
+      ],
+      "timeout": 180
+    }
+  ]
+}

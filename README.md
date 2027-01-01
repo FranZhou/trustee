@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.0.0-blue?style=flat-square" alt="version"></a>
-  <a href="#验证"><img src="https://img.shields.io/badge/gates-622%20checks-brightgreen?style=flat-square" alt="gates"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.1.0-blue?style=flat-square" alt="version"></a>
+  <a href="#验证"><img src="https://img.shields.io/badge/gates-630%20checks-brightgreen?style=flat-square" alt="gates"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square" alt="python"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/deps-stdlib%20only-lightgrey?style=flat-square" alt="deps"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="license"></a>
@@ -392,7 +392,7 @@ scripts/                   # 27 个 .py 判据与工具脚本（加根目录 ins
   paths.py cli.py          # 路径投影与统一入口（根只放这两个）
   CHARTER/ SPEC/ SURVEY/ DESIGN/ VERIFY/  # 判据脚本按阶段分桶，与 references/ 同名
   crosscut/ control/ dev/ meta/  # 粒度判定 / 启动器与状态机 / 自检执行器 / 发布自检
-selftest/                  # 门禁自身的回归矩阵（173 个用例集 / 622 条检查）
+selftest/                  # 门禁自身的回归矩阵（180 个用例集 / 630 条检查）
 ```
 
 后四个桶不是「分阶段失败的剩余项」：`crosscut/` 管跨阶段规则，`control/` 服务流程本身，`roles/` 服务「谁来执行」，`meta/` 管方法自身。判据只有一条——**这篇文档教人写某一阶段的产物吗？**是就进那一阶段，不是就进四个桶之一。`DONE` 不单设目录：它只有交付后的可选验收一份，文档 / 脚本 / 模板沿用 `VERIFY/` 桶（`VERIFY/acceptance-card.md`、`scripts/VERIFY/check_acceptance.py`、`assets/VERIFY/acceptance.template.md`）。
@@ -428,7 +428,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-622 checks, 0 unexpected
+630 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。回归矩阵覆盖 Python / Node.js 工程、非 git 项目、带既有失败测试的工程、多仓（server + app）、1500 文件大仓与多端全链路的完整 `kickoff → DONE`，并做锁定 commit 重跑、日志重放与负向变异。依赖外部工具链的用例（如 `e2e-node` 需要 Node ≥ 18.15）在缺工具时标 SKIP，CI 与维护机用 `--strict-tools` 把 SKIP 当失败。`check_doc_commands.py` 另外核对 README / SKILL / references 里的每条示例命令都真的对得上脚本、子命令与参数（真实 argparse 解析，不靠文档自述）。

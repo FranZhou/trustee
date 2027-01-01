@@ -1,0 +1,16 @@
+{
+  "why": "gwt.md 的证据钩子会点名带路径的文件（tests/xxx.py::test_name），但设计期新测试文件还没创建，旧检查只验「有钩子字段」不验钩子指向的文件是否有人负责。结果拼错文件名或漏写进 workorders 的『会改的模块』会一路漏到 VERIFY 才发现。这条用例钉住：带路径的钩子文件要么仓库里已有、要么在某 DS 的会改模块里申报过，未申报且不存在的在设计出口就被 check_units 拦下，续行里点名的同样检查。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/design-hook-paths/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 证据钩子文件路径须存在或在会改模块申报，续行同样扫描"
+      ],
+      "timeout": 120
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "why": "审查输入的「测试改动」只看代码里的真实跳过标记：注释里解释「不用 XCTSkip」这类文字不能算成新增跳过标记，否则提示栏噪音会训练审查者整栏忽略；而代码里真的加上 XCTSkip / @skip 仍要按处报出来。这条用例钉住 _has_skip_mark 忽略注释并保留真实标记的计数。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/skip-comment/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 注释里提到 skip 不算新增跳过标记，代码里真加仍按 1 处报出"
+      ],
+      "timeout": 120
+    }
+  ]
+}

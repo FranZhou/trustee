@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -282,13 +283,36 @@ def _last_unit_start(state: dict) -> str | None:
     return None
 
 
+def ordered_units(units: dict[str, str] | None = None) -> list[str]:
+    """设计单元按依赖拓扑排序（同层保持 workorders.md 顺序）。
+
+    next / brief 给出的「下一单元」必须是依赖都已完成的那一个：只按文档顺序打印，
+    依赖未满足的靠前单元会让 brief 被拒，只能回头人工找可做的。
+    """
+    units = units if units is not None else workorder_units()
+    order = list(units)
+    deps = {u: [d for d in workorder_deps(u, units) if d in units] for u in order}
+    done: list[str] = []
+    pending = list(order)
+    while pending:
+        for i, u in enumerate(pending):
+            if all(d in done for d in deps[u]):
+                done.append(u)
+                pending.pop(i)
+                break
+        else:                       # 环（check_units 应已拦）→ 保持原序兜底
+            done.extend(pending)
+            break
+    return done
+
+
 def units_progress(state: dict) -> tuple[list[str], list[str], str | None]:
     """设计单元进度：(计划, 已完成, 当前)。
 
-    计划以 workorders.md 为准；已完成 = 对应 `IMPLEMENT-<DS>.md` 槽位产物
-    落盘且交接四节合规；当前 = 最近一次 `brief coder --unit` 派出的未完成单元。
+    计划以 workorders.md 为准并按依赖排序；已完成 = 对应 `IMPLEMENT-<DS>.md`
+    槽位产物落盘且交接四节合规；当前 = 最近一次 `brief coder --unit` 派出的未完成单元。
     """
-    plan = list(workorder_units())
+    plan = ordered_units()
     done = [uid for uid in plan
             if not _slot_handoff_problems(expand_slot_id("IMPLEMENT-<DS>.md", uid))]
     cur = _last_unit_start(state)
@@ -432,17 +456,45 @@ def store_slot_record(state: dict, slot_id: str, rec: dict) -> None:
             slots[key] = dict(rec)
 
 
-def ledger_section_sha(text: str, part: str) -> str:
-    """共享账本按节取 sha：节组 → 归属阶段（RS=SPEC / DS+AC=DESIGN / EV=VERIFY）。"""
+def _ledger_section_lines(text: str, part: str) -> list[list[str]]:
+    """把共享账本里属于 part 的小节各自切成行块。
+
+    小节之间的空行与下一节标题都不属于上一节：下游按约定追加 `## L3` / `## L4`
+    时，前一节的哈希不应跟着变——否则「追加一节」会把已放行的上游判成被修改。
+    """
     titles = paths.LEDGER_PARTS.get(part, ())
-    keep, buf = False, []
+    chunks: list[list[str]] = []
+    cur: list[str] | None = None
     for ln in text.splitlines():
         if ln.startswith("## "):
+            if cur is not None:
+                chunks.append(cur)
             head = ln[3:].strip()
-            keep = any(head.startswith(t) for t in titles)
-        if keep:
-            buf.append(ln)
-    return hashlib.sha256("\n".join(buf).encode("utf-8")).hexdigest()[:16]
+            cur = [ln] if any(head.startswith(t) for t in titles) else None
+            continue
+        if cur is not None:
+            cur.append(ln)
+    if cur is not None:
+        chunks.append(cur)
+    return chunks
+
+
+def ledger_section_present(text: str, part: str) -> bool:
+    """账本里有没有属于 part 的小节标题（有标题但内容空也另算，由裁决器管）。"""
+    return bool(_ledger_section_lines(text, part))
+
+
+def ledger_section_sha(text: str, part: str) -> str:
+    """共享账本按节取 sha：节组 → 归属阶段（RS=SPEC / DS+AC=DESIGN / EV=VERIFY）。
+
+    每节只取标题与正文，剥掉节尾空行；节与节之间互不影响。
+    """
+    lines: list[str] = []
+    for chunk in _ledger_section_lines(text, part):
+        while chunk and not chunk[-1].strip():
+            chunk = chunk[:-1]
+        lines.extend(chunk)
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()[:16]
 
 
 def slot_stale(state: dict, slot_id: str) -> str:
@@ -465,18 +517,46 @@ def slot_stale(state: dict, slot_id: str) -> str:
     shown = paths.display(name, root)
     if not p.exists():
         return f"产物已不存在: {shown}"
-    want = rec.get("sha") or ""
-    if want and fingerprint(p) != want:
-        return f"产物在放行后被修改: {shown}（放行时 {want}，现在 {fingerprint(p)}）"
     if d.get("shared_ledger"):
+        # 共享账本一份文件被三个阶段的写者按节追加：只能按「本节」判，
+        # 拿整文件 sha 会把下游追加 L2/L3/L4 记成上游被改。
+        secs = rec.get("sections") or {}
+        if not secs:
+            # 手工/夹具预置的旧式记录没有分节账：退回整文件指纹口径
+            want = rec.get("sha") or ""
+            if want and fingerprint(p) != want:
+                return f"产物在放行后被修改: {shown}（放行时 {want}，现在 {fingerprint(p)}）"
+            return ""
         try:
             text = p.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             return f"产物读取失败: {shown}"
-        for part, sha in (rec.get("sections") or {}).items():
-            if sha and ledger_section_sha(text, part) != sha:
+        stage = paths.stage_for(slot_id) or ""
+        for part in [k for k, v in LEDGER_STAGE_OF.items() if v == stage]:
+            if not ledger_section_present(text, part):
+                return f"账本 {shown} 缺少「{part}」节"
+            if not secs.get(part):
+                return f"账本 {shown} 的「{part}」节没有放行记录"
+            if ledger_section_sha(text, part) != secs[part]:
                 return f"账本 {shown} 的「{part}」节在放行后被修改"
+        return ""
+    want = rec.get("sha") or ""
+    if want and fingerprint(p) != want:
+        return f"产物在放行后被修改: {shown}（放行时 {want}，现在 {fingerprint(p)}）"
     return ""
+
+
+def _slot_pass_changed(prev: dict, now: dict, d: dict) -> bool:
+    """这次放行的槽位内容相对上次放行是否真的变了（决定要不要作废下游）。"""
+    if (prev or {}).get("result") != "pass":
+        return True
+    if d.get("shared_ledger"):
+        return (prev.get("sections") or {}) != (now.get("sections") or {})
+    if d.get("block") == "per_repo":
+        def shas(r: dict) -> dict:
+            return {k: (v or {}).get("sha") for k, v in (r.get("repos") or {}).items()}
+        return shas(prev) != shas(now)
+    return (prev.get("sha") or "") != (now.get("sha") or "")
 
 
 def _rel_display(path: str, root: Path) -> str:
@@ -514,11 +594,15 @@ def pending_slots(state: dict, stage: str | None = None) -> list[str]:
 
 
 def current_stage(state: dict) -> str:
-    """当前阶段派生：BLOCKED（有待答升级）→ 第一个还有必过槽位未通过的阶段 → DONE。"""
+    """当前阶段派生：BLOCKED（有待答升级）→ 第一个还有必过槽位未通过的阶段 → DONE。
+
+    共享账本里属于某阶段的小节缺失/被改过，也算该阶段未完成——它本来就由该阶段
+    的写者负责（RS=SPEC / DS+AC=DESIGN / EV=VERIFY）。
+    """
     if state.get("escalation"):
         return "BLOCKED"
     for st in STAGES_PURE[:-1]:
-        if pending_slots(state, st):
+        if pending_slots(state, st) or ledger_pending(state, st):
             return st
     return "DONE"
 
@@ -770,6 +854,7 @@ def render_view(state: dict) -> str:
     d = state.get("deny", {}).get(cur, 0)
     active = cur not in ("BLOCKED", "DONE")
     missing = pending_slots(state, cur) if active else []
+    ledger_gap = ledger_pending(state, cur) if active else []
     passed = ([s for s in stage_slot_instances(cur) if slot_ok(state, s)]
               if active else [])
     if cur == "BLOCKED":
@@ -779,8 +864,11 @@ def render_view(state: dict) -> str:
                else "已升级：等人答 `loopctl.py answer <序号>`，别继续自愈")
     elif cur == "DONE":
         nxt = acceptance_text(state) if state.get("acceptance") else DONE_HINT
-    elif not missing:
+    elif not missing and not ledger_gap:
         nxt = f"`{gate_hint(cur)}`"
+    elif not missing and ledger_gap:
+        nxt = (f"共享账本 `traceability.md` 的「{'、'.join(ledger_gap)}」节待重记："
+               f"`{gate_hint(cur)}`")
     elif passed:
         nxt = f"补齐未通过的槽位：`{gate_hint(cur)}`"
     else:
@@ -1062,6 +1150,58 @@ def log(state: dict, event: str, **extra) -> None:
 
 # 共享账本按节归属阶段：哪一节归哪个阶段记 sha
 LEDGER_STAGE_OF = {"RS": "SPEC", "DS+AC": "DESIGN", "EV": "VERIFY"}
+# 共享账本小节待重记时，借道本阶段的哪个产物槽位触发阶段级裁决
+LEDGER_REFRESH_SLOT = {"SPEC": "traceability.md", "DESIGN": "gwt.md", "VERIFY": "evidence.md"}
+
+
+def ledger_gate_reasons(stage: str, state: dict) -> list[str]:
+    """本阶段拥有的共享账本小节必须存在：缺节不能靠记一个空哈希放行。"""
+    parts = [k for k, v in LEDGER_STAGE_OF.items() if v == stage]
+    if not parts:
+        return []
+    p = paths.resolve("traceability.md", run_root())
+    if not p.exists():
+        return []                       # 缺文件由槽位自己的产物检查报
+    try:
+        text = p.read_text(encoding="utf-8", errors="ignore")
+    except OSError as ex:
+        return [f"traceability.md 读取失败: {ex}"]
+    missing = [part for part in parts if not ledger_section_present(text, part)]
+    if not missing:
+        return []
+    titles = "、".join(t for part in missing for t in paths.LEDGER_PARTS.get(part, ()))
+    return [f"traceability.md 缺少本阶段的共享账本节: {'、'.join(missing)}"
+            f"（应含小节: {titles}）— 先补齐内容再记 {stage} 门禁"]
+
+
+def ledger_pending(state: dict, stage: str) -> list[str]:
+    """共享账本里属于 stage 的小节：未记、缺失或与放行时不一致的节。
+
+    逐节判而不是逐文件判：下游追加自己的节不碰上游节，就不会把上游阶段打回。
+    """
+    parts = [k for k, v in LEDGER_STAGE_OF.items() if v == stage]
+    if not parts:
+        return []
+    p = paths.resolve("traceability.md", run_root())
+    if not p.exists():
+        return []                       # 文件本身不存在由 SPEC 槽位报缺产物
+    try:
+        text = p.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return list(parts)
+    rec = (state.get("slots") or {}).get("traceability.md") or {}
+    if rec.get("result") != "pass":
+        return []                       # 账本还没放行：由 SPEC 槽位本身报待过
+    secs = rec.get("sections") or {}
+    if not secs:
+        return []                       # 手工/夹具预置的旧式记录没有分节账，整文件指纹由 slot_stale 核
+    out: list[str] = []
+    for part in parts:
+        if not ledger_section_present(text, part):
+            out.append(part)
+        elif not secs.get(part) or secs.get(part) != ledger_section_sha(text, part):
+            out.append(part)
+    return out
 
 
 def record_ledger_sections(state: dict, stage: str) -> None:
@@ -1082,6 +1222,8 @@ def record_ledger_sections(state: dict, stage: str) -> None:
         rec = slots["traceability.md"] = {}
     sections = rec.setdefault("sections", {})
     for part in parts:
+        if not ledger_section_present(text, part):
+            continue                    # 缺节不记空哈希；阶段门禁会先拦住
         sections[part] = ledger_section_sha(text, part)
 
 
@@ -1827,21 +1969,35 @@ def _repo_for_path(path: str) -> tuple[str, str]:
 
 
 def staged_files() -> list[str]:
-    """所有 git 交付仓暂存区里待提交的文件（需求根相对，多仓带前缀）。空 = 还没 add。"""
+    """所有 git 交付仓暂存区里待提交的文件（需求根相对，多仓带前缀）。空 = 还没 add。
+
+    端仓是同一个 git 仓的子目录（monorepo 式多仓）时，git 给出的是仓根相对路径：
+    不能机械地再加 `<repo>/` 前缀——那会把 `server/x.py` 变成 `server/server/x.py`，
+    还会把根级 `.trustee/` 产物判成没申报的 stray。统一换算成需求根相对路径并去重。
+    """
+    cwd = Path.cwd().resolve()
     out: list[str] = []
+    seen: set[str] = set()
     for r in repos_now():
         d = paths.repo_dir(Path.cwd(), r)
         if not _is_git_repo(d):
             continue
-        prefix = "" if r == "." else r.rstrip("/") + "/"
+        top = _git(["rev-parse", "--show-toplevel"], d).strip()
+        if not top:
+            continue
+        top_path = Path(top).resolve()
         for line in _git(["diff", "--cached", "--name-only"], d).splitlines():
             name = line.strip().replace("\\", "/")
-            # 不能用 lstrip("./")：它按字符集剥，会把 `.trustee/` 剥成 `trustee/`，
-            # 于是产物目录看起来像普通目录，判据整条失效。
-            while name.startswith("./"):
-                name = name[2:]
-            if name:
-                out.append(prefix + name)
+            if not name:
+                continue
+            try:
+                rel = (top_path / name).resolve().relative_to(cwd).as_posix()
+            except ValueError:
+                continue               # 仓在需求根之外的文件不算本次交付
+            if rel in seen:
+                continue
+            seen.add(rel)
+            out.append(rel)
     return out
 
 
@@ -2529,6 +2685,18 @@ SKIP_MARK_RE = re.compile(
     r"(?i)(?:@(?:pytest\.mark\.|unittest\.)?skip(?:If|Unless)?\b|pytest\.skip|@Disabled\b|"
     r"\.skip\s*\(|\.only\s*\(|skip\s*=\s*True|\bxfail\b|XCTSkip|XCTExpectFailure|"
     r"\bxit\s*\(|\bxdescribe\s*\(|\bt\.Skip\s*\()")
+
+
+def _has_skip_mark(line: str) -> bool:
+    """这行新增代码里真的加了一处跳过/仅跑标记（注释里提到的不算）。"""
+    for m in SKIP_MARK_RE.finditer(line):
+        prefix = line[:m.start()]
+        if any(tok in prefix for tok in ("#", "//", "/*")):
+            continue
+        return True
+    return False
+
+
 TEST_DEF_RE = re.compile(
     r"(?i)^\s*(?:async\s+)?(?:def\s+test_\w+|func\s+[Tt]est\w+|(?:it|test)\s*\(|"
     r"@Test\b|public\s+void\s+test\w+\s*\()")
@@ -2584,7 +2752,7 @@ def test_changes(base, files: list[str]) -> list[dict]:
                         if tag in ("insert", "replace"):
                             adds += j2 - j1
                             for ln in b_lines[j1:j2]:
-                                if SKIP_MARK_RE.search(ln):
+                                if _has_skip_mark(ln):
                                     added_skips += 1
                         if tag in ("delete", "replace"):
                             dels += i2 - i1
@@ -2619,7 +2787,7 @@ def test_changes(base, files: list[str]) -> list[dict]:
                             removed_asserts += 1
                         if TEST_DEF_RE.search(body):
                             removed_defs += 1
-                    elif ln.startswith("+") and SKIP_MARK_RE.search(ln[1:]):
+                    elif ln.startswith("+") and _has_skip_mark(ln[1:]):
                         added_skips += 1
             flags = []
             if status == "删除":
@@ -3265,6 +3433,11 @@ def cmd_status(args) -> int:
             why = ("失效（需重跑门禁）：" + slot_stale(state, x)) if rec.get("result") == "pass" else slot_verdict(state, x)
             print(f"          - {x}：{why}")
             print(f"            修正后: {gate_hint(x)}")
+        for part in ledger_pending(state, cur):
+            if part == "RS" and "traceability.md" in pending:
+                continue
+            print(f"          - traceability.md（共享账本「{part}」节）：未登记或已修改")
+            print(f"            修正后: {gate_hint(cur)}")
     if cur == "IMPLEMENT":
         up, ud, uc = units_progress(state)
         if up:
@@ -3376,9 +3549,13 @@ ARTIFACT_CHECKS = {
          ["check_granularity.py", "workorders.md"]],
     ),
     "gwt.md": (
-        ["gwt.md", "traceability.md"],
+        ["gwt.md", "traceability.md", "workorders.md"],
         [["check_units.py", "gwt.md", "traceability.md"],
-         ["check_granularity.py", "gwt.md"]],
+         ["check_granularity.py", "gwt.md"],
+         # L2/L3 由 workorders / gwt 的块头派生：追溯表缺节、挂错 parent、孤儿、
+         # 覆盖缺口在 DESIGN 出口就要拦住，不能拖到 VERIFY 才算。
+         ["rollup_coverage.py", "traceability.md",
+          "--units", "workorders.md", "--gwt", "gwt.md"]],
     ),
     "evidence.md": (
         ["evidence.md", "spec.md"],
@@ -4111,9 +4288,16 @@ def cmd_gate(args) -> int:
             print(f"[ERROR] 当前阶段是 {cur}，不能记录 {target} 的门禁")
             return 1
         targets = [x for x in stage_slot_instances(target) if not slot_ok(state, x)]
-        if not targets:
+        ledger_gap = ledger_pending(state, target)
+        if not targets and not ledger_gap:
             print(f"[OK] {target} 的必过槽位均已通过；下一步：loopctl.py next")
             return 0
+        if ledger_gap and not targets:
+            # 产物槽位都还 ok，只有共享账本里本阶段的节待重记：
+            # 借道本阶段的代表性产物触发阶段级裁决（内容没变就不算重新裁决下游）
+            trigger = LEDGER_REFRESH_SLOT.get(target)
+            if trigger:
+                targets = [trigger]
     else:
         slot = paths.slot_of(raw)
         if not slot:
@@ -4152,8 +4336,16 @@ def cmd_gate(args) -> int:
 
     # --run-checks / --run-tests：真跑一遍，日志与来源戳一起产出。
     # 这是唯一能证明"日志来自真实执行"的路径；其余路径只能靠 sidecar 或显式降级。
+    # SURVEY 基线一经登记就是那一刻源码的事实：重记 SURVEY 门禁（产物改动/级联重跑）
+    # 不能拿当前代码把基线日志覆盖成实现后的结果。已有基线时不再自动重跑，
+    # 日志走下面「用上次登记的那份」回填路径。
+    reuse_survey = (result == "pass" and target == "SURVEY"
+                    and bool(log_records(state, "baseline_log")))
+    if reuse_survey and (args.run_checks or args.run_tests):
+        print("[NOTE] SURVEY 基线已登记 — 复用已登记的基线日志（不重跑：当前代码已不是"
+              "基线那一刻，重跑会把基线覆盖成实现后的结果）")
     checks: list[str] = []
-    if result == "pass":
+    if result == "pass" and not reuse_survey:
         if args.run_checks:
             # build / lint / test 各证明一件事，不能互相顶替：
             #   build 证明能产出产物；lint 证明没有把已知的坏形状又写一遍；test 证明行为对
@@ -4287,8 +4479,9 @@ def cmd_gate(args) -> int:
 
     recorded_logs: dict[str, dict] = {}
     fallback_repos: set[str] = set()
-    if result == "pass" and target in ("IMPLEMENT", "VERIFY"):
-        recorded_logs = log_records(state, "current_log")
+    if result == "pass" and target in ("IMPLEMENT", "VERIFY", "SURVEY"):
+        recorded_logs = log_records(
+            state, "baseline_log" if target == "SURVEY" else "current_log")
         for repo, rec in recorded_logs.items():
             if repo not in logs and rec.get("path"):
                 logs[repo] = rec["path"]
@@ -4379,6 +4572,10 @@ def cmd_gate(args) -> int:
                 if r not in seen:
                     seen.add(r)
                     blocking.append(r)
+        for r in ledger_gate_reasons(target, state):
+            if r not in seen:
+                seen.add(r)
+                blocking.append(r)
         if target in ("IMPLEMENT", "VERIFY") and not any(
                 (paths.slot_def(t_) or {}).get("gate") in ("coder_unit", "check_evidence")
                 for t_ in targets):
@@ -4400,14 +4597,19 @@ def cmd_gate(args) -> int:
         (state.get("deny") or {}).pop(target, None)
 
     # 逐槽位落盘放行记录
+    prior_records: dict[str, dict] = {
+        t: copy.deepcopy(slot_record(state, t) or {}) for t in targets}
     for tgt in targets:
         rec: dict = {"result": result, "at": now(), "note": args.note or "",
                      "provenance": provenance}
+        d_tgt = paths.slot_def(tgt) or {}
         if result == "pass":
             files = [f for f in _slot_files(tgt) if f.exists()]
-            if files and not (paths.slot_def(tgt) or {}).get("block") == "per_repo":
+            if d_tgt.get("shared_ledger"):
+                pass                    # 共享账本只按节记（sections），不记整文件 sha
+            elif files and not d_tgt.get("block") == "per_repo":
                 rec["sha"] = fingerprint(files[0])
-            elif (paths.slot_def(tgt) or {}).get("block") == "per_repo":
+            elif d_tgt.get("block") == "per_repo":
                 rec["repos"] = {}
                 for r in repos_now():
                     fpth = paths.repo_target(expand_slot_id(tgt), r, run_root())
@@ -4418,10 +4620,13 @@ def cmd_gate(args) -> int:
 
     if result == "pass":
         record_ledger_sections(state, target)
-        # 重新过某一阶段的门禁（上游产物改过、该槽位失效后重跑）意味着旧的下游
-        # 放行是在另一版上游上做的裁决：下游全部作废，让它们按新上游重跑。
+        # 上游产物真的改过（内容相对上次放行变了）才作废下游：旧的下游放行
+        # 是在另一版上游上做的裁决。重记一个内容没变的槽位、或只重记共享账本
+        # 的本节（下游用的是 workorders / gwt 这些产物槽位），不该连带把下游全清掉。
         if target in STAGES_PURE[:-2]:          # CHARTER..IMPLEMENT
-            invalidate_from(state, STAGES_PURE[STAGES_PURE.index(target) + 1])
+            if any(_slot_pass_changed(prior_records.get(t) or {}, slot_record(state, t),
+                                      paths.slot_def(t) or {}) for t in targets):
+                invalidate_from(state, STAGES_PURE[STAGES_PURE.index(target) + 1])
     # 基线在 SURVEY 钉住，之后 IMPLEMENT / VERIFY 都用它做回归裁决。
     if result == "pass" and target == "SURVEY" and logs:
         recs: dict[str, dict] = {}
@@ -4605,7 +4810,7 @@ def cmd_next(args) -> int:
         return 1
     if keys:
         if current == "IMPLEMENT":
-            units = workorder_units()
+            units = ordered_units()
             slots = [f"IMPLEMENT-{u}.md" for u in units] or ["IMPLEMENT-<DS>.md"]
         else:
             slots = [role_slot_id(k) for k in keys]
@@ -4670,6 +4875,14 @@ def cmd_next(args) -> int:
     if stale:
         print(f"        产物改动后必须重跑门禁: {gate_hint(current)}")
         return 1
+    ledger_gap = ledger_pending(state, current)
+    if ledger_gap and not pending:
+        for part in ledger_gap:
+            print(f"[STALE] 共享账本 traceability.md 的「{part}」节待重记（属于 {current}）")
+        print(f"        共享账本小节改动/未登记时必须重跑门禁: {gate_hint(current)}")
+        return 1
+    if ledger_gap and pending:
+        print(f"       共享账本待重记: {'、'.join(ledger_gap)}（gate {current} 会一并刷新）")
     print(f"[NEXT] 当前 {current}：槽位就绪后记门禁（gate 会自己跑裁决脚本）——"
           "拿不准先预检，预检通过再去掉 --dry-run 正式记")
     if pending:
@@ -4691,13 +4904,26 @@ def cmd_next(args) -> int:
                 print(f"       先写 {sid} {hint}")
     # 本阶段写之前要先读到的槽位输入：存在的列出来，缺的也提示（缺不一定是错）。
     reads: list[str] = []
+    unit_read_placeholders: list[str] = []
     for sid in stage_slot_instances(current):
         d = paths.slot_def(sid) or {}
         for inp in d.get("inputs") or []:
-            if inp not in reads:
+            if inp == paths.UNIT_SLOT_ID or paths.is_unit_slot(inp):
+                if inp not in unit_read_placeholders:
+                    unit_read_placeholders.append(inp)
+            elif inp not in reads:
                 reads.append(inp)
     present = [n for n in reads if paths.resolve(n, run_root()).exists()]
     absent = [n for n in reads if n not in present]
+    # 逐单元占位符（IMPLEMENT-<DS>.md）不能原样当文件名报缺：展开成真实单元
+    for ph in unit_read_placeholders:
+        units = ordered_units()
+        miss = [u for u in units
+                if not paths.resolve(expand_slot_id(ph, u), run_root()).exists()]
+        if miss:
+            absent.append(f"{ph}（缺 {', '.join(miss)}）")
+        else:
+            present.append(f"{ph}（{len(units)} 份逐单元，已齐）")
     if present:
         print(f"       先读: {' · '.join(present)}（落笔前先读完）")
     optional = [n for n in absent if (paths.slot_def(n) or {}).get("optional")

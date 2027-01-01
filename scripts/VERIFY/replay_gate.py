@@ -200,15 +200,32 @@ def parse_unittest(text: str) -> dict:
     （`test_a (tests.test_x.TestX)`）。只取括号里的串当 key 的话，同一个类的所有
     用例在 3.9 上塌成一个键——`Ran 5 tests` 会被解析成 1 个 case，基线里删掉一个
     测试也看不出来。所以括号里没有方法名时补上 group(1)。
+
+    用例带 docstring 时 unittest 会把 docstring 另起一行、`... ok` 落在下一行：
+        test_x (tests.mod.Cls.test_x)
+        一行说明 ... ok
+    必须按行回看下一行，否则带 docstring 的用例会被静默漏计。
     """
-    out = {}
-    pat = re.compile(
-        r"(?m)^(test\w*)\s+\(([\w.]+)\)[^\n]*?\.\.\.\s*"
-        r"(ok|FAIL|ERROR|skipped\b.*|expected failure|unexpected success)\s*$")
-    for m in pat.finditer(text):
-        qual = m.group(2).strip()
-        name = qual if qual.endswith("." + m.group(1)) else f"{qual}.{m.group(1)}"
-        raw = m.group(3)
+    out: dict[str, str] = {}
+    lines = text.splitlines()
+    head = re.compile(r"^(test\w*)\s+\(([\w.]+)\)(.*)$")
+    tail = re.compile(
+        r"\.\.\.\s*(ok|FAIL|ERROR|skipped\b.*|expected failure|unexpected success)\s*$")
+    for i, ln in enumerate(lines):
+        m = head.match(ln)
+        if not m:
+            continue
+        method, qual, rest = m.groups()
+        raw = None
+        if "..." in rest:
+            ms = tail.search(rest)
+            raw = ms.group(1) if ms else None
+        elif i + 1 < len(lines) and "..." in lines[i + 1]:
+            ms = tail.search(lines[i + 1])
+            raw = ms.group(1) if ms else None
+        if raw is None:
+            continue
+        name = qual if qual.endswith("." + method) else f"{qual}.{method}"
         if raw in ("ok", "expected failure"):
             out[name] = "PASS"
         elif raw.startswith("skipped"):
