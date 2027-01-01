@@ -6,6 +6,179 @@
 这里只写变化与代价。版本号随合并提交递增：一次合并涨一个 minor。
 没做的事不进本文件：未采纳的方案、放弃的选项只留在 commit message 里。
 
+## [3.0.0] — 2026-12-26
+
+流程对象收敛为**槽位**：33 个槽位写在 `scripts/model/slots.py` 一张表里，阶段只是槽位的分组标签；
+目录改为 `.trustee/<阶段>/<产物>` 一级布局，状态文件升到 v4，命令面去掉 `enter` 与 `--artifact`，
+交接并入产物末尾。这是一次不做向下兼容的结构重排：旧项目的状态与工件不会被读取。
+
+### 为什么改
+
+- **流程描述有三份，彼此对不上**：阶段清单、层归属、门禁脚本各维护一份「有哪些产物、谁裁决」，
+  改一处就要追另外两处；产物新增或合并时最常漏的是视图、索引与门禁分发。
+- **两套坐标系同时存在**：「五层」回答改哪里，「阶段」回答什么时候做，但目录、ID 前缀、追溯矩阵
+  和门禁在不同地方各用其中一套，读一份产物要先做一次心算映射（同一个阶段可能产两层工件）。
+- **交接单是独立文件却与产物同生命周期**：`.trustee/handoff/` 让「一次写入」变成两处落盘，
+  角色交回时容易忘写、重跑时容易留旧单，门禁还要额外核一份不承载内容的清单。
+- **状态记录的是「走到哪」的结果，不是「凭什么走到这」的证据**：顶层 `state` / `mode` / `gates`
+  与产物互不校验，手改状态或重跑旧的 `enter` 就能越过尚未裁决的产物。
+- **命令面要求人给出行动目标**：`enter <阶段>` 与 `gate … --artifact <路径>` 把「阶段推进」
+  变成需要额外维护的状态位，而不是从槽位结果自动派生的事实。
+
+### 改了什么
+
+- **槽位单表（`scripts/model/slots.py`）**：33 个槽位，每个槽位一行定义 `stage / kind / producer /
+  inputs / gate / template / reader / block / optional / handoff / shared_ledger`；目录、`next` /
+  `brief` / `gate` / 视图 / 两张索引表全部由这张表现算，不再另存映射表。
+- **`.trustee/<阶段>/<产物>` 一级布局**：`CHARTER / SPEC / SURVEY / DESIGN / IMPLEMENT / VERIFY / DONE`
+  七个阶段目录，根下只留 `state.json`、`README.md`、`feedback.md`、阶段目录、`archive/`、`.snapshots/`；
+  删除 `.trustee/handoff/` 与旧层目录；`paths.py` 只解析这一处，不再回退旧代布局。
+- **状态文件 v4**：`slots[<槽位 id>] = {result, at, note, sha, provenance, sections, repos, units}`、
+  `policy = {mode, acceptance, survey_base, implement_base}`、`attempts[阶段]` / `deny[阶段]`；
+  删除顶层 `state` / `mode` / `gates` / `units` / `acceptance_plan` 等字段。
+- **阶段由槽位结果派生**：`current_stage(state)` = 第一个仍有必过槽位未通过的阶段；`gate <阶段> pass`
+  一次裁决该阶段全部待过必过槽位，`gate <槽位> pass` 只记该槽位；`gate VERIFY pass` 收口进 `DONE`；
+  `DONE` 是终点，`gate DONE` 被拒；移除 `enter` 与 `gate --artifact`。
+- **交接并入产物**：`handoff=True` 的槽位在产物末尾写 `## 交接` 四节（产出与落点 / 关键发现 /
+  未决与风险 / 对下游的约束），视角槽位以 `## 理解条目` 表为交接体；`gate` 核本阶段交接槽位的节完整。
+- **流程对象调整**：`perspective-merge.md` 进 SPEC 槽位（`perspective_merge` 判三视角消解）；
+  `IMPLEMENT-<DS>.md` 为逐设计单元槽位（`block=per_unit`，进度记在
+  `slots["IMPLEMENT-<DS>.md"].units`）；基线/测试日志为逐仓槽位。
+- **`optional` 拆成三种来源**：不再是布尔——必过写 `None`；`advisory`（无裁决器的辅助自检，
+  `requirements-checklist.md`）、`event`（事件触发才落盘：`change-log.md` / `constraints.md` /
+  `impact.md` 与 IMPLEMENT 出口现算的 `changed.txt` / `review-input.md`）、`policy`（策略或命令契约
+  决定：`acceptance.md` 看 `policy.acceptance`，build/lint 日志看 `commands.md` 是否配置）。
+  `check_release.py` 校验枚举合法性，`ARTIFACT-MAP.md` 的必过列直接标出来源。
+- **返工落点由阶段表派生**：`slots.STAGE_TABLE` 逐阶段声明 `reworkable` 与例外理由；
+  `REWORK_TARGETS` 只含 `SPEC / SURVEY / DESIGN / IMPLEMENT`，`back_to()` 按阶段序取前一阶段；
+  `CHARTER` 是立项锚不可回退、`VERIFY` 是终点前复核不是可重跑目标、`DONE` 是终点。`loopctl`
+  删除 `BACK_LAYER` / `REWORK_SOURCES` / `REWORK_TARGETS` 常量，指令与升阶文案同源。
+- **命令面**：`brief <角色键> [--unit DS-xx]` 按槽位 `inputs` 生成派单；`gate <槽位|阶段>`
+  `accept --artifact|--skip`、`mode`、`status` / `next` / `view` 全部按 v4 状态与槽位表渲染；
+  角色卡 10 张重写为槽位产物与 `## 交接` 口径。
+- **文档与模板按阶段分桶**：`references/<阶段>/` 与 `assets/<阶段>/`（`CHARTER / SPEC / SURVEY / DESIGN /
+  IMPLEMENT / VERIFY`），跨界文档留 `crosscut / control / roles / meta`；`DOC-MAP.md` 表 A/B/C 与
+  `ARTIFACT-MAP.md` 槽位总表由 `paths.py --write-doc-map` / `--write-artifact-map` 重生成；
+  `README.md`、`SKILL.md` 与 `references/` 全部同步为槽位 / 阶段口径。
+- **`scripts/` 也按阶段分桶**：判据脚本从 `L0 / L1 / L2 / L4 / AS-IS` 移到
+  `CHARTER / SPEC / SURVEY / DESIGN / VERIFY`（`paths.SCRIPT_BUCKET` 登记，桶名与 `references/` 同名；
+  跨界工具留 `crosscut / control / dev / meta` 与 `model/`），仓库路径里不再有层号目录；文档、模板、
+  自测与 `README.md` 里的脚本路径同步，`check_release.py` 补「脚本登记不落后于目录 + 声明桶与文件位置
+  一致」两项自检。
+- **槽位 / 阶段 / 追溯层三者边界单独成文**：新增 `references/crosscut/slots-vs-layers.md`——
+  槽位是唯一对象、阶段是槽位的分组与推进单位、追溯层（L0–L4）只剩需求链语义；给出对照表
+  （追溯层 ↔ 承载槽位 ↔ 阶段 ↔ 门禁）、旧说法迁移表、仍保留 `L0–L4` 字面的契约位置
+  （`traceability.md` 固定节标题、ID 前缀、完成度公式），并说明 `G1/G2/G3`
+  只是阶段出口代号。登记进 `paths.CROSS_DOCS` 并重生成 `DOC-MAP.md` / `ARTIFACT-MAP.md`。
+- **全量文档按槽位口径复核**：跨阶段规则、状态机、loop、度量、阶段方法、角色卡与模板中把
+  「层」当阶段 / 目录 / 返工目标的写法统一改为槽位或阶段名（回写 `spec.md`、`rework DESIGN`、
+  同一阶段连败等），追溯层只在需求链语义处出现；`layer-model.md` 的断链与位置、`naming-system.md`
+  的「唯一事实来源」职责表、`rework-routing.md` 的判定表表头同步更新。
+- **一致性核对与瘦身**：`README.md` 重排为「为什么值得用 → 全貌 → 五条追溯层 → 槽位 → 一条需求怎么走完 →
+  快速开始 → 运行中补充 → 何时找人 → 产物与目录 → 三类读者 → 资料怎么找 → 验证 → 常见问题」，
+  与 `SKILL.md` 去重（仓库结构并入「资料怎么找」）；`convergence.md` 模板与 golden 夹具删去已迁往
+  SPEC 的「理解视角比对」节；角色卡、`state-machine.md`、`verify.md` / `verify-card.md` 统一
+  `perspective-merge.md` 与 `--part merge` 的归属、`convergence.md` 的 loop 持有者口径，以及
+  「独立性产物」与 `INDEP_ARTIFACTS` 的同一份清单；旧层号 / 旧路径 / 旧命令引用按槽位与阶段重述。
+- **旧名兼容分支清掉**：3.0 既不读旧布局也不读旧格式，脚本里还认旧名的读取分支一并删除——
+  `rollup_coverage.py` 的四层追溯模式与旧节名、`check_spec.py` / `check_units.py` 的旧 ID 前缀
+  （`R-` / `W-` / `U-` / `T-` / `G-` / `N-`）与旧维度别名（`D-DESIGN` / `D-UI` / `D-LOGIC`）、旧中文视角名，
+  `check_evidence.py` 的旧 `sha256` 字段，`toolchain-probe.py` 的 `--emit-agents`；`naming-system.md`
+  迁移表由「旧 → 新 → 兼容」改为两列对照。
+- **`SKILL.md` 瘦身**：把已在 references 逐字存在的说明（独立性矩阵、Flow Views 四视角定义、brief 五段
+  与交接细节、SURVEY/VERIFY 细目）压成结论加指针，35.2 KB → 30.3 KB（行 236 → 222）；数字锚点与
+  命令示例不变。
+- **角色卡必读加方法论、设计卡给正例**：10 张 `references/roles/*.md` 的 `## 必读输入` 补
+  `references/crosscut/methodology.md`（开工前对齐四条工作立场、风险优先、何时自己定 / 何时停）；
+  `references/DESIGN/design-card.md` 新增「写得好是什么样」两段正例（DS 块、AC 块，取自 golden 夹具，
+  可整份看），把「常见被拒 → 修法」的避坑表配上正向范本。
+- **链接 L1→L2 / L2→L3 改由块头派生，不再手写**：`traceability.md` 删掉 `## 链接 L1→L2` /
+  `## 链接 L2→L3` 两节（仍在原文件的是 `## 链接 L0→L1` 与 L4 实现证据表）；`rollup_coverage.py` 新增
+  必传参数 `--units <workorders.md> --gwt <gwt.md>`，链接由 DS 块的 `parent` / `关系` 与 AC/REG 块的
+  `parent` / `类型` 直接派生，判定口径不变（挂错上游、漂移、孤儿、缺口、传递缺陷照旧）。
+  `check_units.py` 删 `check_relations()`，关系枚举与「标 `[新增]` 须在块内写 `- 回写：<哪条 + 来源>`」
+  并入 DS 块校验；`slots.LEDGER_PARTS["DS+AC"]` 去两张链接表节名；`loopctl` 门禁命令、模板、
+  designer 卡、`layered-traceability.md` / `verify.md` / `tooling-map.md` / `document-architecture.md`
+  与夹具、e2e 脚本同步；新增 `links-derived` 用例（3 条检查：挂错上游、`[新增]` 缺回写来源、缺
+  `--units`/`--gwt` 被拒）。
+- **交付后自主演进（`loopctl.py evolve`）**：一轮 = 一个可验收增量，轮内门禁不放松，
+  演进发生在轮之间——`DONE` 之后可从已落盘残差选方向开下一轮：`evolve "<方向>"
+  --from <产物>:<锚点>`，只认 `另一轮` 切片 / 目标复核处理去向 / 残余风险 / P2 /
+  验收发现 / `feedback.md` 建议，锚点须在产物里找得到；写 change-log（来源
+  `ai-evolve` + 出处）、把 `impact.md` 处置退回待确认、作废 SPEC 及下游并清旧验收，
+  回到 SPEC 重跑；不记 `rework`、不吃返工预算，原文之外的新需求仍走 `amend` 或升级。
+  `next` 在 DONE 列出候选取向；新增 `evolve` 用例。口径见
+  `references/crosscut/methodology.md`「持续演进：每一轮都是下一轮的起点」。
+- **方法论层面引导持续演进**：`methodology.md` 工作立场从三条加到四条——新增「持续演进，小步复利」
+  （每轮交付可验收增量、把已看见的改进落进产物去处、每轮至少一个可观察维度变好、经验沉淀复利）；
+  「轮间演进」重写为「持续演进：每一轮都是下一轮的起点」，给出四类改进维度（需求/结果、风险、
+  结构与成本、验证强度）与「什么算有效演进 / 什么时候停 / 演进要有复利」；「怎么算完成」补
+  「完成是按轮的」（范围外写去处不算欠账，范围内不许拿「下一轮再说」开缺口）；反模式补
+  「把一次交付当最终版」「把演进做成原地打磨」。README 工作立场、10 张角色卡的必读说明、
+  SKILL 与 `state-machine.md` 同步。
+- **文档一致性收口**：README / SKILL 脚本清单补上 `slots.py`（4 + 17 + 7 = 28）；SKILL 内链
+  锚点修正；「`DONE` 是终点」统一为「本轮终点（之后可用 `evolve` 开下一轮）」并补进 README 流程说明；
+  `rollup_coverage.py` 与 `tooling-map.md` 残留的「链接表」措辞改指块头派生；方法论第 4 条立场收紧，
+  不再与「持续演进」整节重复。
+- **方法论在阶段之间贯通**：`IMPLEMENT` 决策授权改回方法论口径（按「改错了收不收得回来」判，
+  不再写「约定未覆盖才上报」）；`SURVEY` 卡补限时 spike / 探针边界；`DESIGN` 卡补
+  `## 实施顺序（会话切片）`、pre-mortem 与 spike 指针，模板的实施顺序改为「按依赖与风险降序」，
+  并把 pre-mortem 落进 `workorders.template.md` 的「风险触发的设计补充」；
+  `VERIFY` 卡补交付前 pre-mortem 与「残余风险 / P2 是下一轮演进候选」（`review.template.md` 加
+  `## 交付前 pre-mortem` 节，`verify.md` 按风险加查同步）；验收卡的发现标明是 `evolve` 候选；
+  `DONE` 的必读补上 `methodology.md`；10 张角色卡修小节空行。全文中文译名「预演失败」统一为专业术语 `pre-mortem`。`DESIGN` 门禁为 `gwt.md` 增跑
+  `check_reality.py reality-audit.md gwt.md`，把 SURVEY 的 `- 回归契约：REG-xx` 与 `gwt.md` 的
+  REG 块做双向对账（`gate-dry-run` 用例补一条断言）。
+- **补软件工程判据**：`methodology.md` 新增「软件工程判据：让下一次改动更便宜」——
+  优先复用与删除（新增要有「不做的代价」）、边界显式 / 归属唯一、改动局部化与先保住现状、
+  失败面可观察与不可逆步骤先解决；验收分落两处：现状闭合查重复实现与回归，独立审查质量维度
+  查复杂度转嫁（无声明的新依赖、绕开边界的直连、只加不删的死代码要落发现或残余风险）；反模式补
+  「绕过边界走捷径」「只加不删」。README 工作立场下补一条判据摘要与全貌表一行，`SKILL.md` 第 8 条
+  原则、Reviewer 角色卡、`verify-card` / `verify.md` 与 `review.template.md` 的可维护性维度同步。
+- **可信交付的六处补强**：`CHARTER/agents-contract.md` 新增「受保护契约」——测试与期望、测试发现规则、
+  验证命令、CI 配置、边界/lint 规则文件不得为通过检查而改弱（改弱属越授权红线，停下问人并留痕），
+  `verify.md` / `verify-card.md` / Reviewer 卡与 README 全貌表、`SKILL.md` 第 10 条同步；
+  `understanding-fidelity.md` 补「有权威上游或旧系统时取其测试与真实行为作外生参照」与行为不变类
+  改动的新旧对照、假覆盖核对（`debug-fix.md` 重构与迁移行同步）；界面验收补「界面状态变化不等于
+  底层副作用发生」（输入 / 采集 / 提交 / 持久化要证明真实副作用）；`design.md` 适应度函数补合规入口、
+  报错指向与新增规则先在旧违规上确认「旧红」；Reviewer 落条目前先证伪再报；持续演进「结构与成本」
+  维度补「清理被当作惯例模仿的历史坏范例」。
+- **verify_evidence 多仓快照修复**：端仓是同一个 git 仓的子目录（monorepo 式多仓）时，`--at` 按仓快照不一致——`ls-tree` 默认路径相对 cwd 而 `rev:path` 取对象按仓库根解析，会取到父仓同名文件或缺对象，导致 SURVEY 门禁重验（上游改动后）把诚实的勘察判成「文件不存在 / 命中 0 处」；改为 `--full-name` + `show-prefix` 对齐；新增 `selftest/cases/verify-at-nested`（622 checks / 173 用例集）。
+- **体系一致性复核**：README 证据强度改为与实值一致（`auto` 1.0 > `manual` 0.8 > `review` 0.7 > `self` 0）；
+  `understanding-fidelity.md` 把外生参照归为第 3 个锚点的现成来源，注明「外部能力是输入不是证据」，
+  并给行为不变任务补「先红」例外（`granularity-ladder.md` L4 同步）；`harness-discipline.md` 的
+  trajectory 例外落点改指本轮产物；`state-machine.md` 写明沉淀前批准闸门即 `gate VERIFY pass` 内的
+  `replay_gate`；`loop-controller.md` 补「越授权红线」典型清单（含受保护契约）；`execution-flows.md`
+  补 review 小节与界面副作用判据；`design.md` / `design-card.md` 给最薄垂直切片松绑 3 文件信号；
+  `methodology-map.md` 原则 2 改为「每行对标都要有落点」；Coder 卡与 `implement.md` 补受保护契约；
+  `state-machine.md` 的 VERIFY 退出条件把「回归缺口」从需求闭合挪回现状闭合、补兑现缺口，与
+  `verify.md` / `verify-card.md` / `codebase-reality.md` 的唯一版本对齐。
+
+### 升级要做什么
+
+- **3.0 不读旧布局与旧状态**：从 2.x 升上来不要原地复用 `.trustee/`。把旧的 `.trustee/` 移走备份后
+  用 3.0 重新 `kickoff`；或在新布局下从 `CHARTER` 重新走（`loopctl.py reset` 回到 CHARTER）。
+- **命令替换**：`enter <阶段>` → `gate <阶段> pass`；`gate … --artifact <文件>` → `gate <槽位|阶段> pass`；
+  `state.mode` / `state.acceptance_plan` → `policy.mode` / `policy.acceptance`。
+- **交接单**：不再写 `.trustee/handoff/*.md`，改为在对应槽位产物末尾写 `## 交接`（视角槽位为
+  `## 理解条目`）；旧交接文件不作为输入。
+- **文档、模板与脚本路径**：`references/L0..L4` 改为 `references/<阶段>/`（如 `references/SPEC/spec.md`），
+  模板 `assets/<阶段>/`，判据脚本 `scripts/L0..AS-IS` 改为 `scripts/<阶段>/`；README、SKILL 与
+  自测里的路径一并更新。
+- **追溯矩阵不再写链接表**：`traceability.md` 不再有 `## 链接 L1→L2` / `## 链接 L2→L3`（保留
+  `## 链接 L0→L1` 与各层摘要表）；调 `rollup_coverage.py` 必带 `--units <workorders.md> --gwt <gwt.md>`；
+  DS 块标 `[新增]` 要在块内写 `- 回写：<哪条 + 来源>`。
+- **DESIGN 门禁加强**：`gwt.md` 收口时还会拿 `reality-audit.md` 的 `- 回归契约：REG-xx` 与
+  `gwt.md` 的 REG 块双向对账（缺 REG 块或挂到别的 `C-xx` 都会被拒）；已有项目两处不一致先对齐。
+
+### 验证
+
+- `python3 scripts/dev/selftest.py --jobs 8 --strict-tools`：**172 个用例集 / 621 条检查，0 unexpected**；
+  `python3 scripts/meta/check_release.py --root .` 与 `python3 scripts/meta/check_doc_commands.py --root .`
+  全绿。
+- 布局、状态机与命令面按槽位表逐项对拍：夹具覆盖槽位单表自校验、逐单元 `IMPLEMENT-<DS>.md`、
+  逐仓日志、`gate <阶段> pass` 收口、`accept --artifact|--skip`、`mode` 切换与旧状态拒绝。
+
 ## [2.3.0] — 2026-12-26
 
 加入执行模式与交付后的独立验收选择：启动时先让用户选两项——执行模式（`multi` 多身份 subagent /
@@ -42,26 +215,26 @@
 - **启动第 0 步：两项选择（不预设推荐）**：收到触发后先用平台选择题工具问「执行模式
   （`multi` / `single`）」与「DONE 后要不要独立验收（`yes` / `no`）」，选完才 `kickoff`；
   未明确选择或无法问时取保守侧 `single` / `no`（`--mode`、`--acceptance` 省略时的取值）。
-- **执行模式（`state.mode`，封印字段）**：`multi`（用户选择：各角色独立 subagent、互不可见输入、
+- **执行模式（`policy.mode`，封印字段）**：`multi`（用户选择：各角色独立 subagent、互不可见输入、
   交叉比对、问题写进本角色产物或 `escalate` 上报）/ `single`（单 agent 依次承担全部角色）。
   `kickoff.py --mode` / `loopctl.py init --mode` 启动指定，`loopctl.py mode [multi|single]`
   查看 / 切换（记 history）；`status` / `next` / `view` 露出当前模式与阶段角色。
 - **独立性按模式判定**：`multi` 下独立角色产物声明降级或缺声明 → 标「独立性未保证」；
   `single` 下降级是如实声明、不告警，声明「独立」因与模式不符被标出；`STAGE_CHECKLIST`
   与 `verify-card.md` 同步写法。
-- **验收选择（`state.acceptance_plan`，封印字段）**：`yes` / `no`，启动时由 `--acceptance`
+- **验收选择（`policy.acceptance`，封印字段）**：`yes` / `no`，启动时由 `--acceptance`
   写入；运行中 `loopctl.py mode --acceptance yes|no` 可只改这一项（记 history）。`yes` →
-  `enter DONE` 后提示让独立 subagent 验收；`no`（含旧 state 缺字段）→ `enter DONE` 直接记为
-  跳过（`acceptance.result=skipped`），仍可随时补做。
+  `gate VERIFY pass` 收口后提示让独立 subagent 验收；`no`（含旧 state 缺字段）→ 收口时直接
+  记为跳过（`slots["acceptance.md"].result=skipped`），仍可随时补做。
 - **用户要改模式 / 验收选择**：`SKILL.md` 新增「用户要改模式或验收选择」一节，列出词面与语义
   命中（换模式 / 改单 agent / 用 subagent / 重新选 / 不用独立验收了等）；命中后停下手上的推进，
   重出同一选择框，再用 `loopctl.py mode <single|multi> --acceptance <yes|no> --note "用户切换：<原话>"`
   落盘，不重跑已过的门禁、不清已有产物。
-- **交付后的可选独立验收**：新增工件 `acceptance.md`（落 `.trustee/L4/DONE/`）、模板
-  `assets/L4/acceptance.template.md`、校验器 `scripts/L4/check_acceptance.py`、操作卡
-  `references/L4/acceptance-card.md`；`loopctl.py accept --artifact <acceptance.md>` 跑校验并
-  把结论（通过 / 有保留 / 不通过）+ artifact + sha 记进 `state.acceptance`（封印字段），
-  `accept --skip --note` 显式跳过。不阻塞交付、不写 `gates`；结论「不通过」按发现
+- **交付后的可选独立验收**：新增 DONE 槽位 `acceptance.md`（落 `.trustee/DONE/`）、模板
+  `assets/VERIFY/acceptance.template.md`、校验器 `scripts/VERIFY/check_acceptance.py`、操作卡
+  `references/VERIFY/acceptance-card.md`；`loopctl.py accept --artifact <acceptance.md>` 跑校验并
+  把结论（通过 / 有保留 / 不通过）+ artifact + sha 记进 `slots["acceptance.md"]`（封印保护），
+  `accept --skip --note` 显式跳过。不阻塞交付、不参与阶段门禁结果；结论「不通过」按发现
   `loopctl.py rework <SPEC|SURVEY|DESIGN|IMPLEMENT> --reason` 从 DONE 回到回退回合，返工与 `amend` / `constrain`
   会清掉旧验收记录；记录被改动在 `status` / `view` / `next` 标失效。
 - **角色卡（`references/roles/`，10 张）**：每个 subagent 角色一张卡，固定八节——唯一职责 /

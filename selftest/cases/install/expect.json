@@ -4,23 +4,42 @@
     {
       "runner": "sh",
       "script": "install.sh",
-      "args": ["--dry-run", "--target", "__dryrun_target__"],
+      "args": [
+        "--dry-run",
+        "--target",
+        "__dryrun_target__"
+      ],
       "exit": 0,
-      "contains": ["trustee", "自检"]
+      "contains": [
+        "trustee",
+        "自检"
+      ]
     },
     {
       "runner": "sh",
       "script": "install.sh",
-      "args": ["--help"],
+      "args": [
+        "--help"
+      ],
       "exit": 0,
-      "contains": ["--target", "--uninstall", "--with-tools"]
+      "contains": [
+        "--target",
+        "--uninstall",
+        "--with-tools"
+      ]
     },
     {
       "runner": "sh",
       "script": "install.sh",
-      "args": ["--target", "occupied", "--force"],
+      "args": [
+        "--target",
+        "occupied",
+        "--force"
+      ],
       "exit": 1,
-      "contains": ["拒绝覆盖"]
+      "contains": [
+        "拒绝覆盖"
+      ]
     }
   ]
 }

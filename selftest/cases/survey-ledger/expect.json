@@ -15,8 +15,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 0,
       "contains": []
@@ -25,7 +25,7 @@
       "script": "check_survey.py",
       "args": [
         "no-such-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 2,
       "contains": [
@@ -44,8 +44,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -65,8 +65,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -86,8 +86,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -107,8 +107,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -128,8 +128,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -149,8 +149,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -170,8 +170,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -191,8 +191,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -212,8 +212,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -233,8 +233,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -254,8 +254,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -275,8 +275,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -296,8 +296,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -317,8 +317,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -338,8 +338,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -359,8 +359,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -380,8 +380,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -401,8 +401,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -422,8 +422,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -443,8 +443,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -464,8 +464,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -485,8 +485,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -505,8 +505,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -525,8 +525,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 0,
       "contains": [
@@ -546,8 +546,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -568,8 +568,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -589,8 +589,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 1,
       "contains": [
@@ -611,8 +611,8 @@
     {
       "script": "check_survey.py",
       "args": [
-        "survey-ledger.md",
-        "reality-audit.md"
+        ".trustee/SURVEY/survey-ledger.md",
+        ".trustee/SURVEY/reality-audit.md"
       ],
       "exit": 0,
       "contains": []

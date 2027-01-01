@@ -4,9 +4,16 @@
   "checks": [
     {
       "script": "toolchain-probe.py",
-      "args": ["--root", "."],
+      "args": [
+        "--root",
+        "."
+      ],
       "exit": 0,
-      "contains": ["已实测", "2 个 case", "〔PROJECT〕"]
+      "contains": [
+        "已实测",
+        "2 个 case",
+        "〔PROJECT〕"
+      ]
     }
   ]
 }

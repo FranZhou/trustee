@@ -16,11 +16,11 @@ mkdir work
 cd work
 git init -q .
 git config user.email t@t && git config user.name t
-mkdir -p Sources .trustee/L0/CHARTER
+mkdir -p Sources .trustee/CHARTER
 printf 'class A {}\n' > Sources/A.swift
 git add -A && git commit -qm base
-mkdir -p .trustee/L2/DESIGN
-cat > .trustee/L2/DESIGN/workorders.md <<'EOF'
+mkdir -p .trustee/DESIGN
+cat > .trustee/DESIGN/workorders.md <<'EOF'
 # WORK ORDERS
 
 ## DS-01 — 一件小事
@@ -53,7 +53,7 @@ cat > .trustee/L2/DESIGN/workorders.md <<'EOF'
 - 单元测试：`tests/BTest.swift` 验证 B 的行为
 EOF
 
-export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/CHARTER:$ROOT/scripts/SPEC:$ROOT/scripts/SURVEY:$ROOT/scripts/DESIGN:$ROOT/scripts/VERIFY:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 q() {
   python3 -c "
 import loopctl
@@ -64,8 +64,8 @@ print('|'.join(r + n))
 
 fail=0
 git reset -q
-printf 'artifact\n' > .trustee/L0/CHARTER/charter.md
-git add .trustee/L0/CHARTER/charter.md
+printf 'artifact\n' > .trustee/CHARTER/charter.md
+git add .trustee/CHARTER/charter.md
 out=$(q)
 echo "$out" | grep -q "\.trustee/ 下的产物" || { echo "[FAIL] 产物进暂存区没被拦：$out"; fail=1; }
 git reset -q

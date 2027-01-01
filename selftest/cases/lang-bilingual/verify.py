@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "scripts" / d) if d else str(ROOT / "scripts")
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 
 import lexicon                                     # noqa: E402
@@ -72,7 +72,7 @@ check("显式字段判定：查询范围/迁移按字段取值，不扫词表",
       and check_spec.explicit_field("- 迁移：回填旧数据，失败可回滚", "迁移").startswith("回填"))
 check("质量属性量化支持英文单位",
       bool(check_spec.QUANTIFIED.search("latency < 200ms")) and bool(check_spec.QUANTIFIED.search("within 2 seconds")))
-# 4. L2/L3/L4 语义枚举英文
+# 4. 追溯层 L2/L3/L4 语义枚举英文
 check("未决词/模糊判据支持英文",
       bool(check_granularity.hit(check_granularity.UNDECIDED, "will be decided later"))
       and bool(check_granularity.hit(check_granularity.VAGUE_JUDGEMENT, "works as expected")))

@@ -4,33 +4,62 @@
   "checks": [
     {
       "script": "agents_hook.py",
-      "args": ["inject", "AGENTS.md", "--skill-root", "."],
+      "args": [
+        "inject",
+        "AGENTS.md",
+        "--skill-root",
+        "."
+      ],
       "exit": 0,
-      "contains": ["写入入口块"]
+      "contains": [
+        "写入入口块"
+      ]
     },
     {
       "script": "agents_hook.py",
-      "args": ["check", "AGENTS.md"],
+      "args": [
+        "check",
+        "AGENTS.md"
+      ],
       "exit": 0,
-      "contains": ["入口块有效"]
+      "contains": [
+        "入口块有效"
+      ]
     },
     {
       "script": "agents_hook.py",
-      "args": ["inject", "AGENTS.md", "--skill-root", "."],
+      "args": [
+        "inject",
+        "AGENTS.md",
+        "--skill-root",
+        "."
+      ],
       "exit": 0,
-      "contains": ["替换入口块"]
+      "contains": [
+        "替换入口块"
+      ]
     },
     {
       "script": "agents_hook.py",
-      "args": ["remove", "AGENTS.md"],
+      "args": [
+        "remove",
+        "AGENTS.md"
+      ],
       "exit": 0,
-      "contains": ["已移除入口块"]
+      "contains": [
+        "已移除入口块"
+      ]
     },
     {
       "script": "agents_hook.py",
-      "args": ["check", "AGENTS.md"],
+      "args": [
+        "check",
+        "AGENTS.md"
+      ],
       "exit": 1,
-      "contains": ["MISS"]
+      "contains": [
+        "MISS"
+      ]
     }
   ]
 }

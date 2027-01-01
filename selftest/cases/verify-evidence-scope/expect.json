@@ -5,7 +5,7 @@
     {
       "script": "verify_evidence.py",
       "args": [
-        "reality-audit.md",
+        ".trustee/SURVEY/reality-audit.md",
         "."
       ],
       "exit": 0,
@@ -70,7 +70,7 @@
     {
       "script": "verify_evidence.py",
       "args": [
-        "reality-audit.md",
+        ".trustee/SURVEY/reality-audit.md",
         ".",
         "--test-log",
         "pytest_skip_ok.txt"
@@ -81,7 +81,7 @@
     {
       "script": "verify_evidence.py",
       "args": [
-        "reality-audit.md",
+        ".trustee/SURVEY/reality-audit.md",
         ".",
         "--test-log",
         "pytest_skip_lie.txt"

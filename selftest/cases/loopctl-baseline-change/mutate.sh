@@ -4,7 +4,7 @@
 python3 - "$1" <<'PY'
 import sys
 from pathlib import Path
-p = Path("gwt.md")
+p = Path(".trustee/DESIGN/gwt.md")
 t = p.read_text(encoding="utf-8")
 t = t.replace("tests.test_core.TestInterval.test_overlaps_touching_endpoints_count",
               "tests.test_core.TestInterval.test_never_existed")

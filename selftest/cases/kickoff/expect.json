@@ -26,7 +26,7 @@
         "人轨入口",
         "state.json"
       ],
-      "file_contains": ".trustee/crosscut/CHARTER/charter.md::ACC-01："
+      "file_contains": ".trustee/CHARTER/charter.md::ACC-01："
     },
     {
       "script": "loopctl.py",

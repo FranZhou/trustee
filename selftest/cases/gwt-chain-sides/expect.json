@@ -3,32 +3,54 @@
   "checks": [
     {
       "script": "check_units.py",
-      "args": ["gwt-ok.md"],
+      "args": [
+        "gwt-ok.md"
+      ],
       "exit": 0
     },
     {
       "script": "check_units.py",
-      "args": ["gwt-both.md"],
+      "args": [
+        "gwt-both.md"
+      ],
       "exit": 1,
-      "contains": ["只能是 生产侧 或 消费侧 单值", "没有消费侧验证"]
+      "contains": [
+        "只能是 生产侧 或 消费侧 单值",
+        "没有消费侧验证"
+      ]
     },
     {
       "script": "check_units.py",
-      "args": ["gwt-no-consumer.md"],
+      "args": [
+        "gwt-no-consumer.md"
+      ],
       "exit": 1,
-      "contains": ["CT-01", "没有消费侧验证"]
+      "contains": [
+        "CT-01",
+        "没有消费侧验证"
+      ]
     },
     {
       "script": "check_units.py",
-      "args": ["gwt-untouched.md"],
+      "args": [
+        "gwt-untouched.md"
+      ],
       "exit": 1,
-      "contains": ["CT-02", "两侧都不在本轮改动面内"]
+      "contains": [
+        "CT-02",
+        "两侧都不在本轮改动面内"
+      ]
     },
     {
       "script": "check_units.py",
-      "args": ["gwt-no-e2e.md"],
+      "args": [
+        "gwt-no-e2e.md"
+      ],
       "exit": 1,
-      "contains": ["E2E-01", "没有对应的 AC"]
+      "contains": [
+        "E2E-01",
+        "没有对应的 AC"
+      ]
     }
   ]
 }

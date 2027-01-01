@@ -12,7 +12,7 @@ set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 W=work; rm -rf "$W"; mkdir -p "$W"
 
-cp "$ROOT/selftest/cases/golden/spec.md" "$W/spec.md"
+cp "$ROOT/selftest/cases/golden/.trustee/SPEC/spec.md" "$W/spec.md"
 
 python3 - "$W/spec.md" <<'PY'
 import re, sys
@@ -42,7 +42,7 @@ rows = ["| 项 | 说明 | 依据 |", "|---|---|---|"]
 rows += [f"| 压测项{i} | 这是一行用于验证表格不计入规格字数的说明文字 | 压测 |" for i in range(60)]
 p.write_text(text.rstrip() + "\n\n## 压力测试\n\n" + "\n".join(rows) + "\n", encoding="utf-8")
 PY
-python3 "$ROOT/scripts/L1/check_spec.py" "$W/spec.md" > "$W/s1.log" 2>&1 || {
+python3 "$ROOT/scripts/SPEC/check_spec.py" "$W/spec.md" > "$W/s1.log" 2>&1 || {
   echo "大表格被算进了规格字数（表格应是结构化条目，不是散文）"; head -3 "$W/s1.log"; exit 1; }
 
 python3 - "$W/spec.md" <<'PY'
@@ -56,7 +56,7 @@ PY
 # 同一批内容换成散文后：应报出超限，但**不拦**。
 # 长度是质量的代理指标——抓得住写太长，抓不住写得不对。直接拦截的代价是真实发生过的：
 # 「2003 字 > 2000」连撞 5 次把状态推进 BLOCKED，等于多写三个字换一次人工中断。
-if ! python3 "$ROOT/scripts/L1/check_spec.py" "$W/spec.md" > "$W/s2.log" 2>&1; then
+if ! python3 "$ROOT/scripts/SPEC/check_spec.py" "$W/spec.md" > "$W/s2.log" 2>&1; then
   echo "散文超限把门禁拦红了 — 上限类判据只该警告，直接拦截留给结构缺项"; head -3 "$W/s2.log"; exit 1
 fi
 grep -q "规格 .* 字 >" "$W/s2.log" || { echo "散文超限没报字数"; head -3 "$W/s2.log"; exit 1; }

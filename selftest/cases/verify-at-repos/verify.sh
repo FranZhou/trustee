@@ -69,7 +69,7 @@ Ran 1 test in 0.001s
 OK
 EOF_TXT
 
-export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/CHARTER:$ROOT/scripts/SPEC:$ROOT/scripts/SURVEY:$ROOT/scripts/DESIGN:$ROOT/scripts/VERIFY:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 fail=0
 
 # 实现之后：server 仓现在命中的 needle 有 3 处（app 也改了，证明多仓快照都铺到了）
@@ -77,16 +77,16 @@ printf 'needle = 1\nneedle = 2\nneedle = 3\n' >> server/src/a.py
 printf '# changed\n' >> app/src/b.py
 
 set +e
-python3 "$ROOT/scripts/AS-IS/verify_evidence.py" reality-audit.md . > now.log 2>&1
+python3 "$ROOT/scripts/SURVEY/verify_evidence.py" reality-audit.md . > now.log 2>&1
 now=$?
-python3 "$ROOT/scripts/AS-IS/verify_evidence.py" reality-audit.md . \
+python3 "$ROOT/scripts/SURVEY/verify_evidence.py" reality-audit.md . \
   --test-log baseline_tests.server.txt --test-log baseline_tests.app.txt \
   --at "server=$SERVER_BASE" --at "app=$APP_BASE" > at.log 2>&1
 at=$?
-python3 "$ROOT/scripts/AS-IS/verify_evidence.py" reality-audit.md . \
+python3 "$ROOT/scripts/SURVEY/verify_evidence.py" reality-audit.md . \
   --at "server=$SERVER_BASE" --at "app=deadbeefdeadbeef" > fallback.log 2>&1
 fb=$?
-python3 "$ROOT/scripts/AS-IS/verify_evidence.py" reality-audit.md . \
+python3 "$ROOT/scripts/SURVEY/verify_evidence.py" reality-audit.md . \
   --test-log baseline_tests.server.txt \
   --at "server=$SERVER_BASE" --at "app=$APP_BASE" > one.log 2>&1
 one=$?

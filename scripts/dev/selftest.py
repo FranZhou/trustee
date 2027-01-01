@@ -26,7 +26,7 @@ case 目录约定:
     文件**里有没有这句话。有些承诺不在 stdout 里，而在 `.trustee/README.md` 这种
     「用户唯一会看」的文件里——只看 stdout 的用例发现不了它已经停在第一天。
   - cwd: 相对用例目录的执行位置，默认用例根。真实工程里命令是从
-    `.trustee/L1/SPEC/` 这类阶段目录敲出来的，「换个目录就找不到根」必须能测。
+    `.trustee/SPEC/` 这类阶段目录敲出来的，「换个目录就找不到根」必须能测。
   - requires: 该条检查依赖的外部命令名列表（如 ["node"]）。本机没有时标为
     SKIP 而不是 FAIL——install.sh 会在用户机器上跑整份自检，依赖非 Python
     工具链的用例（多语言工程 e2e）缺工具不该让安装失败。CI 与开发机用
@@ -40,12 +40,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# 脚本按层分了目录，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
-# 探针用 runtests 的契约读取）。把 scripts/ 与其下各层目录一起放进 sys.path，
+# 脚本按阶段分桶，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
+# 探针用 runtests 的契约读取）。把 scripts/ 与其下各阶段桶一起放进 sys.path，
 # 于是"谁在哪一层"只影响阅读，不影响 import。
 _SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 
 import argparse
@@ -83,7 +83,7 @@ def build_cmd(check: dict) -> tuple[list[str], Path]:
     args = [str(a) for a in check.get("args", [])]
     runner = check.get("runner", "python")
     if runner == "python":
-        # 脚本按层分目录后，用例只写裸名：这里按名字找，找到哪一层是索引的事。
+        # 脚本按阶段分桶后，用例只写裸名：这里按名字找，找到哪一层是索引的事。
         path = next(iter(sorted((ROOT / "scripts").rglob(check["script"]))), None) \
             or (ROOT / "scripts" / check["script"])
         return [sys.executable, str(path), *args], path
@@ -117,53 +117,83 @@ def build_env(case_dir: Path, check: dict) -> dict[str, str]:
 
 
 def _seed_handoff_doc(role: str, perspective: bool = False) -> str:
-    body = [
-        f"# 交接单 — {role}（夹具占位）\n",
-        "## 产出与落点\n- 夹具占位：产出已按阶段落盘\n",
-        "## 关键发现\n- 夹具占位：无（本文件只用于让门禁通过，不参与断言）\n",
-        "## 未决与风险\n- 无\n",
-        "## 对下游的约束\n- 遵守 spec.md 与各层产物\n",
-    ]
+    """槽位产物的交接体占位（视角槽位写 `## 理解条目` 表，其余写 `## 交接` 四节）。"""
     if perspective:
-        body.append(
-            "\n## 理解条目\n\n| ID | 条目 | 依据 |\n|---|---|---|\n"
-            "| P-01 | 夹具理解条目 | raw.md 第 1 节 |\n")
-    return "\n".join(body)
+        return ("\n## 理解条目\n\n| ID | 条目 | 依据 |\n|---|---|---|\n"
+                "| P-01 | 夹具理解条目 | raw.md 第 1 节 |\n")
+    return "\n".join([
+        "",
+        "## 交接",
+        "",
+        "### 产出与落点",
+        "- 夹具占位：产出已按阶段落盘",
+        "",
+        "### 关键发现",
+        "- 夹具占位：无（本文件只用于让门禁通过，不参与断言）",
+        "",
+        "### 未决与风险",
+        "- 无",
+        "",
+        "### 对下游的约束",
+        "- 遵守 spec.md 与各阶段产物",
+        "",
+    ])
 
 
 def seed_handoffs(target: Path) -> int:
-    """给夹具铺一套结构合规的 `.trustee/handoff/*.md`（夹具专用，不是产品行为）。
+    """给夹具铺一套结构合规的槽位产物交接体（夹具专用，不是产品行为）。
 
-    两种模式同一规则：gate 核本阶段角色的交接单（DONE 的由 accept 核）。流程夹具
-    要测的是门禁本身，不该被「没写交接单」挡住；隔离复制后默认铺一份结构齐全的
-    占位交接单。要测「缺交接单被拒」的用例，在 expect.json 写 `"seed_handoffs": false`
-    （或像 multi-handoff 那样自建项目目录）。已有文件不覆盖：夹具可以先放畸形交接单
-    再调用本函数只补缺的。coder 的单元按当前 workorders.md 的 `## DS-xx` 生成。
+    两种模式同一规则：gate 核本槽位的交接体；流程夹具要测的是门禁本身，不该被
+    「没写交接节」挡住；隔离复制后默认给各 handoff 槽位产物补上占位交接节。
+    要测「缺交接被拒」的用例，在 expect.json 写 `"seed_handoffs": false`
+    （或像 multi-handoff 那样自建项目目录）。已有文件不覆盖正文：夹具可以先放
+    畸形产物再调用本函数只补缺的交接节。coder 的单元按 workorders.md 的 `## DS-xx` 生成。
     """
-    import loopctl  # noqa: PLC0415
-
-    hdir = target / ".trustee" / "handoff"
-    hdir.mkdir(parents=True, exist_ok=True)
-
-    def write(name: str, role: str, perspective: bool = False) -> None:
-        p = hdir / name
-        if not p.exists():
-            p.write_text(_seed_handoff_doc(role, perspective), encoding="utf-8")
+    import paths  # noqa: PLC0415
 
     units: list[str] = []
     for wo in sorted(target.rglob("workorders.md")):
         if ".git" in wo.parts:
             continue
         text = wo.read_text(encoding="utf-8", errors="ignore")
-        for uid in re.findall(r"^##\s+((?:DS|W|U|T)-\d+)", text, flags=re.M):
+        for uid in re.findall(r"^##\s+(DS-\d+)", text, flags=re.M):
             if uid not in units:
                 units.append(uid)
-    for key, spec in loopctl.TASK_SPECS.items():
-        if spec.get("unit"):
+
+    def seed_one(name: str, perspective: bool = False) -> None:
+        p = paths.target(name, target)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        block = _seed_handoff_doc(name, perspective)
+        if not p.exists():
+            p.write_text(f"# {name}（夹具占位）\n" + block, encoding="utf-8")
+            return
+        text = p.read_text(encoding="utf-8", errors="ignore")
+        if perspective:
+            if "## 理解条目" in text and "P-01" in text:
+                return
+        elif "## 交接" in text:
+            return
+        p.write_text(text.rstrip("\n") + "\n" + block, encoding="utf-8")
+
+    for s in paths.SLOTS:
+        if not s.get("handoff"):
+            continue
+        if s.get("block") == "per_unit":
             for uid in units:
-                write(spec["handoff"].replace("<unit>", uid), f"{key}({uid})")
+                seed_one(s["id"].replace("<DS>", uid), False)
         else:
-            write(spec["handoff"], key, key.startswith("perspective-"))
+            seed_one(s["id"], s["id"].startswith("SPEC-perspective-"))
+    # 三视角合并产物不是 handoff 槽位，但 SPEC 阶段必过；夹具流程要测的是门禁本身，
+    # 不该被「视角合并还没写」挡住。
+    pm = paths.target("perspective-merge.md", target)
+    if not pm.exists():
+        pm.parent.mkdir(parents=True, exist_ok=True)
+        pm.write_text(
+            "# 视角比对\n\n## 理解视角比对\n\n"
+            "| ID | A 功能视角 | B 场景视角 | C 约束反例视角 | 一致 | 消解依据 |\n"
+            "|---|---|---|---|---|---|\n"
+            "| P-01 | 功能：跑通流程 | 场景：按夹具走一遍 | 反例：空档保持断开 | yes | — |\n",
+            encoding="utf-8")
     return 0
 
 
@@ -180,7 +210,7 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str], list[s
     env = build_env(case_dir, check)
     limit = int(check.get("timeout") or TIMEOUT)
     # cwd: 默认在用例根跑。要钉「在阶段目录里跑也成立」时必须能站在别处——
-    # AI 在真实工程里就是从 `.trustee/L1/SPEC/` 这种目录敲命令的。
+    # AI 在真实工程里就是从 `.trustee/SPEC/` 这种目录敲命令的。
     cwd = case_dir
     if check.get("cwd"):
         cwd = (case_dir / str(check["cwd"])).resolve()
@@ -188,7 +218,8 @@ def run_check(case_dir: Path, check: dict) -> tuple[bool, str, list[str], list[s
             return False, f"cwd 不存在: {check['cwd']}", cmd, []
     try:
         proc = subprocess.run(
-            cmd, cwd=cwd, capture_output=True, text=True, timeout=limit, env=env
+            cmd, cwd=cwd, capture_output=True, text=True, timeout=limit, env=env,
+            encoding="utf-8", errors="replace",
         )
     except subprocess.TimeoutExpired:
         return False, f"超时 {limit}s", cmd, []
@@ -259,9 +290,12 @@ def main() -> int:
             # keep_state：用例的夹具本身就是 .trustee/state.json（测状态篡改/指纹失效）。
             # 不复制它，用例就没有被测对象；而就地跑会让写入落到仓库里。
             ignore = [".ai-workflow", "__pycache__", "*.pyc"]
-            if not meta.get("keep_state"):
-                ignore.append(".trustee")
             shutil.copytree(case, workdir, ignore=shutil.ignore_patterns(*ignore))
+            if not meta.get("keep_state"):
+                for stale in (".trustee/state.json", ".trustee/README.md"):
+                    fp = workdir / stale
+                    if fp.exists():
+                        fp.unlink()
             # 夹具默认铺一份结构合规的交接单：流程夹具要测的是门禁本身，
             # 不是「要不要写交接单」；要测缺失就在 expect.json 写 "seed_handoffs": false。
             if meta.get("seed_handoffs", True) and not meta.get("keep_state"):

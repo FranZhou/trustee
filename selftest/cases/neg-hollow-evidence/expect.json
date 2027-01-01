@@ -4,8 +4,8 @@
     {
       "script": "check_evidence.py",
       "args": [
-        "evidence.md",
-        "spec.md"
+        ".trustee/VERIFY/evidence.md",
+        ".trustee/SPEC/spec.md"
       ],
       "exit": 1,
       "contains": [
@@ -16,7 +16,7 @@
       "script": "check_evidence.py",
       "args": [
         "thin.md",
-        "spec.md"
+        ".trustee/SPEC/spec.md"
       ],
       "exit": 1,
       "contains": [

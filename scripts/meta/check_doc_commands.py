@@ -14,7 +14,7 @@
   1. 从 README.md / SKILL.md / references/**/*.md 抽取两类命令：
      - 围栏代码块里的整行命令（支持 `\\` 续行、`$ ` 提示符、`1. ` 序号）；
      - 行内反引号包住的命令片段（如 `loopctl.py gate SPEC pass --artifact spec.md`）。
-  2. 脚本必须存在于 scripts/ 下（名字按 paths.SCRIPT_LAYER / SCRIPT_SHARED 认）。
+  2. 脚本必须存在于 scripts/ 下（名字按 paths.SCRIPT_BUCKET / SCRIPT_SHARED 认）。
   3. 有子命令的（loopctl）子命令必须真实存在；每个 `--xxx` 参数必须属于当前
      子命令（或脚本全局），**不能拿另一个子命令的参数来用**——`next --artifact`
      这类错位最容易被"参数名看起来都见过"放过。
@@ -42,7 +42,7 @@ from pathlib import Path
 
 _SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 import paths  # noqa: E402
 
@@ -92,7 +92,7 @@ print(json.dumps(dump(captured["parser"])))
 
 def known_scripts(root: Path) -> list[str]:
     """按 paths.py 的登记表认脚本名（不扫目录，避免把测试夹具里的脚本算进来）。"""
-    names = set(paths.SCRIPT_LAYER) | set(paths.SCRIPT_SHARED) | {"install.sh"}
+    names = set(paths.SCRIPT_BUCKET) | set(paths.SCRIPT_SHARED) | {"install.sh"}
     return sorted(names, key=len, reverse=True)
 
 

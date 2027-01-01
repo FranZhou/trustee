@@ -5,8 +5,8 @@
     {
       "script": "replay_gate.py",
       "args": [
-        "baseline_tests.txt",
-        "current_tests.txt"
+        ".trustee/SURVEY/baseline_tests.txt",
+        ".trustee/VERIFY/current_tests.txt"
       ],
       "exit": 0,
       "contains": [
@@ -17,8 +17,8 @@
     {
       "script": "replay_gate.py",
       "args": [
-        "baseline_tests.txt",
-        "current_tests.txt",
+        ".trustee/SURVEY/baseline_tests.txt",
+        ".trustee/VERIFY/current_tests.txt",
         "--require-green"
       ],
       "exit": 1,

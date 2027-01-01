@@ -3,9 +3,15 @@
   "checks": [
     {
       "script": "check_release.py",
-      "args": ["--root", "."],
+      "args": [
+        "--root",
+        "."
+      ],
       "exit": 1,
-      "contains": ["口语场景词", "未含技能名"]
+      "contains": [
+        "口语场景词",
+        "未含技能名"
+      ]
     }
   ]
 }

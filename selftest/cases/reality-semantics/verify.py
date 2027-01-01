@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-CHECKER = ROOT / "scripts" / "AS-IS" / "check_reality.py"
+CHECKER = ROOT / "scripts" / "SURVEY" / "check_reality.py"
 
 BASE = """# REALITY AUDIT — 语义字段回归
 

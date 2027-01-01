@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""下沉程度检查：层间越界（过度下沉）与留白（下沉不足）。
+"""下沉程度检查：追溯层间越界（过度下沉）与留白（下沉不足）。
 
 设计目标: 把"这一层还没下沉够 / 已经沉过头"变成可判定。
   字段齐备性由 check_spec.py / check_units.py 负责；本脚本只查**层位错配**。
@@ -31,12 +31,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# 脚本按层分了目录，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
-# 探针用 runtests 的契约读取）。把 scripts/ 与其下各层目录一起放进 sys.path，
+# 脚本按阶段分桶，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
+# 探针用 runtests 的契约读取）。把 scripts/ 与其下各阶段桶一起放进 sys.path，
 # 于是"谁在哪一层"只影响阅读，不影响 import。
 _SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 
 import re
@@ -112,7 +112,7 @@ QUANTIFIED = re.compile(
 
 EXEMPT = ("约束", "不可协商", "CON-")
 
-ID_RE = re.compile(r"^#{2,4}\s+((?:RQ|RS|REG|DS|AC|EV|O|N|R|W|G|E)-\d+[a-z]?)", re.M)
+ID_RE = re.compile(r"^#{2,4}\s+((?:RQ|RS|REG|DS|AC|EV)-\d+[a-z]?)", re.M)
 
 
 def pick_layer(path: Path, forced, text=""):
@@ -296,7 +296,7 @@ def main():
             continue
         layer = pick_layer(p, forced, p.read_text(encoding="utf-8"))
         if not layer:
-            all_problems.append(f"{f}：无法识别所属层（文件名与内容特征均未命中），"
+            all_problems.append(f"{f}：无法识别所属追溯层（文件名与内容特征均未命中），"
                                 "请用 --layer 指定")
             continue
         checked.append((p, layer))

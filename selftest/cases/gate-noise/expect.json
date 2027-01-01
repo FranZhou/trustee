@@ -2,6 +2,14 @@
   "why": "误报比漏报更贵：它训练人绕过门禁。这条用例把 calcure 实战里五处「产物完全正确却判失败」钉成回归：触发面按模板写类名、可用宽度被当弱断言、符号表带行号被当文件路径、feature 命名的测试不算覆盖、点号符号 grep 恒 0。另外两处是口径：暂存区为空时不能虚报查过；技能装进项目不算这一轮改动。",
   "isolate": true,
   "checks": [
-    {"script": "selftest/cases/gate-noise/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["触发面类名 / 可用宽度 / 符号行号 / feature 测试 / 点号符号 / 暂存区空集 / 技能家目录"]}
+    {
+      "script": "selftest/cases/gate-noise/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "触发面类名 / 可用宽度 / 符号行号 / feature 测试 / 点号符号 / 暂存区空集 / 技能家目录"
+      ]
+    }
   ]
 }

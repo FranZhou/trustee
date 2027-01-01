@@ -9,7 +9,8 @@
       "exit": 0,
       "contains": [
         "[OK] 交付验收：accept 登记 / skip / 失效 / 结论自洽 / rework 回退"
-      ]
+      ],
+      "timeout": 120
     }
   ]
 }

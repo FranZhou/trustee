@@ -3,32 +3,60 @@
   "checks": [
     {
       "script": "check_evidence.py",
-      "args": ["ev-ok.md", "spec.md"],
+      "args": [
+        "ev-ok.md",
+        ".trustee/SPEC/spec.md"
+      ],
       "exit": 0
     },
     {
       "script": "check_evidence.py",
-      "args": ["ev-conclusion-overreach.md", "spec.md"],
+      "args": [
+        "ev-conclusion-overreach.md",
+        ".trustee/SPEC/spec.md"
+      ],
       "exit": 1,
-      "contains": ["结论不能盖过没通过的一侧"]
+      "contains": [
+        "结论不能盖过没通过的一侧"
+      ]
     },
     {
       "script": "check_evidence.py",
-      "args": ["ev-blocked-no-risk.md", "spec.md"],
+      "args": [
+        "ev-blocked-no-risk.md",
+        ".trustee/SPEC/spec.md"
+      ],
       "exit": 1,
-      "contains": ["CT-01", "有一侧是 BLOCKED", "残余风险"]
+      "contains": [
+        "CT-01",
+        "有一侧是 BLOCKED",
+        "残余风险"
+      ]
     },
     {
       "script": "check_evidence.py",
-      "args": ["ev-old-header.md", "spec.md"],
+      "args": [
+        "ev-old-header.md",
+        ".trustee/SPEC/spec.md"
+      ],
       "exit": 1,
-      "contains": ["『Contract Edge 验证』表头缺少列", "生产侧结果", "消费侧结果"]
+      "contains": [
+        "『Contract Edge 验证』表头缺少列",
+        "生产侧结果",
+        "消费侧结果"
+      ]
     },
     {
       "script": "check_evidence.py",
-      "args": ["ev-missing-ct.md", "spec.md"],
+      "args": [
+        "ev-missing-ct.md",
+        ".trustee/SPEC/spec.md"
+      ],
       "exit": 1,
-      "contains": ["Contract Edge CT-01 被本轮改动触及", "没有它"]
+      "contains": [
+        "Contract Edge CT-01 被本轮改动触及",
+        "没有它"
+      ]
     }
   ]
 }

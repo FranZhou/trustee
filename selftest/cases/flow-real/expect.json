@@ -3,7 +3,9 @@
   "checks": [
     {
       "script": "check_spec.py",
-      "args": ["spec.md"],
+      "args": [
+        ".trustee/SPEC/spec.md"
+      ],
       "exit": 0,
       "contains": []
     }

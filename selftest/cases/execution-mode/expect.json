@@ -1,5 +1,5 @@
 {
-  "why": "执行模式（state.mode）与 DONE 后独立验收选择（state.acceptance_plan）都在启动时由用户选定，不预设推荐；未显式选择（或旧 state 缺字段）取保守侧 single / no。multi（各角色独立 subagent 身份、互相比对、发现问题上报 / escalate）下独立角色产物声明降级或缺声明会标「独立性未保证」；single（单 agent 依次承担全部角色）时降级是如实声明、不告警，声明「独立」反而因与模式不符被标出。用例钉住：init / kickoff 默认 single·no、显式 --mode / --acceptance 落 state、运行中 mode 切换（可只改验收选择）记 history、status / next / view 露出两项设置与本阶段角色，以及两种模式下独立性判定的反转；SPEC 的 next 头部打印本阶段角色卡路径与派单五段 brief（multi 派单按卡）。",
+  "why": "执行模式（state.mode）与 DONE 后独立验收选择（state.acceptance_plan）都在启动时由用户选定，不预设推荐；未显式选择取保守侧 single / no。multi（各角色独立 subagent 身份、互相比对、发现问题上报 / escalate）下独立角色产物声明降级或缺声明会标「独立性未保证」；single（单 agent 依次承担全部角色）时降级是如实声明、不告警，声明「独立」反而因与模式不符被标出。用例钉住：init / kickoff 默认 single·no、显式 --mode / --acceptance 落 state、运行中 mode 切换（可只改验收选择）记 history、status / next / view 露出两项设置与本阶段角色，以及两种模式下独立性判定的反转；SPEC 的 next 头部打印本阶段角色卡路径与派单五段 brief（multi 派单按卡）。",
   "isolate": true,
   "checks": [
     {
@@ -8,7 +8,7 @@
       "args": [],
       "exit": 0,
       "contains": [
-        "[OK] 执行模式与验收选择：未选取 single/no / 切换后独立性判定反转 / acceptance 选择可改 / status·next·view 露出 / 旧 state 兼容"
+        "[OK] 执行模式与验收选择：未选取 single/no / 切换后独立性判定反转 / acceptance 选择可改 / status·next·view 露出"
       ]
     }
   ]

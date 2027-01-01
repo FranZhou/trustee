@@ -1,64 +1,79 @@
-# 工件索引：读者 → 层 → 阶段
+# 槽位索引：读者 → 阶段 → 槽位
 
 <!-- 读者：机器 / 维护者；生成器：python3 scripts/paths.py --write-artifact-map；不要手改 -->
 
-> **读者：机器 + 维护者**（脚本按它核对，人只在查「这份文件谁读、归哪道门禁」时翻）。表格由 `python3 scripts/paths.py --write-artifact-map` 生成，**不要手改**——
-> `check_release.py` 会逐行比对，改了下一次自检就红。
-> 判断依据在 `scripts/paths.py` 的表里：`STAGE_OF`（目录命名）、`LAYER_OF`（写入属性）、
-> `READER_OF`（读者）、`GATE_OF` + `STATE_GATE_EXTRA`（门禁归属）。
+> **读者：机器 + 维护者**（脚本按它核对，人只在查「这份文件谁读、归哪道判据」时翻）。表格由
+> `python3 scripts/paths.py --write-artifact-map` 生成，**不要手改**——`check_release.py`
+> 会逐行比对，改了下一次自检就红。
+> 唯一真相是 `scripts/model/slots.py` 的槽位表（33 个槽位）；本表是 `paths.artifact_rows()`
+> 的投影。判据列是槽位的 `gate` 键，落点列由 `stage` 派生；必过列标出「是」或不可选的来源
+> （`optional`：`advisory` 无裁决器的辅助自检 / `event` 事件触发才落盘 / `policy` 策略或命令契约决定）。
 >
-> 排序即主序：**读者**决定要不要打开，**层**决定出问题回到哪一层改，**阶段**只决定它落在哪个目录。
-> 项目里同一份数据投影成 `.trustee/README.md` 的工件表（`loopctl.py view` 渲染），两处同源。
+> 排序即主序：**读者**决定要不要打开，**阶段**只决定它落在哪个目录与推进顺序，
+> **槽位**才是流程的一等对象。项目里同一份数据投影成 `.trustee/README.md` 的槽位表
+> （`loopctl.py view` 渲染），两处同源。
 
-## 为什么要这张表
+## 槽位是什么
 
-层与阶段是多对多，不能靠同一套名字同时表达：
+3.0 不再维护「层 → 阶段」两套坐标系，只留**槽位**：
 
-- `DESIGN` 一个阶段产两层工件——`workorders.md`(L2) 与 `gwt.md`(L3)
-- `CHARTER` 是横切契约，不属于 L0–L4 任何一层
-- `SURVEY` 产出的是与 L0 并列的第二只读锚（AS-IS 事实），不在五层之内
-- 返工不是阶段：`rework <目标>` 只是重新进入已有阶段，不产新工件、不建新目录
+- 一个槽位 = 一次落盘的一份产物；它的产出者、上游输入、判据、模板、读者、形态都写在
+  `slots.py` 的一行里。目录、`next` / `brief` / `gate` / 视图 / 本表都从这一行派生。
+- **阶段只是槽位的分组标签**：`.trustee/<阶段>/<产物>` 一级目录，与 `loopctl` 的阶段名
+  （`CHARTER / SPEC / SURVEY / DESIGN / IMPLEMENT / VERIFY / DONE`）逐字一致，检索零映射成本。
+- **返工、派单、交接都不是目录**：`rework <槽位|阶段>` 只重开已有槽位；`brief` 按槽位
+  `inputs` 给出必读清单；交接写在产物末尾的 `## 交接` 四节（视角槽位以 `## 理解条目` 表
+  为交接体，见 `handoff` 标记）。
+- **形态由 `block` 决定**：`once` 每需求一份；`per_unit` 每个设计单元一份
+  （模板槽位 `IMPLEMENT-<DS>.md`，表内按模板槽位列一行；实际落盘文件名把 `<DS>` 换成
+  `workorders.md` 的单元号，如 `DS-01`）；`per_repo` 日志/证据类按端仓各记一份。
+- **返工落点由阶段表派生**：`STAGE_TABLE` 的 `reworkable` 标出可作 `rework` 目标的阶段
+  （`SPEC / SURVEY / DESIGN / IMPLEMENT`），`back_to()` 按阶段序取前一阶段；例外
+  （`CHARTER` 立项锚不可回退、`VERIFY` 复核不是重跑目标、`DONE` 本轮终点）连同理由写在表里。
 
-因此目录按 **`层/阶段/`** 命名（v4 起）：第一级是 `LAYER_OF`（层，同时回答「回哪一层改」），
-第二级是阶段名（与 `loopctl.py` 的状态名逐字一致，检索零映射成本）。层的归属既写在目录上，
-也作为**工件属性**收录在本表。ID 前缀、追溯矩阵、`check_granularity.py`
-的层位错配判定都以层为轴——它们查这张表与 `LAYER_OF`，不凭文件名猜。
+阶段之外没有「层」这一维需要查：追溯层（L0–L4）与 AS-IS 只留在需求追溯的语义里，
+不再给每份产物贴层号，也就不存在层与阶段的多对多。三套说法的边界与对照表见
+`crosscut/slots-vs-layers.md`。
 
-## 总表
+## 槽位总表
 
 <!-- table:begin 由 paths.py --write-artifact-map 生成 -->
-| 读者 | 层 | 阶段 | 工件 | 位置 | 阶段门禁 |
-|---|---|---|---|---|---|
-| human | 横切 | 全阶段 | `README.md` | `.trustee/` | — |
-| machine | L0 | CHARTER | `change-log.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| machine | L0 | CHARTER | `impact.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| machine | L0 | CHARTER | `intake.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| machine | L0 | CHARTER | `raw.md` | `.trustee/L0/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| machine | L0 | VERIFY | `backcheck.md` | `.trustee/L0/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L1 | SPEC | `spec.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
-| machine | L1 | SPEC | `traceability.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
-| machine | AS-IS | SURVEY | `baseline_tests.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
-| machine | AS-IS | SURVEY | `build-baseline.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
-| machine | AS-IS | SURVEY | `lint-baseline.txt` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
-| machine | AS-IS | SURVEY | `reality-audit.md` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
-| machine | AS-IS | SURVEY | `survey-ledger.md` | `.trustee/AS-IS/SURVEY/` | `check_reality.py` + `check_survey.py` + `verify_evidence.py` |
-| machine | AS-IS | VERIFY | `current_tests.txt` | `.trustee/AS-IS/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L2 | DESIGN | `workorders.md` | `.trustee/L2/DESIGN/` | `check_units.py` + `check_granularity.py` |
-| machine | L3 | DESIGN | `gwt.md` | `.trustee/L3/DESIGN/` | `check_units.py` + `check_granularity.py` |
-| machine | L4 | VERIFY | `build.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `changed.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `convergence.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `evidence.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `lint.txt` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `review-input.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | VERIFY | `review.md` | `.trustee/L4/VERIFY/` | `check_evidence.py` + `check_review.py` + `rollup_coverage.py` + `check_convergence.py` + `check_backcheck.py` + `check_survey.py` + `replay_gate.py` + `verify_evidence.py` |
-| machine | L4 | DONE | `acceptance.md` | `.trustee/L4/DONE/` | `check_acceptance.py` |
-| machine | 横切 | CHARTER | `commands.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| machine | 横切 | CHARTER | `sources.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| ai | L1 | SPEC | `requirements-checklist.md` | `.trustee/L1/SPEC/` | `check_spec.py` + `check_granularity.py` + `check_l0.py` + `check_l0_anchor（原文指纹）` |
-| ai | 横切 | CHARTER | `charter.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| ai | 横切 | CHARTER | `constraints.md` | `.trustee/crosscut/CHARTER/` | `toolchain-probe.py` + `check_sources.py` + `check_l0_anchor（原文指纹）` |
-| — | — | IMPLEMENT | （无独立工件：代码在项目里） | — | `replay_gate.py` + `设计申报对账` + `暂存区检查（git 仓）` + `git 红线（git 仓）` + `生成 review-input.md` |
+| 读者 | 阶段 | 声明 | 槽位 | 落点 | 判据 | 必过 |
+|---|---|---|---|---|---|---|
+| human | 全阶段 | — | `README.md` | `.trustee/` | `—` | 否 |
+| machine | CHARTER | contract | `commands.md` | `.trustee/CHARTER/` | `toolchain_probe` | 是 |
+| machine | CHARTER | contract | `intake.md` | `.trustee/CHARTER/` | `exists` | 是 |
+| machine | CHARTER | anchor | `raw.md` | `.trustee/CHARTER/` | `l0_anchor` | 是 |
+| machine | CHARTER | contract | `sources.md` | `.trustee/CHARTER/` | `check_sources` | 是 |
+| machine | CHARTER | contract | `change-log.md` | `.trustee/CHARTER/` | `none` | 否（event） |
+| machine | CHARTER | contract | `impact.md` | `.trustee/CHARTER/` | `none` | 否（event） |
+| machine | SPEC | view | `SPEC-perspective-a.md` | `.trustee/SPEC/` | `perspective` | 是 |
+| machine | SPEC | view | `SPEC-perspective-b.md` | `.trustee/SPEC/` | `perspective` | 是 |
+| machine | SPEC | view | `SPEC-perspective-c.md` | `.trustee/SPEC/` | `perspective` | 是 |
+| machine | SPEC | spec | `perspective-merge.md` | `.trustee/SPEC/` | `perspective_merge` | 是 |
+| machine | SPEC | spec | `spec.md` | `.trustee/SPEC/` | `check_spec` | 是 |
+| machine | SPEC | spec | `traceability.md` | `.trustee/SPEC/` | `check_l0` | 是 |
+| machine | SURVEY | evidence | `baseline_tests.txt` | `.trustee/SURVEY/` | `log_provenance` | 是 |
+| machine | SURVEY | current | `reality-audit.md` | `.trustee/SURVEY/` | `check_reality` | 是 |
+| machine | SURVEY | current | `survey-ledger.md` | `.trustee/SURVEY/` | `check_survey` | 是 |
+| machine | SURVEY | evidence | `build-baseline.txt` | `.trustee/SURVEY/` | `log_provenance` | 否（policy） |
+| machine | SURVEY | evidence | `lint-baseline.txt` | `.trustee/SURVEY/` | `log_provenance` | 否（policy） |
+| machine | DESIGN | acceptance | `gwt.md` | `.trustee/DESIGN/` | `check_gwt` | 是 |
+| machine | DESIGN | design | `workorders.md` | `.trustee/DESIGN/` | `check_workorders` | 是 |
+| machine | IMPLEMENT | record | `IMPLEMENT-<DS>.md` | `.trustee/IMPLEMENT/` | `coder_unit` | 是 |
+| machine | VERIFY | review | `backcheck.md` | `.trustee/VERIFY/` | `check_backcheck` | 是 |
+| machine | VERIFY | review | `convergence.md` | `.trustee/VERIFY/` | `check_convergence` | 是 |
+| machine | VERIFY | evidence | `current_tests.txt` | `.trustee/VERIFY/` | `log_provenance` | 是 |
+| machine | VERIFY | evidence | `evidence.md` | `.trustee/VERIFY/` | `check_evidence` | 是 |
+| machine | VERIFY | review | `review.md` | `.trustee/VERIFY/` | `check_review` | 是 |
+| machine | VERIFY | evidence | `build.txt` | `.trustee/VERIFY/` | `log_provenance` | 否（policy） |
+| machine | VERIFY | evidence | `changed.txt` | `.trustee/VERIFY/` | `exists` | 否（event） |
+| machine | VERIFY | evidence | `lint.txt` | `.trustee/VERIFY/` | `log_provenance` | 否（policy） |
+| machine | VERIFY | record | `review-input.md` | `.trustee/VERIFY/` | `exists` | 否（event） |
+| machine | DONE | review | `acceptance.md` | `.trustee/DONE/` | `check_acceptance` | 否（policy） |
+| ai | CHARTER | contract | `charter.md` | `.trustee/CHARTER/` | `exists` | 是 |
+| ai | CHARTER | contract | `constraints.md` | `.trustee/CHARTER/` | `none` | 否（event） |
+| ai | SPEC | spec | `requirements-checklist.md` | `.trustee/SPEC/` | `none` | 否（advisory） |
 
 <!-- table:end -->
 
@@ -66,39 +81,32 @@
 
 | 值 | 含义 | 由什么兑现 |
 |---|---|---|
-| `machine` | 脚本读它的内容，不合规就拒绝 | `check_release.py` 核对确有脚本提到它 |
-| `ai` | 下一轮 AI 落笔前必须读 | 必须出现在 `loopctl.STAGE_READS`，`next` 会点名 |
-| `human` | 人只看这一份 | `render_view()` 从 `state.json` 现算，每次 `save` 重写、删掉自动重建 |
+| `machine` | 脚本读它的内容，不合规就拒绝 | 本表「判据」列给出裁决器；`check_release.py` 核对确有脚本消费它 |
+| `ai` | 下一轮 AI 落笔前必须读 | `slots.py` 的 `inputs` 关系（`brief` 据此点名）与 `reader` 字段 |
+| `human` | 人只看这一份 | `render_view()` 从 `state.json` 现算的 `.trustee/README.md`，删掉自动重建 |
 
-`human` 只有一行（`.trustee/README.md`）：它是 state 的视图，不是需要维护的工件，
-所以不进门禁。`—` 也只出现在 IMPLEMENT 行——那个阶段只产代码，没有工件。
+`human` 只有一行（`.trustee/README.md`）：它是 state 的视图，不是需要维护的产物，
+所以不进门禁，判据列写 `—`。`ai` 槽位全部可选（`advisory` 或 `event`）：它们是辅助阅读
+材料或事件记录，不卡阶段完成。
 
-**「阶段门禁」是该阶段全部裁决脚本的并集，不是这一份产物的裁决者**：`backcheck.md` 只由
-`check_backcheck.py` 判，验收时却要和同阶段其它产物一起过整组门禁。逐份对应关系见
-`DOC-MAP.md` 表 A 与各层方法文档，不在这张表里重复。
+**「判据」是这一份槽位的裁决器，不是整个阶段的门禁**：一次 `gate <阶段> pass` 会
+逐一裁决该阶段全部待过的必过槽位（`loopctl.py` 按 `gate` 键分发），阶段归属看本表第二列。
 
-出现一份"脚本不读、`next` 也不点名"的工件，即应删除：
+出现一份「脚本不读、`next` 也不点名」的槽位，即应删除或并入已有槽位，不另设目录：
 
-- `convergence-spec.md` → 并进 `convergence.md` 的三视角比对；
-- `diff-audit.md` → 并进 `evidence.md` 的「改动边界」一节；
-- `human-cards.md` → 改由视图现算（三张卡的内容与 `.trustee/README.md` 逐格重复，
-  且从未有任何脚本刷新它）。
+- 交接单不再落独立文件：并进产物末尾的 `## 交接`；
+- 三视角比对结论并进 `perspective-merge.md`，主规格并进 `spec.md`；
+- 改动边界并进 `evidence.md`，验收结论文档并进 `acceptance.md`。
 
-## 布局代际与回退顺序
+## 布局代际
 
 | 代 | 布局 | 现状 |
 |---|---|---|
-| v4 | `.trustee/<层>/<阶段>/<工件>`，含 `.trustee/state.json` | 当前代，写入只认这里 |
-| v3 | `.trustee/<阶段>/<工件>` | 已发布过，读取继续回退、不搬迁 |
-| v2 | `.trustee/L0..L4/<工件>`，状态在 `.ai-workflow/` | 已发布过，读取继续回退、不搬迁 |
-| v1 | 工件全部堆在项目根 | 最早期，读取继续回退、不搬迁 |
+| 3.0 | `.trustee/<阶段>/<产物>` + `.trustee/state.json` | 唯一支持的布局，写入只认这里 |
+| 2.x 及更早 | `.trustee/<层>/<阶段>/`、`.trustee/<阶段>/`、`.trustee/L0..L4/`、根级散落 | **不读、不迁移、不兼容** |
 
-为什么要两级：层回答「出问题回哪一层改」，阶段回答「谁产出的」。同一个阶段跨层时
-产物不同（`VERIFY` 在 L4 留证据、在 L0 记欠账、在 AS-IS 存测试日志），所以目录必须是
-`层/阶段/` 两级——只按阶段分目录会使这个事实被隐藏在索引表的注解里。
-
-读取顺序固定为 v4 → v3 → v2 → v1（`paths.resolve()`），因此"新布局优先"是确定的：
-不会因为旧位置存在一份副本，就静默改变 loop 的输入。
-搬迁工具已移除：旧代工件只读不搬，写入一律落 v4。老项目因此会同时留着新旧两份同名工件，
-读取按上面的顺序取新的那份——不矛盾，只是磁盘上多一份。想把旧代收干净，就按
-`.trustee/<层>/<阶段>/` 把还在用的工件重写一遍。
+3.0 不做向下兼容：目录结构、`state.json` 结构与命令面（无 `enter`；`gate` 不再带
+`--artifact`，只有 `accept --artifact` 仍按产物登记验收）都是新设计，旧项目需重新
+`kickoff` 走一遍流程，而不是在旧状态上打补丁。`paths.resolve()` 只查
+`.trustee/<阶段>/<产物>` 一处（唯一保留的旧口径：工件摊在项目根的项目按「无基线」
+处理，改动清单写 `- 改动清单：不可用`）。

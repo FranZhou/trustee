@@ -1,7 +1,7 @@
 # 成熟工具采纳地图：哪些检查该用现成的，哪些必须自建
 
-> 结论先给：**规则内容和判定机制用现成的，工件结构与层间契约必须自建。**
-> 混着来会两头不讨好——自己重写 INCOSE 的模糊词表是浪费；指望现成工具判断"这层有没有沉够"是幻想，因为没人做过。
+> 结论先给：**规则内容和判定机制用现成的，工件结构与槽位间契约必须自建。**
+> 混着来会两头不讨好——自己重写 INCOSE 的模糊词表是浪费；指望现成工具判断"这条追溯层有没有沉够"是幻想，因为没人做过。
 
 ## 一、先区分三类东西
 
@@ -11,7 +11,7 @@
 |---|---|---|---|
 | **规则内容** | 模糊词表、INCOSE 42 条、Gherkin 语法、Clean Architecture 分层 | **是** | 这些是行业几十年沉淀的共识，我们重写只会更差、更漏 |
 | **判定机制** | linter 引擎、解析器、SARIF/JSON 输出、CI 集成、pre-commit | **是** | 引擎的边界处理（跳过代码块、区分表格单元格）极其琐碎，自建必出现问题 |
-| **工件结构与层间契约** | 五层模型、降熵阶梯、`CON-xx`、`REG` Regression Invariant、层位错配判定 | **否** | 现成工具都假设"传统规格文档 + 人工评审"，没有面向"AI 逐层执行、逐层验收"的模型 |
+| **工件结构与槽位间契约** | 五层追溯模型、降熵阶梯、`CON-xx`、`REG` Regression Invariant、层位错配判定 | **否** | 现成工具都假设"传统规格文档 + 人工评审"，没有面向"AI 逐层执行、逐层验收"的模型 |
 
 第三类没人做，是因为它针对的是 **AI 生成文档特有的失败模式**：自我验证、幻觉复用、"功能正常"式假验收。传统需求工程默认作者是人，不会出现"AI 自己写验收又自己判通过"的问题。
 
@@ -156,7 +156,7 @@ OpenFastTrace（OFT）是 Java 写的需求追溯套件，2026-08 发布 4.7.0�
 2. OFT 是 JVM 工具：非 JVM 技术栈（iOS / Go / Node / Rust 等）要为它引入 JVM 运行时与构建集成，成本不低；
 3. 我们还需要 OFT 没有的层位检查（`check_granularity`）与自我验证防护（`verify_evidence` / `replay_gate`），换掉反而要拼两套。
 
-**决策**：轻量/单人项目继续用 `rollup_coverage.py`；**多人协作、需要交付审计或进入受监管行业的项目，直接整接 OFT**，我们只保留层位与自我证明两道自建闸门。已在 `toolchain-probe.py` 加入探测，装了就在 `.trustee/crosscut/CHARTER/commands.md` 里登记。
+**决策**：轻量/单人项目继续用 `rollup_coverage.py`；**多人协作、需要交付审计或进入受监管行业的项目，直接整接 OFT**，我们只保留层位与自我证明两道自建闸门。已在 `toolchain-probe.py` 加入探测，装了就在 `.trustee/CHARTER/commands.md` 里登记。
 
 **立刻可做的借鉴**：把 `duplicate`、`unwanted`、`transitive defect` 三个检查维度补进 `rollup_coverage.py` 的报告段——不需要换引擎，加上检查项即可。三项均已落地，见第七节采纳清单。
 
@@ -174,7 +174,7 @@ Muter 是 Swift 的变异测试工具（MIT，支持 Xcode 工程与 SPM，CLI +
 
 这才是"证据强度"从口号变成事实。代价是慢，所以放在 VERIFY 的关键路径上，不进每次提交。
 
-**接入状态**：`verify_evidence.py --mutation-report <file>` 已实现，按"文件级"判定——只要某文件存在存活变异体，审计中涉及该文件的变更项就判"无回归不可信"，要求把对应 `auto` 证据降级为 `review` 并补断言。不做到行级是刻意的：行级映射需要把 AC 追踪到具体代码行，当前 L3 只承诺到"证据钩子"，强行做会引入新的假精度。
+**接入状态**：`verify_evidence.py --mutation-report <file>` 已实现，按"文件级"判定——只要某文件存在存活变异体，审计中涉及该文件的变更项就判"无回归不可信"，要求把对应 `auto` 证据降级为 `review` 并补断言。不做到行级是刻意的：行级映射需要把 AC 追踪到具体代码行，当前验收契约（L3）只承诺到"证据钩子"，强行做会引入新的假精度。
 
 解析器不绑定 Muter 的 schema：各版本 JSON 结构不同（顶层按文件名分组 / 按绝对路径分组），所以只递归找 `mutants` 列表再向邻近字段取路径，JSON 解析失败时退化为文本扫描。**验证口径要如实说明**：JSON 与纯文本两种格式用按 Muter 公开输出结构构造的样例验证通过，本机未安装 Muter，未在真实工具输出上跑过。装了之后建议先用一次真实报告回归。
 
@@ -193,11 +193,11 @@ Skill 里对 checklist 的定义很锋利：**"Checklists are UNIT TESTS FOR REQ
 - ✅ "Is 'prominent display' quantified with specific sizing?"
 - ✅ "Are error response formats specified for all failure scenarios?"
 
-而且它强调一个语义：**`[x]` 表示"需求质量达标"，不表示"功能已实现"**。这个区分在我们这套里同样重要——我们的 G1 门禁通过，也只代表"规格写清楚了"，不代表代码写了。
+而且它强调一个语义：**`[x]` 表示"需求质量达标"，不表示"功能已实现"**。这个区分在我们这套里同样重要——我们的 SPEC 门禁（G1）通过，也只代表"规格写清楚了"，不代表代码写了。
 
 **为什么它对我们有额外价值**：脚本只能查"有没有写"，查不出"写得够不够具体"。checklist 补的正是这个空档，而且是**可交给 AI 逐条判、也可交给人抽查**的形态（比让人读 2000 字规格高效得多）。
 
-落地为 `assets/L1/requirements-checklist.template.md`，并在 `check_granularity.py` 同源约束下检查条目形态（不能以 Verify/Test 开头）。
+落地为 `assets/SPEC/requirements-checklist.template.md`，并在 `check_granularity.py` 同源约束下检查条目形态（不能以 Verify/Test 开头）。
 
 ## 五、接入原则：探测 + 降级，不做硬依赖
 
@@ -216,7 +216,7 @@ toolchain-probe.py 探测 → 装了 → 门禁调用外部工具
 
 | 我们的机制 | 为什么现成工具做不到 |
 |---|---|
-| `check_granularity.py` 层位错配 | 传统工具假设"文档写给人看"，不判断"这条内容该不该在这一层" |
+| `check_granularity.py` 层位错配 | 传统工具假设"文档写给人看"，不判断"这条内容该不该在这条追溯层" |
 | `verify_evidence.py` 回译核对 | 传统工具假设作者诚实；我们需要核对"文档声称的文件/行号/命中数是否真实存在" |
 | `replay_gate.py` 提案权/批准权分离 | 传统工具假设改动经过人工 review；我们需要机械地防止"AI 自己改、自己判通过" |
 
@@ -228,10 +228,10 @@ toolchain-probe.py 探测 → 装了 → 门禁调用外部工具
 |---|---|
 | 生成 `assets/vale/` 配置与中文规则集（INCOSE R7/R8/R9/R10 可自动化部分） | ✅ 完成，**已实测**：6/6 命中，代码块正确跳过 |
 | `toolchain-probe.py` 探测 vale/muter/oft/swiftlint | ✅ 完成 |
-| `assets/L1/requirements-checklist.template.md`（Spec Kit 形态） | ✅ 完成 |
+| `assets/SPEC/requirements-checklist.template.md`（Spec Kit 形态） | ✅ 完成 |
 | `check_granularity.py` 校验清单条目形态（禁实现式问句、必须问句） | ✅ 完成并实测拦截 |
 | `rollup_coverage.py` 补 `duplicate` 检查 | ✅ 完成（同 ID 同版本重复定义 → 阻断） |
-| `rollup_coverage.py` 补 `unwanted`/`transitive defect` | ✅ 完成（表内 parent 与链接表不一致；上游未 reviewed 则下游证据不计分） |
+| `rollup_coverage.py` 补 `unwanted`/`transitive defect` | ✅ 完成（表内 parent 与 workorders/gwt 块头 parent 不一致；上游未 reviewed 则下游证据不计分） |
 | 证据 revision 机制（对齐 OFT 的 `predated`/`outdated`） | ✅ 完成：`RS-01@2` 语法已定；predated 不计覆盖、outdated 不计分 |
 | Muter 接入 `verify_evidence.py`（存活变异体 → 证据降级） | ✅ 完成：`--mutation-report`，兼容 JSON/纯文本两种报告 |
 | Vale 接进 `check_spec.py`（装了则先跑词表，没装则用以内置规则代替） | ✅ 完成：VALE_BIN/PATH/`.tools/vale` 三级查找，不可用时静默退回 |
@@ -239,5 +239,5 @@ toolchain-probe.py 探测 → 装了 → 门禁调用外部工具
 **剩余未采纳项**（评估后判定不值得，理由留档）：
 
 - `OFT` 全量接入：它的追溯模型与我们五层不兼容，且需要 JDK 常驻。我们已复刻它最有价值的四项判定（duplicate/unwanted/predated+outdated/transitive），剩余收益不足以抵偿迁移成本。
-- `OFT` 的 `unwanted` 完整语义（覆盖到错误<b>类型</b>的条目）：我们只做到"parent 与链接表不一致"，更细的类型匹配需要给每条链接声明目标类型，当前层模型的 ID 前缀已隐含类型，收益有限。
+- `OFT` 的 `unwanted` 完整语义（覆盖到错误<b>类型</b>的条目）：我们只做到"parent 与 workorders/gwt 块头 parent 不一致"，更细的类型匹配需要给每条链接声明目标类型，当前层模型的 ID 前缀已隐含类型，收益有限。
 

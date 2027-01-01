@@ -3,9 +3,13 @@
   "checks": [
     {
       "script": "check_reality.py",
-      "args": ["reality-audit.md"],
+      "args": [
+        ".trustee/SURVEY/reality-audit.md"
+      ],
       "exit": 1,
-      "contains": ["case 数与声称不符"]
+      "contains": [
+        "case 数与声称不符"
+      ]
     }
   ]
 }

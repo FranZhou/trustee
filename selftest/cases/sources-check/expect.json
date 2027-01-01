@@ -4,7 +4,7 @@
     {
       "script": "check_sources.py",
       "args": [
-        "sources.md",
+        ".trustee/CHARTER/sources.md",
         "--root",
         "."
       ],
@@ -14,7 +14,7 @@
     {
       "script": "check_sources.py",
       "args": [
-        "sources.md",
+        ".trustee/CHARTER/sources.md",
         "--root",
         "."
       ],
@@ -24,7 +24,7 @@
     {
       "script": "check_sources.py",
       "args": [
-        "sources.md",
+        ".trustee/CHARTER/sources.md",
         "--root",
         "."
       ],
@@ -37,7 +37,7 @@
     {
       "script": "check_sources.py",
       "args": [
-        "sources.md",
+        ".trustee/CHARTER/sources.md",
         "--root",
         "."
       ],
@@ -50,7 +50,7 @@
     {
       "script": "check_sources.py",
       "args": [
-        "sources.md",
+        ".trustee/CHARTER/sources.md",
         "--root",
         "."
       ],
@@ -63,7 +63,7 @@
     {
       "script": "check_sources.py",
       "args": [
-        "sources.md",
+        ".trustee/CHARTER/sources.md",
         "--root",
         "."
       ],
@@ -77,7 +77,7 @@
     {
       "script": "check_sources.py",
       "args": [
-        "sources.md",
+        ".trustee/CHARTER/sources.md",
         "--root",
         "."
       ],
@@ -90,7 +90,7 @@
     {
       "script": "check_sources.py",
       "args": [
-        "sources.md",
+        ".trustee/CHARTER/sources.md",
         "--root",
         "."
       ],

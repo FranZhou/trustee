@@ -35,16 +35,16 @@ cat > reality-audit.md <<'EOF'
 - 回归验证：基线 2 条用例
 EOF
 
-export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/L0:$ROOT/scripts/L1:$ROOT/scripts/L2:$ROOT/scripts/L3:$ROOT/scripts/L4:$ROOT/scripts/AS-IS:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
+export PYTHONPATH="$ROOT/scripts:$ROOT/scripts/CHARTER:$ROOT/scripts/SPEC:$ROOT/scripts/SURVEY:$ROOT/scripts/DESIGN:$ROOT/scripts/VERIFY:$ROOT/scripts/crosscut:$ROOT/scripts/control:$ROOT/scripts/dev:$ROOT/scripts/meta"
 fail=0
 
 # 实现之后：同一个搜索现在命中 3 处
 printf 'needle = 1\nneedle = 2\nneedle = 3\n' >> src/a.py
 
 set +e
-python3 "$ROOT/scripts/AS-IS/verify_evidence.py" reality-audit.md . > now.log 2>&1
+python3 "$ROOT/scripts/SURVEY/verify_evidence.py" reality-audit.md . > now.log 2>&1
 now=$?
-python3 "$ROOT/scripts/AS-IS/verify_evidence.py" reality-audit.md . --at "$BASE" > at.log 2>&1
+python3 "$ROOT/scripts/SURVEY/verify_evidence.py" reality-audit.md . --at "$BASE" > at.log 2>&1
 at=$?
 set -e
 
@@ -55,7 +55,7 @@ grep -q "的源码核对" at.log && { echo "[FAIL] 放行路径不该有失败�
 
 # 快照取不到时要说清按什么核的，不能静默改口径
 set +e
-python3 "$ROOT/scripts/AS-IS/verify_evidence.py" reality-audit.md . --at deadbeefdeadbeef > bad.log 2>&1
+python3 "$ROOT/scripts/SURVEY/verify_evidence.py" reality-audit.md . --at deadbeefdeadbeef > bad.log 2>&1
 bad=$?
 set -e
 [ "$bad" = 1 ] || { echo "[FAIL] 取不到快照时应退回当前源码并照常裁决，实得 exit=$bad"; fail=1; }

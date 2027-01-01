@@ -2,6 +2,14 @@
   "why": "勘察写的是改动前的现状。到 VERIFY 用改完的代码重数命中数，诚实的「0 处」变成几十处，被判「勘察失实」——核对的时间点错了，不是文档造假。这条用例钉住：按交付时源码核必须拦，按 --at <勘察时 commit> 核必须放行，快照取不到时要说明改用了什么基准（不许静默换口径）。",
   "isolate": true,
   "checks": [
-    {"script": "selftest/cases/verify-at-snapshot/verify.sh", "runner": "sh", "args": [], "exit": 0, "contains": ["按交付源码拦截 / 按勘察快照放行 / 快照取不到时说明基准"]}
+    {
+      "script": "selftest/cases/verify-at-snapshot/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "按交付源码拦截 / 按勘察快照放行 / 快照取不到时说明基准"
+      ]
+    }
   ]
 }

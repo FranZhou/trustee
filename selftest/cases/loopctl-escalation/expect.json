@@ -28,13 +28,12 @@
     {
       "script": "loopctl.py",
       "args": [
-        "enter",
-        "SPEC"
+        "status"
       ],
-      "exit": 0,
       "contains": [
-        "进入 SPEC"
-      ]
+        "stage   : SPEC"
+      ],
+      "exit": 0
     },
     {
       "script": "loopctl.py",
@@ -89,8 +88,8 @@
       "exit": 1,
       "contains": [
         "等待人工决策",
-        "继续在本层修",
-        "回退到上一层（CHARTER）",
+        "继续在本阶段修",
+        "回退到上一阶段（CHARTER）",
         "人工接手",
         "loopctl.py answer"
       ]
@@ -116,7 +115,7 @@
       ],
       "exit": 0,
       "contains": [
-        "state   : SPEC",
+        "stage   : SPEC",
         "attempts: 0/3",
         "rules   : 1 条已沉淀"
       ]

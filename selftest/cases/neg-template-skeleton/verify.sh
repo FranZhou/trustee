@@ -11,7 +11,7 @@ fail=0
 
 # 不用 $(run ...)：命令替换会开子 shell，exit code 带不回来。
 run() {
-    if (cd "$d" && python3 "$ROOT/scripts/L2/check_units.py" "$1") > "$d/out.txt" 2>&1; then
+    if (cd "$d" && python3 "$ROOT/scripts/DESIGN/check_units.py" "$1") > "$d/out.txt" 2>&1; then
         rc=0
     else
         rc=$?
@@ -19,7 +19,7 @@ run() {
     out=$(cat "$d/out.txt")
 }
 
-for pair in "L2/workorders.template.md:workorders.md" "L3/gwt.template.md:gwt.md"; do
+for pair in "DESIGN/workorders.template.md:workorders.md" "DESIGN/gwt.template.md:gwt.md"; do
     src=${pair%%:*}; dst=${pair##*:}
     cp "$ROOT/assets/$src" "$d/$dst"
     run "$dst"
@@ -33,7 +33,7 @@ for pair in "L2/workorders.template.md:workorders.md" "L3/gwt.template.md:gwt.md
 done
 
 # 填好的文档 + 代码块里的花括号：必须放行
-cp "$ROOT/selftest/cases/golden/workorders.md" "$d/filled.md"
+cp "$ROOT/selftest/cases/golden/.trustee/DESIGN/workorders.md" "$d/filled.md"
 cat >> "$d/filled.md" <<'EOF'
 
 ### 示例（代码块里的花括号不是占位符）

@@ -4,30 +4,60 @@
   "checks": [
     {
       "script": "loopctl.py",
-      "args": ["init", "amend-source"],
+      "args": [
+        "init",
+        "amend-source"
+      ],
       "exit": 0,
-      "contains": ["初始化"]
+      "contains": [
+        "初始化"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["amend", "空 groupIds 视为公共数据", "--source", "observed"],
+      "args": [
+        "amend",
+        "空 groupIds 视为公共数据",
+        "--source",
+        "observed"
+      ],
       "exit": 1,
-      "contains": ["必须带 --evidence", "不是观测，是叙述"]
+      "contains": [
+        "必须带 --evidence",
+        "不是观测，是叙述"
+      ]
     },
     {
       "script": "loopctl.py",
-      "args": ["amend", "空 groupIds 视为公共数据", "--source", "observed",
-               "--evidence", "psql -c 'select count(*) from customers where group_ids={}' -> 37"],
+      "args": [
+        "amend",
+        "空 groupIds 视为公共数据",
+        "--source",
+        "observed",
+        "--evidence",
+        "psql -c 'select count(*) from customers where group_ids={}' -> 37"
+      ],
       "exit": 0,
-      "contains": ["追加需求已写入"],
-      "file_contains": ".trustee/L0/CHARTER/change-log.md::| observed | psql -c"
+      "contains": [
+        "追加需求已写入"
+      ],
+      "file_contains": ".trustee/CHARTER/change-log.md::| observed | psql -c"
     },
     {
       "script": "loopctl.py",
-      "args": ["amend", "运营要求导出上限 1 万行", "--source", "stated", "--reason", "运营口述"],
+      "args": [
+        "amend",
+        "运营要求导出上限 1 万行",
+        "--source",
+        "stated",
+        "--reason",
+        "运营口述"
+      ],
       "exit": 0,
-      "contains": ["追加需求已写入"],
-      "file_contains": ".trustee/L0/CHARTER/change-log.md::| stated | 运营口述"
+      "contains": [
+        "追加需求已写入"
+      ],
+      "file_contains": ".trustee/CHARTER/change-log.md::| stated | 运营口述"
     }
   ]
 }

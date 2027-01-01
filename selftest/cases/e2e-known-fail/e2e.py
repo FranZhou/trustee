@@ -122,7 +122,7 @@ def walk_to_done(proj: Path) -> str:
         "--accept", "python3 -m unittest discover -v 无新增失败（基线既有失败 1 条保持原样）",
     ], proj, want="CHARTER")
 
-    commands = proj / ".trustee" / "crosscut" / "CHARTER" / "commands.md"
+    commands = paths.target("commands.md", proj)
     commands.parent.mkdir(parents=True, exist_ok=True)
     commands.write_text(
         "# 命令契约 — RUN 级\n\n## 五槽位\n\n"
@@ -145,7 +145,6 @@ def walk_to_done(proj: Path) -> str:
     shutil.copyfile(FIXTURE / "artifacts" / "sources.md",
                     paths.target("sources.md", proj))
     loop("gate", "CHARTER", "pass", want="CHARTER 门禁通过")
-    loop("enter", "SPEC")
     for name in ("spec.md", "traceability.md", "reality-audit.md", "workorders.md",
                  "gwt.md", "evidence.md", "review.md", "convergence.md",
                  "backcheck.md"):
@@ -157,24 +156,15 @@ def walk_to_done(proj: Path) -> str:
     shutil.copyfile(FIXTURE / "artifacts" / "survey-ledger.md", ledger)
     copy_fixture(FIXTURE / "artifacts" / "evidence", ledger.parent / "evidence")
 
-    loop("gate", "SPEC", "pass", "--artifact",
-         str(paths.target("spec.md", proj).relative_to(proj)), want="SPEC 门禁通过")
-    loop("enter", "SURVEY")
+    loop("gate", "SPEC", "pass", want="SPEC 门禁通过")
     # 关键点 1：基线测试命令 exit 1（1 条既有失败），SURVEY 门禁仍须放行并登记红色基线。
-    survey = loop("gate", "SURVEY", "pass", "--artifact",
-                  str(paths.target("reality-audit.md", proj).relative_to(proj)),
-                  "--artifact", str(ledger.relative_to(proj)),
-                  "--run-checks", want="SURVEY 门禁通过")
+    survey = loop("gate", "SURVEY", "pass", "--run-checks",
+                  want="SURVEY 门禁通过")
     if "基线测试 exit 1" not in survey.stdout and "基线测试 exit 1" not in survey.stderr:
         print("[FAIL] SURVEY 没有如实提示基线测试 exit 1")
         print(survey.stdout[-2000:])
         raise SystemExit(1)
-    loop("enter", "DESIGN")
-    loop("gate", "DESIGN", "pass",
-         "--artifact", str(paths.target("workorders.md", proj).relative_to(proj)),
-         "--artifact", str(paths.target("gwt.md", proj).relative_to(proj)),
-         want="DESIGN 门禁通过")
-    loop("enter", "IMPLEMENT")
+    loop("gate", "DESIGN", "pass", want="DESIGN 门禁通过")
 
     copy_fixture(FIXTURE / "after", proj)
     git(["add", "-A"], proj)
@@ -187,16 +177,9 @@ def walk_to_done(proj: Path) -> str:
         print(impl.stdout[-2000:])
         raise SystemExit(1)
     stamp_review_input(proj)
-    loop("enter", "VERIFY")
-    loop("gate", "VERIFY", "pass",
-         "--artifact", str(paths.target("evidence.md", proj).relative_to(proj)),
-         "--artifact", str(paths.target("review.md", proj).relative_to(proj)),
-         "--artifact", str(paths.target("convergence.md", proj).relative_to(proj)),
-         "--artifact", str(paths.target("backcheck.md", proj).relative_to(proj)),
-         "--run-checks", want="VERIFY 门禁通过")
-    loop("enter", "DONE", want="进入 DONE")
+    loop("gate", "VERIFY", "pass", "--run-checks", want="VERIFY 门禁通过")
     status = loop("status")
-    if "state   : DONE" not in status.stdout or "chain   : 完好" not in status.stdout:
+    if "stage   : DONE" not in status.stdout or "chain   : 完好" not in status.stdout:
         print("[FAIL] DONE 状态或封印链不对\n" + status.stdout)
         raise SystemExit(1)
     return git(["rev-parse", "HEAD"], proj)
@@ -263,7 +246,7 @@ def negative_checks(proj: Path, survey_base: str) -> None:
         print("[FAIL] 负向变异未命中 contains 断言对象")
         raise SystemExit(1)
     core.write_text(broken, encoding="utf-8")
-    bad_log = c / ".trustee" / "AS-IS" / "VERIFY" / "neg_regression.txt"
+    bad_log = c / ".trustee" / "VERIFY" / "neg_regression.txt"
     run([sys.executable, script("runtests.py"), "--root", ".", "--slot", "test-log",
          "--out", str(bad_log)], c, expect=1)
     run([sys.executable, script("replay_gate.py"), rel(c, "baseline_tests.txt"),
@@ -281,7 +264,7 @@ def negative_checks(proj: Path, survey_base: str) -> None:
         print("[FAIL] 负向变异未命中 test_merge_empty")
         raise SystemExit(1)
     tm.write_text(broken, encoding="utf-8")
-    new_log = c / ".trustee" / "AS-IS" / "VERIFY" / "neg_newfail.txt"
+    new_log = c / ".trustee" / "VERIFY" / "neg_newfail.txt"
     run([sys.executable, script("runtests.py"), "--root", ".", "--slot", "test-log",
          "--out", str(new_log)], c, expect=1)
     run([sys.executable, script("replay_gate.py"), rel(c, "baseline_tests.txt"),
@@ -298,7 +281,7 @@ def negative_checks(proj: Path, survey_base: str) -> None:
         print("[FAIL] 负向变异未找到既有失败用例")
         raise SystemExit(1)
     tc.write_text(t[:idx].rstrip() + "\n", encoding="utf-8")
-    del_log = c / ".trustee" / "AS-IS" / "VERIFY" / "neg_deleted.txt"
+    del_log = c / ".trustee" / "VERIFY" / "neg_deleted.txt"
     run([sys.executable, script("runtests.py"), "--root", ".", "--slot", "test-log",
          "--out", str(del_log)], c, expect=0)
     run([sys.executable, script("replay_gate.py"), rel(c, "baseline_tests.txt"),
@@ -313,7 +296,7 @@ def main() -> int:
         proj.mkdir()
         walk_to_done(proj)
         state = json.loads((proj / ".trustee" / "state.json").read_text(encoding="utf-8"))
-        survey_base = state.get("survey_base") or ""
+        survey_base = (state.get("policy") or {}).get("survey_base") or ""
         if not survey_base:
             print("[FAIL] state.json 没有 survey_base")
             return 1

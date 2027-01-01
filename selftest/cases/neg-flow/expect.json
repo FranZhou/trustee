@@ -3,57 +3,94 @@
   "checks": [
     {
       "script": "check_spec.py",
-      "args": ["no-table.md"],
+      "args": [
+        "no-table.md"
+      ],
       "exit": 1,
-      "contains": ["没有 Happy Path 流程表"]
+      "contains": [
+        "没有 Happy Path 流程表"
+      ]
     },
     {
       "script": "check_spec.py",
-      "args": ["feeling.md"],
+      "args": [
+        "feeling.md"
+      ],
       "exit": 1,
-      "contains": ["这是感受不是状态"]
+      "contains": [
+        "这是感受不是状态"
+      ]
     },
     {
       "script": "check_spec.py",
-      "args": ["dest-invalid.md"],
+      "args": [
+        "dest-invalid.md"
+      ],
       "exit": 1,
-      "contains": ["去向「待定」不合法"]
+      "contains": [
+        "去向「待定」不合法"
+      ]
     },
     {
       "script": "check_spec.py",
-      "args": ["zombie.md"],
+      "args": [
+        "zombie.md"
+      ],
       "exit": 1,
-      "contains": ["没有一个共同词"]
+      "contains": [
+        "没有一个共同词"
+      ]
     },
     {
       "script": "check_spec.py",
-      "args": ["too-long.md"],
+      "args": [
+        "too-long.md"
+      ],
       "exit": 0,
-      "contains": ["[WARN]", "流程过长通常是两趟"]
+      "contains": [
+        "[WARN]",
+        "流程过长通常是两趟"
+      ]
     },
     {
       "script": "check_spec.py",
-      "args": ["no-interrupt.md"],
+      "args": [
+        "no-interrupt.md"
+      ],
       "exit": 1,
-      "contains": ["没有一行标「断」"]
+      "contains": [
+        "没有一行标「断」"
+      ]
     },
     {
       "script": "check_spec.py",
-      "args": ["cover-gap.md"],
+      "args": [
+        "cover-gap.md"
+      ],
       "exit": 1,
-      "contains": ["没有任何一步指向它"]
+      "contains": [
+        "没有任何一步指向它"
+      ]
     },
     {
       "script": "check_spec.py",
-      "args": ["dest-unregistered.md"],
+      "args": [
+        "dest-unregistered.md"
+      ],
       "exit": 1,
-      "contains": ["但「覆盖」里没登记"]
+      "contains": [
+        "但「覆盖」里没登记"
+      ]
     },
     {
       "script": "check_spec.py",
-      "args": ["exempt-abuse.md"],
+      "args": [
+        "exempt-abuse.md"
+      ],
       "exit": 1,
-      "contains": ["把豁免当成了跳过"]
+      "contains": [
+        "把豁免当成了跳过"
+      ]
     }
   ]
 }

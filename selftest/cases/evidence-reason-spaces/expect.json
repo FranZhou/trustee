@@ -1,7 +1,25 @@
 {
   "why": "未配置/不适用的理由判定曾用 `\\S{6,}` 连续非空白字符卡长度：中文理由带空格时（如「仓库未接入 lint 工具」）第一段只有 5 字，真实说明被判成「没给理由」，迫使人去掉空格凑字。这组用例钉住：带空格的中文理由放行，占位理由（无）仍拦。",
   "checks": [
-    {"script": "check_evidence.py", "args": ["evidence-spaced.md", "spec.md"], "exit": 0, "contains": []},
-    {"script": "check_evidence.py", "args": ["evidence-placeholder.md", "spec.md"], "exit": 1, "contains": ["没给理由"]}
+    {
+      "script": "check_evidence.py",
+      "args": [
+        "evidence-spaced.md",
+        ".trustee/SPEC/spec.md"
+      ],
+      "exit": 0,
+      "contains": []
+    },
+    {
+      "script": "check_evidence.py",
+      "args": [
+        "evidence-placeholder.md",
+        ".trustee/SPEC/spec.md"
+      ],
+      "exit": 1,
+      "contains": [
+        "没给理由"
+      ]
+    }
   ]
 }

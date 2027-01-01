@@ -4,9 +4,9 @@
     {
       "script": "check_backcheck.py",
       "args": [
-        "backcheck.md",
-        "traceability.md",
-        "spec.md"
+        ".trustee/VERIFY/backcheck.md",
+        ".trustee/SPEC/traceability.md",
+        ".trustee/SPEC/spec.md"
       ],
       "exit": 0
     }

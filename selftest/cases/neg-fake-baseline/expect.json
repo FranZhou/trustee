@@ -4,7 +4,7 @@
     {
       "script": "verify_evidence.py",
       "args": [
-        "reality-audit.md",
+        ".trustee/SURVEY/reality-audit.md",
         "..",
         "--test-log",
         "test.log"

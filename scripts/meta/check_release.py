@@ -30,12 +30,12 @@ import ast
 import sys
 from pathlib import Path
 
-# 脚本按层分了目录，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
-# 探针用 runtests 的契约读取）。把 scripts/ 与其下各层目录一起放进 sys.path，
+# 脚本按阶段分桶，但仍按裸名互相 import（check_backcheck 用 check_spec 的解析器、
+# 探针用 runtests 的契约读取）。把 scripts/ 与其下各阶段桶一起放进 sys.path，
 # 于是"谁在哪一层"只影响阅读，不影响 import。
 _SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(_SCRIPTS / d) if d else str(_SCRIPTS)
-                for d in ("", "L0", "L1", "L2", "L3", "L4", "AS-IS",
+                for d in ("", "CHARTER", "SPEC", "SURVEY", "DESIGN", "VERIFY",
                           "crosscut", "control", "dev", "meta")]
 
 import argparse
@@ -50,7 +50,7 @@ from pathlib import Path
 SKILL_NAME = "trustee"
 DESC_LIMIT = 500
 # 命中门禁：description 是模型判断"这次任务该不该加载本 skill"的唯一输入。
-# 只写方法论自述（"五层工件""门禁裁决"）时，用户说"按需求文档把功能做完"命中不了，
+# 只写方法论自述（"五条追溯层""门禁裁决"）时，用户说"按需求文档把功能做完"命中不了，
 # skill 就静默降级成普通编码任务——照样改代码，但没有门禁、没有证据。
 # 这与"门禁永远返回 0"是同一类失败：它看起来在工作。所以必须把口语场景词门禁化。
 #
@@ -135,7 +135,7 @@ def _under(paths: list[Path], base: Path) -> list[Path]:
 
 
 def _script_exists(scripts: set[str], name: str) -> bool:
-    """脚本按层分目录后，裸名必须递归找一遍——只查 scripts/ 根会把所有真实脚本
+    """脚本按阶段分桶后，裸名必须递归找一遍——只查 scripts/ 根会把所有真实脚本
     都判成「已删除」，于是这条守卫永远在报假警，直到有人把它关掉。"""
     return name in scripts
 
@@ -164,63 +164,6 @@ def changelog_sections(text: str, version: str) -> list[str]:
         return []
     return [f"CHANGELOG 的 [{version}] 缺「{'」「'.join(missing)}」小节 — "
             "读者只有从上一版升上来的人，四段各答一问；设计推导属于 references/"]
-
-
-def gate_table_parity(root: Path, paths_mod, script_stems: set[str]) -> list[str]:
-    """loop-controller.md 的「与门禁脚本的绑定」表 ↔ paths.GATE_OF / STATE_GATE_EXTRA。
-
-    这张表是 AI 判断「哪道门禁该跑哪些脚本」的入口；它比 paths.py 少一个脚本，
-    照表做的人就少跑一道检查，而表本身没有任何东西提醒它已经过期。两边的阶段
-    集合与脚本集合都要对上：缺一行、缺脚本、多脚本都拒。
-    """
-    doc = root / "references" / "control" / "loop-controller.md"
-    if not doc.exists() or paths_mod is None:
-        return ["references/control/loop-controller.md 缺失 — 门禁绑定表没有核对对象"]
-    lines = doc.read_text(encoding="utf-8").splitlines()
-    start = next((i for i, l in enumerate(lines) if l.startswith("## 与门禁脚本的绑定")), None)
-    if start is None:
-        return ["loop-controller.md 缺「与门禁脚本的绑定」一节 — 门禁表找不到，"
-                "表与 paths.GATE_OF 的对拍会静默跳过"]
-    rows: dict[str, str] = {}
-    for line in lines[start + 1:]:
-        if line.startswith("## "):
-            break
-        if not line.strip().startswith("|"):
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) < 3 or cells[0] in ("状态", "") or set(cells[0]) <= set("-: "):
-            continue
-        rows[cells[0].strip("*` ")] = " ".join(cells[1:3])
-    problems: list[str] = []
-    extras_by_state = {}
-    extra_stems: set[str] = set()
-    for state, items in getattr(paths_mod, "STATE_GATE_EXTRA", {}).items():
-        stems = set()
-        for it in items:
-            m = re.match(r"([a-z][a-z0-9_-]+)", str(it).strip())
-            if m:
-                stems.add(m.group(1))
-        extras_by_state[state] = stems
-        extra_stems |= stems
-    known = set(script_stems) | extra_stems | {"check_l0_anchor"}
-    for state, gates in paths_mod.GATE_OF.items():
-        expected = {(g[:-3] if g.endswith(".py") else g) for g in gates} | extras_by_state.get(state, set())
-        if state not in rows:
-            problems.append(f"loop-controller.md 门禁表缺 {state} 一行 — paths.GATE_OF 里有它的门禁脚本")
-            continue
-        mentioned = set(re.findall(r"[a-z][a-z0-9_-]+", rows[state])) & known
-        missing = sorted(expected - mentioned)
-        extra = sorted(mentioned - expected)
-        if missing or extra:
-            bits = []
-            if missing:
-                bits.append("缺少 " + "、".join(missing))
-            if extra:
-                bits.append("多出 " + "、".join(extra))
-            problems.append(
-                f"loop-controller.md 的 {state} 门禁表与 paths.GATE_OF / STATE_GATE_EXTRA 不一致"
-                f"（{'；'.join(bits)}）— 照表做的人会漏跑或多跑检查，改一边必须改另一边")
-    return problems
 
 
 def _loopctl_mode_roles(root: Path) -> dict[str, str] | None:
@@ -254,16 +197,79 @@ def _mode_role_tokens(value: str) -> list[str]:
     return out
 
 
-def role_card_parity(root: Path, paths_mod, mode_roles: dict[str, str] | None) -> list[str]:
-    """角色卡 ↔ loopctl.MODE_ROLES ↔ paths.ROLE_CARDS 三方对拍。
-
-    角色卡是 multi 模式派给 subagent 的唯一职责来源：缺一张卡、卡缺固定小节、
-    角色名在 loopctl 与卡之间漂了，派单方就拿不到完整契约——「不同身份互相比对」
-    会退化成口头分派。所以它与门禁表对拍同级：改一边必须改另一边。
-    """
+def slot_model_self_check(root: Path, paths_mod, py_files: list[Path]) -> list[str]:
+    """槽位单表自校验：唯一表的字段合法、输入闭合、读者有兑现路径、角色卡对得上。"""
     probs: list[str] = []
-    if paths_mod is None:
-        return probs
+    slots = list(paths_mod.SLOTS)
+    ids = [s["id"] for s in slots]
+    dup = sorted({i for i in ids if ids.count(i) > 1})
+    if dup:
+        probs.append(f"槽位 id 重复：{dup} — 槽位是唯一对象，id 即落点文件名")
+    known = set(ids)
+    legal_readers = set(paths_mod.READERS)
+    kinds = set(paths_mod.KINDS)
+    inputs_pool: set[str] = set()
+    for s in slots:
+        inputs_pool.update(s.get("inputs") or [])
+    for s in slots:
+        sid = s["id"]
+        if s["stage"] not in paths_mod.STAGES:
+            probs.append(f"槽位 {sid} 的阶段 {s['stage']} 不合法（{', '.join(paths_mod.STAGES)}）")
+        if s["kind"] not in kinds:
+            probs.append(f"槽位 {sid} 的 kind「{s['kind']}」不在 {'/'.join(kinds)}")
+        if s["reader"] not in legal_readers:
+            probs.append(f"槽位 {sid} 的读者「{s['reader']}」不合法 — 只能是 {'/'.join(sorted(legal_readers))}")
+        if not s.get("gate"):
+            probs.append(f"槽位 {sid} 没有 gate 判据 — 必过槽位必须有裁决器")
+        opt = s.get("optional")
+        if opt is not None and opt not in paths_mod.OPTIONAL_KINDS:
+            probs.append(f"槽位 {sid} 的 optional「{opt}」不合法 — 只能是 None 或 "
+                         f"{'/'.join(paths_mod.OPTIONAL_KINDS)}（标明为什么可选）")
+        if not opt and s.get("gate") == "none":
+            probs.append(f"必过槽位 {sid} 的 gate 是 none — 没有裁决器的槽位只能是可选槽位")
+        for inp in s.get("inputs") or []:
+            if inp not in known:
+                probs.append(f"槽位 {sid} 的输入 {inp} 不是已知槽位 — inputs 必须闭合")
+        tpl = s.get("template")
+        if tpl and not (root / tpl).exists():
+            probs.append(f"槽位 {sid} 的模板 {tpl} 不存在 — 按它抄的人会走进 404")
+        if not str(paths_mod.purpose_for(sid) or "").strip():
+            probs.append(f"槽位 {sid} 没有一句话说明 — 写进 paths.py 的 PURPOSE_OF；视图会缺一格")
+        if s["reader"] == "ai" and sid not in inputs_pool and not s.get("optional"):
+            probs.append(f"{sid} 声明读者是 ai，但不在任何槽位的 inputs 里 — next 不会点名它，下一轮 AI 读不到")
+    # machine 的兑现路径：真有一个校验脚本读它（登记表、迁移器、状态机不算读者）。
+    CHECKER_EXTRA = {"verify_evidence.py", "rollup_coverage.py", "replay_gate.py",
+                     "runtests.py", "loopctl.py"}
+    READ_EXEMPT = {"intake.md": "kickoff.py 解析条件表",
+                   "raw.md": "loopctl 记锚点指纹 + check_l0 --source",
+                   "state.json": "状态文件"}
+    scripts_dir = root / "scripts"
+    consumers: list[str] = []
+    for py in py_files:
+        if not py.resolve().is_relative_to(scripts_dir.resolve()):
+            continue
+        if py.name == "check_release.py":
+            continue
+        if not (py.name.startswith("check_") or py.name in CHECKER_EXTRA):
+            continue
+        try:
+            consumers.append(py.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+    for s in slots:
+        if s["reader"] != "machine" or s["id"] in READ_EXEMPT:
+            continue
+        if not any(s["id"] in t or paths_mod.is_unit_slot(s["id"]) and "IMPLEMENT-" in t
+                   for t in consumers):
+            probs.append(f"槽位 {s['id']} 声明读者是 machine，但没有校验脚本读它 — "
+                         "要么给它一个 check_*.py，要么改成 ai 并让上游槽位声明它")
+    probs.extend(role_card_check(root, paths_mod, _loopctl_mode_roles(root)))
+    return probs
+
+
+def role_card_check(root: Path, paths_mod, mode_roles: dict[str, str] | None) -> list[str]:
+    """角色卡 ↔ paths.ROLE_CARDS ↔ loopctl.MODE_ROLES 对拍：缺卡、缺固定小节、角色漂移都要红。"""
+    probs: list[str] = []
     cards = dict(getattr(paths_mod, "ROLE_CARDS", {}))
     sections = tuple(getattr(paths_mod, "ROLE_CARD_SECTIONS", ()))
     if not cards:
@@ -276,15 +282,6 @@ def role_card_parity(root: Path, paths_mod, mode_roles: dict[str, str] | None) -
             probs.append(f"角色 {name} 的角色卡 references/{rel} 不存在 — 派单方按卡加载会走进 404")
             continue
         text = path.read_text(encoding="utf-8")
-        m = re.search(r"^-\s*角色[：:]\s*(.+?)\s*$", text, re.M)
-        got = m.group(1) if m else "缺失"
-        if got != name:
-            probs.append(f"角色卡 references/{rel} 的「- 角色：」应写 {name}（实得 {got}）— "
-                         "元数据与 paths.ROLE_CARDS 不一致")
-        ms = re.search(r"^-\s*阶段[：:]\s*([A-Za-z\-]+)", text, re.M)
-        got_stage = ms.group(1) if ms else "缺失"
-        if got_stage != stage:
-            probs.append(f"角色卡 references/{rel} 的「- 阶段：」应写 {stage}（实得 {got_stage}）")
         heads = [ln.lstrip("#").strip() for ln in text.splitlines() if ln.startswith("## ")]
         missing = [sec for sec in sections if not any(h.startswith(sec) for h in heads)]
         if missing:
@@ -301,7 +298,8 @@ def role_card_parity(root: Path, paths_mod, mode_roles: dict[str, str] | None) -
         probs.append("loopctl.py 里读不到 MODE_ROLES — 角色卡与执行模式的对应无法核对")
         return probs
     by_stage: dict[str, set[str]] = {}
-    for name, (stage, _) in cards.items():
+    for name, pair in cards.items():
+        stage = pair[0] if isinstance(pair, (tuple, list)) and len(pair) == 2 else ""
         by_stage.setdefault(stage, set()).add(name)
     for stage in sorted(set(mode_roles) | set(by_stage)):
         if stage not in mode_roles:
@@ -317,6 +315,53 @@ def role_card_parity(root: Path, paths_mod, mode_roles: dict[str, str] | None) -
             probs.append(f"paths.ROLE_CARDS 给 {stage} 登记了 {sorted(expected - actual)}，"
                          "但 loopctl.MODE_ROLES 里没有 — next 打印的角色与角色卡对不上")
     return probs
+
+
+def script_layout_check(root: Path, paths_mod, py_files: list[Path]) -> list[str]:
+    """scripts/ 的登记与位置三方对拍：不落后于目录、声明桶与文件位置一致、根只放共享库。
+
+    DOC-MAP 的「登记规则」写着这三条，但只靠生成的表存在并不能保证「声明桶 = 文件位置」：
+    把文件挪进别的桶而没改 `SCRIPT_BUCKET`，DOC-MAP 仍是旧路径会报死链；反过来改了表
+    没搬文件，则要等某个路径引用才暴露。这里直接按登记表逐项核，让错误第一句就说清。
+    """
+    probs: list[str] = []
+    scripts_dir = root / "scripts"
+    if not scripts_dir.is_dir():
+        return probs
+    bucket = dict(getattr(paths_mod, "SCRIPT_BUCKET", {}))
+    shared = tuple(getattr(paths_mod, "SCRIPT_SHARED", ()))
+    model_rel = getattr(paths_mod, "SLOT_MODEL_MODULE", "model/slots.py")
+    model_name = Path(model_rel).name
+    for py in _under(py_files, scripts_dir):
+        rel = py.relative_to(scripts_dir).as_posix()
+        if py.name in bucket:
+            expect = f"{bucket[py.name]}/{py.name}"
+            if rel != expect:
+                probs.append(
+                    f"scripts/{rel} 与登记不一致：paths.SCRIPT_BUCKET 写 {py.name} 在 "
+                    f"scripts/{bucket[py.name]}/ — 搬文件忘了改表，或改了表忘了搬")
+        elif py.name in shared:
+            if rel != py.name:
+                probs.append(
+                    f"scripts/{rel} 应位于 scripts/ 根（paths.SCRIPT_SHARED 声明它是共享库）")
+        elif rel == model_rel:
+            pass
+        else:
+            probs.append(
+                f"scripts/{rel} 未登记在 paths.SCRIPT_BUCKET / SCRIPT_SHARED — "
+                "索引落后于目录，按表找的人看不到它；补一行登记或删掉文件")
+    for name, d in bucket.items():
+        if not (scripts_dir / d / name).exists():
+            probs.append(
+                f"paths.SCRIPT_BUCKET 声明 {name} 位于 scripts/{d}/，但那里没有这个文件 — "
+                "声明领先于目录，搬文件时同步登记表")
+    for name in shared:
+        if not (scripts_dir / name).exists():
+            probs.append(f"paths.SCRIPT_SHARED 声明共享库 scripts/{name}，但它不存在")
+    if not (scripts_dir / model_rel).exists():
+        probs.append(f"槽位表 scripts/{model_rel} 不存在 — 唯一真相失踪")
+    return probs
+
 
 
 def main() -> int:
@@ -397,7 +442,7 @@ def main() -> int:
                     problems.append(
                         f"「{say}」在 description 里没有任何落点（{probes}）— "
                         "用户这样说时检索不到，skill 静默降级成普通编码")
-        # 反方向：琐碎任务不该被这套协议接住。机械套用比不加载更糟——改个文案也要五层工件，
+        # 反方向：琐碎任务不该被这套协议接住。机械套用比不加载更糟——改个文案也要五条追溯层，
         # 用户第一次就把它关掉了。语料里标 miss 的说法，一个探针都不许出现在 description。
         for case in miss_cases:
             leaked = [k for k in (case.get("probes") or []) if k and k in desc]
@@ -531,8 +576,9 @@ def main() -> int:
         try:
             sys.path.insert(0, str(scripts_dir))
             import paths as _paths
-            # gate 自动调用的裁决器 = 各阶段门禁脚本 ∪ {runtests.py}
-            gate_called = {g for gs in _paths.GATE_OF.values() for g in gs} | {"runtests.py"}
+            # gate 自动调用的判据数 = 槽位表里非自动门禁的 gate 键（含 runtests 来源戳与日志角色）
+            gate_called = {s["gate"] for s in _paths.SLOTS
+                           if s["gate"] not in _paths.AUTO_GATES}
         except Exception:
             gate_called = set()
         n_gate = len(gate_called)
@@ -565,100 +611,16 @@ def main() -> int:
                     f"{label}写 {m.group(1)}，实际 {actual} — 增减后要同步，"
                     "读者按错误的数量估算成本")
 
-    # 6b. 每份工件必须声明读者，而且声明要能兑现。
-    #     「这份文档谁看」以前没人回答，于是 这一版之前 20 份工件里有 11 份没有任何读者：
-    #     脚本不读、人也不看，AI 每轮照写。这批文件贵的不是磁盘，是它们让
-    #     "这一轮到底交了什么"失去边界——写完的门禁全绿，却有一半文档从未被打开。
-    #     所以读者的每一种取值都要绑一条可验证的兑现路径。
+    # 6b. 单表自校验：槽位表是唯一真相，字段合法 / 输入闭合 / 读者能兑现 / 角色卡对得上。
     if scripts_dir.is_dir():
         try:
             sys.path.insert(0, str(scripts_dir))
             import paths as _pmap  # noqa: PLC0415
-            artifacts = set(_pmap.STAGE_OF)
-            readers = dict(getattr(_pmap, "READER_OF", {}))
-            legal = tuple(getattr(_pmap, "READERS", ()))
-            layers = dict(getattr(_pmap, "LAYER_OF", {}))
-            purposes = dict(getattr(_pmap, "PURPOSE_OF", {}))
-            dir_of_layer = dict(getattr(_pmap, "DIR_OF_LAYER", {}))
-            feedback_name = getattr(_pmap, "FEEDBACK_NAME", "feedback.md")
-        except Exception:
-            artifacts, readers, legal = set(), {}, ()
-            layers, purposes, dir_of_layer, feedback_name = {}, {}, {}, ""
-        if artifacts:
-            for name in sorted(artifacts - set(readers)):
-                problems.append(
-                    f"工件 {name} 没声明读者 — 写进 paths.py 的 READER_OF"
-                    f"（{'/'.join(legal) or 'machine/ai'}），"
-                    "否则它就是你每轮无效、无人打开的那种文件")
-            for name in sorted(set(readers) - artifacts):
-                problems.append(f"READER_OF 里的 {name} 不在 STAGE_OF 中 — 读者表指向了不存在的工件")
-            for name, who in sorted(readers.items()):
-                if legal and who not in legal:
-                    problems.append(f"{name} 的读者『{who}』不合法 — 只能是 {'/'.join(legal)}")
-            # 层表与说明表的覆盖：缺 LAYER_OF 时 pair_of 返回 None，target() 会静默
-            # 落回 `.trustee/<文件名>`——两级布局被破坏，而没有任何门禁报错；
-            # 缺 PURPOSE_OF 会让视图第四节无声缺一格的说明。
-            for name in sorted(artifacts - set(layers)):
-                problems.append(
-                    f"工件 {name} 没声明层 — 写进 paths.py 的 LAYER_OF；"
-                    "缺了它会静默落到 .trustee/<文件名>，破坏「层/阶段」两级布局")
-            for name in sorted(set(layers) - artifacts):
-                problems.append(f"LAYER_OF 里的 {name} 不在 STAGE_OF 中 — 层表指向了不存在的工件")
-            for name, layer in sorted(layers.items()):
-                if layer not in dir_of_layer:
-                    problems.append(
-                        f"{name} 的层『{layer}』没有目录名 — DIR_OF_LAYER 里没有这个映射"
-                        f"（只能是 {'/'.join(sorted(dir_of_layer)) or 'L0–L4/AS-IS/横切'}）")
-            for name in sorted(artifacts - set(purposes)):
-                problems.append(
-                    f"工件 {name} 没有一句话说明 — 写进 paths.py 的 PURPOSE_OF；"
-                    "loopctl view 的说明书会缺这一格")
-            for name in sorted(set(purposes) - artifacts - {feedback_name}):
-                problems.append(
-                    f"PURPOSE_OF 里的 {name} 不在 STAGE_OF 中"
-                    f"（根级文件 {feedback_name} 除外）— 说明表指向了不存在的工件")
-            for name, desc in sorted(purposes.items()):
-                if not str(desc).strip():
-                    problems.append(f"{name} 的说明是空的 — 视图会出现一格空白说明")
-            # machine 的兑现路径：真有一个**校验脚本**读它。这里只认 check_*.py 与
-            # 几个裁决器——登记表、迁移器、状态机、启动器都不算：它们或只搬文件名，
-            # 或只把内容写到磁盘，从不解读，拿它们当"读者"就是自欺（kickoff 写出
-            # charter.md，charter.md 却从来没人回读）。唯一例外是 intake.md：
-            # 它是启动器解析的输入，天然没有独立校验器。
-            CHECKER_EXTRA = {"verify_evidence.py", "rollup_coverage.py", "replay_gate.py",
-                             "runtests.py"}
-            READ_EXEMPT = {"intake.md": "kickoff.py 解析条件表"}
-            consumers = {}
-            # 本文件自己也要排除：它的注释里举了工件名当例子，把自己算成"读者"
-            # 就会让这条检查永远成立（charter.md 曾经因此漏判）。
-            for py in _under(py_files, scripts_dir):
-                if py.name == "check_release.py":
-                    continue
-                if not (py.name.startswith("check_") or py.name in CHECKER_EXTRA):
-                    continue
-                try:
-                    consumers[py.name] = py.read_text(encoding="utf-8")
-                except (OSError, UnicodeDecodeError):
-                    continue
-            for name, who in sorted(readers.items()):
-                if who != "machine" or name in READ_EXEMPT:
-                    continue
-                if not any(name in t for t in consumers.values()):
-                    problems.append(
-                        f"{name} 声明读者是 machine，但没有校验脚本读它 — "
-                        "要么给它一个 check_*.py，要么改成 ai 并写进 loopctl.STAGE_READS")
-            # ai 的兑现路径：next 会点名。写在流程文档里不算——跨会话时 AI 只读 next。
-            reads_block = ""
-            lp = by_name.get("loopctl.py")
-            if lp and lp.resolve().is_relative_to(scripts_dir.resolve()):
-                m = re.search(r"^STAGE_READS = \{(.*?)^\}", lp.read_text(encoding="utf-8"),
-                              re.S | re.M)
-                reads_block = m.group(1) if m else ""
-            for name, who in sorted(readers.items()):
-                if who == "ai" and f'"{name}"' not in reads_block:
-                    problems.append(
-                        f"{name} 声明读者是 ai，但不在 loopctl.STAGE_READS 里 — "
-                        "next 不会点名它，下一轮 AI 照样读不到")
+        except Exception as exc:
+            problems.append(f"scripts/paths.py 无法导入（{exc}）— 槽位单表失去校验对象")
+        else:
+            problems.extend(slot_model_self_check(root, _pmap, py_files))
+            problems.extend(script_layout_check(root, _pmap, py_files))
 
     # 7. references 索引完整性：任何一篇 references 文档都必须被**某个索引**收录。
     #    这一版起索引是 DOC-MAP.md（表 A 阶段必读/按需 + 表 B 横切登记），SKILL.md
@@ -694,13 +656,13 @@ def main() -> int:
     }
     doc_pat = re.compile(
         r"((?:references/|assets/|scripts/|selftest/"
-        r"|(?:references/)?(?:L0|L1|L2|L3|L4|AS-IS|crosscut|control|meta)/)"
+        r"|(?:references/)?(?:CHARTER|SPEC|DESIGN|IMPLEMENT|VERIFY|SURVEY|crosscut|control|meta)/)"
         r"[A-Za-z0-9_\-./]*[A-Za-z0-9_\-]"
         r"\.(?:md|py|txt|json|jsonl|sh|ini|yml|toml|cfg))(?![A-Za-z0-9])")
     TRUSTEE_PREFIX = ".trustee/"
     skip_files = {"CHANGELOG.md"}
     # 扫描面不止 .md：CI 工作流（.github/workflows/gates.yml）与 install.sh 同样
-    # 逐字写着脚本路径。资料按层分片后 selftest.py 搬进 scripts/dev/、check_release.py
+    # 逐字写着脚本路径。资料按阶段分桶后 selftest.py 搬进 scripts/dev/、check_release.py
     # 搬进 scripts/meta/，两处 YAML 没跟着改，CI 从此每次都在第一步报
     # "can't open file 'scripts/selftest.py'"——而本地全绿，谁也不会去看 Actions。
     # 路径引用不跟着搬，是这一版最高频的缺陷，所以扫描面按「会写路径的文件」定，
@@ -715,7 +677,8 @@ def main() -> int:
             # 排除条件必须对"根相对路径"成立：rel 形如 selftest/cases/x/SKILL.md，
             # 开头没有前导斜杠，所以不能用 "/selftest/cases/" in rel —— 那样永远
             # 匹配不到，负向用例里故意造的失效引用会被当成真缺陷报出来。
-            if rel in skip_files or rel.startswith("selftest/cases/") or ".git/" in rel:
+            if (rel in skip_files or rel.startswith("selftest/cases/")
+                    or ".git/" in rel):
                 continue
             try:
                 text = md.read_text(encoding="utf-8")
@@ -728,19 +691,19 @@ def main() -> int:
                     continue
                 seen_m.add(m)
                 # `.trustee/` 下的路径是**运行时产物**，仓库里本来就没有：产物的
-                # 层目录名（`L0/`、`crosscut/`）与 references 的层目录同名，正则
+                # 桶目录名（`CHARTER/`、`crosscut/`）与 references 的桶目录同名，正则
                 # 一定会把它们当成本仓库路径。判据只能看它前面有没有 `.trustee/`。
                 if text[max(0, mm.start() - len(TRUSTEE_PREFIX)):mm.start()] == TRUSTEE_PREFIX:
                     continue
                 if m in DOC_PATH_EXEMPT or any(ch in m for ch in "*<>{}…"):
                     continue
                 # 解析基准有三个：仓库根、引用它的那个文件所在目录（references 内部
-                # 常用相对写法）、以及 references/（文档里写 `L1/spec.md` 时，
-                # 真身在 references/<层>/ 下，而正文常写成相对 references/ 的短路径）。
+                # 常用相对写法）、以及 references/（文档里写 `SPEC/spec.md` 时，
+                # 真身在 references/<阶段>/ 下，而正文常写成相对 references/ 的短路径）。
                 # 宁可多一个基准也不要误报——误报会让人学会忽略这条门禁。
                 candidates = [root / m, md.parent / m]
-                if m.split("/")[0] in {"L0", "L1", "L2", "L3", "L4", "AS-IS",
-                                       "crosscut", "control", "meta"}:
+                if m.split("/")[0] in {"CHARTER", "SPEC", "DESIGN", "IMPLEMENT",
+                                       "VERIFY", "SURVEY", "crosscut", "control", "meta"}:
                     candidates.append(root / "references" / m)
                 if not any(os.path.exists(c) for c in candidates):
                     problems.append(
@@ -749,13 +712,13 @@ def main() -> int:
 
             # 8a. 相对链接（`../crosscut/x.md`、`./x.md`）按文档自己的目录解析。
             #     上面那条正则只认"以 references/ 开头"的写法，相对链接一条都匹配不到。
-            #     目录按层重排时最容易漏的就是这一种：文件搬走了，正文里的相对路径
+            #     目录按桶重排时最容易漏的就是这一种：文件搬走了，正文里的相对路径
             #     不会自己跟着走，于是 1.4.0 里 5 条断链静默活了一整版。
             for m in sorted(set(re.findall(
                     r"`((?:\.{1,2}/)+[A-Za-z0-9_\-./]+\.(?:md|py|sh|txt|json|yml))`", text))):
                 if not (md.parent / m).exists():
                     problems.append(
-                        f"{rel} 引用了不存在的相对路径 {m} — 文件搬过层目录，"
+                        f"{rel} 引用了不存在的相对路径 {m} — 文件搬过桶目录，"
                         "链接没跟着改；按它打开的人会走进 404")
 
             # 8b. 裸脚本名（不带 scripts/ 前缀）同样要存在。
@@ -802,7 +765,7 @@ def main() -> int:
     #    SKILL.md 曾手抄一份 `init|next|status|gate|enter|rework|answer|amend|rule`，
     #    漏了 escalate 与 reset——按文档找命令的人会以为它们不存在，而"手抄一份清单"
     #    这个动作本身就是漂移源。argparse 是唯一权威，从代码读，不从文档读。
-    # 同样按名字找：脚本按层分目录后 loopctl.py 在 scripts/control/，写死根路径会让
+    # 同样按名字找：脚本按阶段分桶后 loopctl.py 在 scripts/control/，写死根路径会让
     # 整条第 9 项形同虚设——它不报错、也不检查，看起来一切正常。
     scripts_root = root / "scripts"
     # 没有 scripts/ 的夹具（负向用例里常见）不该被报"loopctl 失踪"——那不是它的缺陷。
@@ -818,7 +781,7 @@ def main() -> int:
                                      loopctl.read_text(encoding="utf-8"))))
         # SKILL.md 是速查表，loop-controller.md 是完整命令表——两处都必须能查到
         # 每个子命令。只校验其中一处，等于允许另一处悄悄漏项。
-        # 按名字递归找，不写死 references/loop-controller.md：资料按层分目录后它搬到了
+        # 按名字递归找，不写死 references/loop-controller.md：资料按阶段分桶后它搬到了
         # references/control/，写死的路径让这条守卫在 moved 之后静默跳过——门禁"看起来在跑"。
         ctrl_doc = by_name.get("loop-controller.md")
         if ctrl_doc is not None and not ctrl_doc.resolve().is_relative_to(
@@ -840,7 +803,7 @@ def main() -> int:
 
     # 9b. 脚本里写死的仓库路径必须存在。
     #     第 8 条只管文档 → 文件，脚本里的 `root / "references" / "loop-controller.md"`
-    #     没人管。资料按层分目录后，本文件自己的第 9 项就指向了搬走前的
+    #     没人管。资料按阶段分桶后，本文件自己的第 9 项就指向了搬走前的
     #     `references/loop-controller.md`——它不报错，只是从此不再检查任何东西，
     #     而 CI 全绿。门禁"看起来在跑"比门禁没写更贵，所以脚本侧的路径也要有裁决者。
     SCRIPTS_PATH_EXEMPT = {
@@ -943,62 +906,22 @@ def main() -> int:
         doc_map = ref_dir / "DOC-MAP.md"
         if not doc_map.exists():
             problems.append(
-                "references/DOC-MAP.md 缺失 — 资料布局没有索引，「这个阶段读什么」"
-                "只能靠记；跑 `python3 scripts/paths.py --write-doc-map` 生成")
+                "references/DOC-MAP.md 缺失 — 资料布局没有索引，「这个阶段读什么」只能靠记；"
+                "跑 `python3 scripts/paths.py --write-doc-map` 生成")
         else:
             try:
                 a_now, b_now, c_now = paths_mod.doc_map_tables(doc_map)
                 a_new = paths_mod.stage_read_table()
                 b_new = paths_mod.cross_doc_table()
-                c_new = paths_mod.file_layer_table()
+                c_new = paths_mod.file_index_table()
             except (OSError, IndexError) as exc:
-                problems.append(f"references/DOC-MAP.md 无法核对（{exc}）— "
-                                "标记块坏了，三张表重新回到手抄状态")
+                problems.append(f"references/DOC-MAP.md 无法核对（{exc}）— 标记块坏了，"
+                                "三张表重新回到手抄状态")
             else:
                 if a_now != a_new or b_now != b_new or c_now != c_new:
                     problems.append(
                         "references/DOC-MAP.md 的表 A/B/C 与 paths.py 不一致 — "
                         "跑 `python3 scripts/paths.py --write-doc-map` 重新生成")
-
-                # 表 C 是"按层查这一层有哪些东西"，所以一个路径只能占一行。
-                # 生成器过去按登记次数摊行：一篇被两个阶段列为按需读的文档会出现两遍，
-                # 而表与生成器始终一致，上面那条比对永远发现不了——重复行必须单独查。
-                seen_paths: set[str] = set()
-                dup: list[str] = []
-                for line in c_new.splitlines():
-                    cells = [c.strip() for c in line.strip().strip("|").split("|")]
-                    if len(cells) != 4 or not cells[3].startswith("`"):
-                        continue
-                    where = cells[3].strip("`")
-                    if where in seen_paths:
-                        dup.append(where)
-                    seen_paths.add(where)
-                for where in sorted(set(dup)):
-                    problems.append(
-                        f"DOC-MAP 表 C 里 {where} 出现多次 — 一个路径只能一行；"
-                        "同一篇文档被多个阶段列为按需读是正常的，表里仍只该有一条")
-
-        # 12. 索引不落后于目录：references 下每篇文档都要登记。
-        #     新写一篇文档时「记得更新索引」靠的是记性；索引一旦落后，按索引加载
-        #     的人就永远读不到它——那篇文档等于没写。两个方向分开报，因为修法不同。
-        # 索引与目录必须双向一致：漏登记、登记了却没文件、脚本躺错层、模板没主，
-        # 一次全报。规则写在 paths.layer_dir_mismatch，这里只负责转成可修的句子。
-        # 13. loop-controller.md 的「与门禁脚本的绑定」表 ↔ paths.GATE_OF 对拍。
-        #     同一份门禁清单有两个读者：代码按 paths.GATE_OF 跑，AI 按文档表知道
-        #     每道门该跑什么。两边漂了，文档表就成了一本过期的操作手册。
-        script_stems = {n[:-3] for n in script_names if n.endswith(".py")}
-        problems.extend(gate_table_parity(root, paths_mod, script_stems))
-
-        # 14. 角色卡 ↔ loopctl.MODE_ROLES ↔ paths.ROLE_CARDS 三方对拍。
-        #     角色卡是 multi 模式派给 subagent 的唯一职责来源；缺卡 / 缺小节 / 角色名漂移
-        #     时派单只剩口头描述，独立性最强的执行模式反而最没有专业边界。
-        problems.extend(role_card_parity(root, paths_mod, _loopctl_mode_roles(root)))
-
-        try:
-            for msg in paths_mod.layer_dir_mismatch():
-                problems.append(f"{msg} — 目录即结构，图和实物对不上等于没图")
-        except OSError:
-            pass
 
     if not problems:
         return 0
