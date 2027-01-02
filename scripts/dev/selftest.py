@@ -140,6 +140,23 @@ def _seed_handoff_doc(role: str, perspective: bool = False) -> str:
     ])
 
 
+def _seed_code_review_doc() -> str:
+    """单元记录的 `## 代码审查` 节占位：gate coder_unit 要核它（结构，不判质量）。"""
+    return "\n".join([
+        "",
+        "## 代码审查",
+        "",
+        "- 审查者：代码审查者（夹具占位）",
+        "- 独立性：独立 — 载体：selftest 夹具",
+        "- 审查对象：本单元改动（夹具占位）",
+        "",
+        "### 发现",
+        "",
+        "- 无实质发现 — 夹具预置：门禁的结构核查由 selftest 覆盖",
+        "",
+    ])
+
+
 def seed_handoffs(target: Path) -> int:
     """给夹具铺一套结构合规的槽位产物交接体（夹具专用，不是产品行为）。
 
@@ -164,16 +181,26 @@ def seed_handoffs(target: Path) -> int:
         p = paths.target(name, target)
         p.parent.mkdir(parents=True, exist_ok=True)
         block = _seed_handoff_doc(name, perspective)
+        is_unit = paths.is_unit_slot(name)
         if not p.exists():
-            p.write_text(f"# {name}（夹具占位）\n" + block, encoding="utf-8")
+            text = f"# {name}（夹具占位）\n" + block
+            if is_unit:
+                text += _seed_code_review_doc()
+            p.write_text(text, encoding="utf-8")
             return
         text = p.read_text(encoding="utf-8", errors="ignore")
         if perspective:
             if "## 理解条目" in text and "P-01" in text:
                 return
         elif "## 交接" in text:
+            if is_unit and "## 代码审查" not in text:
+                p.write_text(text.rstrip("\n") + "\n" + _seed_code_review_doc(),
+                             encoding="utf-8")
             return
-        p.write_text(text.rstrip("\n") + "\n" + block, encoding="utf-8")
+        text = text.rstrip("\n") + "\n" + block
+        if is_unit and "## 代码审查" not in text:
+            text += _seed_code_review_doc()
+        p.write_text(text, encoding="utf-8")
 
     for s in paths.SLOTS:
         if not s.get("handoff"):

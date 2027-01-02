@@ -1,0 +1,16 @@
+{
+  "why": "代码质量门禁判不了，但 agent 能判：每个源码单元在 IMPLEMENT 出口必须过一道独立上下文的代码审查（`IMPLEMENT-<DS>.md` 的 `## 代码审查` 节），只读代码、不看契约，发现逐条落文件:行与级别、每条有处置、复核只核原发现。这条用例钉住结构保底——缺审查节、缺独立性、发现没处置、P1 写不修、复核没闭环、无发现不给理由全被 gate 拦；处置与复核齐后放行；闭环后不再派单；并钉住 VERIFY 的 review.md 里 P2 也必须进处置表（不再可留空）。",
+  "isolate": true,
+  "checks": [
+    {
+      "script": "selftest/cases/code-review-unit/verify.sh",
+      "runner": "sh",
+      "args": [],
+      "exit": 0,
+      "contains": [
+        "[OK] 单元代码审查：未审 / 未声明独立性 / 未处置 / P1 不修 / 未复核 / 无发现无理由都拦；处置与复核齐后放行；闭环后不再派单；review.md 的 P2 必须进处置表"
+      ],
+      "timeout": 180
+    }
+  ]
+}

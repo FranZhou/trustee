@@ -78,6 +78,7 @@
 | `roles/acceptor.md` | — | DONE：独立验收者开工前读（交付后的可选验收） |
 | `roles/backchecker.md` | — | VERIFY：回看者开工前读（拿原文回看交付物） |
 | `roles/challenger.md` | — | SURVEY：独立挑战者开工前读（反证主勘察） |
+| `roles/code-reviewer.md` | — | IMPLEMENT：代码审查者开工前读（单元出口只审代码、不看契约） |
 | `roles/coder.md` | — | IMPLEMENT：Coder 开工前读（单设计单元实现） |
 | `roles/designer.md` | — | DESIGN：Designer 开工前读（设计单元与验收契约） |
 | `roles/perspective-writer.md` | — | SPEC：某视角 Writer 开工前读（multi 派单 / single 自查） |
@@ -173,6 +174,7 @@
 | roles | 文档 | `acceptor.md` | `references/roles/acceptor.md` |
 | roles | 文档 | `backchecker.md` | `references/roles/backchecker.md` |
 | roles | 文档 | `challenger.md` | `references/roles/challenger.md` |
+| roles | 文档 | `code-reviewer.md` | `references/roles/code-reviewer.md` |
 | roles | 文档 | `coder.md` | `references/roles/coder.md` |
 | roles | 文档 | `designer.md` | `references/roles/designer.md` |
 | roles | 文档 | `perspective-writer.md` | `references/roles/perspective-writer.md` |

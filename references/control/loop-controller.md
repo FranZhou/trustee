@@ -62,7 +62,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | `init <feature> [--mode multi\|single] [--acceptance yes\|no]` | 建状态文件，初始 CHARTER；`--mode` / `--acceptance` 记录启动时用户选择（未显式选择取保守侧 `single` / `no`） |
 | `status [--json]` | 当前阶段、**执行模式（`policy.mode`）**、**验收选择（`policy.acceptance`）**、尝试次数、整轮回退计数、四个度量数、独立性未保证项、交付验收记录、已通过的槽位、待答问题、已沉淀规则 |
 | `mode [multi\|single] [--acceptance yes\|no] [--note ...]` | 查看或设置工作方式：执行模式（`multi` 多身份 subagent / `single` 单 agent）与 DONE 后独立验收（`yes` / `no`）。可只传其一；改动记 history，决定独立性声明怎么算与 DONE 后验收走法 |
-| `brief <角色键> [--unit DS-xx]` | 按槽位表生成固定五段派单 brief（角色卡 / 目标 / 输入清单 / 产物与契约 / 完成判据）；阶段不符、`BLOCKED`、当前槽位已过、或前置槽位尚未产出合规产物时拒绝（顺序闸，两种模式同一规则）；`coder --unit` 必填，拒绝已完成单元与依赖未完成单元，并把当前单元记进 `slots["IMPLEMENT-<DS>.md"].units`；`--help` 列全部角色键 |
+| `brief <角色键> [--unit DS-xx]` | 按槽位表生成固定五段派单 brief（角色卡 / 目标 / 输入清单 / 产物与契约 / 完成判据）；阶段不符、`BLOCKED`、当前槽位已过、或前置槽位尚未产出合规产物时拒绝（顺序闸，两种模式同一规则）；`coder --unit` 必填，拒绝已完成单元与依赖未完成单元，并把当前单元记进 `slots["IMPLEMENT-<DS>.md"].units`；`code-reviewer --unit` 以 Coder 已写完的单元记录为前置，审查闭环后拒绝再派；`coder --unit DS-xx --fix` 用于按 `## 代码审查` 的发现返修未放行单元；`--help` 列全部角色键 |
 | `next` | **恢复入口**：输出下一个待过槽位（按阶段分组）、该跑的命令与角色卡、本阶段清单、已沉淀的规矩、`sources.md` 里可用的外部能力与中途补充的归位入口；IMPLEMENT 打印设计单元进度 |
 | `view` | 打印人那一页视图（`.trustee/README.md`，现算），并顺带重写它 |
 | `gate <槽位\|阶段> [pass\|fail] [--test-log] [--repo] [--run-checks] [--run-tests] [--trust-log] [--note] [--dry-run]` | 记 pass 时**自己跑该槽位（或该阶段全部待过必过槽位）的裁决脚本**，任一 exit≠0 即拒绝；没有 `--artifact`——槽位即产物，脚本记其 sha。`--run-checks` 先真跑 build 与 test 并各盖来源戳（`--run-tests` 只跑测试）；测试非零退出不直接拒：日志照样留下，打 WARN 交给 `replay_gate` 相对基线裁决；`--trust-log --note` 是显式降级；`--repo` 限定本轮端仓，`--test-log` 可写 `<仓>=<路径>`。fail 累计尝试，连败超限进 BLOCKED。`--dry-run` 同套裁决但不写 state、不落清单 |
@@ -115,7 +115,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" next
 | SPEC | `perspective`（三视角）· `perspective_merge`（消解）· `check_spec` · `check_l0` | `perspective-merge.md` 三视角逐条比对，分叉未消解不能进；`check_spec` 含链路三表 / Contract Edge / 端到端验收 / Flow Views / RS 归属；`check_l0.py traceability.md --source <raw.md> --spec spec.md` 条款覆盖；情态/量词缺失只 `[WARN]` |
 | SURVEY | `check_reality`（reality-audit.md）· `check_survey`（survey-ledger.md）· `log_provenance`（基线日志） | 现状语义 / 行为证据 / 意图判定 / 活跃性；13 类覆盖 / 原始输出行数 / 100% 处置 / 锚点 / 独立挑战 / 双向对账；`verify_evidence.py` 回译；基线日志来源戳的基线标识记入 `policy.survey_base` |
 | DESIGN | `check_workorders`（workorders.md）· `check_gwt`（gwt.md） | 每份各跑 `check_units` + `check_granularity`；`gwt.md` 另跑 `check_reality.py reality-audit.md gwt.md`（调整项的 `- 回归契约：REG-xx` 与 REG 块双向对齐）；收口时钉 `policy.implement_base` = `survey_base`（多仓按仓） |
-| IMPLEMENT | `coder_unit`（逐设计单元 `IMPLEMENT-<DS>.md`） | `workorders.md` 的 `## DS-xx` 逐个展开为槽位；每份核 `## 交接` 四节、改动边界申报；出口另写 `changed.txt` 与 `review-input.md`；`replay_gate.py` 相对基线裁决 |
+| IMPLEMENT | `coder_unit`（逐设计单元 `IMPLEMENT-<DS>.md`） | `workorders.md` 的 `## DS-xx` 逐个展开为槽位；每份核 `## 交接` 四节、改动边界申报、`## 代码审查` 节（独立性 / 发现 / 每条 Q 有处置 / 复核通过）；出口另写 `changed.txt` 与 `review-input.md`；`replay_gate.py` 相对基线裁决 |
 | VERIFY | `check_evidence` · `check_review` · `check_convergence` · `check_backcheck` · `log_provenance`（当前日志） | 四份产物 + 现算日志全过；`rollup_coverage` / `verify_evidence` / `check_survey` 复核；`--run-checks` 跑 build、test-log（配了 `lint` 时加跑）并写 `build.txt` / `current_tests.txt` / `lint.txt` 及来源戳；`gate VERIFY pass` 收口即进 DONE |
 | DONE | `check_acceptance`（仅 `accept --artifact` 时执行） | 可选：交付后独立 subagent 的验收记录 `acceptance.md`（或自动 / `--skip` 跳过）；不阻塞交付 |
 
@@ -125,7 +125,7 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" next
 
 **返工落点由阶段表派生**：`slots.STAGE_TABLE` 一行一个阶段（`reworkable` + 理由）；`REWORK_TARGETS` 取可返工阶段，`back_to()` 按阶段序取前一阶段；`loopctl` 不再定义 `BACK_LAYER` / `REWORK_TARGETS` 常量。
 
-**角色卡**：每个 subagent 角色一张卡（`references/roles/`，10 张），是角色职责的唯一权威；`next` 在每个阶段头部打印本阶段角色卡路径。派单固定五段 brief，由 `loopctl.py brief <角色键> [--unit DS-xx]` 生成并卡顺序；带 `handoff=True` 的槽位交回前在**产物末尾**写 `## 交接` 四节（产出与落点 / 关键发现 / 未决与风险 / 对下游的约束；三视角槽位以 `## 理解条目` 表作交接体；Coder 每个 DS 一份 `IMPLEMENT-<DS>.md`），`gate` 核本阶段交接槽位齐全且四节完整，缺一份不放行；`mode` 只决定谁承担角色与独立性声明怎么写。卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 由 `check_release.py` 对拍。
+**角色卡**：每个 subagent 角色一张卡（`references/roles/`，11 张），是角色职责的唯一权威；`next` 在每个阶段头部打印本阶段角色卡路径。派单固定五段 brief，由 `loopctl.py brief <角色键> [--unit DS-xx]` 生成并卡顺序；带 `handoff=True` 的槽位交回前在**产物末尾**写 `## 交接` 四节（产出与落点 / 关键发现 / 未决与风险 / 对下游的约束；三视角槽位以 `## 理解条目` 表作交接体；Coder 每个 DS 一份 `IMPLEMENT-<DS>.md`），`gate` 核本阶段交接槽位齐全且四节完整，缺一份不放行；`mode` 只决定谁承担角色与独立性声明怎么写。卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 由 `check_release.py` 对拍。
 
 **执行模式（`policy.mode`，封印字段）与验收选择（`policy.acceptance`，封印字段）**：两项都在启动时由用户选定、不预设推荐（`kickoff.py --mode/--acceptance`、`init` 同名参数）；未选或无法问取保守侧 `single` / `no`。`multi` 下各角色由独立 subagent 身份承担，独立角色产物须声明 `独立 — 载体：<subagent 标识>`；`single` 下同一个 agent 依次承担全部角色，声明 `降级 — 原因：单 agent 模式` 是如实记录、不标告警。运行中 `loopctl.py mode [multi|single] [--acceptance yes|no]` 查看 / 重设。
 

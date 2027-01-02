@@ -38,7 +38,7 @@
 ## 工具权限
 
 - 可读：项目代码、上游阶段产物（`CHARTER/` / `SPEC/` / `SURVEY/` / `DESIGN/`）、命令契约
-- 可写：当前 `DS-xx` 改动边界内的源码与测试（可新增测试文件）、`.trustee/IMPLEMENT/IMPLEMENT-<DS-xx>.md`
+- 可写：当前 `DS-xx` 改动边界内的源码与测试（可新增测试文件）、`.trustee/IMPLEMENT/IMPLEMENT-<DS-xx>.md`（含在 `## 代码审查` 的 `### 处置` 表回填处置；不写 `### 发现` 与 `- 复核：` 行）
 - 可运行：`commands.md` 的 build / test / lint；`git add` / `commit` / `status` / `diff` / `log`（可自行提交；`push`、`reset --hard`、`checkout --`、改已推送历史要问）
 - 不可：改 `.trustee` 下上游产物（`spec.md` / `workorders.md` / `gwt.md`）；跑 `loopctl.py gate`；改弱受保护契约（测试与期望、测试发现规则、验证命令、CI 配置、边界/lint 规则文件）——确需变更先停下问人
 
@@ -54,16 +54,19 @@
 4. 留证据片段：测试 / build 的命令、输出摘要与退出码，写进 `IMPLEMENT-<DS-xx>.md` 的 `## 关键发现`，交回主 Agent / Verifier（Verifier 自己实跑并写 `evidence.md`）。
 5. 自查：改动全在边界内；无夹带、无调试残留、无硬编码结果；基线既有失败如实记录不掩盖。
 6. 提交 commit（关联 `RS-xx` 与 `DS-xx`）；写本单元槽位 `.trustee/IMPLEMENT/IMPLEMENT-<DS-xx>.md`（末尾带 `## 交接`；落盘并记 pass 即该单元完成，`brief coder --unit` 与 `slots["IMPLEMENT-<DS>.md"].units` 靠它记进度）；可先跑 `loopctl.py gate IMPLEMENT-DS-xx.md pass --dry-run` 预检，预检不计连败。
+7. **过代码审查（单元出口，gate 前必过）**：交回主 Agent 后由代码审查者独立审本单元 diff（`loopctl.py brief code-reviewer --unit DS-xx`）。审查者的发现在 `## 代码审查` 的 `### 发现` 表里；按主 Agent 派单（`loopctl.py brief coder --unit DS-xx --fix`）逐条修复，并在 `### 处置` 表写 `| Q-n | 已修 / 不修：理由 / 关掉：理由 | 依据 |`（P0/P1 只能已修或关掉；不修的写进 `## 交接` 的未决与风险）。修完交回，审查者只复核原发现并写 `- 复核：通过`；`gate` 会核该节（独立性 / 发现 / 处置 / 复核），未闭环不放行。
+   - 预算：一轮审查 + 一轮修复 + 一次只核原发现的复核；复核出的新问题写进未决与风险，不再开新一轮。
 
 ## 输出契约
 
 - 交接（必写，gate 会核）：`IMPLEMENT-<DS-xx>.md` 末尾的 `## 交接` 四节 `## 产出与落点` / `## 关键发现` / `## 未决与风险` / `## 对下游的约束`；关键发现带 ID/锚点，不只在对话里说。
+- 代码审查：`IMPLEMENT-<DS-xx>.md` 里由代码审查者写的 `## 代码审查` 节，以及你回填的 `### 处置`（每条 Q-n 都有 `已修 / 不修：理由 / 关掉：理由` 与依据）。
 - 变更：源码 + 测试，全部位于当前 `DS-xx` 改动边界内；能证明失败测试先于实现存在（测试文件与运行记录；若 `workorders.md` 把持久用例划给其他设计单元，可先用临时探针/`python3 -c` 留红→绿记录并注明用例归属，不越界写别人的测试文件）。
 - 证据片段：命令 / 输出 / 退出码，按 `evidence.md` 所需粒度给出；不替 Verifier 写 `evidence.md`。
 - 如实记录：失败过的用例与原因、残余风险、对相邻单元的连带影响。
 
 ## 完成判据与上报出口
 
-- **完成判据**：失败测试先于实现且已转绿；build 通过；相关测试相对基线无新增失败、每个 `REG-xx` 回归 PASS；改动都在声明边界内。
+- **完成判据**：失败测试先于实现且已转绿；build 通过；相关测试相对基线无新增失败、每个 `REG-xx` 回归 PASS；改动都在声明边界内；`## 代码审查` 的发现已处置且 `- 复核：通过`。
 - **对不上**：设计不可实现、契约自相矛盾、最小改动必须越出边界 → 停下，不擅自扩大边界；写清冲突与所需最小改动交主 Agent（可能 `rework DESIGN`）。
 - **越红线**：要改已推送历史、删分支、装 hook 等 → 先问，不自行执行。

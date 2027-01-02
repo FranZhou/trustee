@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-3.1.0-blue?style=flat-square" alt="version"></a>
-  <a href="#验证"><img src="https://img.shields.io/badge/gates-630%20checks-brightgreen?style=flat-square" alt="gates"></a>
+  <a href="#验证"><img src="https://img.shields.io/badge/gates-631%20checks-brightgreen?style=flat-square" alt="gates"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square" alt="python"></a>
   <a href="#快速开始"><img src="https://img.shields.io/badge/deps-stdlib%20only-lightgrey?style=flat-square" alt="deps"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="license"></a>
@@ -104,9 +104,10 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 | **证据强度** | `auto`（1.0） > `manual`（0.8） > `review`（0.7） > `self`（0）；自报不是证据 | `evidence.md` 逐条 AC 对账 |
 | **独立验证** | 写的人与验的人分离：独立审查、回看原文、独立重放；产物头部声明 `- 独立性：独立 — 载体：…`，做不到就如实 `降级 — 原因：…`（`multi` 下不阻断但标「独立性未保证」） | `review.md` · `backcheck.md` · `replay_gate.py` · `loopctl.py status` |
 | **执行模式** | 启动时由用户选择：多身份 subagent（各角色独立上下文、互相比对、发现问题上报）或单 agent 一人完成（独立性如实写降级）；话没说完随时可重选；两种模式走同一套角色卡、brief 与交接 | `kickoff.py --mode` · `loopctl.py mode` · `policy.mode` |
-| **角色卡** | 每个 subagent 角色一张卡（10 张）：唯一职责、三条易错、必读/禁读输入、工具权限、作业程序、输出契约、完成判据；派单按五段 brief 走卡，不得口头改写 | `references/roles/` · `next` 阶段头 · `check_release.py` 三方对拍 |
+| **角色卡** | 每个 subagent 角色一张卡（11 张）：唯一职责、三条易错、必读/禁读输入、工具权限、作业程序、输出契约、完成判据；派单按五段 brief 走卡，不得口头改写 | `references/roles/` · `next` 阶段头 · `check_release.py` 三方对拍 |
 | **派单与交接** | `brief <角色键>` 生成五段派单，同时是顺序闸（阶段不符、BLOCKED、前置槽位未产出都拒）；角色交回前在产物末尾写 `## 交接` 四节，下游必读、门禁核齐 | `loopctl.py brief` · 产物末尾 `## 交接` |
 | **逐单元进度** | IMPLEMENT 一次只做一个设计单元：`brief coder --unit DS-xx` 记当前单元并拒已完成/依赖未完成；进度记在 `slots["IMPLEMENT-<DS>.md"].units`，`next` / `status` / `view` 可见 | `slots["IMPLEMENT-<DS>.md"].units` · `loopctl.py brief coder --unit` · `.trustee/IMPLEMENT/IMPLEMENT-<DS>.md` |
+| **单元代码审查** | 代码质量门禁判不了，由独立上下文的代码审查者在每个源码单元出口只审 diff（只读代码、不看契约）；发现逐条落 `文件:行` 与级别，每条有处置（已修 / 不修：理由 / 关掉），复核只核原发现——1 审 + 1 修 + 1 复核，不开无限循环 | `IMPLEMENT-<DS>.md` 的 `## 代码审查` 节 · `brief code-reviewer --unit` · `gate` 结构核查 |
 | **交付后可选验收** | 启动时选择 DONE 后要不要由未参与实现的独立 subagent 再做一次工作验收；不做记为跳过；不阻塞交付 | `acceptance.md` · `loopctl.py accept` · `references/VERIFY/acceptance-card.md` |
 | **返工归桶** | 同类错误回到它该去的目标槽位 / 阶段，只犯一次 | `references/VERIFY/rework-routing.md` |
 | **任务类型起手式** | 新功能 / 缺陷修复 / 重构 / 依赖升级 / 性能优化各有做法与完成口径 | `implement.md` · `debug-fix.md` |
@@ -381,7 +382,7 @@ references/                # 方法正文（AI 读）
   CHARTER/ SPEC/ SURVEY/ DESIGN/ IMPLEMENT/ VERIFY/  # 阶段方法：这一阶段读什么、怎么写才对
   crosscut/                # 跨阶段规则：方法论、槽位/阶段/追溯层关系、五层依据、粒度、归因流程、命名与追溯
   control/                 # 流程控制：状态机、loop、控制器与度量
-  roles/                   # 角色卡：每个 subagent 角色一张（10 张）
+  roles/                   # 角色卡：每个 subagent 角色一张（11 张）
   meta/                    # 维护方法：供改本 skill 的读者使用
   DOC-MAP.md               # 索引：阶段读什么 / 跨阶段读什么 / 每个文件属于哪一桶
   ARTIFACT-MAP.md          # 索引：槽位 → 读者 / 阶段 / 落点 / 判据 / 必过
@@ -392,7 +393,7 @@ scripts/                   # 27 个 .py 判据与工具脚本（加根目录 ins
   paths.py cli.py          # 路径投影与统一入口（根只放这两个）
   CHARTER/ SPEC/ SURVEY/ DESIGN/ VERIFY/  # 判据脚本按阶段分桶，与 references/ 同名
   crosscut/ control/ dev/ meta/  # 粒度判定 / 启动器与状态机 / 自检执行器 / 发布自检
-selftest/                  # 门禁自身的回归矩阵（180 个用例集 / 630 条检查）
+selftest/                  # 门禁自身的回归矩阵（181 个用例集 / 631 条检查）
 ```
 
 后四个桶不是「分阶段失败的剩余项」：`crosscut/` 管跨阶段规则，`control/` 服务流程本身，`roles/` 服务「谁来执行」，`meta/` 管方法自身。判据只有一条——**这篇文档教人写某一阶段的产物吗？**是就进那一阶段，不是就进四个桶之一。`DONE` 不单设目录：它只有交付后的可选验收一份，文档 / 脚本 / 模板沿用 `VERIFY/` 桶（`VERIFY/acceptance-card.md`、`scripts/VERIFY/check_acceptance.py`、`assets/VERIFY/acceptance.template.md`）。
@@ -428,7 +429,7 @@ CASE              CHECK                        WANT  RESULT
 golden            check_spec.py spec.md        0     PASS(放行)
 gate-formats      replay_gate.py ...           1     PASS(拦截)
 --------------------------------------------------------------
-630 checks, 0 unexpected
+631 checks, 0 unexpected
 ```
 
 正向必须放行、负向必须拦截，**误报与漏报都算失败**。会写文件的用例在临时副本里跑，重复执行结果一致。回归矩阵覆盖 Python / Node.js 工程、非 git 项目、带既有失败测试的工程、多仓（server + app）、1500 文件大仓与多端全链路的完整 `kickoff → DONE`，并做锁定 commit 重跑、日志重放与负向变异。依赖外部工具链的用例（如 `e2e-node` 需要 Node ≥ 18.15）在缺工具时标 SKIP，CI 与维护机用 `--strict-tools` 把 SKIP 当失败。`check_doc_commands.py` 另外核对 README / SKILL / references 里的每条示例命令都真的对得上脚本、子命令与参数（真实 argparse 解析，不靠文档自述）。

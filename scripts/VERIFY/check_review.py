@@ -10,7 +10,9 @@
 
   但脚本判不了「审得准不准」。它判的是可判的那几件事：
   1. **落没落到行**：`文件:行` 都指不出来的意见，作者无法处置，读者无法核对。
-  2. **P0/P1 有没有被处置**：报了问题却不回填处置，等于审查结果没人接。
+  2. **发现有没有被处置**：P0/P1/P2 都要在『处置』里逐条交代（已改 / 不修：理由 / 关掉），
+     报了问题却不回填处置等于审查结果没人接；P2 以前可留空，结果是大多数代码质量问题
+     被制度性放过——它们恰恰是单元级代码审查要处理的那一层。
   3. **裁决与发现是否矛盾**：零 P0 说 APPROVED 合法；有 P0 还说 APPROVED 就是自我否决。
   4. **分级有没有锚点**：P0 必须指出不可逆的那一步，P1 必须指到 RS/AC 或一个阈值。
      指不出来的降级——分级错了，处置的优先级跟着错，而"感觉严重"无法被任何人反驳。
@@ -629,7 +631,7 @@ def check(path: Path) -> tuple[list[str], list[str]]:
                         problems.append(
                             f"{f['id']} 标为 P1，但级别依据「{lv}」没指到契约条款或阈值 — "
                             "P1 的门槛是「本迭代内产生可观测错误」：写 RS/AC 编号，或写清超了哪个数。"
-                            "都指不到就降 P2（建议，不是问题）")
+                            "都指不到就降 P2")
 
     # ---- 3.5 通用质量维度：逐个维度表态，不许只对着需求看 ----
     #
@@ -714,23 +716,32 @@ def check(path: Path) -> tuple[list[str], list[str]]:
     # ---- 3.6 缺陷类型覆盖：八类逐类表态 ----
     check_defect_types(sections, findings, problems, warnings)
 
-    # ---- 4. 处置：P0/P1 逐条有交代 ----
-    need = [f for f in findings if f["sev"] in ("P0", "P1")]
+    # ---- 4. 处置：P0 / P1 / P2 逐条有交代 ----
+    # P2 也必须交代（已改 / 不修：理由 / 关掉：理由），不许无声消失；但它不抬裁决——
+    # 裁决只被 P0/P1 抬到 NEEDS CHANGES，否则命名与结构问题会把每轮审查都变成返工。
+    blocking = [f for f in findings if f["sev"] in ("P0", "P1")]
+    need = [f for f in findings if f["sev"] in ("P0", "P1", "P2")]
     if "处置" in found:
         disp = parse_dispositions(found["处置"][1])
         for f in need:
             got = disp.get(f["id"])
             if not got:
                 problems.append(f"{f['id']} 在『处置』里没有对应行 — 报了问题没人接，"
-                                "门禁不该放行")
+                                "门禁不该放行（已改 / 不修：理由 / 关掉：理由）")
                 continue
             action, basis = got
             if is_placeholder(action):
-                problems.append(f"{f['id']} 的处置是空的 — 写「已改」或「关掉：理由」")
-            elif not (action.startswith(("已改", "改掉", "关掉"))
-                      or action.lower().startswith(("fixed", "closed", "addressed", "resolved"))):
+                problems.append(f"{f['id']} 的处置是空的 — 写「已改」或「关掉：理由」"
+                                "（或「不修：理由」并落进残余风险 / evolve 候选）")
+            elif not (action.startswith(("已改", "已修", "改掉", "关掉", "不修"))
+                      or action.lower().startswith(("fixed", "closed", "addressed",
+                                                    "resolved", "waived", "wontfix",
+                                                    "won't fix"))):
                 problems.append(f"{f['id']} 的处置「{action}」不成形 — "
-                                "只认「已改」或「关掉：理由」")
+                                "只认「已改」「不修：理由」或「关掉：理由」")
+            if f["sev"] in ("P0", "P1") and action.strip(" `").startswith("不修"):
+                problems.append(f"{f['id']} 是 {f['sev']} 却写「不修」— "
+                                "P0/P1 只能已改，或关掉并说明原判为什么不成立")
             if is_placeholder(basis):
                 problems.append(f"{f['id']} 的处置没有依据 — 改在哪，或为什么原判不成立")
 
@@ -747,7 +758,7 @@ def check(path: Path) -> tuple[list[str], list[str]]:
             problems.append("『裁决』没有结论 — 必须明确 APPROVED 或 NEEDS CHANGES")
         elif approved and p0:
             problems.append(f"裁决是 APPROVED，但有 {len(p0)} 条 P0 — 二者不能同时成立")
-        elif needs and not need:
+        elif needs and not blocking:
             problems.append("裁决是 NEEDS CHANGES，但 P0/P1 都是 0 — 要么补出发现，要么改判")
 
     return problems, warnings

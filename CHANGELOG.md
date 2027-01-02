@@ -9,7 +9,8 @@
 ## [3.1.0] — 2027-01-01
 
 修 3.0 全流程真实验证暴露的缺陷：共享账本按节记账、SURVEY 基线复用、设计出口补齐 rollup 与
-证据钩子路径校验，以及门禁重记与多端暂存路径的边界修正；不改变门禁判定口径与阈值。
+证据钩子路径校验，以及门禁重记与多端暂存路径的边界修正；并在 IMPLEMENT 单元出口补上由独立上下文
+执行的代码审查，让代码质量问题在写码时被发现与处置，不拖到验收之后；不改变门禁判定口径与阈值。
 
 ### 为什么改
 
@@ -24,6 +25,11 @@
 - **几处门禁盲区与噪音**：带 docstring 的 unittest 用例分行输出被解析器静默漏计；测试文件里
   注释提到 `XCTSkip` 等词被当成新增跳过标记；共仓多端（monorepo）的暂存路径被重复加端仓前缀；
   `next` 按文档顺序而非依赖顺序列单元，且把 `IMPLEMENT-<DS>.md` 当缺失文件原名报出。
+- **代码质量在 loop 里没有 owner**：唯一一次独立审查在 VERIFY 末尾，对着契约与原文审——
+  命名、重复、死代码、错误处理、边界这类问题只能落 P2；而 P2 又「不需要进处置表」，
+  等于被制度性放过，事后另起一轮 code review 才能找到，而且那时 diff 已经堆完、修起来最贵。
+- **P2 的「可留空」不是分级，是漏网**：P2 恰恰是代码质量问题的主要形态；不处置，
+  审查者写了也没有任何人接。
 
 ### 改了什么
 
@@ -44,19 +50,40 @@
   跳过标记识别忽略 `#` / `//` / `/*` 注释里的词；`staged_files` 按 git 仓根换算需求根相对路径并去重；
   新增 `ordered_units` 依赖拓扑排序（`next` / `units_progress` / 阶段槽位顺序），`next` 把逐单元
   占位符展开为真实单元与缺失清单。
-- **自测矩阵**：新增 7 个用例集 / 8 条检查（`ledger-sections`、`survey-reuse`、`design-hook-paths`、
-  `replay-docstring`、`monorepo-staged`、`units-order`、`skip-comment`）；现为 630 条检查 / 180 个用例集。
+- **IMPLEMENT 单元出口的代码审查**：新增角色卡 `references/roles/code-reviewer.md`（IMPLEMENT
+  第二个角色，`MODE_ROLES` 与 `ROLE_CARDS` 登记）；每个改源码的单元在 gate 前由独立上下文只审
+  本单元 diff（只读代码、不看契约；契约合规仍归 VERIFY 的 Reviewer）。`brief code-reviewer --unit`
+  以 Coder 已写完的单元记录为前置、闭环后拒绝再派；`brief coder --unit DS-xx --fix` 按发现的处置
+  返修未放行的单元。
+- **`## 代码审查` 节的结构保底**（`gate coder_unit` 核）：`- 独立性：` 声明 → `### 发现`
+  （`| Q-n | 文件:行 | 级别 | 现象与依据 |` 表，或无 `- 无实质发现 — <理由>`）→ 每条 Q 在
+  `### 处置` 有 `已修 / 不修：理由 / 关掉：理由` 与依据（P0/P1 不能写「不修」）→ `- 复核：通过`。
+  `next` 按单元状态给出派审 / 返修 / 复核命令。脚本判不了代码质量本身，只判这一层有没有发生、
+  发现有没有被接住。
+- **预算与止损**：1 轮审查 + 1 轮修复 + 只复核原发现；新发现进 `## 交接` 的未决与风险（evolve
+  候选）、不开下一轮；只修能说出「改了什么、怎么证明」的条目。
+- **VERIFY 的 P2 不再可留空**：`check_review.py` 要求 P0/P1/P2 全部在 `## 处置` 有行
+  （已改 / 不修：理由 / 关掉：理由；P0/P1 不能「不修」），裁决仍只被 P0/P1 抬为 NEEDS CHANGES；
+  模板、`verify.md`、`verify-card.md`、Reviewer 卡同步。
+- **自测矩阵**：新增 8 个用例集 / 9 条检查（`ledger-sections`、`survey-reuse`、`design-hook-paths`、
+  `replay-docstring`、`monorepo-staged`、`units-order`、`skip-comment`、`code-review-unit`）；
+  `selftest --seed-handoffs` 为单元记录铺合规的代码审查节；现为 631 条检查 / 181 个用例集。
 
 ### 升级要做什么
 
 - **对已有 3.0 项目重记一次共享账本**：分节哈希改为剥节尾空行后，已登记的 `sections` 会先判失效一次。
   按 `loopctl.py status` 提示在对应阶段执行 `loopctl.py gate <阶段> pass` 重记即可；工单、代码与产物内容不用改。
+- **正在 IMPLEMENT 的项目**：每个单元的 `IMPLEMENT-<DS>.md` 要有 `## 代码审查` 节才能过 `gate`。
+  已实现但未放行的单元先派一次 `loopctl.py brief code-reviewer --unit DS-xx`（无发现写
+  `- 无实质发现 — <理由>`，节内含 `- 独立性：`）；已放行的单元不用回填。
+- **review.md 的 P2**：已写好的 `review.md` 里若有 P2 发现而 `## 处置` 没对应行，需补行
+  （已改 / 不修：理由 / 关掉：理由）。
 - 其余脚本与命令用法不变。
 
 ### 验证
 
-- `python3 scripts/dev/selftest.py --strict-tools`：630 checks, 0 unexpected。
-- `python3 scripts/meta/check_release.py --root .`、`check_doc_commands.py --root .`：全部通过（227 条文档命令）。
+- `python3 scripts/dev/selftest.py --strict-tools`：631 checks, 0 unexpected。
+- `python3 scripts/meta/check_release.py --root .`、`check_doc_commands.py --root .`：全部通过（233 条文档命令）。
 
 ## [3.0.0] — 2026-12-26
 

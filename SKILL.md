@@ -28,7 +28,7 @@ argument-hint: "[需求原文路径 / 一句话目标；也可直接说“按 tr
 | 刚接到一句话启动 | [一句话启动（固定六步）](#一句话启动固定六步) | 本文件；人读版 `references/control/one-shot.md` |
 | 推进阶段、查产物、门禁失败 | [状态机与门禁](#状态机与门禁) | `references/DOC-MAP.md` 表 A + `loopctl.py next` |
 | 多身份 subagent 分工 / 改单 agent 模式 / 交付后再验收 | [执行模式与交付后的可选验收](#执行模式与交付后的可选验收) | `references/control/state-machine.md`「执行模式」 + `references/VERIFY/acceptance-card.md` |
-| 派 subagent 干某个角色 / 角色职责与输入边界 | [角色卡与派单](#角色卡与派单) | 唯一权威 `references/roles/`（10 张角色卡） |
+| 派 subagent 干某个角色 / 角色职责与输入边界 | [角色卡与派单](#角色卡与派单) | 唯一权威 `references/roles/`（11 张角色卡） |
 | 用户要改模式 / 重设独立验收（「换个模式」「改单 agent」「重新选」） | [用户要改模式或验收选择](#用户要改模式或验收选择) | 本文件 |
 | 用户中途补充任何信息（需求 / 约束 / 规范 / 外部能力 / 建议 / 依据） | [运行中补充的话](#运行中补充的话先识别归类再当场归位) | 本文件 + `references/control/loop-controller.md` |
 | 连败、升级、无人值守边界 | [自动收敛与异常升级](#自动收敛与异常升级) | `references/control/loop-controller.md` 与 `references/control/autonomous-loop.md` |
@@ -123,7 +123,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | **SPEC** | `SPEC-perspective-{a,b,c}.md` · `perspective-merge.md` · `spec.md` · `traceability.md` · `requirements-checklist.md`（advisory） | 三视角消解、链路三表、RS 归属、Flow Views、条款覆盖缺口为零、转译保真 |
 | **SURVEY** | `reality-audit.md` · `survey-ledger.md` · 逐仓日志 `baseline_tests*.txt` / `build-baseline*.txt` / `lint-baseline*.txt` | 勘察范围 / 能力地图 / 需求现状盘查 / 现状语义 / 行为证据 / 意图 / 活跃性、事实回译、候选账本对账 |
 | **DESIGN** | `workorders.md`（`DS-`）· `gwt.md`（`AC-` / `REG-`） | 设计单元粒度、验收契约与失败样例、`复用检查`；收口钉 `implement_base` |
-| **IMPLEMENT** | 逐设计单元 `IMPLEMENT-<DS>.md`（含 `## 交接` 四节）· 代码 + 测试 · 现算 `changed.txt` / `review-input.md` | 改动对账与暂存区、逐单元槽位齐全、`replay_gate` 相对基线无新增失败 |
+| **IMPLEMENT** | 逐设计单元 `IMPLEMENT-<DS>.md`（含 `## 代码审查` 节与 `## 交接` 四节）· 代码 + 测试 · 现算 `changed.txt` / `review-input.md` | 改动对账与暂存区、逐单元槽位齐全、`## 代码审查` 结构（独立性/发现/处置/复核）、`replay_gate` 相对基线无新增失败 |
 | **VERIFY** | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · 现算日志 `current_tests.txt` / `build.txt` / `lint.txt` | 各槽位校验器 + 重放闸门、覆盖反推、双向对账 |
 | **DONE**（可选） | `acceptance.md`（或自动 / 显式跳过） | `check_acceptance.py`：独立性 / 五小节 / 逐条验收表 / 结论自洽——不阻塞交付 |
 
@@ -142,7 +142,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 ## 角色卡与派单
 
-每个 subagent 角色有一张角色卡（`references/roles/`，10 张；索引见 `references/DOC-MAP.md` 表 B，`next` 在每个阶段头部打印本阶段卡路径）。**角色卡是角色职责的唯一权威**：固定八节——唯一职责 / 三条最容易犯的错 / 必读输入 / 禁读输入（独立性）/ 工具权限 / 作业程序 / 输出契约 / 完成判据与上报出口。卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 由 `check_release.py` 三方对拍，少卡 / 缺节 / 角色名漂移都会红。
+每个 subagent 角色有一张角色卡（`references/roles/`，11 张；索引见 `references/DOC-MAP.md` 表 B，`next` 在每个阶段头部打印本阶段卡路径）。**角色卡是角色职责的唯一权威**：固定八节——唯一职责 / 三条最容易犯的错 / 必读输入 / 禁读输入（独立性）/ 工具权限 / 作业程序 / 输出契约 / 完成判据与上报出口。卡与 `loopctl.MODE_ROLES`、`paths.ROLE_CARDS` 由 `check_release.py` 三方对拍，少卡 / 缺节 / 角色名漂移都会红。
 
 | 阶段 | 角色 | 角色卡 | 建议模型档位 |
 |---|---|---|---|
@@ -152,12 +152,15 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 | SURVEY | 独立挑战者 | `references/roles/challenger.md` | 高推理 |
 | DESIGN | Designer | `references/roles/designer.md` | 高推理 |
 | IMPLEMENT | Coder | `references/roles/coder.md` | 标准 |
+| IMPLEMENT | 代码审查者 | `references/roles/code-reviewer.md` | 高推理 |
 | VERIFY | Reviewer | `references/roles/reviewer.md` | 高推理 |
 | VERIFY | Verifier | `references/roles/verifier.md` | 标准 |
 | VERIFY | 回看者 | `references/roles/backchecker.md` | 标准 |
 | DONE | 独立验收者 | `references/roles/acceptor.md` | 高推理 |
 
-**派单固定五段 brief（两模式同一规则）**，不许用一句「你是资深审核」代替卡：角色卡（先读 `references/roles/<角色>.md`，不得口头改写职责）→ 本次目标（阶段 / 单元 `DS-xx`）→ 输入与禁读清单 → 产物与契约（落点、模板、校验器）→ 完成判据与上报出口。`loopctl.py brief <角色键> [--unit DS-xx]` 直接生成，**不手写 brief**；角色键：`perspective-a/b/c`、`spec-writer`、`surveyor`、`challenger`、`designer`、`coder`、`reviewer`、`verifier`、`backchecker`、`acceptor`。它同时卡顺序：阶段不符、`BLOCKED`、前置槽位未产出合规产物时拒绝；`coder --unit` 必填，拒已完成单元与依赖未完成单元，并把当前单元记进 `slots["IMPLEMENT-<DS>.md"].units`。
+**派单固定五段 brief（两模式同一规则）**，不许用一句「你是资深审核」代替卡：角色卡（先读 `references/roles/<角色>.md`，不得口头改写职责）→ 本次目标（阶段 / 单元 `DS-xx`）→ 输入与禁读清单 → 产物与契约（落点、模板、校验器）→ 完成判据与上报出口。`loopctl.py brief <角色键> [--unit DS-xx]` 直接生成，**不手写 brief**；角色键：`perspective-a/b/c`、`spec-writer`、`surveyor`、`challenger`、`designer`、`coder`、`code-reviewer`、`reviewer`、`verifier`、`backchecker`、`acceptor`。它同时卡顺序：阶段不符、`BLOCKED`、前置槽位未产出合规产物时拒绝；`coder --unit` 必填，拒已完成单元与依赖未完成单元，并把当前单元记进 `slots["IMPLEMENT-<DS>.md"].units`。`code-reviewer --unit` 以 Coder 已写完的单元记录为前置、闭环后拒派；`coder --unit DS-xx --fix` 用于按 `## 代码审查` 的发现返修未放行单元。
+
+**单元代码审查（IMPLEMENT 出口，gate 前必过）**：代码质量门禁判不了，由独立上下文的代码审查者只审本单元 diff（只读代码、不看契约）。发现逐条 `| Q-n | 文件:行 | 级别 | 现象与依据 |`，Coder 写 `### 处置`（已修 / 不修：理由 / 关掉：理由；P0/P1 不能「不修」），审查者只复核原发现写 `- 复核：通过`；预算 1 审 + 1 修 + 1 复核，新发现进未决与风险、不开下一轮。
 
 **交接（角色之间的信息通道）**：带 `handoff=True` 的槽位，交回前在**产物末尾**写 `## 交接` 四节（产出与落点 / 关键发现 / 未决与风险 / 对下游的约束；三视角以 `## 理解条目` 作交接体；Coder 每 `DS-xx` 一份 `IMPLEMENT-<DS>.md`）——没有单独的 `handoff/` 目录。`gate` 核本阶段交接齐全（`acceptance.md` 由 `accept` 核）；下游 brief 带出上游槽位并逐条承接，不认对话转述。两模式同一规则，`mode` 只决定谁承担角色与独立性声明怎么写。
 
@@ -215,10 +218,10 @@ python3 "$TRUSTEE/scripts/control/loopctl.py" mode <single|multi> --acceptance <
 
 ## 文档与脚本导航
 
-**46 篇文档里没有「通读」这件事**：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段操作卡（`SPEC/spec-card.md` / `SURVEY/survey-card.md` / `DESIGN/design-card.md` / `VERIFY/verify-card.md`；IMPLEMENT 读 `IMPLEMENT/implement.md`；DONE 后验收读 `VERIFY/acceptance-card.md`），完整方法按需再读（非新功能任务读 `IMPLEMENT/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次打印清单与已沉淀的规矩，那是唯一权威。派单只让承担者读本角色卡。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
+**47 篇文档里没有「通读」这件事**：开工前对齐 `references/crosscut/methodology.md`；此后一次会话只读本阶段操作卡（`SPEC/spec-card.md` / `SURVEY/survey-card.md` / `DESIGN/design-card.md` / `VERIFY/verify-card.md`；IMPLEMENT 读 `IMPLEMENT/implement.md`；DONE 后验收读 `VERIFY/acceptance-card.md`），完整方法按需再读（非新功能任务读 `IMPLEMENT/debug-fix.md`）。**本阶段要做完哪几件事不在这里**——`next` 每次打印清单与已沉淀的规矩，那是唯一权威。派单只让承担者读本角色卡。索引见 `references/DOC-MAP.md` 与 `references/ARTIFACT-MAP.md`。
 
 **28 个脚本里你只手敲四个**：`kickoff.py`（启动）、`loopctl.py`（推进）、`selftest.py`（改完脚本后自检）、`install.sh`（装/卸）。其余 17 个是被 `gate` 自动调用的裁决器（含 `runtests.py`）；剩下 7 个是模型表、库与维护工具（`slots.py` / `paths.py` / `cli.py` / `lexicon.py` / `agents_hook.py` / `check_release.py` / `check_doc_commands.py`）。
 
 两个容易误判的地方：日志的来源与内容分开判（`runtests.py` 写 `.meta.json`；单跑 `replay_gate.py` 只比内容、不认来源，要放行走 `gate`）；豁免只能从 REG 来（`--allow-changed` 只能由 `gwt.md` 的 REG 块登记）。其余参数看 `--help`；脚本成功静默、失败才输出。
 
-**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**630 条检查 / 180 个用例集**，正向必须放行、负向必须拦截；误报漏报都算失败；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。
+**Agent = Model + Harness：可靠性靠 harness，不靠等模型变强。** 一个永远返回 0 的门禁比没有门禁更危险。改脚本或模板后必跑 `python3 scripts/dev/selftest.py`（**631 条检查 / 181 个用例集**，正向必须放行、负向必须拦截；误报漏报都算失败；缺工具依赖的用例标 SKIP，CI 与维护机加 `--strict-tools` 把 SKIP 当失败）；改文档后跑 `python3 scripts/meta/check_doc_commands.py --root .`；发布前跑 `python3 scripts/meta/check_release.py --root .`。

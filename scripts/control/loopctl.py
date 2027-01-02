@@ -106,7 +106,7 @@ MODE_ROLES = {
     "SPEC": "Perspective Writer ×3（互不可见） + Spec Writer",
     "SURVEY": "Surveyor + 独立挑战者（新上下文 subagent）",
     "DESIGN": "Designer",
-    "IMPLEMENT": "Coder（单设计单元上下文）",
+    "IMPLEMENT": "Coder + 代码审查者（逐单元新上下文）",
     "VERIFY": "Reviewer + Verifier + 回看者（各自独立上下文）",
     "DONE": "独立验收者（可选，未参与实现的 subagent）",
 }
@@ -193,8 +193,20 @@ TASK_SPECS = {
         "slot": "IMPLEMENT-<unit>.md",
         "unit": True,
         "forbidden": "其他设计单元的实现推理与改动；review.md / evidence.md 的历史自评结论",
-        "outputs": "当前 DS-xx 改动边界内的源码与测试、IMPLEMENT-<DS>.md（改动边界 + 证据片段 + `## 交接`）",
+        "outputs": "当前 DS-xx 改动边界内的源码与测试、IMPLEMENT-<DS>.md（改动边界 + 证据片段 + `## 代码审查` + `## 交接`）",
         "validators": "commands.md 的 build/test；commands.md 的 lint；loopctl.py gate IMPLEMENT pass --dry-run 预检",
+    },
+    "code-reviewer": {
+        "stage": "IMPLEMENT", "title": "代码审查者（单设计单元）",
+        "card": "references/roles/code-reviewer.md",
+        "inputs": ["workorders.md", "commands.md"],
+        "prereq_unit": ["coder"],
+        "slot": "IMPLEMENT-<unit>.md",
+        "unit": True,
+        "forbidden": "spec.md / gwt.md / raw.md 等契约文档（契约合规归 VERIFY 的 Reviewer）；"
+                     "其他单元的实现推理；与 Coder 同上下文",
+        "outputs": "IMPLEMENT-<DS>.md 的 `## 代码审查` 节（独立性声明 + 发现表 + 复核行）",
+        "validators": "loopctl.py gate IMPLEMENT-DS-xx.md pass --dry-run（核 `## 代码审查` 节）",
     },
     "reviewer": {
         "stage": "VERIFY", "title": "Reviewer",
@@ -357,6 +369,219 @@ def _slot_handoff_problems(slot_id: str) -> list[str]:
     except OSError as e:
         return [f"{label} 读取失败：{e}"]
     return _slot_text_problems(txt, label, slot_id.startswith("SPEC-perspective-"))
+
+
+# ── IMPLEMENT 单元代码审查：IMPLEMENT-<DS>.md 的 `## 代码审查` 节 ──────
+# 代码质量本身脚本判不了；脚本只判「这一层真的发生过、发现没有被无声放过」：
+# 独立性声明 → 发现表（或无实质发现 + 理由）→ 每条 Q 有处置 → 复核通过。
+# 审查者是单元出口的独立上下文（`brief code-reviewer --unit DS-xx`），只读代码、
+# 不看契约；预算 1 审 + 1 修 + 只复核原发现，新发现落未决、不进循环。
+CODE_REVIEW_HEADING = "代码审查"
+CR_DISCOVER_HEADINGS = ("发现", "审查发现")
+CR_DISPOSE_HEADINGS = ("处置", "处理")
+CR_QID_RE = re.compile(r"Q-\d+")
+CR_FILE_LINE_RE = re.compile(r"[\w./\\\-]*\w:\d+")
+CR_LEVELS = ("P0", "P1", "P2")
+CR_ACTIONS = ("已修", "已改", "不修", "关掉")
+CR_ACTIONS_EN = ("fixed", "closed", "waived", "wontfix", "won't fix")
+CR_BLANK = {"", "-", "—", "–", "无", "none", "n/a", "na", "tbd", "todo", "…", "..."}
+
+
+def _unit_slot_id(unit: str) -> str:
+    return expand_slot_id(paths.UNIT_SLOT_ID, unit)
+
+
+def _cr_section(text: str) -> str | None:
+    """取 `## 代码审查` 节正文（到下一个二级标题或文末）；没有返回 None。"""
+    m = re.search(rf"^##\s+{CODE_REVIEW_HEADING}\s*$", text, re.M)
+    if not m:
+        return None
+    rest = text[m.end():]
+    nxt = re.search(r"^##\s+", rest, re.M)
+    return rest[: nxt.start()] if nxt else rest
+
+
+def _cr_subsection(sec: str, aliases: tuple[str, ...]) -> str | None:
+    """代码审查节里的三级小节（`### 发现` / `### 处置`）；缺标题返回 None。"""
+    out: list[str] = []
+    found = keep = False
+    for ln in sec.splitlines():
+        m = re.match(r"^#{3,4}\s+(.+?)\s*$", ln)
+        if m:
+            keep = any(m.group(1).startswith(a) for a in aliases)
+            if keep:
+                found = True
+            continue
+        if keep:
+            out.append(ln)
+    return "\n".join(out) if found else None
+
+
+def _cr_rows(body: str) -> list[list[str]]:
+    rows: list[list[str]] = []
+    for ln in body.splitlines():
+        s = ln.strip()
+        if not s.startswith("|"):
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if cells and all(re.fullmatch(r":?-{2,}:?", c) for c in cells if c):
+            continue
+        rows.append(cells)
+    return rows
+
+
+def _cr_text_ok(s: str, min_chars: int = 6) -> bool:
+    core = re.sub(r"[\s`*_]", "", s or "").lower()
+    return core not in CR_BLANK and len(core) >= min_chars
+
+
+def _cr_action_ok(action: str) -> bool:
+    a = (action or "").strip().strip("`")
+    return a.startswith(CR_ACTIONS) or a.lower().startswith(CR_ACTIONS_EN)
+
+
+def _cr_findings(sec: str) -> tuple[str | None, list[list[str]], bool, str]:
+    """`### 发现` → (小节正文, Q-xx 行, 是否声明无发现, 无发现理由)。"""
+    body = _cr_subsection(sec, CR_DISCOVER_HEADINGS)
+    rows: list[list[str]] = []
+    if body:
+        rows = [r for r in _cr_rows(body) if r and CR_QID_RE.fullmatch(r[0].strip("`"))]
+    declared, reason = False, ""
+    for ln in (body or "").splitlines():
+        s = ln.strip()
+        if s.startswith(("-", "*")) and "无实质发现" in s:
+            declared = True
+            parts = re.split(r"无实质发现\s*[—–\-:：]?", s, maxsplit=1)
+            reason = parts[1].strip() if len(parts) > 1 else ""
+            break
+    return body, rows, declared, reason
+
+
+def _cr_dispositions(sec: str) -> dict[str, tuple[str, str]]:
+    body = _cr_subsection(sec, CR_DISPOSE_HEADINGS) or ""
+    out: dict[str, tuple[str, str]] = {}
+    for cells in _cr_rows(body):
+        key = cells[0].strip("`").strip() if cells else ""
+        if not CR_QID_RE.fullmatch(key):
+            continue
+        out[key] = (cells[1].strip() if len(cells) > 1 else "",
+                    cells[2].strip() if len(cells) > 2 else "")
+    return out
+
+
+def _cr_recheck(sec: str) -> str:
+    m = re.search(r"^-\s*复核\s*[：:]\s*(.+)$", sec, re.M)
+    return m.group(1).strip() if m else ""
+
+
+def code_review_phase(unit: str) -> str:
+    """单元代码审查进度：missing（无审查节）/ fix（待处置或发现待修）/
+    recheck（处置齐、待复核）/ closed（无发现 或 复核通过）。"""
+    p = paths.resolve(_unit_slot_id(unit), run_root())
+    if not p.exists():
+        return "missing"
+    sec = _cr_section(p.read_text(encoding="utf-8", errors="ignore"))
+    if sec is None:
+        return "missing"
+    body, rows, declared_none, reason = _cr_findings(sec)
+    if body is None:
+        return "fix"
+    if not rows:
+        return "closed" if (declared_none and _cr_text_ok(reason)) else "fix"
+    disp = _cr_dispositions(sec)
+    for r in rows:
+        got = disp.get(r[0].strip("`"))
+        if not got or not _cr_action_ok(got[0]) or not _cr_text_ok(got[1]):
+            return "fix"
+    rc = _cr_recheck(sec)
+    if rc and "未闭环" not in rc and "通过" in rc:
+        return "closed"
+    return "recheck"
+
+
+def _cr_open_finding_lines(unit: str) -> list[str]:
+    """待返修时打印给 Coder 的发现行（`## 代码审查` 里的 Q-xx 行）。"""
+    p = paths.resolve(_unit_slot_id(unit), run_root())
+    if not p.exists():
+        return []
+    sec = _cr_section(p.read_text(encoding="utf-8", errors="ignore")) or ""
+    body, _, _, _ = _cr_findings(sec)
+    out: list[str] = []
+    for ln in (body or "").splitlines():
+        s = ln.strip()
+        if s.startswith("|") and CR_QID_RE.match(s.strip("|").strip().split("|")[0].strip("`").strip()):
+            out.append(s)
+    return out
+
+
+def code_review_problems(slot_id: str) -> list[str]:
+    """`gate coder_unit` 的结构核查：代码审查这一层有没有发生、发现有没有被接住。
+
+    判不了代码质量本身——判的是：独立性声明、发现（表或无发现理由）、每条 Q 有处置
+    （已修 / 不修：理由 / 关掉：理由；P0/P1 不许「不修」）、复核通过。
+    """
+    p = paths.resolve(slot_id, run_root())
+    label = paths.display(slot_id, run_root())
+    unit = paths.unit_id_of(slot_id) or "<DS>"
+    if not p.exists():
+        return []                       # 缺文件由 handoff 检查报
+    text = p.read_text(encoding="utf-8", errors="ignore")
+    sec = _cr_section(text)
+    if sec is None:
+        return [f"{label} 缺少 `## {CODE_REVIEW_HEADING}` 节 — 单元记录写完先派代码审查者"
+                f"（loopctl.py brief code-reviewer --unit {unit}），发现处置并复核通过后才允许 gate"]
+    probs: list[str] = []
+    level, detail = lexicon.parse_independence(sec)
+    if level in ("missing", "invalid"):
+        probs.append(f"{label} 的 `## {CODE_REVIEW_HEADING}` 节：{detail}")
+    body, rows, declared_none, reason = _cr_findings(sec)
+    if body is None:
+        probs.append(f"{label} 的 `## {CODE_REVIEW_HEADING}` 缺 `### 发现` 节 — 写 "
+                     "`| Q-1 | 文件:行 | 级别 | 现象与依据 |` 表，无发现写 `- 无实质发现 — <理由>`")
+        return probs
+    if not rows:
+        if declared_none:
+            if not _cr_text_ok(reason):
+                probs.append(f"{label} 写了「无实质发现」但没给理由 — 写出为什么这个 diff 没有质量问题")
+            return probs
+        probs.append(f"{label} 的 `### 发现` 既没有 Q-xx 表格行，也没有写 `- 无实质发现 — <理由>` — "
+                     "空着不等于审过了")
+        return probs
+    seen: dict[str, str] = {}
+    for cells in rows:
+        qid = cells[0].strip("`")
+        seen[qid] = cells[2].strip("`") if len(cells) > 2 else ""
+        if len(cells) < 4:
+            probs.append(f"{label} 的 {qid} 列不全 — 需要 `| ID | 位置 | 级别 | 现象与依据 |`")
+            continue
+        loc, lvl, why = cells[1], cells[2].strip("`"), cells[3]
+        if not CR_FILE_LINE_RE.search(loc):
+            probs.append(f"{qid} 必须落到 `文件:行`（当前：{loc or '空'}）— 落不到行的意见无法处置")
+        if lvl not in CR_LEVELS:
+            probs.append(f"{qid} 的级别「{lvl}」不合法 — 只能是 P0 / P1 / P2（P3 不单列）")
+        if not _cr_text_ok(why):
+            probs.append(f"{qid} 只有编号没有现象与依据 — 写清问题是什么、怎么看出来的")
+    disp = _cr_dispositions(sec)
+    for qid, lvl in seen.items():
+        got = disp.get(qid)
+        if not got:
+            probs.append(f"{qid} 在 `### 处置` 里没有对应行 — 报了问题没人接，门禁不放行"
+                         "（已修 / 不修：理由 / 关掉：理由）")
+            continue
+        action, basis = got
+        if not _cr_action_ok(action):
+            probs.append(f"{qid} 的处置「{action}」不成形 — 只认 已修 / 已改 / 不修：理由 / 关掉：理由")
+        if lvl in ("P0", "P1") and action.strip(" `").startswith("不修"):
+            probs.append(f"{qid} 是 {lvl} 却写「不修」— P0/P1 要么已修，要么「关掉」并说明原判为什么不成立")
+        if not _cr_text_ok(basis):
+            probs.append(f"{qid} 的处置没有依据 — 改在哪（文件:行），或为什么不修 / 为什么原判不成立")
+    rc = _cr_recheck(sec)
+    if not rc:
+        probs.append(f"{label} 的代码审查还没复核 — 修完由代码审查者只复核原发现并写 "
+                     "`- 复核：通过 — …`（1 审 + 1 修 + 1 复核，不再开新一批发现）")
+    elif "未闭环" in rc or "通过" not in rc:
+        probs.append(f"{label} 的代码审查复核未通过（{rc}）— 未闭环条目修完再复核")
+    return probs
 
 
 def check_handoffs(target: str, state: dict) -> list[str]:
@@ -3329,12 +3554,37 @@ def cmd_brief(args) -> int:
             print(f"[DENY] {unit} 不在 workorders.md 的设计单元里：{'、'.join(units) or '（空）'}")
             return 1
         plan, done, _ = units_progress(state)
-        if unit in done:
-            rest = [u for u in plan if u not in done]
-            nxt = f"下一单元：{rest[0]}（loopctl.py brief coder --unit {rest[0]}）" if rest else \
-                  "全部单元已通过门禁"
-            print(f"[DENY] {unit} 已完成（{role_slot_rel(key, unit)} 已过门禁）；{nxt}")
-            return 1
+        if key == "code-reviewer":
+            # 代码审查者的前置是 Coder 已写完本单元记录（由下面的 prereq_unit 卡），
+            # 所以「单元已写」不能当拒绝条件；只在审查已闭环时拒绝。
+            if code_review_phase(unit) == "closed":
+                print(f"[DENY] {unit} 的代码审查已闭环（{role_slot_rel(key, unit)}）；"
+                      f"下一步：loopctl.py gate {_unit_slot_id(unit)} pass")
+                return 1
+        elif unit in done:
+            fixed = bool(getattr(args, "fix", False)) and key == "coder"
+            if fixed and not slot_ok(state, _unit_slot_id(unit)):
+                ph = code_review_phase(unit)
+                if ph == "fix":
+                    pass                # 按代码审查发现返修未放行的单元
+                elif ph == "missing":
+                    print(f"[DENY] {unit} 还没有 `## 代码审查` 节 — 先派代码审查者："
+                          f"loopctl.py brief code-reviewer --unit {unit}")
+                    return 1
+                elif ph == "recheck":
+                    print(f"[DENY] {unit} 的代码审查待复核（处置已齐）— 派代码审查者复核："
+                          f"loopctl.py brief code-reviewer --unit {unit}")
+                    return 1
+                else:
+                    print(f"[DENY] {unit} 的代码审查已闭环，无需返修 — 下一步："
+                          f"loopctl.py gate {_unit_slot_id(unit)} pass")
+                    return 1
+            else:
+                rest = [u for u in plan if u not in done]
+                nxt = f"下一单元：{rest[0]}（loopctl.py brief coder --unit {rest[0]}）" if rest else \
+                      "全部单元已通过门禁"
+                print(f"[DENY] {unit} 已完成（{role_slot_rel(key, unit)} 已过门禁）；{nxt}")
+                return 1
 
     # 前置槽位：阶段内顺序的项目外化（两种模式同一规则：产物没落盘不派单）。
     plan_units, done_units, _ = units_progress(state) if spec.get("unit") else ([], [], None)
@@ -3344,6 +3594,8 @@ def cmd_brief(args) -> int:
     if spec.get("unit") and unit:
         for dep in workorder_deps(unit, units):
             prereq_slots.append((f"{key}（{dep}）", role_slot_id(key, dep), "上游单元"))
+        for pk in spec.get("prereq_unit", []):
+            prereq_slots.append((f"{pk} 的本单元记录", role_slot_id(pk, unit), "待审查的本单元产出"))
     missing: list[tuple[str, str]] = []
     prereq_lines: list[str] = []
     for label, sid, why in prereq_slots:
@@ -3381,12 +3633,21 @@ def cmd_brief(args) -> int:
             print(ln)
     print(f"   禁读（独立性）：{spec['forbidden']}")
     print(f"4 产出槽位：{paths.display(slot_id, run_root())}")
-    if d.get("handoff") or (paths.slot_def(slot_id) or {}).get("handoff"):
+    if key == "code-reviewer":
+        print(f"   落笔：只在这个文件里追加/更新 `## {CODE_REVIEW_HEADING}` 节（`- 独立性：` / "
+              "`### 发现` / 发现有待处置时由 Coder 写 `### 处置`、复核时写 `- 复核：` 行）；"
+              "不改其他节、不改源码")
+    elif d.get("handoff") or (paths.slot_def(slot_id) or {}).get("handoff"):
         if str(slot_id).startswith("SPEC-perspective-"):
             print("   交接体：产物里的 `## 理解条目` 表（| P-xx | … |），Spec Writer 直接读三份归一")
         else:
             print(f"   交接：产物末尾 `## {HANDOFF_HEADING}` 四节：{' / '.join(HANDOFF_SECTIONS)}")
         print("   — 关键发现 / 未决风险 / 对下游的约束必须写进产物，不能只在对话里说")
+    if key == "coder" and getattr(args, "fix", False):
+        print("   返修范围：只处理 `## 代码审查` 的发现并写 `### 处置` 行；不越单元边界、不改契约；"
+              "修不掉的写「不修：理由」，P0/P1 只能「已修」或「关掉：原判不成立」")
+        for ln in _cr_open_finding_lines(unit or ""):
+            print(f"     {ln}")
     print(f"   读者与形态：{spec['outputs']}")
     print(f"   校验器：{spec['validators']}")
     print("5 完成判据：按角色卡「完成判据与上报出口」；产物写完并预检后交回，由主 Agent 记槽位门禁"
@@ -3962,6 +4223,10 @@ def slot_state_checks(slot_id: str, state: dict, logs: dict[str, str] | None = N
 
     if gate in ("coder_unit", "check_evidence"):
         reasons.extend(_replay_checks(state, logs, target))
+
+    if gate == "coder_unit":
+        # 单元出口的代码审查：结构可核——独立性、发现、处置、复核；质量本身由审查者判。
+        reasons.extend(code_review_problems(slot_id))
 
     if gate == "check_evidence":
         # 完成度反推与证据核验都属 VERIFY 的裁决范围，不再只写在文档里。
@@ -4829,6 +5094,18 @@ def cmd_next(args) -> int:
             if rest:
                 u = cur_u if cur_u in rest else rest[0]
                 print(f"       本单元派单：loopctl.py brief coder --unit {u}")
+            # 单元代码审查（gate coder_unit 会核 `## 代码审查` 节：发现 → 处置 → 复核）
+            for u in plan:
+                if u not in done:
+                    continue
+                ph = code_review_phase(u)
+                if ph == "missing":
+                    print(f"       单元代码审查：loopctl.py brief code-reviewer --unit {u}"
+                          f"（{u} 待审；无发现写 `- 无实质发现 — 理由`）")
+                elif ph == "fix":
+                    print(f"       单元代码审查：{u} 有待处置的发现 → loopctl.py brief coder --unit {u} --fix")
+                elif ph == "recheck":
+                    print(f"       单元代码审查：{u} 待复核 → loopctl.py brief code-reviewer --unit {u}")
     used_rw = len(self_reworks(state))
     if current not in ("DONE", "BLOCKED") and used_rw >= MAX_REWORKS - 1:
         print(f"[BUDGET] 整轮回退已用 {used_rw}/{MAX_REWORKS}；到顶将停止自愈并按未完成交付收尾")
@@ -5956,8 +6233,10 @@ def main() -> int:
     p = sub.add_parser("brief", help="生成某角色的派单 brief（五段），并卡阶段/前置槽位顺序")
     p.add_argument("task", choices=list(TASK_ORDER),
                    help="角色键：perspective-a|perspective-b|perspective-c|spec-writer|surveyor|"
-                        "challenger|designer|coder|reviewer|verifier|backchecker|acceptor")
-    p.add_argument("--unit", default="", help="设计单元 ID（coder 必填，如 DS-01）")
+                        "challenger|designer|coder|code-reviewer|reviewer|verifier|backchecker|acceptor")
+    p.add_argument("--unit", default="", help="设计单元 ID（coder / code-reviewer 必填，如 DS-01）")
+    p.add_argument("--fix", action="store_true",
+                   help="按 `## 代码审查` 的发现返修已写记录但未放行的单元（仅 coder）")
     p.set_defaults(func=cmd_brief)
 
     p = sub.add_parser("status"); p.add_argument("--json", action="store_true")
