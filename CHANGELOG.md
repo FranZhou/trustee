@@ -54,7 +54,9 @@
   第二个角色，`MODE_ROLES` 与 `ROLE_CARDS` 登记）；每个改源码的单元在 gate 前由独立上下文只审
   本单元 diff（只读代码、不看契约；契约合规仍归 VERIFY 的 Reviewer）。`brief code-reviewer --unit`
   以 Coder 已写完的单元记录为前置、闭环后拒绝再派；`brief coder --unit DS-xx --fix` 按发现的处置
-  返修未放行的单元。
+  返修未放行的单元。检查表复用 VERIFY 已收的八维与八类（只取代码语境）+ 两条机械核对（新增定义
+  符号全仓同名 / 测试改动删弱断言），分级与 `verify.md` 同一张表；`single` 模式下该步只是按卡
+  自查（声明写降级），不冒充换人审；两层审查分工写进 `verify.md` 与 Reviewer 卡。
 - **`## 代码审查` 节的结构保底**（`gate coder_unit` 核）：`- 独立性：` 声明 → `### 发现`
   （`| Q-n | 文件:行 | 级别 | 现象与依据 |` 表，或无 `- 无实质发现 — <理由>`）→ 每条 Q 在
   `### 处置` 有 `已修 / 不修：理由 / 关掉：理由` 与依据（P0/P1 不能写「不修」）→ `- 复核：通过`。
@@ -83,7 +85,7 @@
 ### 验证
 
 - `python3 scripts/dev/selftest.py --strict-tools`：631 checks, 0 unexpected。
-- `python3 scripts/meta/check_release.py --root .`、`check_doc_commands.py --root .`：全部通过（233 条文档命令）。
+- `python3 scripts/meta/check_release.py --root .`、`check_doc_commands.py --root .`：全部通过（232 条文档命令）。
 
 ## [3.0.0] — 2026-12-26
 

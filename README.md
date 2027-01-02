@@ -107,7 +107,7 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 | **角色卡** | 每个 subagent 角色一张卡（11 张）：唯一职责、三条易错、必读/禁读输入、工具权限、作业程序、输出契约、完成判据；派单按五段 brief 走卡，不得口头改写 | `references/roles/` · `next` 阶段头 · `check_release.py` 三方对拍 |
 | **派单与交接** | `brief <角色键>` 生成五段派单，同时是顺序闸（阶段不符、BLOCKED、前置槽位未产出都拒）；角色交回前在产物末尾写 `## 交接` 四节，下游必读、门禁核齐 | `loopctl.py brief` · 产物末尾 `## 交接` |
 | **逐单元进度** | IMPLEMENT 一次只做一个设计单元：`brief coder --unit DS-xx` 记当前单元并拒已完成/依赖未完成；进度记在 `slots["IMPLEMENT-<DS>.md"].units`，`next` / `status` / `view` 可见 | `slots["IMPLEMENT-<DS>.md"].units` · `loopctl.py brief coder --unit` · `.trustee/IMPLEMENT/IMPLEMENT-<DS>.md` |
-| **单元代码审查** | 代码质量门禁判不了，由独立上下文的代码审查者在每个源码单元出口只审 diff（只读代码、不看契约）；发现逐条落 `文件:行` 与级别，每条有处置（已修 / 不修：理由 / 关掉），复核只核原发现——1 审 + 1 修 + 1 复核，不开无限循环 | `IMPLEMENT-<DS>.md` 的 `## 代码审查` 节 · `brief code-reviewer --unit` · `gate` 结构核查 |
+| **单元代码审查** | 代码质量在 IMPLEMENT 单元出口由独立上下文的代码审查者只审 diff（只看代码、不看契约）；1 审 + 1 修 + 1 复核，不开无限循环 | `IMPLEMENT-<DS>.md` 的 `## 代码审查` 节 · `brief code-reviewer --unit` |
 | **交付后可选验收** | 启动时选择 DONE 后要不要由未参与实现的独立 subagent 再做一次工作验收；不做记为跳过；不阻塞交付 | `acceptance.md` · `loopctl.py accept` · `references/VERIFY/acceptance-card.md` |
 | **返工归桶** | 同类错误回到它该去的目标槽位 / 阶段，只犯一次 | `references/VERIFY/rework-routing.md` |
 | **任务类型起手式** | 新功能 / 缺陷修复 / 重构 / 依赖升级 / 性能优化各有做法与完成口径 | `implement.md` · `debug-fix.md` |
@@ -149,7 +149,7 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 | SPEC | `SPEC-perspective-{a,b,c}.md` · `perspective-merge.md` · `spec.md` · `traceability.md` · `requirements-checklist.md`（可选·advisory） | `perspective` · `perspective_merge` · `check_spec` · `check_l0` |
 | SURVEY | `reality-audit.md` · `survey-ledger.md` · `baseline_tests*.txt` · `build-baseline*.txt` · `lint-baseline*.txt` | `check_reality` · `check_survey` · `log_provenance` |
 | DESIGN | `workorders.md` · `gwt.md` | `check_workorders` · `check_gwt` |
-| IMPLEMENT | `IMPLEMENT-<DS>.md`（逐设计单元） | `coder_unit` |
+| IMPLEMENT | `IMPLEMENT-<DS>.md`（逐设计单元，含 `## 代码审查`） | `coder_unit` |
 | VERIFY | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · `review-input.md` · `current_tests*.txt` · `build*.txt` · `lint*.txt` · `changed.txt` | `check_evidence` · `check_review` · `check_convergence` · `check_backcheck` · `log_provenance` |
 | DONE | `acceptance.md`（可选·policy） | `check_acceptance` |
 
@@ -175,11 +175,17 @@ trustee 的流程骨架直接继承 **SDD（Spec-Driven Development，如 GitHub
 | **SPEC** | 逐句承接原文，转译成可验证规格（链路分片 / Contract Edge / 端到端验收 / Flow Views / Task Flow） | 三视角 `SPEC-perspective-{a,b,c}.md` · `perspective-merge.md` · `spec.md` · `traceability.md` · 可选 `requirements-checklist.md` | 三视角逐条比对（分叉未消解不能进）；链路三表 + RS 归属 + Flow Views；条款覆盖缺口为零（情态/量词漂移只 `[WARN]`） |
 | **SURVEY** | 圈勘察范围，只看本轮改动片；看代码现状与基线测试：能力地图、每条 RS 现状盘查（已实现 / 可复用 / 需开发）、行为链、意图、活跃性、Blast Radius、候选账本（逐类检索落盘、100% 处置、新增项反证） | `reality-audit.md` · `survey-ledger.md` · 逐仓日志 `baseline_tests*.txt` / `build-baseline*.txt` / `lint-baseline*.txt` | 勘察范围 / 能力地图 / 需求现状盘查 / 现状语义 / 行为证据 / 意图 / 活跃性；事实回译核对；候选账本 13 类覆盖、原始输出行数、100% 处置、独立挑战与双向对账 |
 | **DESIGN** | 定怎么拆、怎么证明 | `workorders.md`（每个 DS 带新增符号表与带锚点的复用检查）· `gwt.md` | 两份各跑 `check_units.py` + `check_granularity.py`；缺一份不放行；收口钉 `implement_base` |
-| **IMPLEMENT** | 一次一个设计单元：`brief coder --unit` → 失败测试 → 实现 → 写本单元 `IMPLEMENT-<DS>.md`（含 `## 交接`） | 代码 + 测试 · 每个 `DS-xx` 一份 `IMPLEMENT-<DS>.md` · 出口现算 `changed.txt` / `review-input.md` | 先红后绿（或等价复现证据）+ 每片 build 通过、test 无新增失败（基线既有失败如实登记）+ 改动范围内 + 逐单元槽位齐全 + `replay_gate.py` |
+| **IMPLEMENT** | 一次一个设计单元：`brief coder --unit` → 失败测试 → 实现 → 写本单元 `IMPLEMENT-<DS>.md`（含 `## 交接`）→ 出口过代码审查 | 代码 + 测试 · 每个 `DS-xx` 一份 `IMPLEMENT-<DS>.md` · 出口现算 `changed.txt` / `review-input.md` | 先红后绿（或等价复现证据）+ 每片 build 通过、test 无新增失败（基线既有失败如实登记）+ 改动范围内 + 逐单元槽位齐全 + `## 代码审查` 闭环 + `replay_gate.py` |
 | **VERIFY** | 独立审查、重放测试、界面与交互验收、组装证据、回看原文 | `evidence.md` · `review.md` · `convergence.md` · `backcheck.md` · 现算日志 `current_tests*.txt` / `build*.txt` / `lint*.txt` | 四份产物 + 现算日志全过；改动边界与 `changed.txt` 双向对账；覆盖反推与三重闭合 |
 | **DONE** | 交付；可选再用未参与实现的独立 subagent 做一次工作验收（或显式跳过，不阻塞交付） | `.trustee/README.md` 一页总结 + `acceptance.md` 或跳过记录 | `check_acceptance.py`（独立性 / 五小节 / 逐条验收表 / 结论自洽）；`gate VERIFY pass` 收口即进 DONE |
 
 `gate pass` **自己执行**裁决脚本，任一 `exit≠0` 就拒绝登记——它不是「AI 说跑过了」的登记处。测试命令非零但日志里有可解析的失败用例时，日志照样保留，由 `replay_gate` 相对基线裁决：只放过基线既有失败，新增失败一律否决（基线既有失败必须如实登记，不能靠删除/改名/跳过掩盖成「全绿」）。`next` 默认先预检、通过再正式记门禁（命令末尾加 `--dry-run`）：跑同一套裁决，但不写 state、不计连败，修到通过再去掉它正式记。设计单元不单独建 `tasks.md`：任务切片就是设计单元本身（`DS-xx`），`workorders.md` 末尾的「实施顺序」给出会话分组。
+
+**每个设计单元的出口：`## 代码审查`（`gate coder_unit` 前必过）**
+
+![一个设计单元的出口：brief coder → 先红后绿写 IMPLEMENT-<DS>.md → 代码审查者（新上下文，只读代码）写 ### 发现 → 有发现则 Coder 写 ### 处置 并修复、审查者只复核原发现，无发现直接过 → gate coder_unit 结构核查（独立性 / 发现 / 处置 / 复核）](assets/images/diagram-code-review.png)
+
+代码质量门禁判不了，交给新上下文的代码审查者只读代码、不看契约：发现逐条落 `文件:行` 与级别，Coder 逐条处置（P0/P1 不能「不修」），审查者只复核原发现——1 审 + 1 修 + 1 复核，复核出的新问题进 `## 交接`「未决与风险」，不开下一轮。检查表与分级见 `references/roles/code-reviewer.md` 与 `references/VERIFY/verify.md`「审查严重度分级」。
 
 `DONE` 是本轮终点，不是这件事的终点：交付后 AI 还可以用 `loopctl.py evolve "<方向>" --from <产物>:<锚点>` 从已落盘残差选一条开下一轮（回到 SPEC 重跑整条链；原文外的新需求仍走 `amend` 或问你）。口径见 `references/crosscut/methodology.md`「持续演进：每一轮都是下一轮的起点」。
 

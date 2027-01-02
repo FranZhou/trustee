@@ -160,7 +160,7 @@ CHARTER → SPEC → SURVEY → DESIGN → IMPLEMENT → VERIFY → DONE
 
 **派单固定五段 brief（两模式同一规则）**，不许用一句「你是资深审核」代替卡：角色卡（先读 `references/roles/<角色>.md`，不得口头改写职责）→ 本次目标（阶段 / 单元 `DS-xx`）→ 输入与禁读清单 → 产物与契约（落点、模板、校验器）→ 完成判据与上报出口。`loopctl.py brief <角色键> [--unit DS-xx]` 直接生成，**不手写 brief**；角色键：`perspective-a/b/c`、`spec-writer`、`surveyor`、`challenger`、`designer`、`coder`、`code-reviewer`、`reviewer`、`verifier`、`backchecker`、`acceptor`。它同时卡顺序：阶段不符、`BLOCKED`、前置槽位未产出合规产物时拒绝；`coder --unit` 必填，拒已完成单元与依赖未完成单元，并把当前单元记进 `slots["IMPLEMENT-<DS>.md"].units`。`code-reviewer --unit` 以 Coder 已写完的单元记录为前置、闭环后拒派；`coder --unit DS-xx --fix` 用于按 `## 代码审查` 的发现返修未放行单元。
 
-**单元代码审查（IMPLEMENT 出口，gate 前必过）**：代码质量门禁判不了，由独立上下文的代码审查者只审本单元 diff（只读代码、不看契约）。发现逐条 `| Q-n | 文件:行 | 级别 | 现象与依据 |`，Coder 写 `### 处置`（已修 / 不修：理由 / 关掉：理由；P0/P1 不能「不修」），审查者只复核原发现写 `- 复核：通过`；预算 1 审 + 1 修 + 1 复核，新发现进未决与风险、不开下一轮。
+**单元代码审查（IMPLEMENT 出口，gate 前必过）**：独立上下文的代码审查者只审本单元 diff（只读代码、不看契约），发现写进 `IMPLEMENT-<DS>.md` 的 `## 代码审查` 节；Coder 写 `### 处置`（P0/P1 不能「不修」），审查者只复核原发现。格式、检查表与预算见 `references/roles/code-reviewer.md`；`single` 模式下这一步只是同一 agent 按卡自查（独立性写降级）。
 
 **交接（角色之间的信息通道）**：带 `handoff=True` 的槽位，交回前在**产物末尾**写 `## 交接` 四节（产出与落点 / 关键发现 / 未决与风险 / 对下游的约束；三视角以 `## 理解条目` 作交接体；Coder 每 `DS-xx` 一份 `IMPLEMENT-<DS>.md`）——没有单独的 `handoff/` 目录。`gate` 核本阶段交接齐全（`acceptance.md` 由 `accept` 核）；下游 brief 带出上游槽位并逐条承接，不认对话转述。两模式同一规则，`mode` 只决定谁承担角色与独立性声明怎么写。
 
